@@ -1,6 +1,6 @@
 #pragma once
 
-#include "HIKARI/Project/GameSystem.h"
+#include "HIKARI/Project/FrameContext.h"
 #include "HIKARI/Project/WorldView.h"
 #include "BossComponent.h"
 

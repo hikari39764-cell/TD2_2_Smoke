@@ -1,12 +1,9 @@
 #pragma once
 
-#include "HIKARI/Project/PropertyFields.h"
-
 namespace Project_TD2_2 {
 
 struct BossFrame;
 struct BossWave;
-
 
 class BossGourdRead final {
 public:

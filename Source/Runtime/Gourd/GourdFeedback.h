@@ -1,13 +1,13 @@
 #pragma once
 
-#include "HIKARI/Project/PropertyFields.h"
+#include <cstdint>
+
+#include "HIKARI/Project/ValueTypes.h"
 
 namespace Project_TD2_2 {
 
 // 発射規則から独立した見た目と手応え。GourdShot がデータとして所有する。
 struct GourdFeedback {
-    void DescribeProperties(HIKARI::PropertyFields& fields);
-
     // 発射のカメラの手応えは、連射（8F ごと）で重なっても画面が震え続けない強さにする。
     // 自分の通常攻撃でカメラを揺らさない（揺れ幅 0）。後ろへ少し押されて戻るだけ。
     int cameraFrames = 6;

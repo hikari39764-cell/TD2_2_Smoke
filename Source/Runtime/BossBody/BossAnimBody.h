@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "HIKARI/Project/GameComponent.h"
 #include "HIKARI/Project/WorldView.h"
 #include "../Boss/BossSwordPose.h"
 

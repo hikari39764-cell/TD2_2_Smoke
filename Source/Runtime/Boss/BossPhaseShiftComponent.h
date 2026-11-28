@@ -14,7 +14,8 @@ namespace Project_TD2_2 {
 struct BossPhaseShift : HIKARI::Component {
     HIKARI_COMPONENT(BossPhaseShift, "ボスの変わり目の演出")
     // 演出をするか。切ると、変わり目は Boss.phaseShiftFrames の間、待機のまま。
-    FIELD(bool, shiftEnabled, true, "演出をする（切ると、変わり目は phaseShiftFrames の間、待機のまま）", HIKARI::Group("フェーズの変わり目の演出（打ち退け → 太陽を掴む → 燃え上がる → 刀に火 → 一閃）"))
+    FIELD(bool, shiftEnabled, true, "演出をする（切ると、変わり目は phaseShiftFrames の間、待機のまま）",
+          HIKARI::Group("フェーズの変わり目の演出（打ち退け → 太陽を掴む → 燃え上がる → 刀に火 → 一閃）", false))
     NOTE("1 本目の条が空になると、ボスが打ち退けられて座り込み、左手を太陽へ伸ばして掴みます。拳から火が回って胴の煙が"
         "炎に、目が橙赤に、場の色が変わり、立ち上がって刀を拭って火を移し、一閃して待機の構えへ戻ります。動きは骨格の体の"
         "クリップ、カメラと効果の時刻は演出の資産（事件段 Shift.<拍>）が受け持ちます。舞台の向きは太陽で決め、"

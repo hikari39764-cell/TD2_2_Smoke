@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "HIKARI/Project/GameComponent.h"
 #include "HIKARI/Project/SequenceTypes.h"
 #include "HIKARI/Project/VfxTypes.h"
+#include "HIKARI/Project/WorldView.h"
 #include "BossIntroActorState.h"
 
 namespace Project_TD2_2 {
