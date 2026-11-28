@@ -1,8 +1,8 @@
 #pragma once
 
 #include "HIKARI/Project/EnvironmentTypes.h"
-#include "HIKARI/Project/GameComponent.h"
 #include "HIKARI/Project/VfxTypes.h"
+#include "HIKARI/Project/WorldView.h"
 
 namespace Project_TD2_2 {
 

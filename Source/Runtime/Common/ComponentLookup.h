@@ -6,7 +6,7 @@
 // 同じ物体に付いたコンポーネントの探し方（各 System で「全部を回して、同じ物体のものだけ拾う」と書いていたものをまとめた）。
 namespace Project_TD2_2::ComponentLookup {
 
-// 新しいゲーム層の部品（HIKARI_COMPONENT）を、物体（ObjectView）と一緒に引く。システムの段の中身（旧い IGameSystem の
+// 新しいゲーム層の部品（HIKARI_COMPONENT）を、物体（ObjectView）と一緒に引く。システムの段の中身（旧い段ごとの
 // 回呼の名前の関数）は、物体の手綱（WorldView・ObjectView）で書いてあるので、新しい層の ForEach・Entity::Get との橋になる。
 // 場面の T を全部、callback(ObjectView, T&) で回す。
 template <class T, class Callback>

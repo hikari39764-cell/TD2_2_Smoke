@@ -3,8 +3,8 @@
 #include <array>
 #include <string>
 
-#include "HIKARI/Project/GameComponent.h"
 #include "HIKARI/Project/VfxTypes.h"
+#include "HIKARI/Project/WorldView.h"
 #include "../Player/Feedback.h"
 
 namespace Project_TD2_2 {

@@ -101,7 +101,8 @@ struct BurnField : HIKARI::Component {
     FIELD(float, smokePerArea, 8.0f, "消した火 1 m² あたりヒョウタンに入る煙", HIKARI::Range(0.0f, 1000.0f))
     NOTE("扇はプレイヤーの位置から、プレイヤーの向きへ取ります（飛ぶ斬撃を吸う扇と同じ取り方）。"
                     "近い火から消し、ヒョウタンに入りきらない分は消しません（満杯なら消えません）。")
-    FIELD(float, fuelRate, 20.0f, "火の強さ：燃料の点 1 つが中心に毎秒入れる燃料", HIKARI::Range(0.0f, 2000.0f), HIKARI::Group("火の見た目（流体）"))
+    FIELD(float, fuelRate, 20.0f, "火の強さ：燃料の点 1 つが中心に毎秒入れる燃料", HIKARI::Range(0.0f, 2000.0f),
+          HIKARI::Group("火の見た目（流体）", false))
     FIELD(float, fuelTemperature, 5.0f, "燃料の温度（場の火の域の着火温度より高くする）", HIKARI::Range(0.0f, 16.0f))
     FIELD(float, fuelRise, 0.0f, "燃料を上へ押す速さ (m/s。炎の背の高さ)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, fuelHeight, 0.0f, "燃料を入れる高さ（床から m。床より下にすると、球の上側だけが床の上に出る）", HIKARI::Range(-2.0f, 3.0f))
@@ -129,7 +130,8 @@ struct BurnField : HIKARI::Component {
             "ここは、燃えている所へ燃料をどう入れるかだけです。燃料の点は、燃えているセルのかたまりの上に居続けて、"
             "毎フレーム同じ所へ燃料を入れます（つながって燃える炎になります）。"
             "火が広がって点が足りなくなると、1 点が受け持つ半径を広げます（炎は太く、粗くなります）。")
-    FIELD(float, blastFuel, 550.0f, "火球へ 1 フレームに入れる燃料の強さ", HIKARI::Range(0.0f, 10000.0f), HIKARI::Group("当たった所と体の炎の見た目"))
+    FIELD(float, blastFuel, 550.0f, "火球へ 1 フレームに入れる燃料の強さ", HIKARI::Range(0.0f, 10000.0f),
+          HIKARI::Group("当たった所と体の炎の見た目", false))
     FIELD(float, blastTemperature, 10.0f, "火球の燃料の温度", HIKARI::Range(0.0f, 64.0f))
     FIELD(float, blastRise, 2.0f, "火球を上へ押す速さ (m/s。煙の柱の高さ)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, blastPush, 8.0f, "爆発が火と霧を外へ押す速さ (m/s)", HIKARI::Range(0.0f, 100.0f))
@@ -153,7 +155,7 @@ struct BurnField : HIKARI::Component {
     FIELD(float, bodyFireRise, 3.0f, "…燃料を上へ押す速さ (m/s。炎が体から立ちのぼる高さ)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, bodyFireFadeSeconds, 0.8f, "…消える前に細らせる長さ (秒)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, bodyFireScatter, 5.0f, "…ローリング・吸い込みで消えた瞬間に、炎を外へ散らす速さ (m/s。0 は散らさない)", HIKARI::Range(0.0f, 100.0f))
-    FIELD(int, traceEveryFrames, 0, "状態ログ間隔（0 は無効）", HIKARI::Range(0, 7200), HIKARI::Group("検証"))
+    FIELD(int, traceEveryFrames, 0, "状態ログ間隔（0 は無効）", HIKARI::Range(0, 7200), HIKARI::Group("検証", false))
 
     // 実行時の状態は保存しない。
     bool initialized = false;

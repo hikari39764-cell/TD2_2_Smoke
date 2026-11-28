@@ -24,7 +24,7 @@
 #include "Player/PlayerSystem.h"
 
 // ゲームの 1 固定 tick と 1 フレームの中で、何をどの順に動かすかを一か所で決める（c-df5bfd）。
-// 旧い IGameSystem は段（PreFixedUpdate・FixedUpdate・PostFixedUpdate・Update・LateUpdate・PreRender・PostRender）と
+// 旧い書き方のシステムは段（PreFixedUpdate・FixedUpdate・PostFixedUpdate・Update・LateUpdate・PreRender・PostRender）と
 // 実行順（executionOrder）で並んでいた。新しい層のシステムは段ごとに 1 つの回呼（FixedUpdate・PostUpdate・LateUpdate・
 // PreRender）しか持たないので、段の中身（各 *System.cpp の名前空間の関数。名前は旧い段のまま）を、旧い並びのままここから
 // 呼ぶ。並びを変えると手応えが変わるので、動かす時は verify.py の logdiff・pixdiff で確かめる。

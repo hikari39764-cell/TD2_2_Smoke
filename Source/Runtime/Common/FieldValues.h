@@ -9,6 +9,7 @@
 namespace Project_TD2_2 {
 
 inline HIKARI::GameProjectFloat3 ToGP(const HIKARI::Vec3& value) { return {value.x, value.y, value.z}; }
+inline HIKARI::GameProjectFloat3 ToGP(const HIKARI::Color3& value) { return {value.r, value.g, value.b}; }
 inline const HIKARI::GameProjectFloat3& ToGP(const HIKARI::GameProjectFloat3& value) { return value; }
 
 } // namespace Project_TD2_2

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "HIKARI/Project/GameComponent.h"
+#include "HIKARI/Project/WorldView.h"
 
 namespace Project_TD2_2 {
 

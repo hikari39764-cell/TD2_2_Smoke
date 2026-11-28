@@ -16,7 +16,8 @@ struct BossBody : HIKARI::Component {
     HIKARI_COMPONENT(BossBody, "ボスの体の見た目")
     // 描画のフレームで、体と体に付く効果（胴の煙・突進の尾など）を前の tick とこの tick の間で補間して置く（エンジンが
     // 体を描くのと同じ。切ると tick の位置に置く：描画が tick より速い時、速い動きでがくつく）。
-    FIELD(bool, bodyInterpolate, true, "体を前の tick との間で補間して置く（描画が tick より速い時のがくつきを消す）", HIKARI::Group("体（大きさ・胴の煙と火・フェーズ 2 の場）"))
+    FIELD(bool, bodyInterpolate, true, "体を前の tick との間で補間して置く（描画が tick より速い時のがくつきを消す）",
+          HIKARI::Group("体（大きさ・胴の煙と火・フェーズ 2 の場）", false))
     // 刀の模型の、握りの中央（ノードの原点）から剣先までの長さ。見える刀の長さ（swordVisibleLength）に合うように拡大する。
     // 模型を作るスクリプトが出す値（KATANA_LENGTH）に合わせる。
     FIELD(float, bodySwordModelLength, 2.3411f, "刀の模型の、握りの中央から剣先までの長さ (m。見える刀の長さに合うよう拡大する)", HIKARI::Range(0.1f, 20.0f))
@@ -118,7 +119,9 @@ struct BossBody : HIKARI::Component {
     NOTE("体は骨格の体（「骨格の体」の節）が描きます。ここの値は、体に付く効果（刀光・胴の煙・火の舌・兜の光）の"
                 "大きさと置き場所です。剣の長さは Boss.swordLength です。")
     // 刀に付くエフェクト（刀光の帯と、燃える刀身の炎・ゆがみ・光）。見える刀の刃に付けて出し続ける。空なら出さない。
-    FIELD(HIKARI::VfxAsset, bodyBladeEffect, (HIKARI::VfxAsset{"9d2c47e1b6a3405f8e17c5d0a4b2f693"}), "刀に付くエフェクト（刀光の帯と、燃える刀身の炎・ゆがみ・光。空なら出さない）", HIKARI::Group("体：技の演出（見た目だけ）"))
+    FIELD(HIKARI::VfxAsset, bodyBladeEffect, (HIKARI::VfxAsset{"9d2c47e1b6a3405f8e17c5d0a4b2f693"}),
+          "刀に付くエフェクト（刀光の帯と、燃える刀身の炎・ゆがみ・光。空なら出さない）",
+          HIKARI::Group("体：技の演出（見た目だけ）", false))
     NOTE("技の点描の演出です。当たり・F 数は変えません。色・明るさ・消える時間は、演出の値の資産と各エフェクトの中に"
                 "あります。")
     // エフェクトを付ける刃の始まり（握りから剣先までの割合。鍔のすぐ先）。
