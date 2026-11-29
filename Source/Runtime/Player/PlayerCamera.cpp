@@ -446,7 +446,7 @@ void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, f
             1.0f - SmoothStep(player.lockTurnNearDistance, player.lockTurnFarDistance, flatDistance);
         yawSeconds = Lerp(player.lockYawSeconds, player.lockYawSecondsNear, closeness);
         yawMaxSpeed = Lerp(player.lockYawMaxSpeed, player.lockYawMaxSpeedNear, closeness);
-        basePitch = Lerp(player.lockPitch, player.lockPitchNear, player.lockNearness);
+        basePitch = Lerp(player.lockPitchFar, player.lockPitchNear, player.lockNearness);
         minPitch = std::max(minPitch, player.lockMinPitch);
         if (player.lockReacquiring) {
             // 向き直しの間は、遅い方を使う。構図の向き（遊びの中なら、いまの向き）に着いたら普段の追いへ戻す。

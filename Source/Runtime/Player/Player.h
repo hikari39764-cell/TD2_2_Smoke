@@ -236,8 +236,12 @@ struct Player : HIKARI::Component {
     // ロックオン中のカメラ。対象の向きへ lockYawSeconds でならして回り、回る速さは lockYawMaxSpeed まで。
     FIELD(float, lockYawSeconds, 0.16f, "対象の向きへ回るならし (秒、小さいほど素早く追う)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, lockYawMaxSpeed, 300.0f, "回る速さの上限 (度/s)", HIKARI::Range(10.0f, 2000.0f))
-    // 遠い時の見下ろし角（度）。近い時は lockPitchNear（c-880340）。演出の向く点を追う間（ロックしていない）もこの値。
-    FIELD(float, lockPitch, 17.0f, "見下ろし角度：遠い時 (度)", HIKARI::Range(-80.0f, 80.0f))
+    // 演出の向く点を追う間（ロックしていない）と騎乗中のロックの見下ろし角（度）。ロックの構図の遠い時は lockPitchFar
+    // （c-da08ff で分けた。前はこの値が遠い時も兼ねていた）。
+    FIELD(float, lockPitch, 17.0f, "見下ろし角度：演出の向く点・騎乗中 (度)", HIKARI::Range(-80.0f, 80.0f))
+    // c-da08ff：ロックの構図の遠い時の見下ろし角。遠いほど地面を見せ、ボスが前後した時の足元の動きを大きくする（10 m で
+    // 1 m 前後が約 15 px、15 m で約 10 px）。近い時は lockPitchNear、その間は「距離に合わせた見せ方」と同じ混ぜ方。
+    FIELD(float, lockPitchFar, 24.0f, "見下ろし角度：遠い時 (度)", HIKARI::Range(-80.0f, 80.0f))
     // 対象が高い所にいる時に見上げる割合（0 で見上げない、1 で対象の高さの角度だけ）。
     FIELD(float, lockPitchFollow, 0.6f, "対象が高い時に見上げる割合 (0 で見上げない)", HIKARI::Range(0.0f, 1.5f))
     FIELD(float, lockPitchSeconds, 0.28f, "見上げ・見下ろしのならし (秒)", HIKARI::Range(0.0f, 2.0f))
@@ -259,7 +263,7 @@ struct Player : HIKARI::Component {
     FIELD(float, lockCameraDistanceNear, 7.5f, "軸から視点までの距離：近い (m)", HIKARI::Range(0.5f, 30.0f))
     FIELD(float, lockCameraDistanceFar, 6.5f, "軸から視点までの距離：遠い (m)", HIKARI::Range(0.5f, 30.0f))
     FIELD(float, lockPivotRiseNear, 0.9f, "軸を上げる高さ：近い (m)", HIKARI::Range(-3.0f, 5.0f))
-    FIELD(float, lockPivotRiseFar, 0.3f, "軸を上げる高さ：遠い (m)", HIKARI::Range(-3.0f, 5.0f))
+    FIELD(float, lockPivotRiseFar, 0.6f, "軸を上げる高さ：遠い (m)", HIKARI::Range(-3.0f, 5.0f))
     FIELD(float, lockPitchNear, 12.0f, "見下ろし角度：近い (度)", HIKARI::Range(-80.0f, 80.0f))
     FIELD(float, lockLookUpNear, 6.0f, "見る向きだけの見上げ：近い (度)", HIKARI::Range(-30.0f, 30.0f))
     FIELD(float, lockLookUpFar, 4.0f, "見る向きだけの見上げ：遠い (度)", HIKARI::Range(-30.0f, 30.0f))
