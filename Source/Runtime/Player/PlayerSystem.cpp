@@ -50,12 +50,13 @@ void ReadInput(HIKARI::WorldView& world, Player& player) {
         return;
     }
     const auto input = world.GetInput();
-    // 移動の基準は、カメラの水平の向き（PlayerCamera が毎フレーム入れる）。前を押すと画面の奥へ進む。
+    // 移動の基準は PlayerCamera が毎フレーム入れる「前」：ふだんはカメラの水平の向き（前を押すと画面の奥へ進む）、
+    // ロック中は対象への向き（前で対象へまっすぐ、横で相手の周りを回る。c-0b0373）。
     // 揺れ・肩越しのずらしを含んだ「見えている向き」からは取らない（入力の向きが揺れたり、斜めにずれたりする）。
     const auto move = ReadAction(input, "Gameplay.Move");
-    const Vec3 right{-player.cameraForward.z, 0.0f, player.cameraForward.x};
-    player.moveInput = {right.x * move.x + player.cameraForward.x * move.y, 0.0f,
-                        right.z * move.x + player.cameraForward.z * move.y};
+    const Vec3 forward = player.moveForward;
+    const Vec3 right{-forward.z, 0.0f, forward.x};
+    player.moveInput = {right.x * move.x + forward.x * move.y, 0.0f, right.z * move.x + forward.z * move.y};
     const float magnitude = std::hypot(player.moveInput.x, player.moveInput.z);
     if (magnitude > 1.0f) {
         player.moveInput.x /= magnitude;

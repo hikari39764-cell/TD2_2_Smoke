@@ -32,6 +32,21 @@ constexpr float kDefaultFovRadians = 1.04719755f;
 constexpr float kNoSpeedLimit = std::numeric_limits<float>::infinity();
 // 見せ方（距離 m・角度 rad）が要求の値から Player の値へ戻り切ったとみなす差。戻り切ったらならしをやめる。
 constexpr float kShapeSettleEpsilon = 1.0e-4f;
+// 二人の構図（c-0b0373）で使う規則の値。
+// 画面の縦横比が分からない時（描けた画面の写しが無い時）の値。
+constexpr float kReferenceAspect = 16.0f / 9.0f;
+// 横への入力として数える倒し量（斜めの前進でも側が移らないように、半分より倒した時だけ）。
+constexpr float kSideInputThreshold = 0.5f;
+// ロックの重みがこれより小さくなったら、側を肩越しのずらしの側へ戻す（次にロックした時はそこから始める）。
+constexpr float kLockSideResetAmount = 0.01f;
+// 対象がカメラのこれより手前（m）にある時は、画面の外として扱う。
+constexpr float kMinimumShotDepth = 0.1f;
+// 移動の前を対象へ向けるのは、カメラの向きと対象の向きの差がこの角（度）より小さい間。差が大きい（ロックした直後に
+// 対象が後ろにいて、カメラがまだ回っている）間はカメラの向きのままにし、その間はなめらかに混ぜる。
+constexpr float kMoveBasisTurnStartDegrees = 80.0f;
+constexpr float kMoveBasisTurnEndDegrees = 140.0f;
+// 構図のずらしの角・遊びが、この角（rad）より小さく残っていたら、向き直しの間を終える。
+constexpr float kReacquireDoneRadians = 3.0f * kRadiansPerDegree;
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
@@ -144,6 +159,56 @@ float SmoothStep(float a, float b, float x) {
     return t * t * (3.0f - 2.0f * t);
 }
 
+// 二人の構図（c-0b0373）。ロック中に TrackTarget が向きを決めるのに使う、このフレームの値。
+struct LockShot {
+    float angle = 0.0f;        // 二人を結ぶ線から外す角 (rad)
+    float side = 1.0f;         // 画面でプレイヤーが立つ側（+1 右、−1 左。移る間は間の値）
+    float sideOffset = 0.0f;   // 軸の横ずらし (m。負で左)
+    float distance = 0.0f;     // 軸から視点までの水平の距離 (m)
+    float tanHalfWidth = 1.0f; // 画面の横の半分の画角の tan
+};
+
+// 向き yaw の時、対象の見る点が画面の横のどこに来るか（画面の幅に対する割合。中央 0、右が正）。水平の面だけで見る
+// （見下ろし・見上げで変わる分は小さく、遊びの判断には効かない）。対象がカメラのすぐ前より手前なら、その側の端の外。
+float ScreenShare(Vec3 pivot, float yaw, const LockShot& shot, Vec3 point) {
+    const Vec3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
+    const Vec3 right{-forward.z, 0.0f, forward.x};
+    const float eyeX = pivot.x + right.x * shot.sideOffset - forward.x * shot.distance;
+    const float eyeZ = pivot.z + right.z * shot.sideOffset - forward.z * shot.distance;
+    const float depth = (point.x - eyeX) * forward.x + (point.z - eyeZ) * forward.z;
+    const float across = (point.x - eyeX) * right.x + (point.z - eyeZ) * right.z;
+    if (depth < kMinimumShotDepth)
+        return std::copysign(1.0f, across);
+    return across / depth / (2.0f * shot.tanHalfWidth);
+}
+
+// 画面の遊び：構図の位置からのずれ size（画面の幅の割合）のうち、追う分。dead 以下は 0（回らない）、soft 以上は
+// 全部（遊びなしで追う）、その間は境で跳ばないようになめらかに増やす。soft が dead 以下なら、はみ出た分だけ追う。
+float FollowShare(float size, float dead, float soft) {
+    if (size <= dead)
+        return 0.0f;
+    if (soft <= dead)
+        return size - dead;
+    return size - dead * (1.0f - SmoothStep(dead, soft, size));
+}
+
+// 構図の向き（線から side × angle だけ外した向き）へ回る目標。対象の見る点が構図の位置から遊びの中にある間は、いまの
+// 向きのまま。プレイヤーが右（side > 0）ならボスは左にいて、左へずれる（ずれ < 0）のがプレイヤーから離れる側。
+// 遊びで残すずれの角は lockScreenDeadZoneMaxAngle まで（近い時に画面の少しのずれが大きな回り込みにならないように）。
+float ComposedYaw(const Player& player, Vec3 pivot, float lineYaw, const LockShot& shot, Vec3 point) {
+    const float wantedYaw = lineYaw - shot.side * shot.angle;
+    const float error = std::remainder(wantedYaw - player.cameraYaw, kTau);
+    const float drift = ScreenShare(pivot, player.cameraYaw, shot, point) - ScreenShare(pivot, wantedYaw, shot, point);
+    const bool outward = drift * shot.side < 0.0f;
+    const float dead = outward ? player.lockScreenDeadZone : player.lockScreenDeadZoneInner;
+    const float size = std::abs(drift);
+    float share = size > 1.0e-6f ? FollowShare(size, dead, player.lockScreenSoftZone) / size : 1.0f;
+    const float maxLeft = player.lockScreenDeadZoneMaxAngle * kRadiansPerDegree;
+    if (std::abs(error) > maxLeft)
+        share = std::max(share, 1.0f - maxLeft / std::abs(error));
+    return player.cameraYaw + error * share;
+}
+
 // ロックの見せ方（c-880340）。近さ（1 で近い）とロックの重みで、Player の値から混ぜた、このフレームの値。
 struct LockFraming {
     float distanceAdd = 0.0f; // 見せ方の距離に足す (m)
@@ -186,6 +251,80 @@ void NoteLockJump(Player& player, Vec3 targetPoint) {
     player.lockTargetLast = player.lockTargetHandle;
 }
 
+// プレイヤーから対象への水平の向き（単位ベクトル）。近すぎて決まらない時は false。
+bool LineForward(Vec3 body, Vec3 targetPoint, Vec3& outForward) {
+    const float x = targetPoint.x - body.x;
+    const float z = targetPoint.z - body.z;
+    const float length = std::hypot(x, z);
+    if (length <= kMinimumAimDistance)
+        return false;
+    outForward = {x / length, 0.0f, z / length};
+    return true;
+}
+
+// 画面でプレイヤーが立つ側（c-0b0373）。ロックを始める時は肩越しのずらしと同じ側。横への入力が lockSideSwitchSeconds
+// 続いたら、その向きの側へ lockSideMoveSeconds でならして移る（横へ動いた向きに付いていく。小刻みな左右では移らない）。
+// active はロックの構図を使っている間（ロック中で、騎乗などの外部の要求が無い）。
+void StepLockSide(Player& player, bool active, bool hasLine, Vec3 lineForward, float dt) {
+    const float home = player.cameraSideOffset > 0.0f ? -1.0f : 1.0f;
+    if (!active) {
+        player.lockSideTimer = 0.0f;
+        if (player.lockAmount < kLockSideResetAmount) {
+            player.lockSide = player.lockSideTarget = home;
+            player.lockSideVelocity = 0.0f;
+        }
+        return;
+    }
+    // 線の右（画面の右）への入力の量。移動の前は対象への向きなので、スティックの左右とほぼ同じ。
+    const float across = hasLine ? player.moveInput.z * lineForward.x - player.moveInput.x * lineForward.z : 0.0f;
+    const bool pushing = std::abs(across) >= kSideInputThreshold && across * player.lockSideTarget < 0.0f;
+    player.lockSideTimer = pushing ? player.lockSideTimer + dt : 0.0f;
+    if (player.lockSideSwitchSeconds > 0.0f && player.lockSideTimer >= player.lockSideSwitchSeconds) {
+        player.lockSideTarget = -player.lockSideTarget;
+        player.lockSideTimer = 0.0f;
+    }
+    player.lockSide = SmoothDamp(player.lockSide, player.lockSideTarget, player.lockSideVelocity,
+                                 player.lockSideMoveSeconds, kNoSpeedLimit, dt);
+}
+
+// 移動の入力の前（c-0b0373）。ロック中はプレイヤーから対象への向き（カメラを線から外しても、前で対象へまっすぐ進み、
+// 横で相手の周りを回る）。ロックした直後で対象が後ろにいてカメラがまだ回っている間はカメラの向きのまま、回り終わるに
+// つれて対象の向きへ寄せる。ロックを切った後は、ロックの重みが抜けるのに合わせてカメラの向きへ戻す。
+void StepMoveForward(Player& player, bool active, bool hasLine, Vec3 lineForward) {
+    if (active && hasLine) {
+        player.lockMoveYaw = std::atan2(lineForward.x, lineForward.z);
+        player.lockMoveYawKnown = true;
+    }
+    if (!active && player.lockAmount < kLockSideResetAmount)
+        player.lockMoveYawKnown = false;
+    float yaw = player.cameraYaw;
+    if (player.lockMoveYawKnown) {
+        const float gap = std::remainder(player.lockMoveYaw - player.cameraYaw, kTau);
+        float weight = 1.0f - SmoothStep(kMoveBasisTurnStartDegrees * kRadiansPerDegree,
+                                         kMoveBasisTurnEndDegrees * kRadiansPerDegree, std::abs(gap));
+        if (!active)
+            weight *= player.lockAmount;
+        yaw += gap * weight;
+    }
+    player.moveForward = {std::sin(yaw), 0.0f, std::cos(yaw)};
+}
+
+// このフレームの二人の構図。distance は軸から視点までの距離（見下ろしの前）。
+LockShot MakeLockShot(HIKARI::WorldView& world, const Player& player, float sideOffset, float distance) {
+    LockShot shot;
+    shot.angle = Lerp(player.lockShotAngleFar, player.lockShotAngleNear, player.lockNearness) * kRadiansPerDegree;
+    shot.side = player.lockSide;
+    shot.sideOffset = sideOffset;
+    shot.distance = distance * std::cos(player.cameraPitchNow);
+    float aspect = kReferenceAspect;
+    HIKARI::GameProjectCameraViewSnapshot snapshot{};
+    if (world.GetCamera().TryGetViewSnapshot(snapshot) && snapshot.aspectRatio > 0.0f)
+        aspect = snapshot.aspectRatio;
+    const float fov = player.cameraShape.fovRadians > 0.0f ? player.cameraShape.fovRadians : player.cameraFovRadians;
+    shot.tanHalfWidth = std::max(1.0e-3f, std::tan(fov * 0.5f) * aspect);
+    return shot;
+}
+
 void Start(HIKARI::WorldView& world, HIKARI::ObjectView camera, Player& player, Vec3 goal) {
     player.cameraReady = true;
     player.cameraYaw = std::atan2(player.facing.x, player.facing.z);
@@ -217,19 +356,22 @@ void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt
 }
 
 // ロックオン中：対象の向きへ回る。回る速さに上限を付け、対象が背後へ現れても振り回さない。
-// 対象が高い所にいる時（ボスの跳躍）は、その分だけ見上げる。lockFraming が true の時（ロックオン。演出の向く点を
-// 追う時は false で前のまま）は、c-880340 の規則：近いほど追うならしを長く・回る速さの上限を低くし、見下ろしを
-// 近さで混ぜ、隠れている間は向きを保ち、現れた・切り替えた後はゆっくり向き直す。
-void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, float dt, bool lockFraming) {
+// 対象が高い所にいる時（ボスの跳躍）は、その分だけ見上げる。shot がある時（ロックオン。演出の向く点を追う時と騎乗中は
+// nullptr で前のまま）は、c-880340 の規則：近いほど追うならしを長く・回る速さの上限を低くし、見下ろしを近さで混ぜ、
+// 隠れている間は向きを保ち、現れた・切り替えた後はゆっくり向き直す。さらに c-0b0373 の二人の構図：線から外した向きへ
+// 回り、対象が画面の遊びの中にある間は回らない。
+void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, float dt, const LockShot* shot) {
     const Vec3& pivot = player.cameraPivot;
     const float offsetX = targetPoint.x - pivot.x;
     const float offsetZ = targetPoint.z - pivot.z;
     const float flatDistance = std::hypot(offsetX, offsetZ);
+    const float lineYaw = std::atan2(offsetX, offsetZ);
+    const float aimYaw = shot != nullptr ? ComposedYaw(player, pivot, lineYaw, *shot, targetPoint) : lineYaw;
     float yawSeconds = player.lockYawSeconds;
     float yawMaxSpeed = player.lockYawMaxSpeed;
     float basePitch = player.lockPitch;
     float minPitch = limits.minPitch;
-    if (lockFraming) {
+    if (shot != nullptr) {
         const float closeness =
             1.0f - SmoothStep(player.lockTurnNearDistance, player.lockTurnFarDistance, flatDistance);
         yawSeconds = Lerp(player.lockYawSeconds, player.lockYawSecondsNear, closeness);
@@ -237,17 +379,17 @@ void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, f
         basePitch = Lerp(player.lockPitch, player.lockPitchNear, player.lockNearness);
         minPitch = std::max(minPitch, player.lockMinPitch);
         if (player.lockReacquiring) {
-            // 向き直しの間は、遅い方を使う。向きがそろったら普段の追いへ戻す。
+            // 向き直しの間は、遅い方を使う。構図の向き（遊びの中なら、いまの向き）に着いたら普段の追いへ戻す。
             yawSeconds = std::max(yawSeconds, player.lockReacquireSeconds);
             yawMaxSpeed = std::min(yawMaxSpeed, player.lockReacquireMaxSpeed);
-            const float error = std::abs(std::remainder(std::atan2(offsetX, offsetZ) - player.cameraYaw, kTau));
-            if (flatDistance > kMinimumAimDistance && error < 3.0f * kRadiansPerDegree)
+            const float error = std::abs(std::remainder(aimYaw - player.cameraYaw, kTau));
+            if (flatDistance > kMinimumAimDistance && error < kReacquireDoneRadians)
                 player.lockReacquiring = false;
         }
     }
     if (flatDistance > kMinimumAimDistance)
-        player.cameraYaw = SmoothDampAngle(player.cameraYaw, std::atan2(offsetX, offsetZ), player.cameraYawVelocity,
-                                           yawSeconds, yawMaxSpeed * kRadiansPerDegree, dt);
+        player.cameraYaw = SmoothDampAngle(player.cameraYaw, aimYaw, player.cameraYawVelocity, yawSeconds,
+                                           yawMaxSpeed * kRadiansPerDegree, dt);
     const float elevation = std::atan2(targetPoint.y - pivot.y, flatDistance + player.cameraDistance);
     const float wantedPitch =
         std::clamp(basePitch * kRadiansPerDegree - elevation * player.lockPitchFollow,
@@ -353,12 +495,14 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
     // は、このフレームの姿勢を作った時の値。modifier は、前のフレームに出した視点から補正（揺れなど）で動いた長さ (m)。
     // lockNear・lockAmount・reacquire・hidden は、ロックの見せ方（c-880340）の近さ・重み・向き直しの間・対象が隠れているか。
     // lockTarget・marker はロックの対象と、出した印の位置（1920×1080 の画面の画素。出していない時は負）。
-    char message[640]{};
+    // side・shot・move は二人の構図（c-0b0373）の、プレイヤーの側・線から外す角（度）・移動の前の向き（度）。
+    char message[720]{};
     std::snprintf(
         message, sizeof(message),
         "CameraTrace eye=(%.4f,%.4f,%.4f) target=(%.4f,%.4f,%.4f) player=(%.4f,%.4f,%.4f) locked=%d "
         "distance=%.4f fov=%.4f roll=%.4f lookDown=%.4f follow=%.4f pitch=%.4f yaw=%.4f dt=%.5f modifier=%.5f "
-        "lockNear=%.3f lockAmount=%.3f reacquire=%d lockTarget=%llu marker=(%.1f,%.1f)",
+        "lockNear=%.3f lockAmount=%.3f reacquire=%d lockTarget=%llu marker=(%.1f,%.1f) side=%.3f shot=%.2f "
+        "move=%.3f",
         static_cast<double>(pose.eye.x), static_cast<double>(pose.eye.y), static_cast<double>(pose.eye.z),
         static_cast<double>(pose.target.x), static_cast<double>(pose.target.y), static_cast<double>(pose.target.z),
         static_cast<double>(body.x), static_cast<double>(body.y), static_cast<double>(body.z), static_cast<int>(locked),
@@ -371,7 +515,10 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
                                        pose.eye.z - player.cameraTraceEye.z)),
         static_cast<double>(player.lockNearness), static_cast<double>(player.lockAmount),
         static_cast<int>(player.lockReacquiring), static_cast<unsigned long long>(player.lockTargetHandle.value),
-        static_cast<double>(player.lockMarkerX), static_cast<double>(player.lockMarkerY));
+        static_cast<double>(player.lockMarkerX), static_cast<double>(player.lockMarkerY),
+        static_cast<double>(player.lockSide),
+        static_cast<double>(Lerp(player.lockShotAngleFar, player.lockShotAngleNear, player.lockNearness)),
+        static_cast<double>(std::atan2(player.moveForward.x, player.moveForward.z) / kRadiansPerDegree));
     HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerCamera", message);
     player.cameraTraceEye = submittedEye;
 }
@@ -464,18 +611,30 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
         player.lockReacquiring = false;
         player.lockTargetLast = {};
     }
-    // 距離に合わせた見せ方（騎乗などの外部の要求がある間は使わない＝要求の見せ方のまま）。
-    const LockFraming framing =
-        StepLockFraming(player, locked && !limits.requested,
-                        std::hypot(targetPoint.x - body.position.x, targetPoint.z - body.position.z), dt);
-    if (locked)
+    // 距離に合わせた見せ方と二人の構図（騎乗などの外部の要求がある間は使わない＝要求の見せ方のまま）。
+    const bool composing = locked && !limits.requested;
+    const LockFraming framing = StepLockFraming(
+        player, composing, std::hypot(targetPoint.x - body.position.x, targetPoint.z - body.position.z), dt);
+    Vec3 lineForward{};
+    const bool hasLine = locked && LineForward(body.position, targetPoint, lineForward);
+    StepLockSide(player, composing, hasLine, lineForward, dt);
+    // 肩越しのずらしは、ロックの重みに合わせて、プレイヤーが立つ側へ寄せる（側が反対なら、ずらしも反対）。
+    const float sideOffset =
+        Lerp(player.cameraSideOffset, -std::abs(player.cameraSideOffset) * player.lockSide, player.lockAmount);
+    if (composing) {
+        const LockShot shot =
+            MakeLockShot(world, player, sideOffset, std::max(0.1f, limits.shape.distance + framing.distanceAdd));
+        TrackTarget(player, limits, targetPoint, dt, &shot);
+    } else if (locked) {
         // 騎乗などの外部の要求がある間は、前の追い方のまま（筋斗雲のカメラを変えない）。
-        TrackTarget(player, limits, targetPoint, dt, !limits.requested);
-    else if (player.cinematicPending)
+        TrackTarget(player, limits, targetPoint, dt, nullptr);
+    } else if (player.cinematicPending) {
         // 演出の間は、ゲームのカメラを演出の向く点へ向けておく（戻った時にそちらを見ている）。
-        TrackTarget(player, limits, player.cinematic.focus, dt, false);
-    else
+        TrackTarget(player, limits, player.cinematic.focus, dt, nullptr);
+    } else {
         FreeLook(world, player, limits, dt);
+    }
+    StepMoveForward(player, composing, hasLine, lineForward);
     StepShape(player, limits, dt);
     const PlayerCameraShape& shape = player.cameraShape;
 
@@ -484,8 +643,6 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
     const Vec3 flatForward{std::sin(player.cameraYaw), 0.0f, std::cos(player.cameraYaw)};
     const Vec3 forward{flatForward.x * pitchCos, -pitchSin, flatForward.z * pitchCos};
     const Vec3 right{-flatForward.z, 0.0f, flatForward.x};
-    // 移動の入力は、この向きを基準にする（前を押すと画面の奥へ進む）。見せるだけの見下ろし・傾きは入れない。
-    player.cameraForward = flatForward;
     player.cameraLook = forward;
     // 見上げる向きでは視点が軸より下がる。地面へ潜らない所まで寄せる。
     float distance = std::max(0.1f, shape.distance + framing.distanceAdd);
@@ -493,8 +650,8 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
         distance = std::min(distance, std::max(0.0f, shape.eyeFloor) / -pitchSin);
     // 視点と注視点を同じだけ横へずらす（プレイヤーが画面の中心から少し外れ、見ている向きは変わらない）。
     // ロック中は軸を少し上げる（framing.rise。近い時に大きいボスを見上げやすく）。
-    const Vec3 axis{player.cameraPivot.x + right.x * player.cameraSideOffset, player.cameraPivot.y + framing.rise,
-                    player.cameraPivot.z + right.z * player.cameraSideOffset};
+    const Vec3 axis{player.cameraPivot.x + right.x * sideOffset, player.cameraPivot.y + framing.rise,
+                    player.cameraPivot.z + right.z * sideOffset};
     const Vec3 eye{axis.x - forward.x * distance, axis.y - forward.y * distance, axis.z - forward.z * distance};
     // 見せるだけの見下ろし：視点はそのまま、見る向きだけ下げる（プレイヤーが画面の少し上へ寄り、進む先が見える）。
     // ロック中の見上げ（framing.lookUp）も同じ仕組みで、見る向きだけ上げる（プレイヤーが画面の下の方に残る）。

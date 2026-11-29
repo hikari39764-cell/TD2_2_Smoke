@@ -280,6 +280,34 @@ struct Player : HIKARI::Component {
     FIELD(float, lockJumpDistance, 3.0f, "現れたと見なす 1 フレームの移動 (m)", HIKARI::Range(0.5f, 100.0f))
     FIELD(float, lockReacquireSeconds, 0.45f, "向き直すならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, lockReacquireMaxSpeed, 120.0f, "向き直す速さの上限 (度/s)", HIKARI::Range(10.0f, 2000.0f))
+    // c-0b0373：二人の構図。カメラの向きを、二人を結ぶ線から lockShotAngle だけずらし、プレイヤーとボスを画面で左右に
+    // 分ける（前後の距離が、画面の上下と左右の両方で読めるように）。近い・遠いの混ぜ方は「距離に合わせた見せ方」と同じ。
+    FIELD(float, lockShotAngleNear, 22.0f, "線から外す角：近い (度、0 で線の上)", HIKARI::Range(0.0f, 60.0f),
+          HIKARI::Group("ロックオン：二人の構図"),
+          HIKARI::Tip(
+              "カメラを二人を結ぶ線から少し外し、プレイヤーとボスを画面の左右に分けます（ボスの足元がプレイヤーに"
+              "隠れないように）。プレイヤーが立つ側は、横への移動が続くとその向きへゆっくり移ります。ボスの見る点が"
+              "画面の遊びの中にある間は、カメラは回りません。角・遊び・側の切り替えを 0 にすると前の動きです。"))
+    FIELD(float, lockShotAngleFar, 10.0f, "線から外す角：遠い (度)", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, lockSideSwitchSeconds, 0.6f, "横への移動がこれだけ続いたら、プレイヤーの側を移す (秒、0 で移さない)",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, lockSideMoveSeconds, 0.5f, "側を移るならし (秒)", HIKARI::Range(0.0f, 3.0f))
+    // 遊び：ボスの見る点が、構図の位置から画面の横へこれだけずれるまでは回らない（画面の幅に対する割合）。
+    // ボスがプレイヤーから離れる側（外側）だけに置く。プレイヤーへ寄る側に遊びがあると、ロックした時に線の向きから
+    // 回ってきたカメラがその端で止まり、二人の間がいつも詰まる（3 m で約 40 px）。横への移動に側が付いていくので、
+    // 回り続ける間のボスは外側へずれる。
+    FIELD(float, lockScreenDeadZone, 0.08f, "画面の遊び：外側 (画面の幅の割合、0 で遊びなし)",
+          HIKARI::Range(0.0f, 0.4f))
+    FIELD(float, lockScreenDeadZoneInner, 0.0f, "画面の遊び：プレイヤーへ寄る側 (画面の幅の割合)",
+          HIKARI::Range(0.0f, 0.4f))
+    FIELD(float, lockScreenSoftZone, 0.2f, "これより大きくずれたら、遊びなしで追う (画面の幅の割合)",
+          HIKARI::Range(0.0f, 0.5f))
+    // 近い時は、画面の少しのずれがカメラの大きな回り込みに当たる（2 m で画面の 8% が約 60°）。遊びで構図の向きから
+    // ずれてよい角に上限を付け、近くでも構図が横からの眺めへ崩れないようにする。大きくすると、近くで回り込む時に
+    // 止めてから追う分だけ回る速さの山が高くなる（2.5 m で回避しながら回る確かめで、20° は前より 95% 点が 7% 速い、
+    // 10° は前と同じ）。
+    FIELD(float, lockScreenDeadZoneMaxAngle, 10.0f, "遊びで構図の向きからずれてよい最大の角 (度)",
+          HIKARI::Range(0.0f, 90.0f))
     // ロックの印（見る点に出す小さいひし形）。大きさは 1920×1080 の画面での画素、不透明度 0 で出さない。
     FIELD(
         float, lockMarkerSize, 14.0f, "大きさ (画素、1920×1080 の画面で)", HIKARI::Range(0.0f, 100.0f),
@@ -338,7 +366,9 @@ struct Player : HIKARI::Component {
     float recoilEasePower = 1.0f;
     HIKARI::GameProjectFloat3 recoilDirection{};
     HIKARI::GameProjectFloat3 moveInput{};
-    HIKARI::GameProjectFloat3 cameraForward{0.0f, 0.0f, 1.0f};
+    // 移動の入力の「前」（水平の単位ベクトル）。PlayerCamera が毎フレーム入れる：ふだんはカメラの水平の向き、ロック中は
+    // プレイヤーから対象への向き（c-0b0373。カメラを線から外しても、前で対象へまっすぐ進む）。
+    HIKARI::GameProjectFloat3 moveForward{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 facing{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 actionDirection{};
     // いまロックしている物体（lockTarget はロックオンを押した時に狙う相手）。
@@ -425,6 +455,14 @@ struct Player : HIKARI::Component {
     bool lockPointKnown = false;
     HIKARI::GameProjectFloat3 lockPointLast{};
     HIKARI::GameProjectObjectHandle lockTargetLast{};
+    // 二人の構図（c-0b0373）：画面でプレイヤーが立つ側（+1 右、−1 左。移る間は間の値）、目指す側、反対へ押し続けた秒、
+    // 最後に分かった「プレイヤーから対象への水平の向き」（rad。ロックを切った後、移動の前を戻す間に使う）。
+    float lockSide = 1.0f;
+    float lockSideTarget = 1.0f;
+    float lockSideVelocity = 0.0f;
+    float lockSideTimer = 0.0f;
+    float lockMoveYaw = 0.0f;
+    bool lockMoveYawKnown = false;
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;
