@@ -279,8 +279,11 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
         BossPhaseShift* shift = ComponentLookup::GameOnObject<BossPhaseShift>(object);
         if (!boss.initialized)
             Initialize(world, object, boss, intro);
-        // 技のクリップの刀の骨（c-7b1a09）を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。
-        BossAnimBody::PrepareSword(world, boss);
+        // 技のクリップの刀の骨（c-7b1a09）を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。体の見た目が
+        // 担いだ刀を逃がす骨（c-bb2080）は、読む前に偏移を外す。
+        const BossBody* look = ComponentLookup::GameOnObject<BossBody>(object);
+        BossAnimBody::PrepareSword(world, boss,
+                                   look != nullptr ? std::string_view(look->animCarryBone) : std::string_view{});
         BossAnimBody::CheckAimFingerprints(boss);
         ++boss.tick;
         boss.clockSeconds += frame.fixedDt;

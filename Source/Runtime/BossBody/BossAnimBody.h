@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "HIKARI/Project/WorldView.h"
@@ -79,6 +80,14 @@ struct BossAnimBodyState {
     bool lastTipValid = false;
     // 骨の読み方を 1 度だけ記録に書いたか。
     bool bonesLogged = false;
+    // 担いだ刀を兜から逃がす（c-bb2080）：いまの掛け具合（0〜1）とならしの速さ、待機のクリップの始めの、動かす骨の所
+    // （模型の空間）と、それを読んだか・読めなかったか。
+    float carryWeight = 0.0f;
+    HIKARI::GameProjectFloat3 carryRest{};
+    bool carryRestReady = false;
+    bool carryRestFailed = false;
+    // いま骨に偏移を掛けているか（外す時に使う）。
+    bool carryApplied = false;
     // 演出のクリップ（変わり目の演出が毎フレーム頼む。c-271cba）：流すクリップ（空は頼んでいない）、その時刻（0〜1）、
     // 外す時に待機の姿へ混ぜる長さ (秒)。いま重ねているか。
     std::string cinematicClip;
@@ -122,8 +131,10 @@ void Hold(HIKARI::WorldView& world, const Boss& boss, BossBody& look);
 // いま骨格の体が体を演じているか（体の見た目の部品が無ければ false）。
 bool Showing(const BossBody* look);
 // 規則の tick ごと（技の規則より前）：表のクリップの技の刀の骨・左手の骨と、待機のクリップの始めの刀の骨を、まだ
-// 読んでいなければ読んでおく。
-void PrepareSword(HIKARI::WorldView& world, Boss& boss);
+// 読んでいなければ読んでおく。carryBone は体の見た目が担いだ刀を逃がすために偏移を掛ける骨（c-bb2080。空なら無し）：
+// 骨の偏移はエンジンの骨の読み取りにも効くので、読む前に外す（判定の刀の軌跡と狙いのずれの指紋を変えない。次の描画の
+// フレームに掛け直る）。
+void PrepareSword(HIKARI::WorldView& world, Boss& boss, std::string_view carryBone);
 // move がクリップの刀で当たる技か（クリップがあり、その刀の骨を読めた）。当たりの窓は区間の表どおりになる。
 bool ClipMove(const Boss& boss, const BossMove& move);
 // 刀の骨の動きの指紋（c-884095）：位置を mm、回転を 1/10000 に丸めてから混ぜる（パソコンの小数の差で変わらない）。

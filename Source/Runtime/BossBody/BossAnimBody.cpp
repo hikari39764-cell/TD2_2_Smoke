@@ -160,7 +160,7 @@ void PoseFromBones(const Bones& b, BossBodyPose& pose) {
 
 // 待機のクリップの始め（時刻 0）の刀の骨を、まだ読んでいなければ 1 度だけ読む（c-164cab。模型の空間）。固定 tick の
 // 中で読むので、規則の剣の構えが描画のフレームに頼らない。
-void PrepareIdleSword(HIKARI::WorldView& world, Boss& boss) {
+void PrepareIdleSword(HIKARI::WorldView& world, Boss& boss, std::string_view carryBone) {
     const Boss& settings = boss;
     BossClipSwords& state = boss.clipSwords;
     if (state.idleReady || state.idleFailed || settings.animBodyIdleClip.empty())
@@ -169,6 +169,9 @@ void PrepareIdleSword(HIKARI::WorldView& world, Boss& boss) {
     const HIKARI::AnimationView animation = world.GetAnimation();
     if (!object.IsValid() || !animation.IsValid())
         return;
+    // 担いだ刀の偏移（見た目だけ）は、規則の刀を読む前に外す（BossAnimBody::PrepareSword の約束）。
+    if (!carryBone.empty())
+        (void)animation.ClearNodeLocalTransformOffset(object.GetHandle().value, carryBone);
     const std::array<std::string_view, 1> names{settings.animBodySwordNode};
     HIKARI::GameProjectTransform out{};
     if (!animation.SampleSocketTransformsAtTime(object.GetHandle().value, settings.animBodyIdleClip, 0.0f, 0u, names.data(),
@@ -198,6 +201,73 @@ void Hide(HIKARI::ObjectView object, BossAnimBodyState& state) {
     (void)object.GetModel().ClearAllNodeVisibility();
     if (object.GetModel().SetNodeVisibility(kRootNode, false).Succeeded())
         state.shown = 0;
+}
+
+// 担いだ刀を兜から逃がす回転（c-bb2080）：骨の局所の X・Y・Z の度（X の回転・Y の回転・Z の回転をこの順に重ねる）に、
+// 掛け具合 weight を掛けたもの。
+Quat CarryRotation(const HIKARI::Vec3& degrees, float weight) {
+    const auto axis = [weight](float x, float y, float z, float angle) {
+        const float half = angle * weight * VectorMath::kRadiansPerDegree * 0.5f;
+        const float s = std::sin(half);
+        return Quat{x * s, y * s, z * s, std::cos(half)};
+    };
+    return BossMath::Multiply(BossMath::Multiply(axis(1.0f, 0.0f, 0.0f, degrees.x), axis(0.0f, 1.0f, 0.0f, degrees.y)),
+                              axis(0.0f, 0.0f, 1.0f, degrees.z));
+}
+
+// 担いだ刀を兜から逃がす（c-bb2080）：動かす骨が、待機のクリップの始め（刀を肩に担いだ姿）の所の近くにある間だけ、骨に
+// 回転を足す（振っている間は掛けない＝動きを捕まえた刀の道を変えない）。骨の所は前に描いた姿から読む（骨自身の回転は
+// 自分の所を動かさないので、掛けた偏移で掛け具合が揺れない）。見た目だけ：規則の刀は PrepareSword が偏移を外して読む。
+void StepCarry(const HIKARI::AnimationView& animation, uint64_t handle, const Boss& settings, BossBody& look,
+               float seconds) {
+    BossAnimBodyState& state = look.anim;
+    const HIKARI::Vec3& degrees = look.animCarryRotation;
+    if (look.animCarryBone.empty() || (degrees.x == 0.0f && degrees.y == 0.0f && degrees.z == 0.0f)) {
+        if (state.carryApplied && !look.animCarryBone.empty())
+            (void)animation.ClearNodeLocalTransformOffset(handle, look.animCarryBone);
+        state.carryApplied = false;
+        state.carryWeight = 0.0f;
+        return;
+    }
+    if (!state.carryRestReady && !state.carryRestFailed && !settings.animBodyIdleClip.empty()) {
+        const std::array<std::string_view, 1> names{look.animCarryBone};
+        HIKARI::GameProjectTransform rest{};
+        state.carryRestReady = animation.SampleSocketTransformsAtTime(
+            handle, settings.animBodyIdleClip, 0.0f, 0u, names.data(), static_cast<uint32_t>(names.size()),
+            HIKARI::GameProjectAnimationSocketSpace::Local, &rest);
+        state.carryRestFailed = !state.carryRestReady;
+        state.carryRest = rest.position;
+        if (state.carryRestFailed) {
+            char message[256]{};
+            std::snprintf(message, sizeof(message), "[AnimBody] 担いだ刀を逃がす骨（%s）を待機のクリップから読めません",
+                          look.animCarryBone.c_str());
+            BossLog::Warn(message);
+        }
+    }
+    float wanted = 0.0f;
+    HIKARI::GameProjectTransform now{};
+    if (state.carryRestReady &&
+        animation.GetSocketTransform(handle, look.animCarryBone, HIKARI::GameProjectAnimationSocketSpace::Local, now)) {
+        const float distance = BossMath::Length(BossMath::Sub(now.position, state.carryRest));
+        wanted = 1.0f - BossMath::Smooth(std::clamp((distance - look.animCarryNear) /
+                                                        std::max(1.0e-3f, look.animCarryFar - look.animCarryNear),
+                                                    0.0f, 1.0f));
+    }
+    const float k =
+        look.animCarrySeconds > 0.0f ? 1.0f - std::exp(-std::max(0.0f, seconds) / look.animCarrySeconds) : 1.0f;
+    state.carryWeight += (wanted - state.carryWeight) * k;
+    HIKARI::GameProjectTransform offset{};
+    offset.rotation = CarryRotation(degrees, state.carryWeight);
+    offset.scale = {1.0f, 1.0f, 1.0f};
+    const bool applied = animation.SetNodeLocalTransformOffset(handle, look.animCarryBone, offset);
+    if (applied && !state.carryApplied) {
+        char message[200]{};
+        std::snprintf(message, sizeof(message), "[AnimBody] CarryOffset bone=%s rotation=(%.1f,%.1f,%.1f) weight=%.2f",
+                      look.animCarryBone.c_str(), static_cast<double>(degrees.x), static_cast<double>(degrees.y),
+                      static_cast<double>(degrees.z), static_cast<double>(state.carryWeight));
+        BossLog::Write(message);
+    }
+    state.carryApplied = applied || state.carryApplied;
 }
 
 } // namespace
@@ -331,6 +401,7 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
         return false;
     }
     Show(object, state);
+    StepCarry(animation, handle, settings, look, seconds);
     // ボスの足元（体の中心から体の高さの半分だけ下）と向きに置く。傾き・揺れは骨格の動画が受け持つ。
     HIKARI::GameProjectTransform placed{};
     placed.position = {body.position.x, body.position.y - boss.bodyHalfHeight * body.scale.y, body.position.z};
@@ -352,6 +423,9 @@ void BossAnimBody::Stop(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
         if (!state.layerClip.empty() && world.GetAnimation().IsValid())
             (void)world.GetAnimation().ClearMaskedPoseLayer(object.GetHandle().value, 0.0f);
         state.layerClip.clear();
+        if (state.carryApplied && !look.animCarryBone.empty() && world.GetAnimation().IsValid())
+            (void)world.GetAnimation().ClearNodeLocalTransformOffset(object.GetHandle().value, look.animCarryBone);
+        state.carryApplied = false;
         Hide(object, state);
     }
 }
@@ -382,12 +456,12 @@ void BossAnimBody::Hold(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
 
 bool BossAnimBody::Showing(const BossBody* look) { return look != nullptr && look->anim.active; }
 
-void BossAnimBody::PrepareSword(HIKARI::WorldView& world, Boss& boss) {
+void BossAnimBody::PrepareSword(HIKARI::WorldView& world, Boss& boss, std::string_view carryBone) {
     const Boss& settings = boss;
     BossClipSwords& state = boss.clipSwords;
     if (!settings.animBodyClipSword || !settings.animBodyObject.IsAlive())
         return;
-    PrepareIdleSword(world, boss);
+    PrepareIdleSword(world, boss, carryBone);
     // 読んでいないクリップ（表を読み直した時に増えたものも）。
     std::vector<const BossMove*> wanted;
     for (const BossMove& move : boss.table.GetMoves()) {
@@ -408,6 +482,9 @@ void BossAnimBody::PrepareSword(HIKARI::WorldView& world, Boss& boss) {
     if (!object.IsValid() || !animation.IsValid())
         return;
     const uint64_t handle = object.GetHandle().value;
+    // 担いだ刀の偏移（見た目だけ。c-bb2080）は、規則の刀を読む前に外す。次の描画のフレームに掛け直る。
+    if (!carryBone.empty())
+        (void)animation.ClearNodeLocalTransformOffset(handle, carryBone);
     const std::array<std::string_view, 2> names{settings.animBodySwordNode, settings.animBodyLeftHandNode};
     for (const BossMove* move : wanted) {
         BossClipSwordTrack track;

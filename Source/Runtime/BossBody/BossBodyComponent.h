@@ -318,6 +318,23 @@ struct BossBody : HIKARI::Component {
     // …昇り方の曲がり（大きいほど、地面を長く這ってから一気に昇る）と、輪の半径のばらつき（0〜1。腕ごとに内へ寄せる）。
     FIELD(float, bodyGatherArmLift, 1.7f, "…腕の昇り方（大きいほど、地面を長く這ってから一気に昇る）", HIKARI::Range(0.2f, 6.0f))
     FIELD(float, bodyGatherArmSpread, 0.25f, "…地面の輪の半径のばらつき（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    // c-bb2080：担いだ刀（待機・移動の間と、技の首尾の担いだ姿）が兜の角へめり込むのを、骨に回転を足して逃がす。動かす骨
+    // （刀の骨より上の右手の骨）の所が、待機のクリップの始めの所から animCarryNear 以内で全部、animCarryFar 以上で掛けない
+    // （振っている間は、動きを捕まえた刀の道を変えない）。判定の刀の軌跡は変えない（見た目だけ）。回転を 0 で前の姿。
+    // 既定の回転（約 15°）：引擎の外で模型の骨を皮付けして測った、待機のクリップの全フレームで刀が兜に入らない最小の角
+    // （約 13.8°）に 1 割足したもの。握りは約 16 cm、剣先は約 1 m 動く。技の首尾の担いだ姿まで入らなくするには約 33° 要る
+    // （剣先が約 2.5 m 動くので既定にしない）。
+    FIELD(std::string, animCarryBone, "RightHand", "担いだ刀を逃がす：動かす骨（模型の節点）",
+          HIKARI::Group("骨格の体：担いだ刀を兜から逃がす"),
+          HIKARI::Tip(
+              "刀を肩に担いでいる間だけ、右手の骨を少し回して刀を兜の角から離します。振っている間は掛けません。"
+              "当たりの刀（規則の刀）は変えないので、見た目と当たりが少しずれます。回転を 0 にすると前の姿です。"))
+    FIELD(HIKARI::Vec3, animCarryRotation, (HIKARI::Vec3{12.0f, 0.0f, -9.5f}),
+          "骨に足す回転 (度。骨の局所の X・Y・Z の順)")
+    FIELD(float, animCarryNear, 0.25f, "骨が担いだ所からこの距離 (m、模型の空間) 以内で全部掛ける",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, animCarryFar, 0.8f, "この距離 (m) 以上で掛けない", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, animCarrySeconds, 0.1f, "掛け具合のならし (秒)", HIKARI::Range(0.0f, 2.0f))
     float helmGlowShare = 0.35f;
 
     BossBodyState state;
