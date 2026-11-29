@@ -359,6 +359,48 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraMaxPitch, 55.0f, "見下ろす限度 (度)", HIKARI::Range(-89.0f, 89.0f))
     // 見上げた時に、視点が軸からどこまで下がってよいか (m)。地面へ潜らないようにする。
     FIELD(float, cameraEyeFloor, 1.5f, "見上げた時に視点が軸から下がれる限度 (m)", HIKARI::Range(0.0f, 10.0f))
+    // c-895d0b：自由視点（ロックしていない間）の自動の動き。どれも、視点の入力（マウス・右スティック）がある間はしない
+    // （マウスに遅れて付いてくる・操作に逆らって回ると酔う）。待つ秒は、最後に視点の入力があってから数える。
+    // 背中側へ戻す：移動の入力があり、視点の入力が freeRecenterDelay 無い間、向きを進む向きへ回す。速さは差の角 ÷
+    // freeRecenterSeconds（freeRecenterMaxSpeed まで）で、差が小さい斜めの前は横よりゆっくり。進む向きはカメラの向きに
+    // 付いて回るので、横へ押し続けると大きく弧を描いて回る。後ろへ走る（差が freeRecenterBackAngle より大きい）間は
+    // 回さない（回すと後ろもカメラと一緒に回り、カメラが一周し続ける）。
+    FIELD(
+        bool, freeRecenterEnabled, true, "自由視点：移動中に背中側へゆっくり戻す",
+        HIKARI::Tip("ロックしていない間の自動の動き（背中側へ戻す・見下ろしを戻す・ボスが近い時に引く・ロックする相手が"
+                    "無い時のロックで背中側へ戻す）は、マウス・右スティックで視点を動かしている間はしません。"
+                    "戻す・見下ろしは、最後に視点を動かしてから待つ秒が過ぎてから始めます。演出・騎乗の間もしません。"))
+    FIELD(float, freeRecenterDelay, 1.5f, "…視点の入力がこれだけ無かったら戻し始める (秒)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, freeRecenterMaxSpeed, 40.0f, "…戻す速さの上限 (度/s)", HIKARI::Range(1.0f, 360.0f))
+    FIELD(float, freeRecenterSeconds, 2.0f, "…戻す速さ＝進む向きとの差の角 ÷ この秒 (小さいほど速い)",
+          HIKARI::Range(0.1f, 10.0f))
+    FIELD(float, freeRecenterBackAngle, 135.0f, "…進む向きとの差がこれより大きい（後ろへ走る）間は戻さない (度)",
+          HIKARI::Range(90.0f, 180.0f))
+    // ボスが近い間は戻すのを弱める：戻す速さに (1 − ボスの近さの量 × この割合) を掛ける。近さの量は下の「ボスが近い」と
+    // 同じ（freeBossAwareDistance で 0、freeBossAwareFullDistance で 1）。遠くから撃つプレイヤーがロックせずにボスの周りを
+    // 横へ動く時、進む向きへ回ると、カメラが勝手にボスを画面の外へ回してしまうため。
+    FIELD(float, freeRecenterNearBossFade, 1.0f,
+          "…ボスが近い間に戻すのを弱める割合 (1 で一番近い距離より内では戻さない、0 で弱めない)",
+          HIKARI::Range(0.0f, 1.0f))
+    // 見下ろしを戻す：視点の入力が freePitchReturnDelay 無かったら、見下ろしを cameraPitch へ戻す。
+    FIELD(bool, freePitchReturnEnabled, true, "自由視点：見下ろしを始めの角度へゆっくり戻す")
+    FIELD(float, freePitchReturnDelay, 2.0f, "…視点の入力がこれだけ無かったら戻し始める (秒)",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, freePitchReturnSeconds, 0.8f, "…戻すならし (秒)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, freePitchReturnMaxSpeed, 20.0f, "…戻す速さの上限 (度/s)", HIKARI::Range(1.0f, 360.0f))
+    // ボスが近い：ロックしていなくても、ボス（lockTarget）が freeBossAwareDistance より近いと、距離に合わせて少し引いて
+    // 見下ろす（ボスの足元と自分の間が見えるように）。向きは変えない（プレイヤーの操作を奪わない）。
+    FIELD(float, freeBossAwareDistance, 15.0f, "自由視点：ボスがこの距離より近いと少し引いて見下ろす (m)",
+          HIKARI::Range(0.0f, 100.0f))
+    FIELD(float, freeBossAwareFullDistance, 8.0f, "…この距離で一番引く (m)", HIKARI::Range(0.0f, 100.0f))
+    FIELD(float, freeBossAwarePullBack, 1.0f, "…一番引いた時に足す距離 (m、0 で引かない)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, freeBossAwarePitch, 3.0f, "…一番引いた時に足す見下ろし (度、0 で足さない)",
+          HIKARI::Range(-20.0f, 20.0f))
+    FIELD(float, freeBossAwareSeconds, 0.8f, "…引く・戻すならし (秒)", HIKARI::Range(0.0f, 5.0f))
+    // ロックする相手が無い時にロックを押すと、カメラをこの秒で体の向きの後ろへ戻す（見下ろしも cameraPitch へ）。
+    FIELD(float, freeLockResetSeconds, 0.3f,
+          "自由視点：ロックする相手が無い時にロックを押すと、背中側へ戻す時間 (秒、0 で戻さない)",
+          HIKARI::Range(0.0f, 2.0f))
     FIELD(bool, cameraTrace, false, "カメラの姿勢を毎フレーム記録する（確かめ用）")
 
     // HUD などが読めるよう、HP・スタミナ・回復回数・状態をゲーム全体の値（Params）へ毎フレーム書く。
@@ -493,6 +535,22 @@ struct Player : HIKARI::Component {
     float lockRushAmount = 0.0f;
     float lockRushAmountVelocity = 0.0f;
     float cameraDepthLag = 0.0f;
+    // 自由視点の自動の動き（c-895d0b）：最後に視点の入力があってからの秒（自由視点でない間は 0）、背中側へ戻すいまの速さ
+    // (rad/s) とその変わる速さ、見下ろしを戻すならしの速さ、ボスの近さの量（0〜1）とならしの速さ。
+    float cameraLookIdleSeconds = 0.0f;
+    float freeRecenterRate = 0.0f;
+    float freeRecenterRateVelocity = 0.0f;
+    float freePitchReturnVelocity = 0.0f;
+    float freeBossAware = 0.0f;
+    float freeBossAwareVelocity = 0.0f;
+    // ロックする相手が無い時にロックを押した（PlayerSystem の ApplyLockToggle が立て、PlayerCamera が使ったら消す）。
+    // 戻す間か、戻し始めてからの秒、戻し始めた向き・見下ろしと、戻す先の向き (rad)。
+    bool cameraResetRequested = false;
+    bool cameraResetting = false;
+    float cameraResetElapsed = 0.0f;
+    float cameraResetFromYaw = 0.0f;
+    float cameraResetFromPitch = 0.0f;
+    float cameraResetToYaw = 0.0f;
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;

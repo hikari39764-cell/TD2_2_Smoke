@@ -51,6 +51,19 @@ constexpr float kReacquireDoneRadians = 3.0f * kRadiansPerDegree;
 constexpr float kDepthLagKnee = 0.6f;
 // 突っ込み（c-be1040）：ボスの近づく速さをならす長さ（秒。tick ごとに段になる位置の差を、描画のフレームで均す）。
 constexpr float kRushSpeedSmoothSeconds = 0.1f;
+// 自由視点の自動の動き（c-895d0b）で使う規則の値。
+// 視点の入力として数えるスティックの倒し量（遊びの中の小さなずれで、自動の動きが止まり続けないように）。
+constexpr float kLookStickThreshold = 0.1f;
+// 視点の入力が途切れても、この秒は「動かしている間」とみなす（マウスは描画のフレームごとに必ず動きが来るとは限らない。
+// 動かしている間のボスの近さの量を、途切れたフレームで動かさないように）。
+constexpr float kLookActiveHoldSeconds = 0.25f;
+// 移動の入力として数える倒し量（背中側へ戻す）。
+constexpr float kRecenterInputThreshold = 0.1f;
+// 背中側へ戻す速さを、目標の速さへ寄せるならし（秒。臨界減衰のばねで、速さの変わり方も跳ばない）。急に回り出す・急に
+// 止まると酔うので、出だしと止まり際をならす。視点の入力が来た時だけは、ならさずにすぐ止める（マウスに逆らって回らない）。
+constexpr float kRecenterRateSeconds = 0.25f;
+// 後ろへ走る判定の境で戻す速さが跳ばないように、境の手前のこの角（度）の間で、なめらかに 0 へ落とす。
+constexpr float kRecenterBackFadeDegrees = 20.0f;
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
@@ -370,6 +383,11 @@ void Start(HIKARI::WorldView& world, HIKARI::ObjectView camera, Player& player, 
     player.cameraPitchVelocity = 0.0f;
     player.cameraPivot = goal;
     player.cameraPivotVelocity = {};
+    player.cameraLookIdleSeconds = 0.0f;
+    player.freeRecenterRate = 0.0f;
+    player.freeRecenterRateVelocity = 0.0f;
+    player.freePitchReturnVelocity = 0.0f;
+    player.cameraResetting = false;
     HIKARI::GameProjectCameraLens lens{};
     const bool hasLens = world.GetCamera().GetAuthoredLens(camera.GetHandle().value, lens);
     player.cameraFovRadians = hasLens && lens.verticalFovRadians > 0.0f ? lens.verticalFovRadians : kDefaultFovRadians;
@@ -471,7 +489,8 @@ void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, f
 // 自由視点：視点の入力をそのまま角度に足す（ならさない。マウスに遅れると酔う）。
 // 見上げ・見下ろしが限度の外にある間（騎乗の要求が終わって限度が狭まった直後）は、一度に戻さず releaseSeconds で
 // 限度へ寄せる。入力で外へ広げることはしない。限度の内では今までどおり。
-void FreeLook(HIKARI::WorldView& world, Player& player, const CameraLimits& limits, float dt) {
+// 戻り値は、このフレームに視点の入力があったか（c-895d0b：自由視点の自動の動きを止める）。
+bool FreeLook(HIKARI::WorldView& world, Player& player, const CameraLimits& limits, float dt) {
     const float minPitch = limits.minPitch * kRadiansPerDegree;
     const float maxPitch = limits.maxPitch * kRadiansPerDegree;
     const float pitch = player.cameraPitchNow;
@@ -481,6 +500,7 @@ void FreeLook(HIKARI::WorldView& world, Player& player, const CameraLimits& limi
         player.cameraPitchVelocity = 0.0f;
     const auto input = world.GetInput();
     HIKARI::GameProjectInputActionState look{};
+    bool looked = false;
     if (input.GetAction("Gameplay.Look", look) && std::isfinite(look.x) && std::isfinite(look.y)) {
         // マウスは動かした画素数、スティックは倒した量（−1〜1）で来る。
         const bool gamepad = input.GetLastActiveDevice() == HIKARI::GameProjectInputDevice::Gamepad;
@@ -490,12 +510,126 @@ void FreeLook(HIKARI::WorldView& world, Player& player, const CameraLimits& limi
         player.cameraYaw = std::remainder(player.cameraYaw - look.x * yawStep * kRadiansPerDegree, kTau);
         player.cameraPitchNow = std::clamp(pitch + look.y * pitchStep * kRadiansPerDegree, std::min(minPitch, pitch),
                                            std::max(maxPitch, pitch));
+        const float amount = std::hypot(look.x, look.y);
+        looked = gamepad ? amount > kLookStickThreshold : amount > 0.0f;
     }
     if (inside)
-        return;
+        return looked;
     const float limit = std::clamp(player.cameraPitchNow, minPitch, maxPitch);
     player.cameraPitchNow = SmoothDamp(player.cameraPitchNow, limit, player.cameraPitchVelocity,
                                        player.cameraReleaseSeconds, kNoSpeedLimit, dt);
+    return looked;
+}
+
+// 背中側へ戻す（c-895d0b）：移動の入力があり、視点の入力が freeRecenterDelay 無い間、向きを進む向きへ回す。目標の速さは
+// 差の角 ÷ freeRecenterSeconds（freeRecenterMaxSpeed まで）で、いまの速さを kRecenterRateSeconds でそこへ寄せる（出だし・
+// 止まり際をならす）。後ろへ走る間（差が freeRecenterBackAngle より大きい）は目標を 0 にし、ボスが近い間は
+// freeRecenterNearBossFade の分だけ弱める。進む向きを行き過ぎない。
+void StepRecenter(Player& player, float dt) {
+    if (!player.freeRecenterEnabled) {
+        player.freeRecenterRate = 0.0f;
+        player.freeRecenterRateVelocity = 0.0f;
+        return;
+    }
+    const float push = std::min(1.0f, std::hypot(player.moveInput.x, player.moveInput.z));
+    float gap = 0.0f;
+    float wanted = 0.0f;
+    if (push > kRecenterInputThreshold && player.cameraLookIdleSeconds >= player.freeRecenterDelay) {
+        gap = std::remainder(std::atan2(player.moveInput.x, player.moveInput.z) - player.cameraYaw, kTau);
+        const float back = player.freeRecenterBackAngle * kRadiansPerDegree;
+        const float weight =
+            1.0f - SmoothStep(back - kRecenterBackFadeDegrees * kRadiansPerDegree, back, std::abs(gap));
+        const float maxSpeed = player.freeRecenterMaxSpeed * kRadiansPerDegree;
+        // ならしが 0 以下（シーンに直接書いた値）なら、上限の速さで回す。
+        const float speed =
+            player.freeRecenterSeconds > 0.0f ? gap / player.freeRecenterSeconds : std::copysign(maxSpeed, gap);
+        // ボスが近い間は弱める（ロックせずにボスの周りを横へ動く時、カメラがボスを画面の外へ回さないように）。近さの量は
+        // 前のフレームの値（StepBossAware はこの後に進める。ならしてあるので 1 フレームの遅れは見えない）。
+        const float nearBoss = std::clamp(player.freeBossAware * player.freeRecenterNearBossFade, 0.0f, 1.0f);
+        wanted = std::clamp(speed * weight * push * (1.0f - nearBoss), -maxSpeed, maxSpeed);
+    }
+    player.freeRecenterRate = SmoothDamp(player.freeRecenterRate, wanted, player.freeRecenterRateVelocity,
+                                         kRecenterRateSeconds, kNoSpeedLimit, dt);
+    float step = player.freeRecenterRate * dt;
+    if (wanted != 0.0f && step * gap > 0.0f && std::abs(step) > std::abs(gap))
+        step = gap;
+    player.cameraYaw += step;
+}
+
+// 見下ろしを戻す（c-895d0b）：視点の入力が freePitchReturnDelay 無かったら、見下ろしを cameraPitch へならして戻す。
+// 限度の外にある間（騎乗の後）は FreeLook が限度へ寄せているので、重ねない。
+void StepPitchReturn(Player& player, const CameraLimits& limits, float dt) {
+    const float minPitch = limits.minPitch * kRadiansPerDegree;
+    const float maxPitch = limits.maxPitch * kRadiansPerDegree;
+    const float pitch = player.cameraPitchNow;
+    if (!player.freePitchReturnEnabled || player.cameraLookIdleSeconds < player.freePitchReturnDelay ||
+        pitch < minPitch || pitch > maxPitch) {
+        player.freePitchReturnVelocity = 0.0f;
+        return;
+    }
+    const float home = std::clamp(player.cameraPitch * kRadiansPerDegree, minPitch, maxPitch);
+    player.cameraPitchNow = SmoothDamp(pitch, home, player.freePitchReturnVelocity, player.freePitchReturnSeconds,
+                                       player.freePitchReturnMaxSpeed * kRadiansPerDegree, dt);
+}
+
+// 背中側へ戻す・見下ろしを戻すを、ならさずにすぐ止める（視点の入力が来た・ロックの押しで戻し始めた・自由視点でない）。
+void StopFreeAuto(Player& player) {
+    player.freeRecenterRate = 0.0f;
+    player.freeRecenterRateVelocity = 0.0f;
+    player.freePitchReturnVelocity = 0.0f;
+}
+
+// 自由視点の自動の動き（c-895d0b）。FreeLook の後に呼ぶ。looked はこのフレームに視点の入力があったか、resetRequested は
+// ロックする相手が無い時にロックを押したか。視点の入力があれば、どれもすぐやめる（戻す間も打ち切る）。
+// ロックの押しで戻す間は、戻し始めた向き・見下ろしから、体の向きの後ろと cameraPitch へ freeLockResetSeconds で
+// なめらかに（出だしと止まり際をゆっくり）回す。戻す先は押した時の体の向き（戻す間に体が回っても追わない）。
+void StepFreeAuto(Player& player, const CameraLimits& limits, bool looked, bool resetRequested, float dt) {
+    if (looked) {
+        player.cameraResetting = false;
+        StopFreeAuto(player);
+        return;
+    }
+    if (resetRequested && player.freeLockResetSeconds > 0.0f) {
+        player.cameraResetting = true;
+        player.cameraResetElapsed = 0.0f;
+        player.cameraResetFromYaw = player.cameraYaw;
+        player.cameraResetFromPitch = player.cameraPitchNow;
+        player.cameraResetToYaw = std::atan2(player.facing.x, player.facing.z);
+        StopFreeAuto(player);
+    }
+    if (player.cameraResetting) {
+        player.cameraResetElapsed += dt;
+        const float t = SmoothStep(0.0f, player.freeLockResetSeconds, player.cameraResetElapsed);
+        const float toPitch = std::clamp(player.cameraPitch, limits.minPitch, limits.maxPitch) * kRadiansPerDegree;
+        player.cameraYaw =
+            player.cameraResetFromYaw + std::remainder(player.cameraResetToYaw - player.cameraResetFromYaw, kTau) * t;
+        player.cameraPitchNow = Lerp(player.cameraResetFromPitch, toPitch, t);
+        if (player.cameraResetElapsed >= player.freeLockResetSeconds)
+            player.cameraResetting = false;
+        return;
+    }
+    StepRecenter(player, dt);
+    StepPitchReturn(player, limits, dt);
+}
+
+// ボスが近い（c-895d0b）：ボス（lockTarget）との水平の距離から近さの量（0〜1）を決め、freeBossAwareSeconds でならす。
+// 量は、外部の要求（騎乗）の間は 0 へ戻し、hold の間（ロック中・演出の間・自由視点で視点を動かしている間）は止める
+// （勝手に動かない。演出の受け渡しも前のまま）。効き目はロックの重みの分だけ抜くので、ロックへ入る・切る間はロックの
+// 見せ方となめらかに混ざり、ロック中に量を止めておくことで、ロックの見せ方に余分な山が出ない。
+void StepBossAware(Player& player, bool requested, bool hold, Vec3 body, float dt) {
+    if (hold && !requested) {
+        player.freeBossAwareVelocity = 0.0f;
+        return;
+    }
+    float wanted = 0.0f;
+    const auto boss = HIKARI::Extend::ObjectOf(player.lockTarget);
+    HIKARI::GameProjectTransform transform{};
+    if (!requested && boss.IsValid() && boss.GetWorldTransform(transform)) {
+        const float flatDistance = std::hypot(transform.position.x - body.x, transform.position.z - body.z);
+        wanted = 1.0f - SmoothStep(player.freeBossAwareFullDistance, player.freeBossAwareDistance, flatDistance);
+    }
+    player.freeBossAware = SmoothDamp(player.freeBossAware, wanted, player.freeBossAwareVelocity,
+                                      player.freeBossAwareSeconds, kNoSpeedLimit, dt);
 }
 
 // 演出のカメラの姿勢と、ゲームのカメラの姿勢を混ぜる（位置は直線、見る向きは向きで、画角は直線。重み 1 でゲーム）。
@@ -567,13 +701,15 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
     // lockTarget・marker はロックの対象と、出した印の位置（1920×1080 の画面の画素。出していない時は負）。
     // side・shot・move は二人の構図（c-0b0373）の、プレイヤーの側・線から外す角（度）・移動の前の向き（度）。
     // depthLag・rush・rushSpeed は c-be1040 の前後の遅れ (m)・突っ込みの引きの量（0〜1）・ボスの近づく速さ (m/s)。
-    char message[800]{};
+    // lookIdle・recenter・aware・reset は c-895d0b の、最後の視点の入力からの秒・背中側へ戻す速さ（度/s）・ボスの近さの量
+    // （0〜1。効き目はロックの重みの分だけ抜く）・ロックの押しで背中側へ戻している間か。
+    char message[900]{};
     std::snprintf(
         message, sizeof(message),
         "CameraTrace eye=(%.4f,%.4f,%.4f) target=(%.4f,%.4f,%.4f) player=(%.4f,%.4f,%.4f) locked=%d "
         "distance=%.4f fov=%.4f roll=%.4f lookDown=%.4f follow=%.4f pitch=%.4f yaw=%.4f dt=%.5f modifier=%.5f "
         "lockNear=%.3f lockAmount=%.3f reacquire=%d lockTarget=%llu marker=(%.1f,%.1f) side=%.3f shot=%.2f "
-        "move=%.3f depthLag=%.4f rush=%.3f rushSpeed=%.2f",
+        "move=%.3f depthLag=%.4f rush=%.3f rushSpeed=%.2f lookIdle=%.3f recenter=%.3f aware=%.4f reset=%d",
         static_cast<double>(pose.eye.x), static_cast<double>(pose.eye.y), static_cast<double>(pose.eye.z),
         static_cast<double>(pose.target.x), static_cast<double>(pose.target.y), static_cast<double>(pose.target.z),
         static_cast<double>(body.x), static_cast<double>(body.y), static_cast<double>(body.z), static_cast<int>(locked),
@@ -591,7 +727,9 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
         static_cast<double>(Lerp(player.lockShotAngleFar, player.lockShotAngleNear, player.lockNearness)),
         static_cast<double>(std::atan2(player.moveForward.x, player.moveForward.z) / kRadiansPerDegree),
         static_cast<double>(player.cameraDepthLag), static_cast<double>(player.lockRushAmount),
-        static_cast<double>(player.lockRushSpeed));
+        static_cast<double>(player.lockRushSpeed), static_cast<double>(player.cameraLookIdleSeconds),
+        static_cast<double>(player.freeRecenterRate / kRadiansPerDegree), static_cast<double>(player.freeBossAware),
+        static_cast<int>(player.cameraResetting));
     HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerCamera", message);
     player.cameraTraceEye = submittedEye;
 }
@@ -662,6 +800,8 @@ void DrawLockMarker(HIKARI::WorldView& world, Player& player, const HIKARI::Game
 
 void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& player, float dt, float alpha) {
     const CameraLimits limits = TakeLimits(player);
+    // ロックする相手が無い時のロックの押し（c-895d0b）。自由視点でない間に来たものも、ここで消す（後へ残さない）。
+    const bool resetRequested = std::exchange(player.cameraResetRequested, false);
     const auto camera = HIKARI::Extend::ObjectOf(player.camera);
     HIKARI::GameProjectTransform body{};
     if (!camera.IsValid() || !object.GetWorldTransform(body)) {
@@ -695,6 +835,7 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
     // 肩越しのずらしは、ロックの重みに合わせて、プレイヤーが立つ側へ寄せる（側が反対なら、ずらしも反対）。
     const float sideOffset =
         Lerp(player.cameraSideOffset, -std::abs(player.cameraSideOffset) * player.lockSide, player.lockAmount);
+    bool looked = false;
     if (composing) {
         const LockShot shot =
             MakeLockShot(world, player, sideOffset, std::max(0.1f, limits.shape.distance + framing.distanceAdd));
@@ -706,20 +847,40 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
         // 演出の間は、ゲームのカメラを演出の向く点へ向けておく（戻った時にそちらを見ている）。
         TrackTarget(player, limits, player.cinematic.focus, dt, nullptr);
     } else {
-        FreeLook(world, player, limits, dt);
+        looked = FreeLook(world, player, limits, dt);
     }
+    // 自由視点の自動の動き（c-895d0b）。ロック中・演出・騎乗の間はしない（視点の入力を待つ秒も、その間は数え直す。
+    // ロックを切った直後・演出の後に、すぐ回り出さないように）。
+    const bool freeAuto = !locked && !player.cinematicPending && !limits.requested;
+    player.cameraLookIdleSeconds = freeAuto && !looked ? player.cameraLookIdleSeconds + dt : 0.0f;
+    if (freeAuto) {
+        StepFreeAuto(player, limits, looked, resetRequested, dt);
+    } else {
+        player.cameraResetting = false;
+        StopFreeAuto(player);
+    }
+    StepBossAware(player, limits.requested,
+                  locked || player.cinematicPending ||
+                      (freeAuto && player.cameraLookIdleSeconds < kLookActiveHoldSeconds),
+                  body.position, dt);
     StepMoveForward(player, composing, hasLine, lineForward);
     StepShape(player, limits, dt);
     const PlayerCameraShape& shape = player.cameraShape;
 
-    const float pitchCos = std::cos(player.cameraPitchNow);
-    const float pitchSin = std::sin(player.cameraPitchNow);
+    // ボスが近い時の引きと見下ろし（c-895d0b）。ロックの重みの分だけ抜く（ロック中はロックの見せ方だけ）。見下ろしは、
+    // 足して限度の外へ出す分は足さない（もう外にある時は、そこから動かさない）。
+    const float aware = player.freeBossAware * (1.0f - player.lockAmount);
+    const float orbitPitch = std::clamp(player.cameraPitchNow + aware * player.freeBossAwarePitch * kRadiansPerDegree,
+                                        std::min(player.cameraPitchNow, limits.minPitch * kRadiansPerDegree),
+                                        std::max(player.cameraPitchNow, limits.maxPitch * kRadiansPerDegree));
+    const float pitchCos = std::cos(orbitPitch);
+    const float pitchSin = std::sin(orbitPitch);
     const Vec3 flatForward{std::sin(player.cameraYaw), 0.0f, std::cos(player.cameraYaw)};
     const Vec3 forward{flatForward.x * pitchCos, -pitchSin, flatForward.z * pitchCos};
     const Vec3 right{-flatForward.z, 0.0f, flatForward.x};
     player.cameraLook = forward;
     // 見上げる向きでは視点が軸より下がる。地面へ潜らない所まで寄せる。
-    float distance = std::max(0.1f, shape.distance + framing.distanceAdd);
+    float distance = std::max(0.1f, shape.distance + framing.distanceAdd + aware * player.freeBossAwarePullBack);
     if (pitchSin < 0.0f)
         distance = std::min(distance, std::max(0.0f, shape.eyeFloor) / -pitchSin);
     // 視点と注視点を同じだけ横へずらす（プレイヤーが画面の中心から少し外れ、見ている向きは変わらない）。
@@ -729,7 +890,7 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
     const Vec3 eye{axis.x - forward.x * distance, axis.y - forward.y * distance, axis.z - forward.z * distance};
     // 見せるだけの見下ろし：視点はそのまま、見る向きだけ下げる（プレイヤーが画面の少し上へ寄り、進む先が見える）。
     // ロック中の見上げ（framing.lookUp）も同じ仕組みで、見る向きだけ上げる（プレイヤーが画面の下の方に残る）。
-    const float viewPitch = player.cameraPitchNow + shape.lookDownRadians - framing.lookUp;
+    const float viewPitch = orbitPitch + shape.lookDownRadians - framing.lookUp;
     Vec3 view = forward;
     Vec3 from = axis;
     float reach = kLookDistance;

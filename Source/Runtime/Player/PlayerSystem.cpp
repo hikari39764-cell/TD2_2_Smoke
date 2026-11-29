@@ -85,8 +85,13 @@ void ApplyLockToggle(Player& player) {
     if (!PlayerRules::IsAlive(player))
         return;
     const auto target = HIKARI::Extend::ObjectOf(player.lockTarget);
-    player.lockedOn = !player.lockedOn && target.IsValid();
+    const bool wasLocked = player.lockedOn;
+    player.lockedOn = !wasLocked && target.IsValid();
     player.lockTargetHandle = player.lockedOn ? target.GetHandle() : HIKARI::GameProjectObjectHandle{};
+    // c-895d0b：ロックする相手が無いのにロックを押した時は、カメラを背中側へ戻す（押しても何も起きないと、壊れたように
+    // 見える。向きを直したい時の操作にもなる）。PlayerCamera が使ったら消す。
+    if (!wasLocked && !player.lockedOn)
+        player.cameraResetRequested = true;
 }
 
 int StateDuration(const Player& player) {
