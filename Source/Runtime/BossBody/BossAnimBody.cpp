@@ -264,11 +264,14 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
         Hide(object, state);
         return false;
     };
+    // このフレームに基の層のクリップを流し始めたか（隠していた体を、このフレームには見せない：下の Show の前）。
+    bool startedNow = false;
     // 下の層：待機のクリップを繰り返す（無ければ骨格の初期の姿のまま、技のクリップの層が全身を覆う）。
     if (idle && state.playing != settings.animBodyIdleClip) {
         if (!animation.CrossFade(handle, settings.animBodyIdleClip, settings.animBodyBlendSeconds, 1u, 1u))
             return fail(settings.animBodyIdleClip);
         state.playing = settings.animBodyIdleClip;
+        startedNow = true;
     }
     // 上の層：技のクリップを、技の規則の時計の時刻の姿で重ねる。長さはクリップの長さ（表から決めた時）か技の長さ。
     if (moveClip != nullptr) {
@@ -279,6 +282,7 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
                 return fail(*moveClip);
             (void)animation.Pause(handle);
             state.playing = *moveClip;
+            startedNow = true;
         }
         float normalized = std::clamp(state.cinematicNormalized, 0.0f, 1.0f);
         float weight = 1.0f;
@@ -319,6 +323,13 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
         state.layerClip = *moveClip;
         state.cinematicLayered = cinematic;
     }
+    // 隠していた体を、このフレームに流し始めたクリップのまま見せると、エンジンの動画の評価（次のフレームの Update。こちらは
+    // LateUpdate）の前の、骨格の初期の姿（T ポーズ）が 1 フレーム描かれる（c-f0e46f）。このフレームは隠したままにし、次の
+    // フレームから見せる。登場の間は Hold が待機を流しておくので、役者から替わる時はここを通らない。
+    if (startedNow && state.shown != 1) {
+        Hide(object, state);
+        return false;
+    }
     Show(object, state);
     // ボスの足元（体の中心から体の高さの半分だけ下）と向きに置く。傾き・揺れは骨格の動画が受け持つ。
     HIKARI::GameProjectTransform placed{};
@@ -343,6 +354,30 @@ void BossAnimBody::Stop(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
         state.layerClip.clear();
         Hide(object, state);
     }
+}
+
+void BossAnimBody::Hold(HIKARI::WorldView& world, const Boss& boss, BossBody& look) {
+    BossAnimBodyState& state = look.anim;
+    state.active = false;
+    if (!boss.animBodyObject.IsAlive())
+        return;
+    const HIKARI::ObjectView object = world.FindObject(HIKARI::Extend::HandleOf(boss.animBodyObject));
+    const HIKARI::AnimationView animation = world.GetAnimation();
+    if (!object.IsValid() || !animation.IsValid())
+        return;
+    const uint64_t handle = object.GetHandle().value;
+    if (!state.layerClip.empty()) {
+        (void)animation.ClearMaskedPoseLayer(handle, 0.0f);
+        state.layerClip.clear();
+    }
+    Hide(object, state);
+    const std::string& idle = boss.animBodyIdleClip;
+    if (idle.empty() || idle == state.failedClip || state.playing == idle)
+        return;
+    // 隠したまま評価させる（模型の節点を隠しても、動画の部品は姿を更新し続ける）。替わった時は、もう待機の姿になっている。
+    (void)animation.SetEvaluationEnabled(handle, 1u);
+    if (animation.Play(handle, idle, 1u, 1u))
+        state.playing = idle;
 }
 
 bool BossAnimBody::Showing(const BossBody* look) { return look != nullptr && look->anim.active; }

@@ -116,6 +116,9 @@ bool Update(HIKARI::WorldView& world, const Boss& boss, BossBody& look,
             const HIKARI::GameProjectTransform& body, float alpha, float seconds);
 // 骨格の体を隠して止める（ボスが消える・Play が止まる）。
 void Stop(HIKARI::WorldView& world, const Boss& boss, BossBody& look);
+// 骨格の体を隠したまま、待機のクリップだけを流しておく（登場の役者が体を演じている間。c-f0e46f）。エンジンの動画の評価は
+// 次のフレームなので、替わるフレームに初めて流すと、一度も評価されていない骨格（初期の姿＝T ポーズ）が 1 フレーム描かれる。
+void Hold(HIKARI::WorldView& world, const Boss& boss, BossBody& look);
 // いま骨格の体が体を演じているか（体の見た目の部品が無ければ false）。
 bool Showing(const BossBody* look);
 // 規則の tick ごと（技の規則より前）：表のクリップの技の刀の骨・左手の骨と、待機のクリップの始めの刀の骨を、まだ

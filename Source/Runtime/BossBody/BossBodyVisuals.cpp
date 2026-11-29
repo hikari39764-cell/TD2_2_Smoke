@@ -396,8 +396,10 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
         !BossIntroVisuals::Showing(intro) && BossAnimBody::Update(world, boss, *look, body, alpha, seconds);
     if (animated)
         BossAnimBody::ApplyPose(world, boss, *look, alpha, seconds, pose);
+    // 役者が体を演じている間、骨格の体は隠したまま待機のクリップを流しておく（替わるフレームの T ポーズを出さない。
+    // c-f0e46f）。
     if (BossIntroVisuals::Showing(intro))
-        BossAnimBody::Stop(world, boss, *look);
+        BossAnimBody::Hold(world, boss, *look);
     BossPhaseShiftVisuals::Render(world, object, boss, *look, phaseShift, pose, seconds);
     StepSmokeTilt(*look, phaseShift, animated, seconds);
     if (animated)
