@@ -359,6 +359,20 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraMaxPitch, 55.0f, "見下ろす限度 (度)", HIKARI::Range(-89.0f, 89.0f))
     // 見上げた時に、視点が軸からどこまで下がってよいか (m)。地面へ潜らないようにする。
     FIELD(float, cameraEyeFloor, 1.5f, "見上げた時に視点が軸から下がれる限度 (m)", HIKARI::Range(0.0f, 10.0f))
+    // c-f7a9d2：壁・岩・地形へ潜らない。体の上の軸から、肩越しのずらし・ロックの上げで動かした軸へ、そこから視点へ、
+    // この半径の球を投げ、当たったら手前へ寄せる（向きは変えず、長さだけ縮める）。プレイヤー・ボス・ロックの候補と
+    // 触発体は、当たりにしない（カメラがボスをよけて急に寄ると、間合いが読めなくなる）。寄せる時は速く、離れた後は
+    // ゆっくり戻す（壁の角で寄ったり戻ったりを繰り返しても、ぱたぱたしない）。半径 0 で当たりを見ない（前の動き）。
+    FIELD(float, cameraCollisionRadius, 0.25f, "壁・岩・地形へ潜らない：球の半径 (m、0 で当たりを見ない)",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip(
+              "視点が壁・岩・地形に潜りそうな時、軸から視点の間で当たった所の手前まで寄せます（見る向きは"
+              "変えず、距離だけ縮めます）。プレイヤー・ボス・触発体はよけません。何も無い所では前と同じ姿勢です。"))
+    FIELD(float, cameraCollisionInSeconds, 0.05f, "…寄せるならし (秒。0 で一瞬)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, cameraCollisionReturnSeconds, 0.4f, "…壁から離れた後に戻るならし (秒)", HIKARI::Range(0.0f, 3.0f))
+    // 寄せた時、軸のずらし（肩越し・ロックの上げ）も、距離を縮めた割合で体へ寄せる。ロック中は軸が体より 0.6〜0.9 m 上に
+    // あり、見る向きを変えずに 2 m まで寄ると、プレイヤーが画面の下の端へ外れるため（向きは変えないまま、体を画面に残す）。
+    FIELD(bool, cameraCollisionPullAxis, true, "…寄せた時、軸のずらし（肩越し・ロックの上げ）も同じ割合で体へ寄せる")
     // c-895d0b：自由視点（ロックしていない間）の自動の動き。どれも、視点の入力（マウス・右スティック）がある間はしない
     // （マウスに遅れて付いてくる・操作に逆らって回ると酔う）。待つ秒は、最後に視点の入力があってから数える。
     // 背中側へ戻す：移動の入力があり、視点の入力が freeRecenterDelay 無い間、向きを進む向きへ回す。速さは差の角 ÷
@@ -551,6 +565,15 @@ struct Player : HIKARI::Component {
     float cameraResetFromYaw = 0.0f;
     float cameraResetFromPitch = 0.0f;
     float cameraResetToYaw = 0.0f;
+    // 壁・岩・地形へ潜らない（c-f7a9d2）：軸のずらし（肩越し・ロックの上げ）と、軸から視点までの距離を、当たりで縮めている
+    // いまの長さ (m) とならしの速さ。何も無い所では 0。確かめの記録（cameraTrace）用に、このフレームに当たった物（無ければ 0）と、
+    // 当たりを調べるのに掛かった時間 (µs)。
+    float cameraCollisionOffsetCut = 0.0f;
+    float cameraCollisionOffsetVelocity = 0.0f;
+    float cameraCollisionCut = 0.0f;
+    float cameraCollisionVelocity = 0.0f;
+    uint64_t cameraCollisionHit = 0u;
+    float cameraCollisionMicros = 0.0f;
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;
