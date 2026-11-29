@@ -47,6 +47,10 @@ constexpr float kMoveBasisTurnStartDegrees = 80.0f;
 constexpr float kMoveBasisTurnEndDegrees = 140.0f;
 // 構図のずらしの角・遊びが、この角（rad）より小さく残っていたら、向き直しの間を終える。
 constexpr float kReacquireDoneRadians = 3.0f * kRadiansPerDegree;
+// 前後の遅れ（c-be1040）：上限のこの割合までは遅れのまま、その先をなめらかに上限へ寄せる。
+constexpr float kDepthLagKnee = 0.6f;
+// 突っ込み（c-be1040）：ボスの近づく速さをならす長さ（秒。tick ごとに段になる位置の差を、描画のフレームで均す）。
+constexpr float kRushSpeedSmoothSeconds = 0.1f;
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
@@ -309,6 +313,39 @@ void StepMoveForward(Player& player, bool active, bool hasLine, Vec3 lineForward
     player.moveForward = {std::sin(yaw), 0.0f, std::cos(yaw)};
 }
 
+// ボスの突っ込み（c-be1040）：対象の見る点の動きから、プレイヤーへ近づく水平の速さを出し（ボスの AI は読まない）、
+// lockRushSpeedMin を超えた分に応じて、カメラを下げて上げる。近づきが止まったら lockRushReleaseSeconds で戻す。対象が跳んだ
+// （隠れて現れた・切り替えた）フレームは速さに入れない。active はロックの構図を使っている間。framing に足す。
+void StepLockRush(Player& player, bool active, Vec3 body, Vec3 targetPoint, float dt, LockFraming& framing) {
+    float wanted = 0.0f;
+    if (active && dt > 0.0f) {
+        const float toPlayerX = body.x - targetPoint.x;
+        const float toPlayerZ = body.z - targetPoint.z;
+        const float length = std::hypot(toPlayerX, toPlayerZ);
+        if (player.lockRushPointKnown && length > kMinimumAimDistance) {
+            const float moveX = targetPoint.x - player.lockRushPoint.x;
+            const float moveZ = targetPoint.z - player.lockRushPoint.z;
+            if (std::hypot(moveX, moveZ) <= player.lockJumpDistance) {
+                const float approach = (moveX * toPlayerX + moveZ * toPlayerZ) / (length * dt);
+                const float k = 1.0f - std::exp(-dt / kRushSpeedSmoothSeconds);
+                player.lockRushSpeed += (approach - player.lockRushSpeed) * k;
+            }
+        }
+        player.lockRushPoint = targetPoint;
+        player.lockRushPointKnown = true;
+        const float span = std::max(0.01f, player.lockRushSpeedFull - player.lockRushSpeedMin);
+        wanted = std::clamp((player.lockRushSpeed - player.lockRushSpeedMin) / span, 0.0f, 1.0f);
+    } else {
+        player.lockRushPointKnown = false;
+        player.lockRushSpeed = 0.0f;
+    }
+    const float seconds = wanted > player.lockRushAmount ? player.lockRushAttackSeconds : player.lockRushReleaseSeconds;
+    player.lockRushAmount =
+        SmoothDamp(player.lockRushAmount, wanted, player.lockRushAmountVelocity, seconds, kNoSpeedLimit, dt);
+    framing.distanceAdd += player.lockRushAmount * player.lockRushPullBack;
+    framing.rise += player.lockRushAmount * player.lockRushRise;
+}
+
 // このフレームの二人の構図。distance は軸から視点までの距離（見下ろしの前）。
 LockShot MakeLockShot(HIKARI::WorldView& world, const Player& player, float sideOffset, float distance) {
     LockShot shot;
@@ -338,13 +375,46 @@ void Start(HIKARI::WorldView& world, HIKARI::ObjectView camera, Player& player, 
     player.cameraFovRadians = hasLens && lens.verticalFovRadians > 0.0f ? lens.verticalFovRadians : kDefaultFovRadians;
 }
 
-// 軸（プレイヤーの少し上）を追う。水平は速く追い、上下は遊びの幅を超えた分だけゆっくり追う。
-// 吹っ飛びの放物線は追わない（跳ね上がって落ちるだけなので、追うと画面が上下に揺れる）。
+// 前後の遅れの上限（c-be1040）：knee までは遅れのまま、その先は上限へなめらかに寄せる（上限で急に止めると、回避の途中で
+// カメラが急に速く動き出す）。limit が 0 以下なら上限なし。
+float SoftLag(float lag, float limit) {
+    if (limit <= 0.0f)
+        return lag;
+    const float knee = kDepthLagKnee * limit;
+    const float size = std::abs(lag);
+    if (size <= knee)
+        return lag;
+    return std::copysign(knee + (limit - knee) * std::tanh((size - knee) / (limit - knee)), lag);
+}
+
+// 軸（プレイヤーの少し上）を追う。水平は、カメラの水平の向きに沿った前後を cameraDepthFollowSeconds、横を followSeconds で
+// ならす（c-be1040：前へ出る・下がると、画面の中で足の位置が動いてから戻る。距離がボスの大きさだけでなく足の位置でも読める）。
+// 毎フレーム、いまの向きで前後と横に分け直す（速さも同じ向きで分ける）。騎乗などの外部の要求がある間は前後も followSeconds。
+// 上下は遊びの幅を超えた分だけゆっくり追う。吹っ飛びの放物線は追わない（跳ね上がって落ちるだけなので、追うと画面が上下に
+// 揺れる）。
 void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt) {
     Vec3& pivot = player.cameraPivot;
     Vec3& velocity = player.cameraPivotVelocity;
-    pivot.x = SmoothDamp(pivot.x, goal.x, velocity.x, limits.followSeconds, kNoSpeedLimit, dt);
-    pivot.z = SmoothDamp(pivot.z, goal.z, velocity.z, limits.followSeconds, kNoSpeedLimit, dt);
+    const Vec3 forward{std::sin(player.cameraYaw), 0.0f, std::cos(player.cameraYaw)};
+    const Vec3 right{-forward.z, 0.0f, forward.x};
+    const auto along = [&](Vec3 v) { return v.x * forward.x + v.z * forward.z; };
+    const auto across = [&](Vec3 v) { return v.x * right.x + v.z * right.z; };
+    const float depthSeconds = limits.requested || player.cameraDepthFollowSeconds <= 0.0f
+                                   ? limits.followSeconds
+                                   : player.cameraDepthFollowSeconds;
+    float alongVelocity = along(velocity);
+    float acrossVelocity = across(velocity);
+    const float goalAlong = along(goal);
+    float pivotAlong = SmoothDamp(along(pivot), goalAlong, alongVelocity, depthSeconds, kNoSpeedLimit, dt);
+    const float pivotAcross =
+        SmoothDamp(across(pivot), across(goal), acrossVelocity, limits.followSeconds, kNoSpeedLimit, dt);
+    if (!limits.requested)
+        pivotAlong = goalAlong - SoftLag(goalAlong - pivotAlong, player.cameraDepthLagMax);
+    pivot.x = forward.x * pivotAlong + right.x * pivotAcross;
+    pivot.z = forward.z * pivotAlong + right.z * pivotAcross;
+    velocity.x = forward.x * alongVelocity + right.x * acrossVelocity;
+    velocity.z = forward.z * alongVelocity + right.z * acrossVelocity;
+    player.cameraDepthLag = goalAlong - pivotAlong;
     float wantedHeight = pivot.y;
     if (player.state != PlayerState::Knockback) {
         const float rise = goal.y - pivot.y;
@@ -496,13 +566,14 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
     // lockNear・lockAmount・reacquire・hidden は、ロックの見せ方（c-880340）の近さ・重み・向き直しの間・対象が隠れているか。
     // lockTarget・marker はロックの対象と、出した印の位置（1920×1080 の画面の画素。出していない時は負）。
     // side・shot・move は二人の構図（c-0b0373）の、プレイヤーの側・線から外す角（度）・移動の前の向き（度）。
-    char message[720]{};
+    // depthLag・rush・rushSpeed は c-be1040 の前後の遅れ (m)・突っ込みの引きの量（0〜1）・ボスの近づく速さ (m/s)。
+    char message[800]{};
     std::snprintf(
         message, sizeof(message),
         "CameraTrace eye=(%.4f,%.4f,%.4f) target=(%.4f,%.4f,%.4f) player=(%.4f,%.4f,%.4f) locked=%d "
         "distance=%.4f fov=%.4f roll=%.4f lookDown=%.4f follow=%.4f pitch=%.4f yaw=%.4f dt=%.5f modifier=%.5f "
         "lockNear=%.3f lockAmount=%.3f reacquire=%d lockTarget=%llu marker=(%.1f,%.1f) side=%.3f shot=%.2f "
-        "move=%.3f",
+        "move=%.3f depthLag=%.4f rush=%.3f rushSpeed=%.2f",
         static_cast<double>(pose.eye.x), static_cast<double>(pose.eye.y), static_cast<double>(pose.eye.z),
         static_cast<double>(pose.target.x), static_cast<double>(pose.target.y), static_cast<double>(pose.target.z),
         static_cast<double>(body.x), static_cast<double>(body.y), static_cast<double>(body.z), static_cast<int>(locked),
@@ -518,7 +589,9 @@ void Trace(HIKARI::WorldView& world, Player& player, Vec3 body, bool locked, Vec
         static_cast<double>(player.lockMarkerX), static_cast<double>(player.lockMarkerY),
         static_cast<double>(player.lockSide),
         static_cast<double>(Lerp(player.lockShotAngleFar, player.lockShotAngleNear, player.lockNearness)),
-        static_cast<double>(std::atan2(player.moveForward.x, player.moveForward.z) / kRadiansPerDegree));
+        static_cast<double>(std::atan2(player.moveForward.x, player.moveForward.z) / kRadiansPerDegree),
+        static_cast<double>(player.cameraDepthLag), static_cast<double>(player.lockRushAmount),
+        static_cast<double>(player.lockRushSpeed));
     HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerCamera", message);
     player.cameraTraceEye = submittedEye;
 }
@@ -613,8 +686,9 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
     }
     // 距離に合わせた見せ方と二人の構図（騎乗などの外部の要求がある間は使わない＝要求の見せ方のまま）。
     const bool composing = locked && !limits.requested;
-    const LockFraming framing = StepLockFraming(
+    LockFraming framing = StepLockFraming(
         player, composing, std::hypot(targetPoint.x - body.position.x, targetPoint.z - body.position.z), dt);
+    StepLockRush(player, composing, body.position, targetPoint, dt, framing);
     Vec3 lineForward{};
     const bool hasLine = locked && LineForward(body.position, targetPoint, lineForward);
     StepLockSide(player, composing, hasLine, lineForward, dt);

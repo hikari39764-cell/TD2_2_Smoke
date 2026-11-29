@@ -308,6 +308,19 @@ struct Player : HIKARI::Component {
     // 10° は前と同じ）。
     FIELD(float, lockScreenDeadZoneMaxAngle, 10.0f, "遊びで構図の向きからずれてよい最大の角 (度)",
           HIKARI::Range(0.0f, 90.0f))
+    // c-be1040：ボスの突っ込み。ボスがプレイヤーへ近づく速さが lockRushSpeedMin を超えた分（lockRushSpeedFull で最大）に
+    // 応じて、カメラを lockRushPullBack 下げ、lockRushRise 上げる。近づきが止まったら lockRushReleaseSeconds で戻す。
+    FIELD(float, lockRushSpeedMin, 4.0f, "近づく速さがこれを超えたら引く (m/s)", HIKARI::Range(0.0f, 50.0f),
+          HIKARI::Group("ロックオン：突っ込み"),
+          HIKARI::Tip(
+              "ボスがプレイヤーへ速く近づく間（突進など）、カメラを少し下げて上げ、迫って来る距離が見えるように"
+              "します。速さはボスの動きだけから出します（プレイヤーが近づいても引きません）。引く量・上げる量を 0 に"
+              "すると前の動きです。"))
+    FIELD(float, lockRushSpeedFull, 10.0f, "この速さで一番引く (m/s)", HIKARI::Range(0.0f, 50.0f))
+    FIELD(float, lockRushPullBack, 1.2f, "一番引いた時に下げる距離 (m、0 で引かない)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, lockRushRise, 0.4f, "一番引いた時に上げる高さ (m)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, lockRushAttackSeconds, 0.15f, "引き始めのならし (秒)", HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, lockRushReleaseSeconds, 0.6f, "近づきが止まってから戻すならし (秒)", HIKARI::Range(0.0f, 5.0f))
     // ロックの印（見る点に出す小さいひし形）。大きさは 1920×1080 の画面での画素、不透明度 0 で出さない。
     FIELD(
         float, lockMarkerSize, 14.0f, "大きさ (画素、1920×1080 の画面で)", HIKARI::Range(0.0f, 100.0f),
@@ -328,6 +341,11 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraSideOffset, -0.6f, "肩越しの横ずらし (m、負で左。0 で真後ろ)", HIKARI::Range(-10.0f, 10.0f))
     FIELD(float, cameraFollowSeconds, 0.09f, "水平に追うならし (秒、大きいほど遅れてついてくる)",
           HIKARI::Range(0.0f, 2.0f))
+    // c-be1040：カメラの水平の向きに沿った前後だけ、横よりゆっくり追う（前へ出る・下がると、画面の中で足の位置が動いて
+    // から戻る）。0 で横と同じ（前の動き）。遅れの上限は、回避で一気に動いた時に置いて行かないため（0 で上限なし）。
+    FIELD(float, cameraDepthFollowSeconds, 0.25f, "前後に追うならし (秒、0 で水平に追うならしと同じ)",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, cameraDepthLagMax, 1.2f, "前後の遅れの上限 (m、0 で上限なし)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, cameraVerticalSeconds, 0.35f, "上下に追うならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, cameraVerticalDeadZone, 0.5f, "上下を追わない幅 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, cameraMouseSensitivity, 0.12f, "マウスの感度 (度/画素)", HIKARI::Range(0.0f, 10.0f))
@@ -463,6 +481,14 @@ struct Player : HIKARI::Component {
     float lockSideTimer = 0.0f;
     float lockMoveYaw = 0.0f;
     bool lockMoveYawKnown = false;
+    // 突っ込み（c-be1040）：前のフレームの対象の見る点と、それを持っているか、ならしたボスの近づく速さ (m/s)、いまの引きの
+    // 量（0〜1）とならしの速さ。前後の遅れ (m。カメラの水平の向きに沿って、軸が体より後ろにいる長さ。確かめの記録用)。
+    HIKARI::GameProjectFloat3 lockRushPoint{};
+    bool lockRushPointKnown = false;
+    float lockRushSpeed = 0.0f;
+    float lockRushAmount = 0.0f;
+    float lockRushAmountVelocity = 0.0f;
+    float cameraDepthLag = 0.0f;
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;
