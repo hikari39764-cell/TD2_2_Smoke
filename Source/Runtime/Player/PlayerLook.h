@@ -5,6 +5,7 @@
 #include <string>
 
 #include "HIKARI/Extend/World.h"
+#include "HIKARI/Project/VfxTypes.h"
 
 namespace Project_TD2_2 {
 
@@ -63,6 +64,25 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, sleeveFrequency, 2.3f, "袖のばねの速さ (Hz)", HIKARI::Range(0.1f, 20.0f))
     FIELD(float, sleeveDamping, 0.45f, "袖のばねの減衰", HIKARI::Range(0.05f, 2.0f))
 
+    // 霧の体（c-a41ba9）：足もとに付く流体の域（資産の源＝衣の中の芯・襟の筋・裾から流れ落ちる尾）と、骨に付いて動く注入
+    // （笠と猿面の間の霧の頭・袖口から出る霧の手）。注入の濃さは「中心に 1 秒で足す濃さ」。
+    FIELD(HIKARI::VfxAsset, mistEffect, (HIKARI::VfxAsset{"b7e14c2a9d3f4a8e9c51d06a2f7b3e48"}),
+          "霧の体のエフェクト（足もとに付く流体の域。空なら霧を出さない）", HIKARI::Group("霧の体"))
+    FIELD(float, mistAmount, 0.45f, "資産の源（芯・襟・裾・尾）の量（倍率）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, mistRollPuff, 2.2f, "ローリングの間の量（倍率）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, mistRideScale, 0.5f, "筋斗雲の上の量（倍率）", HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, mistHeadStrength, 260.0f, "霧の頭：注入の濃さ（0 で出さない）", HIKARI::Range(0.0f, 10000.0f))
+    FIELD(float, mistHeadRadius, 0.13f, "霧の頭：半径 (m)", HIKARI::Range(0.01f, 1.0f))
+    FIELD(HIKARI::Vec3, mistHeadOffset, (HIKARI::Vec3{0.0f, 0.13f, 0.0f}),
+          "霧の頭：頭の骨の根からの位置（体の向きで 左・上・前 m）")
+    FIELD(float, mistHeadRise, 0.05f, "霧の頭：昇る速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, mistHeadHeat, 0.25f, "霧の頭：温度（高いほど昇る）", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, mistHandStrength, 110.0f, "霧の手：注入の濃さ（0 で出さない）", HIKARI::Range(0.0f, 10000.0f))
+    FIELD(float, mistHandRadius, 0.06f, "霧の手：半径 (m)", HIKARI::Range(0.01f, 1.0f))
+    FIELD(float, mistHandReach, 0.19f, "霧の手：手首の骨の根から、袖口の先へ出す長さ (m)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, mistHandSpeed, 0.15f, "霧の手：袖口から出る速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, mistHandDrop, 0.12f, "霧の手：下へ垂れる速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
+
     FIELD(int, traceEveryFrames, 0, "記録の間隔（フレーム。0 で出さない。確かめ用）", HIKARI::Range(0, 600),
           HIKARI::Group("確かめ"))
 
@@ -84,6 +104,8 @@ struct PlayerLook : HIKARI::Component {
     PlayerLookSpring sleevePitch{}, sleeveRoll{};
     int traceCounter = 0;
     std::string failedClip;
+    HIKARI::GameProjectVfxPlaybackHandle mistVfx{};
+    bool mistAccepted = true;
 };
 
 namespace PlayerLookSystem {

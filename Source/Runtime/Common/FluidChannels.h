@@ -33,5 +33,9 @@ inline constexpr uint32_t kBodyFire = 1u << 6u;
 // 登場の目の炎の域（BossEyeFire。兜の前に付いて動く細かい域）は Channel7 で受ける。届くのは BossIntroSmoke の目の炎の
 // 注入だけ。
 inline constexpr uint32_t kEyeFire = 1u << 7u;
+// プレイヤーの霧の体の域（PlayerBodyMist の Mist Domain。プレイヤーの足もとに付いて動く。c-a41ba9）も Channel7 で受ける。
+// 届くのは PlayerLook の霧の頭と霧の手の注入だけ。目の炎の域は登場の間だけボスの兜の前にあり、プレイヤーの注入の届く所に
+// 無いので、同じ道でも互いに届かない（通り道は 8 本とも埋まっている）。
+inline constexpr uint32_t kPlayerMist = kEyeFire;
 
 } // namespace Project_TD2_2::FluidChannels

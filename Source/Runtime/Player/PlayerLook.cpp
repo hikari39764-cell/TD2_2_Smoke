@@ -5,10 +5,16 @@
 #include <cmath>
 #include <cstdio>
 #include <string_view>
+#include <utility>
 
 #include "HIKARI/Project/ActionViews.h"
+#include "HIKARI/Project/FluidView.h"
 #include "HIKARI/Project/ProjectLog.h"
+#include "HIKARI/Project/VfxView.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/FluidChannels.h"
+#include "../Common/VfxParameters.h"
+#include "../Common/VfxPlayback.h"
 #include "../Common/VectorMath.h"
 #include "Player.h"
 #include "PlayerRules.h"
@@ -69,6 +75,13 @@ Vec3 Follow(Vec3 now, Vec3 target, float seconds, float dt) {
             Follow(now.z, target.z, seconds, dt)};
 }
 
+// 霧の体の注入の番号（プレイヤーの物体ごと。同じ番号を毎フレーム出すと、動いた線に沿ってつながる）。
+constexpr uint64_t kMistHead = 0x504C4D01ull;
+constexpr uint64_t kMistHandLeft = 0x504C4D02ull;
+constexpr uint64_t kMistHandRight = 0x504C4D03ull;
+// 霧の体の資産の入力（PlayerBodyMist：資産の源の量）。
+constexpr const char* kMistAmountInput = "input.amount";
+
 // 骨の今の向き（模型の空間）で、模型の空間の回転 rotation を、その骨の節点の局所の足し分へ直して渡す。
 void ApplyModelRotation(const HIKARI::AnimationView& animation, uint64_t handle, std::string_view node, Quat rotation) {
     HIKARI::GameProjectTransform pose{};
@@ -102,6 +115,79 @@ bool PlayClip(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
     look.playing = clip;
     look.playRate = -1.0f; // 次に速さを必ず送る
     return true;
+}
+
+bool BoneWorld(const HIKARI::AnimationView& animation, uint64_t handle, std::string_view node,
+               HIKARI::GameProjectTransform& out) {
+    return animation.GetSocketTransform(handle, node, HIKARI::GameProjectAnimationSocketSpace::World, out);
+}
+
+void EmitMist(HIKARI::WorldView& world, HIKARI::ObjectView owner, PlayerLook& look, uint64_t id, Vec3 at, float radius,
+              float heat, Vec3 velocity, float strength) {
+    if (strength <= 0.0f)
+        return;
+    HIKARI::GameProjectFluidInteraction emit{};
+    emit.kind = HIKARI::GameProjectFluidInteractionKind::Emit;
+    emit.position = at;
+    emit.extents = {std::max(0.01f, radius), heat, 0.0f};
+    emit.direction = velocity;
+    emit.strength = std::min(10000.0f, strength);
+    emit.channels = FluidChannels::kPlayerMist;
+    look.mistAccepted = world.GetFluid().Submit(owner.GetHandle(), id, emit).Accepted() && look.mistAccepted;
+}
+
+// 霧の体：足もとに付く域を出し続け（資産の源の量を送る）、骨に付いて動く霧の頭と霧の手を注入する。
+void UpdateMist(HIKARI::WorldView& world, HIKARI::ObjectView object, HIKARI::ObjectView body, PlayerLook& look,
+                const HIKARI::AnimationView& animation, uint64_t handle, float scale) {
+    if (!look.mistEffect.IsSet())
+        return;
+    HIKARI::GameProjectTransform feet{};
+    if (!body.GetWorldTransform(feet))
+        return;
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, kMistAmountInput, look.mistAmount * scale);
+    HIKARI::GameProjectTransform placed{};
+    placed.position = feet.position;
+    placed.rotation = feet.rotation;
+    if (look.mistVfx.IsValid()) {
+        HIKARI::GameProjectVfxUpdateRequest update{};
+        update.updateTransform = 1u;
+        update.updateParameters = 1u;
+        update.transform = placed;
+        update.parameters = parameters;
+        look.mistAccepted = world.GetVfx().Update(look.mistVfx, update);
+    } else {
+        HIKARI::GameProjectVfxPlayRequest play{};
+        play.asset = VfxPlayback::Reference(look.mistEffect);
+        play.transform = placed;
+        play.parameters = parameters;
+        look.mistVfx = world.GetVfx().Play(play);
+        look.mistAccepted = look.mistVfx.IsValid();
+    }
+    // 霧の頭：頭の骨の根から、体の向きで少し上・前（笠と猿面の間を満たす）。
+    HIKARI::GameProjectTransform bone{};
+    if (BoneWorld(animation, handle, "Head", bone)) {
+        const Vec3 at = VectorMath::Add(
+            bone.position,
+            Rotate(feet.rotation, Vec3{look.mistHeadOffset.x, look.mistHeadOffset.y, look.mistHeadOffset.z}));
+        EmitMist(world, object, look, kMistHead, at, look.mistHeadRadius, look.mistHeadHeat,
+                 {0.0f, look.mistHeadRise, 0.0f}, look.mistHeadStrength * scale);
+    }
+    // 霧の手：前腕の根から手首の根への向きの先、袖口の口から出す。
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 2> arms{
+        {{"ForearmL", "HandL"}, {"ForearmR", "HandR"}}};
+    for (size_t i = 0; i < arms.size(); ++i) {
+        HIKARI::GameProjectTransform elbow{}, wrist{};
+        if (!BoneWorld(animation, handle, arms[i].first, elbow) || !BoneWorld(animation, handle, arms[i].second, wrist))
+            continue;
+        const Vec3 along =
+            VectorMath::Normalize(VectorMath::Difference(wrist.position, elbow.position), {0.0f, -1.0f, 0.0f});
+        const Vec3 at = VectorMath::Add(wrist.position, VectorMath::Scale(along, look.mistHandReach));
+        const Vec3 velocity =
+            VectorMath::Add(VectorMath::Scale(along, look.mistHandSpeed), {0.0f, -look.mistHandDrop, 0.0f});
+        EmitMist(world, object, look, i == 0 ? kMistHandLeft : kMistHandRight, at, look.mistHandRadius, 0.0f, velocity,
+                 look.mistHandStrength * scale);
+    }
 }
 
 void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look, const Player& player, float dt) {
@@ -210,14 +296,18 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     for (std::string_view node : kSleeves)
         ApplyModelRotation(animation, handle, node, sleeve);
 
+    // ---- 霧の体（ローリングで吹き出す・筋斗雲の上で減らす）
+    UpdateMist(world, object, body, look, animation, handle,
+               (look.dodging ? look.mistRollPuff : 1.0f) * (riding ? look.mistRideScale : 1.0f));
+
     if (look.traceEveryFrames > 0 && ++look.traceCounter >= look.traceEveryFrames) {
         look.traceCounter = 0;
         char message[256]{};
         std::snprintf(message, sizeof(message),
                       "[PlayerLook] clip=%s rate=%.2f speed=%.2f accelF=%.2f accelL=%.2f lean=%.1f bank=%.1f "
-                      "skirt=%.1f/%.1f sleeve=%.1f",
+                      "skirt=%.1f/%.1f sleeve=%.1f mist=%d",
                       look.playing.c_str(), look.playRate, speed, forward, left, look.lean.angle, look.bank.angle,
-                      look.skirtPitch.angle, look.skirtRoll.angle, look.sleevePitch.angle);
+                      look.skirtPitch.angle, look.skirtRoll.angle, look.sleevePitch.angle, look.mistAccepted ? 1 : 0);
         HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerLook", message);
     }
 }
