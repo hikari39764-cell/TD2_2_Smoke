@@ -315,7 +315,9 @@ void BossIntroActor::Drive(HIKARI::WorldView& world, const BossBody& body, BossI
     SwitchLight(world, intro, a.lightOn, started);
     if (a.actorShown != 1) {
         ShowAll(actor, a.actorShown);
+        // 見せ直す時に節点の頼みを全部外したので、部品と光の面の控えも捨てる（次の頼みをもう一度出す）。
         a.skinShown = {-1, -1, -1};
+        a.helmGlowShown = -1;
         (void)animation.SetEvaluationEnabled(handle, 1u);
         // 草摺を外してある間（BossBody.bodyTassetCount が 0）は、役者の草摺も出さない。
         if (body.bodyTassetCount <= 0)
@@ -394,6 +396,8 @@ void BossIntroActor::Hide(HIKARI::WorldView& world, BossIntro& intro) {
     const HIKARI::AnimationView animation = world.GetAnimation();
     if (const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject)); actor.IsValid()) {
         HideAll(actor, a.actorShown, kActorRoot);
+        // 隠す時に節点の頼みを全部外したので、光の面の控えも捨てる。
+        a.helmGlowShown = -1;
         // 見えない間は、姿を評価しない。
         (void)animation.SetEvaluationEnabled(actor.GetHandle().value, 0u);
     }
@@ -435,7 +439,10 @@ void BossIntroActor::SetHelmGlow(HIKARI::WorldView& world, BossIntro& intro, HIK
     const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject));
     if (!intro.introActorObject.IsAlive() || !actor.IsValid())
         return;
-    const bool lit = strength > 0.001f && a.attached[static_cast<size_t>(BossIntroPart::Helm)];
+    // 役者を見せている間だけ灯す。登場の後は役者を根ごと隠すが、節点に直に「見せる」を出すと、エンジンは祖先の
+    // 非表示よりその頼みを優先して、光の面だけを描く（崩れの後に目が灯り直した時、登場の終わりの所に光が浮いて残った。
+    // c-3ec188）。
+    const bool lit = strength > 0.001f && a.actorShown == 1 && a.attached[static_cast<size_t>(BossIntroPart::Helm)];
     const int8_t want = lit ? 1 : 0;
     if (a.helmGlowShown != want && actor.GetModel().SetNodeVisibility(BossHelmGlowData::kActorNode, lit).Succeeded())
         a.helmGlowShown = want;
