@@ -21,6 +21,7 @@
 #include "Player/Player.h"
 #include "Player/PlayerDebugComponent.h"
 #include "Player/PlayerDebugSystem.h"
+#include "Player/PlayerLook.h"
 #include "Player/PlayerSystem.h"
 
 // ゲームの 1 固定 tick と 1 フレームの中で、何をどの順に動かすかを一か所で決める（c-df5bfd）。
@@ -181,6 +182,19 @@ struct BossLate : HIKARI::System {
     void OnDestroy() override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         BossSystem::OnWorldDetached(world);
+    }
+};
+
+// プレイヤーの見た目（長衣の模型の骨と動き。c-e33c59）。物理の姿勢の補間（120）の後に描画の姿から速さと加速を出し、
+// 骨の動画の評価（150）の前にクリップと骨の足し分を渡す。
+struct PlayerLookLate : HIKARI::System {
+    HIKARI_SYSTEM(PlayerLookLate)
+    HIKARI_LATE_ORDER(140)
+    HIKARI_USES(Player, PlayerLook)
+
+    void LateUpdate(float dt) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        PlayerLookSystem::LateUpdate(world, dt);
     }
 };
 
