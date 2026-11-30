@@ -9,6 +9,12 @@
       "id": "input.amount",
       "name": "amount",
       "type": "Float"
+    },
+    {
+      "defaultValue": 1.0,
+      "id": "input.glow",
+      "name": "glow",
+      "type": "Float"
     }
   ],
   "emitters": [
@@ -935,6 +941,17 @@
             "moduleId": "module.spawn.906974728ebe702c2fb480a3f8eb927c",
             "propertyId": "rateMultiplier"
           }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.83bab449b8fb04ebeea9c564788d4ae9.link.input.glow.temperatureMultiplier",
+          "inputId": "input.glow",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.83bab449b8fb04ebeea9c564788d4ae9",
+            "moduleId": "module.fluidSource.2115f148439cb2c3c931d06b70d9688c",
+            "propertyId": "temperatureMultiplier"
+          }
         }
       ],
       "kind": "FluidSource",
@@ -1783,6 +1800,17 @@
             "emitterId": "emitter.37d0084196108b8ea6fea15a2f52d8d7",
             "moduleId": "module.spawn.36bb4af7f84fc6affcb1462f8f22146d",
             "propertyId": "rateMultiplier"
+          }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.37d0084196108b8ea6fea15a2f52d8d7.link.input.glow.temperatureMultiplier",
+          "inputId": "input.glow",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.37d0084196108b8ea6fea15a2f52d8d7",
+            "moduleId": "module.fluidSource.915fff709c269478b10ef1ad2ac6057a",
+            "propertyId": "temperatureMultiplier"
           }
         }
       ],

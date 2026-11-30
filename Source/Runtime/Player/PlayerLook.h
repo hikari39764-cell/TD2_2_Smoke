@@ -17,74 +17,109 @@ struct PlayerLookSpring {
     float velocity = 0.0f; // 度/秒
 };
 
+// 検査器の並び（c-d7e123）：よく触るのは「全体」の倍率（1 が既定の見た目）だけで、最初に開いているのもこの組だけ。
+// 細かい値は意味ごとの組（最初は閉じる）、ふつう触らない値は「内部」。場面に保存されているのは bodyObject と mistEffect
+// だけ（ほかは既定値で動く）なので、項目の名前を変えても場面は壊れない。
 struct PlayerLook : HIKARI::Component {
-    HIKARI_COMPONENT(PlayerLook, "プレイヤーの見た目（骨と動き）")
+    HIKARI_COMPONENT(PlayerLook, "プレイヤーの見た目（骨と動き・霧の体）")
 
-    FIELD(bool, enabled, true, "有効", HIKARI::Group("模型とクリップ"))
-    FIELD(HIKARI::Entity, bodyObject, {}, "見た目の模型の物体（模型と動画の部品。プレイヤーの子）")
-    FIELD(std::string, idleClip, "Idle", "待機のクリップ（浮いて息をする）")
+    // ---- 全体（よく触る倍率）
+    FIELD(bool, enabled, true, "有効", HIKARI::Group("全体"))
+    NOTE("よく触るのはこの組の倍率（1 がいまの見た目）。細かい値は下の閉じた組。霧の色はエフェクト PlayerBodyMist の"
+         "層 Mist Domain（流体の域の Look）で変える。")
+    FIELD(float, motionSpeed, 1.0f, "動きの速さ（倍）", HIKARI::Range(0.25f, 3.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip(
+              "待機・移動・速い移動のクリップの再生の速さに掛ける。回避はローリングの長さに合わせるので変わらない。"))
+    FIELD(float, swayStrength, 1.0f, "揺れの強さ（倍）", HIKARI::Range(0.0f, 3.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip("加速と旋回で上体が傾く量と、裾・袖がなびく量に掛ける。0 で傾かず、なびかない。"))
+    FIELD(float, swaySpeed, 1.0f, "揺れの速さ（倍）", HIKARI::Range(0.25f, 3.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip("上体・裾・袖のばねの速さに掛ける。下げるとゆっくり重く揺れ戻り、上げると軽く素早く戻る。"))
+    FIELD(float, mistAmount, 1.0f, "霧の量（倍）", HIKARI::Range(0.0f, 4.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip("霧の体（衣の中・襟・裾）と霧の頭・霧の手の、全部の量に掛ける。0 で霧を出さない。"))
+    FIELD(float, mistGlow, 1.0f, "霧の光（倍）", HIKARI::Range(0.0f, 4.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip("霧の熱に掛ける。熱のある所（襟の筋・霧の頭・霧の手）が光る強さ。熱は昇る力にもなるので、"
+                      "上げると霧が少し昇りやすい。0 で光らない。"))
+
+    // ---- 動き（クリップを替える速さと、再生の速さ）
+    FIELD(float, blendSeconds, 0.28f, "切り替えの混ぜ（秒）", HIKARI::Range(0.0f, 2.0f), HIKARI::Group("動き", false),
+          HIKARI::Tip("待機・移動・速い移動のクリップを替える時に混ぜる長さ。"))
+    FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, moveStartSpeed, 0.6f, "歩き出す速さ（m/s）", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Tip("これより速く動くと移動のクリップへ替える。"))
+    FIELD(float, runStartSpeed, 4.6f, "速い移動に入る速さ（m/s）", HIKARI::Range(0.0f, 50.0f))
+    FIELD(float, switchMargin, 0.3f, "戻る時の差（m/s）", HIKARI::Range(0.0f, 5.0f),
+          HIKARI::Tip("入る速さよりこれだけ遅くなってから、一つ前のクリップへ戻す（境目で行き来しない）。"))
+    FIELD(float, moveClipSpeed, 3.8f, "移動のクリップの 1 倍の速さ（m/s）", HIKARI::Range(0.1f, 50.0f),
+          HIKARI::Tip("この速さで動く時に、移動のクリップを 1 倍で流す（速さに比例して再生を速める）。"))
+    FIELD(float, runClipSpeed, 5.2f, "速い移動のクリップの 1 倍の速さ（m/s）", HIKARI::Range(0.1f, 50.0f))
+
+    // ---- 上体の傾き（加速と旋回で傾くばね）
+    FIELD(float, leanPerAccel, 1.6f, "前後の傾き（度 / m/s²）", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Group("上体の傾き", false), HIKARI::Tip("前後の加速 1 m/s² あたりに傾ける角度。"))
+    FIELD(float, bankPerAccel, 1.4f, "左右の傾き（度 / m/s²）", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Tip("横の加速（旋回を含む）1 m/s² あたりに内側へ傾ける角度。"))
+    FIELD(float, tiltMax, 14.0f, "傾きの上限（度）", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, leanFrequency, 3.2f, "戻る速さ（Hz）", HIKARI::Range(0.1f, 20.0f),
+          HIKARI::Tip("ばねの速さ。小さいほどゆっくり戻る（全体の「揺れの速さ」が掛かる）。"))
+    FIELD(float, leanDamping, 0.75f, "収まり（1 で揺れ返さない）", HIKARI::Range(0.05f, 2.0f))
+
+    // ---- 裾と袖のなびき（加速で遅れて揺れるばね）
+    FIELD(float, skirtGain, 2.4f, "裾の振れ（度 / m/s²）", HIKARI::Range(0.0f, 30.0f), HIKARI::Group("裾と袖", false))
+    FIELD(float, skirtMax, 28.0f, "裾の上限（度）", HIKARI::Range(0.0f, 90.0f))
+    FIELD(float, skirtFrequency, 1.9f, "裾の戻る速さ（Hz）", HIKARI::Range(0.1f, 20.0f))
+    FIELD(float, sleeveGain, 2.0f, "袖の振れ（度 / m/s²）", HIKARI::Range(0.0f, 30.0f))
+    FIELD(float, sleeveMax, 32.0f, "袖の上限（度）", HIKARI::Range(0.0f, 90.0f))
+    FIELD(float, sleeveFrequency, 2.3f, "袖の戻る速さ（Hz）", HIKARI::Range(0.1f, 20.0f))
+    FIELD(float, clothDamping, 0.45f, "収まり（1 で揺れ返さない）", HIKARI::Range(0.05f, 2.0f),
+          HIKARI::Tip("裾と袖のばねの減衰。小さいほど長く揺れる。"))
+
+    // ---- 霧（c-a41ba9。部分ごとの量と熱。全体の「霧の量」「霧の光」が掛かる）
+    FIELD(float, bodyMist, 0.45f, "体の霧（衣の中・襟・裾）", HIKARI::Range(0.0f, 8.0f), HIKARI::Group("霧", false),
+          HIKARI::Tip("エフェクトの源（芯・襟・裾・尾）の量の倍率。"))
+    FIELD(float, mistHeadStrength, 260.0f, "頭の濃さ", HIKARI::Range(0.0f, 10000.0f),
+          HIKARI::Tip("笠と猿面の間に入れる霧の濃さ（中心に 1 秒で足す濃さ）。0 で出さない。"))
+    FIELD(float, mistHeadRadius, 0.13f, "頭の大きさ（m）", HIKARI::Range(0.01f, 1.0f))
+    FIELD(float, mistHeadHeat, 0.6f, "頭の熱", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("高いほど光って昇る。0.12 から光り始め、1.2 でいちばん明るい（エフェクトの発光の温度）。"))
+    FIELD(float, mistHandStrength, 110.0f, "手の濃さ", HIKARI::Range(0.0f, 10000.0f),
+          HIKARI::Tip("袖口から出す霧の手の濃さ。0 で出さない。"))
+    FIELD(float, mistHandRadius, 0.06f, "手の大きさ（m）", HIKARI::Range(0.01f, 1.0f))
+    FIELD(float, mistHandHeat, 0.35f, "手の熱", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("高いほど光って昇る（手の霧は下へ垂らしているので、上げすぎると昇ってしまう）。"))
+    FIELD(float, mistRollPuff, 2.2f, "回避の間の量（倍）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, mistRideScale, 0.5f, "筋斗雲の上の量（倍）", HIKARI::Range(0.0f, 2.0f))
+
+    // ---- 設定（模型・クリップ・エフェクトのつなぎ。ふつうは変えない）
+    FIELD(HIKARI::Entity, bodyObject, {}, "見た目の模型の物体", HIKARI::Group("設定", false),
+          HIKARI::Tip("模型と動画の部品を持つ、プレイヤーの子の物体。"))
+    FIELD(std::string, idleClip, "Idle", "待機のクリップ")
     FIELD(std::string, moveClip, "Move", "移動のクリップ")
     FIELD(std::string, runClip, "Run", "速い移動のクリップ")
-    FIELD(std::string, dodgeClip, "Dodge", "回避（ローリング）のクリップ")
-    FIELD(float, blendSeconds, 0.28f, "クリップを替える時に混ぜる長さ (秒)", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る時に混ぜる長さ (秒)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(std::string, dodgeClip, "Dodge", "回避のクリップ")
+    FIELD(HIKARI::VfxAsset, mistEffect, (HIKARI::VfxAsset{"b7e14c2a9d3f4a8e9c51d06a2f7b3e48"}), "霧の体のエフェクト",
+          HIKARI::Tip("足もとに付く流体の域（PlayerBodyMist）。空なら霧を出さない。"))
 
-    FIELD(float, moveStartSpeed, 0.6f, "移動のクリップに入る速さ (m/s)", HIKARI::Range(0.0f, 20.0f),
-          HIKARI::Group("速さで替える"))
-    FIELD(float, moveStopSpeed, 0.3f, "待機へ戻る速さ (m/s。入る速さより小さく)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, runStartSpeed, 4.6f, "速い移動に入る速さ (m/s)", HIKARI::Range(0.0f, 50.0f))
-    FIELD(float, runStopSpeed, 4.25f, "移動へ戻る速さ (m/s)", HIKARI::Range(0.0f, 50.0f))
-    FIELD(float, moveClipSpeed, 3.8f, "移動のクリップが 1 倍で合う速さ (m/s)", HIKARI::Range(0.1f, 50.0f))
-    FIELD(float, runClipSpeed, 5.2f, "速い移動のクリップが 1 倍で合う速さ (m/s)", HIKARI::Range(0.1f, 50.0f))
-    FIELD(float, playRateMin, 0.65f, "クリップの速さの下限（倍）", HIKARI::Range(0.05f, 4.0f))
-    FIELD(float, playRateMax, 1.5f, "クリップの速さの上限（倍）", HIKARI::Range(0.05f, 4.0f))
-    FIELD(float, speedSmoothSeconds, 0.08f, "速さをならす長さ (秒)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, accelSmoothSeconds, 0.12f, "加速をならす長さ (秒)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, teleportDistance, 3.0f, "1 フレームでこれより動いたら瞬間移動として、ばねを戻す (m)",
-          HIKARI::Range(0.1f, 100.0f))
-
-    FIELD(float, leanPerAccel, 1.6f, "前後の加速で上体を傾ける量 (度 / (m/s²))", HIKARI::Range(0.0f, 20.0f),
-          HIKARI::Group("上体の傾き"))
-    FIELD(float, leanMax, 14.0f, "前後の傾きの上限 (度)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, bankPerAccel, 1.4f, "横の加速（旋回を含む）で内へ傾ける量 (度 / (m/s²))", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, bankMax, 14.0f, "左右の傾きの上限 (度)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, leanFrequency, 3.2f, "上体のばねの速さ (Hz)", HIKARI::Range(0.1f, 20.0f))
-    FIELD(float, leanDamping, 0.75f, "上体のばねの減衰（1 で揺れ戻らない）", HIKARI::Range(0.05f, 2.0f))
-    FIELD(float, chestShare, 0.4f, "傾きのうち胸が受け持つ割合（残りは背）", HIKARI::Range(0.0f, 1.0f))
-
-    FIELD(float, skirtGain, 2.4f, "加速で裾が振れる量 (度 / (m/s²))", HIKARI::Range(0.0f, 30.0f),
-          HIKARI::Group("裾と袖のなびき"))
-    FIELD(float, skirtMax, 28.0f, "裾の振れの上限 (度)", HIKARI::Range(0.0f, 90.0f))
-    FIELD(float, skirtFrequency, 1.9f, "裾のばねの速さ (Hz。小さいほどゆっくり揺れ戻る)", HIKARI::Range(0.1f, 20.0f))
-    FIELD(float, skirtDamping, 0.45f, "裾のばねの減衰", HIKARI::Range(0.05f, 2.0f))
-    FIELD(float, skirtTipShare, 0.6f, "裾の下の節に足す振れ（上の節の振れに対する倍率。上の節の分は受け継ぐ）",
-          HIKARI::Range(0.0f, 3.0f))
-    FIELD(float, sleeveGain, 2.0f, "加速で袖が振れる量 (度 / (m/s²))", HIKARI::Range(0.0f, 30.0f))
-    FIELD(float, sleeveMax, 32.0f, "袖の振れの上限 (度)", HIKARI::Range(0.0f, 90.0f))
-    FIELD(float, sleeveFrequency, 2.3f, "袖のばねの速さ (Hz)", HIKARI::Range(0.1f, 20.0f))
-    FIELD(float, sleeveDamping, 0.45f, "袖のばねの減衰", HIKARI::Range(0.05f, 2.0f))
-
-    // 霧の体（c-a41ba9）：足もとに付く流体の域（資産の源＝衣の中の芯・襟の筋・裾から流れ落ちる尾）と、骨に付いて動く注入
-    // （笠と猿面の間の霧の頭・袖口から出る霧の手）。注入の濃さは「中心に 1 秒で足す濃さ」。
-    FIELD(HIKARI::VfxAsset, mistEffect, (HIKARI::VfxAsset{"b7e14c2a9d3f4a8e9c51d06a2f7b3e48"}),
-          "霧の体のエフェクト（足もとに付く流体の域。空なら霧を出さない）", HIKARI::Group("霧の体"))
-    FIELD(float, mistAmount, 0.45f, "資産の源（芯・襟・裾・尾）の量（倍率）", HIKARI::Range(0.0f, 8.0f))
-    FIELD(float, mistRollPuff, 2.2f, "ローリングの間の量（倍率）", HIKARI::Range(0.0f, 8.0f))
-    FIELD(float, mistRideScale, 0.5f, "筋斗雲の上の量（倍率）", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, mistHeadStrength, 260.0f, "霧の頭：注入の濃さ（0 で出さない）", HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, mistHeadRadius, 0.13f, "霧の頭：半径 (m)", HIKARI::Range(0.01f, 1.0f))
-    FIELD(HIKARI::Vec3, mistHeadOffset, (HIKARI::Vec3{0.0f, 0.13f, 0.0f}),
-          "霧の頭：頭の骨の根からの位置（体の向きで 左・上・前 m）")
-    FIELD(float, mistHeadRise, 0.05f, "霧の頭：昇る速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, mistHeadHeat, 0.6f, "霧の頭：温度（高いほど光って昇る）", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, mistHandStrength, 110.0f, "霧の手：注入の濃さ（0 で出さない）", HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, mistHandRadius, 0.06f, "霧の手：半径 (m)", HIKARI::Range(0.01f, 1.0f))
-    FIELD(float, mistHandReach, 0.19f, "霧の手：手首の骨の根から、袖口の先へ出す長さ (m)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, mistHandSpeed, 0.15f, "霧の手：袖口から出る速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, mistHandDrop, 0.12f, "霧の手：下へ垂れる速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
-
-    FIELD(int, traceEveryFrames, 0, "記録の間隔（フレーム。0 で出さない。確かめ用）", HIKARI::Range(0, 600),
-          HIKARI::Group("確かめ"))
+    // ---- 内部（ふつうは触らない）
+    FIELD(float, playRateMin, 0.65f, "再生の速さの下限（倍）", HIKARI::Range(0.05f, 4.0f),
+          HIKARI::Group("内部（ふつうは触らない）", false))
+    FIELD(float, playRateMax, 1.5f, "再生の速さの上限（倍）", HIKARI::Range(0.05f, 4.0f))
+    FIELD(float, speedSmoothSeconds, 0.08f, "速さをならす長さ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, accelSmoothSeconds, 0.12f, "加速をならす長さ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, teleportDistance, 3.0f, "瞬間移動とみなす距離（m）", HIKARI::Range(0.1f, 100.0f),
+          HIKARI::Tip("1 フレームでこれより動いたら、ばねと速さを戻す。"))
+    FIELD(float, chestShare, 0.4f, "傾きの胸の割合", HIKARI::Range(0.0f, 1.0f), HIKARI::Tip("残りは背が受け持つ。"))
+    FIELD(float, skirtTipShare, 0.6f, "裾の下の節の振れ（倍）", HIKARI::Range(0.0f, 3.0f),
+          HIKARI::Tip("上の節の振れに対して、下の節に足す振れの倍率（上の節の分は受け継ぐ）。"))
+    FIELD(HIKARI::Vec3, mistHeadOffset, (HIKARI::Vec3{0.0f, 0.13f, 0.0f}), "霧の頭の位置（m）",
+          HIKARI::Tip("頭の骨の根から、体の向きで 左・上・前。"))
+    FIELD(float, mistHeadRise, 0.05f, "霧の頭の昇る速さ（m/s）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, mistHandReach, 0.19f, "霧の手の出る位置（m）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("手首の骨の根から、袖口の先へ出す長さ。"))
+    FIELD(float, mistHandSpeed, 0.15f, "霧の手の出る速さ（m/s）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, mistHandDrop, 0.12f, "霧の手の垂れる速さ（m/s）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(int, traceEveryFrames, 0, "記録の間隔（フレーム）", HIKARI::Range(0, 600),
+          HIKARI::Tip(
+              "確かめ用。0 で出さない。10 にすると、クリップ・傾き・霧が受け付けられたか（mist=1/0）を記録に出す。"))
 
     // 実行時（保存しない）。
     bool started = false;

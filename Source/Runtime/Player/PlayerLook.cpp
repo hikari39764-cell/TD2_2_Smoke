@@ -79,8 +79,9 @@ Vec3 Follow(Vec3 now, Vec3 target, float seconds, float dt) {
 constexpr uint64_t kMistHead = 0x504C4D01ull;
 constexpr uint64_t kMistHandLeft = 0x504C4D02ull;
 constexpr uint64_t kMistHandRight = 0x504C4D03ull;
-// 霧の体の資産の入力（PlayerBodyMist：資産の源の量）。
+// 霧の体の資産の入力（PlayerBodyMist：資産の源の量と、熱のある源＝芯・襟の温度の倍率）。
 constexpr const char* kMistAmountInput = "input.amount";
+constexpr const char* kMistGlowInput = "input.glow";
 
 // 骨の今の向き（模型の空間）で、模型の空間の回転 rotation を、その骨の節点の局所の足し分へ直して渡す。
 void ApplyModelRotation(const HIKARI::AnimationView& animation, uint64_t handle, std::string_view node, Quat rotation) {
@@ -136,7 +137,8 @@ void EmitMist(HIKARI::WorldView& world, HIKARI::ObjectView owner, PlayerLook& lo
     look.mistAccepted = world.GetFluid().Submit(owner.GetHandle(), id, emit).Accepted() && look.mistAccepted;
 }
 
-// 霧の体：足もとに付く域を出し続け（資産の源の量を送る）、骨に付いて動く霧の頭と霧の手を注入する。
+// 霧の体：足もとに付く域を出し続け（資産の源の量と熱の倍率を送る）、骨に付いて動く霧の頭と霧の手を注入する。
+// scale は量の倍率（全体の霧の量 × ローリング・筋斗雲）。熱には全体の霧の光を掛ける。
 void UpdateMist(HIKARI::WorldView& world, HIKARI::ObjectView object, HIKARI::ObjectView body, PlayerLook& look,
                 const HIKARI::AnimationView& animation, uint64_t handle, float scale) {
     if (!look.mistEffect.IsSet())
@@ -145,7 +147,8 @@ void UpdateMist(HIKARI::WorldView& world, HIKARI::ObjectView object, HIKARI::Obj
     if (!body.GetWorldTransform(feet))
         return;
     HIKARI::GameProjectVfxParameterOverrides parameters{};
-    VfxParameters::SetFloat(parameters, kMistAmountInput, look.mistAmount * scale);
+    VfxParameters::SetFloat(parameters, kMistAmountInput, look.bodyMist * scale);
+    VfxParameters::SetFloat(parameters, kMistGlowInput, look.mistGlow);
     HIKARI::GameProjectTransform placed{};
     placed.position = feet.position;
     placed.rotation = feet.rotation;
@@ -170,7 +173,7 @@ void UpdateMist(HIKARI::WorldView& world, HIKARI::ObjectView object, HIKARI::Obj
         const Vec3 at = VectorMath::Add(
             bone.position,
             Rotate(feet.rotation, Vec3{look.mistHeadOffset.x, look.mistHeadOffset.y, look.mistHeadOffset.z}));
-        EmitMist(world, object, look, kMistHead, at, look.mistHeadRadius, look.mistHeadHeat,
+        EmitMist(world, object, look, kMistHead, at, look.mistHeadRadius, look.mistHeadHeat * look.mistGlow,
                  {0.0f, look.mistHeadRise, 0.0f}, look.mistHeadStrength * scale);
     }
     // 霧の手：前腕の根から手首の根への向きの先、袖口の口から出す。
@@ -185,8 +188,8 @@ void UpdateMist(HIKARI::WorldView& world, HIKARI::ObjectView object, HIKARI::Obj
         const Vec3 at = VectorMath::Add(wrist.position, VectorMath::Scale(along, look.mistHandReach));
         const Vec3 velocity =
             VectorMath::Add(VectorMath::Scale(along, look.mistHandSpeed), {0.0f, -look.mistHandDrop, 0.0f});
-        EmitMist(world, object, look, i == 0 ? kMistHandLeft : kMistHandRight, at, look.mistHandRadius, 0.0f, velocity,
-                 look.mistHandStrength * scale);
+        EmitMist(world, object, look, i == 0 ? kMistHandLeft : kMistHandRight, at, look.mistHandRadius,
+                 look.mistHandHeat * look.mistGlow, velocity, look.mistHandStrength * scale);
     }
 }
 
@@ -237,15 +240,17 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         look.playing.clear(); // 速さの帯のクリップへ混ぜて戻す
     }
     if (!look.dodging) {
+        const float moveStop = std::max(0.0f, look.moveStartSpeed - look.switchMargin);
+        const float runStop = std::max(moveStop, look.runStartSpeed - look.switchMargin);
         int band = look.band;
         if (riding) {
             band = 0;
         } else if (band == 0 && speed > look.moveStartSpeed) {
             band = speed > look.runStartSpeed ? 2 : 1;
         } else if (band == 1) {
-            band = speed < look.moveStopSpeed ? 0 : (speed > look.runStartSpeed ? 2 : 1);
+            band = speed < moveStop ? 0 : (speed > look.runStartSpeed ? 2 : 1);
         } else if (band == 2) {
-            band = speed < look.moveStopSpeed ? 0 : (speed < look.runStopSpeed ? 1 : 2);
+            band = speed < moveStop ? 0 : (speed < runStop ? 1 : 2);
         }
         const std::string& clip = band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip);
         if (clip != look.playing && PlayClip(animation, handle, look, clip, look.blendSeconds, true))
@@ -261,24 +266,28 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     }
     if (!look.dodging && look.band != 0)
         rate = std::clamp(rate, look.playRateMin, look.playRateMax);
+    if (!look.dodging)
+        rate *= look.motionSpeed; // 全体の「動きの速さ」（回避はローリングの長さに合わせたまま）
     if (std::fabs(rate - look.playRate) > kRateEpsilon && animation.SetSpeed(handle, rate))
         look.playRate = rate;
 
-    // ---- 上体の傾き・裾と袖のなびき（加速で動くばね。止まると揺れ戻る）
-    const float forward = riding ? 0.0f : localAccel.z;
-    const float left = riding ? 0.0f : localAccel.x;
-    StepSpring(look.lean, std::clamp(look.leanPerAccel * forward, -look.leanMax, look.leanMax), look.leanFrequency,
+    // ---- 上体の傾き・裾と袖のなびき（加速で動くばね。止まると揺れ戻る）。全体の「揺れの強さ」を加速に、
+    // 「揺れの速さ」をばねの速さに掛ける。
+    const float forward = riding ? 0.0f : localAccel.z * look.swayStrength;
+    const float left = riding ? 0.0f : localAccel.x * look.swayStrength;
+    const float hz = look.swaySpeed;
+    StepSpring(look.lean, std::clamp(look.leanPerAccel * forward, -look.tiltMax, look.tiltMax), look.leanFrequency * hz,
                look.leanDamping, dt);
-    StepSpring(look.bank, std::clamp(-look.bankPerAccel * left, -look.bankMax, look.bankMax), look.leanFrequency,
+    StepSpring(look.bank, std::clamp(-look.bankPerAccel * left, -look.tiltMax, look.tiltMax), look.leanFrequency * hz,
                look.leanDamping, dt);
     StepSpring(look.skirtPitch, std::clamp(look.skirtGain * forward, -look.skirtMax, look.skirtMax),
-               look.skirtFrequency, look.skirtDamping, dt);
-    StepSpring(look.skirtRoll, std::clamp(-look.skirtGain * left, -look.skirtMax, look.skirtMax), look.skirtFrequency,
-               look.skirtDamping, dt);
+               look.skirtFrequency * hz, look.clothDamping, dt);
+    StepSpring(look.skirtRoll, std::clamp(-look.skirtGain * left, -look.skirtMax, look.skirtMax),
+               look.skirtFrequency * hz, look.clothDamping, dt);
     StepSpring(look.sleevePitch, std::clamp(look.sleeveGain * forward, -look.sleeveMax, look.sleeveMax),
-               look.sleeveFrequency, look.sleeveDamping, dt);
+               look.sleeveFrequency * hz, look.clothDamping, dt);
     StepSpring(look.sleeveRoll, std::clamp(-look.sleeveGain * left, -look.sleeveMax, look.sleeveMax),
-               look.sleeveFrequency, look.sleeveDamping, dt);
+               look.sleeveFrequency * hz, look.clothDamping, dt);
 
     const float spineShare = 1.0f - look.chestShare;
     ApplyModelRotation(animation, handle, kSpine,
@@ -296,9 +305,9 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     for (std::string_view node : kSleeves)
         ApplyModelRotation(animation, handle, node, sleeve);
 
-    // ---- 霧の体（ローリングで吹き出す・筋斗雲の上で減らす）
+    // ---- 霧の体（全体の霧の量。ローリングで吹き出す・筋斗雲の上で減らす）
     UpdateMist(world, object, body, look, animation, handle,
-               (look.dodging ? look.mistRollPuff : 1.0f) * (riding ? look.mistRideScale : 1.0f));
+               look.mistAmount * (look.dodging ? look.mistRollPuff : 1.0f) * (riding ? look.mistRideScale : 1.0f));
 
     if (look.traceEveryFrames > 0 && ++look.traceCounter >= look.traceEveryFrames) {
         look.traceCounter = 0;
