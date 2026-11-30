@@ -265,7 +265,7 @@
           }
         },
         "fluidDomain": {
-          "ambientStrength": 1.6,
+          "ambientStrength": 1.2,
           "anisotropy": 0.3,
           "boundary": "Open",
           "buoyancy": 0.5,
@@ -282,20 +282,20 @@
             2.4
           ],
           "emissionColor": [
-            0.22,
-            0.36,
-            0.7
+            0.06,
+            0.62,
+            0.62
           ],
           "emissionHotColor": [
-            0.8,
-            0.92,
-            1.0
+            0.62,
+            1.0,
+            0.92
           ],
-          "emissionHotTemperature": 1.5,
-          "emissionIntensity": 0.0,
-          "emissionTemperature": 0.3,
+          "emissionHotTemperature": 1.2,
+          "emissionIntensity": 320000.0,
+          "emissionTemperature": 0.12,
           "expansionPerBurn": 0.3,
-          "extinction": 5.0,
+          "extinction": 3.5,
           "fuelPerBurn": 1.0,
           "heatPerBurn": 2.5,
           "id": "module.fluidDomain.84de96bf0608c79bd0254a92f0bb6812",
@@ -308,9 +308,9 @@
           "relativeWind": 0.05,
           "resolution": 48,
           "scatteringColor": [
-            0.78,
-            0.77,
-            0.73
+            0.52,
+            0.76,
+            0.74
           ],
           "smokePerBurn": 0.6,
           "substepRate": 60.0,

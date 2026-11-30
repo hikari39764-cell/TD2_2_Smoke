@@ -76,7 +76,7 @@ struct PlayerLook : HIKARI::Component {
     FIELD(HIKARI::Vec3, mistHeadOffset, (HIKARI::Vec3{0.0f, 0.13f, 0.0f}),
           "霧の頭：頭の骨の根からの位置（体の向きで 左・上・前 m）")
     FIELD(float, mistHeadRise, 0.05f, "霧の頭：昇る速さ (m/s)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, mistHeadHeat, 0.25f, "霧の頭：温度（高いほど昇る）", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, mistHeadHeat, 0.6f, "霧の頭：温度（高いほど光って昇る）", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, mistHandStrength, 110.0f, "霧の手：注入の濃さ（0 で出さない）", HIKARI::Range(0.0f, 10000.0f))
     FIELD(float, mistHandRadius, 0.06f, "霧の手：半径 (m)", HIKARI::Range(0.01f, 1.0f))
     FIELD(float, mistHandReach, 0.19f, "霧の手：手首の骨の根から、袖口の先へ出す長さ (m)", HIKARI::Range(0.0f, 1.0f))
