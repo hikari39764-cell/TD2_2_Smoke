@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerHat_Normal",
+  "guid": "abc84dbe76975af4855c5ae5453ca7a4",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Player/PlayerHat_Normal.png",
+  "type": "Texture"
+}

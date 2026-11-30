@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerRobe_ORM",
+  "guid": "21ca0ecf15b5581882be187713a80b10",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Player/PlayerRobe_ORM.png",
+  "type": "Texture"
+}

@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerMask_Normal",
+  "guid": "a6209d72112951d2be63db03cceb04f8",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Player/PlayerMask_Normal.png",
+  "type": "Texture"
+}
