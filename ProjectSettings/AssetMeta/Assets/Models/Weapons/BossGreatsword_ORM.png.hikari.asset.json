@@ -1,0 +1,21 @@
+{
+  "displayName": "BossGreatsword_ORM",
+  "guid": "4ba2c771959256e2afb1d2f35dd91a7d",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/BossGreatsword_ORM.png",
+  "type": "Texture"
+}

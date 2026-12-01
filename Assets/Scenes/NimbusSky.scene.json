@@ -335,26 +335,13 @@
         {
           "id": 1,
           "properties": {
-            "assetId": "",
+            "assetId": "e1785b337a465f6699bebd58a157f958",
             "castShadow": true,
             "receiveShadow": true,
             "renderStatic": false,
             "visible": true
           },
           "type": "ModelComponent"
-        },
-        {
-          "id": 2,
-          "properties": {
-            "depth": 0.36,
-            "doubleSided": false,
-            "generateTangents": true,
-            "height": 0.5,
-            "kind": "Capsule",
-            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
-            "width": 0.36
-          },
-          "type": "ProceduralMeshComponent"
         },
         {
           "id": 3,

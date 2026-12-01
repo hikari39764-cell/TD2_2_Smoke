@@ -1,6 +1,7 @@
 #include "BossBodyAccents.h"
 
 #include <algorithm>
+#include <array>
 
 #include "HIKARI/Project/LightTypes.h"
 #include "HIKARI/Extend/World.h"
@@ -41,10 +42,12 @@ using BossVfx::kMistInput;
 constexpr const char* kWakeInput = "input.wake";     // 剣先の残光の色と明るさ
 constexpr const char* kEmbersInput = "input.embers"; // 刀身から立つ火の粉の量（Float）
 constexpr const char* kFlameInput = "input.flame";   // 刀身に沿って流れる炎（RGB と A に強さ）
-// 流体の刀身の炎のエフェクト（BossBladeFire）：燃料の量の入力と、資産が作られている刃の長さ (m。実寸で作ってあるので、
-// 根の大きさは いまの刃の長さ ÷ これ）。
-using BossVfx::kAmountInput;
-constexpr float kBladeFireAuthoredSpan = 4.33f;
+// 流体の刀身の炎のエフェクト（BossBladeFire）：刃を長さの向きに分けた区間ごとの燃料の量の入力（根元から剣先へ。
+// 区間の数は資産と同じ。1 つの流体域の源は 15 個までなので、区間 5 × 源 3）と、資産が作られている刃の長さ (m。
+// 実寸で作ってあるので、根の大きさは いまの刃の長さ ÷ これ）。
+constexpr std::array<const char*, 5> kBladeFireSegmentInputs = {"input.seg0", "input.seg1", "input.seg2", "input.seg3",
+                                                                "input.seg4"};
+constexpr float kBladeFireAuthoredSpan = 4.5f;
 // 流体の炎を止める熱さ（これより下がったら域ごと止める。燃料は熱さに比例して先に細る）。
 constexpr float kBladeFireStopHeat = 0.02f;
 // 範囲爆発の溜めのエフェクトの入力：集める量（Float 0〜1）、掌の芯の光（Color）、押し縮める瞬間の色（Color）。
@@ -210,18 +213,26 @@ void BladeFire(HIKARI::WorldView& world, const Boss& boss, BossBody& look, const
     a.bladeFlameFast = fastShare > a.bladeFlameFast
                            ? fastShare
                            : Lerp(a.bladeFlameFast, fastShare, ExpFollow(seconds, s.bodyBladeFlameReturnSeconds));
-    const float heat = s.bodyBladeHeat * a.heatGain * (fluidFire ? s.bodyBladeFireGlowShare : 1.0f);
-    const float flame =
-        s.bodyBladeHeat * a.heatGain * (fluidFire ? Lerp(s.bodyBladeFlameShare, 1.0f, a.bladeFlameFast) : 1.0f);
+    // 火が届いた所（刃の根元から剣先への割合）。刀身の光・炎の帯・火の粉は刃の全体に出る層なので、届いた割合の 2 乗で
+    // 弱める（火が届き切るまで、刃の全体は灼けて見えない）。
+    const float lit = std::clamp(s.bodyBladeFireReach * pose.bladeFireReach, 0.0f, 1.0f);
+    const float burning = s.bodyBladeHeat * a.heatGain * lit * lit;
+    const float heat = burning * (fluidFire ? s.bodyBladeFireGlowShare : 1.0f);
+    const float flame = burning * (fluidFire ? Lerp(s.bodyBladeFlameShare, 1.0f, a.bladeFlameFast) : 1.0f);
     VfxParameters::SetColor(parameters, kHeatInput, {heat, heat, heat});
-    VfxParameters::SetFloat(parameters, kEmbersInput, s.bodyBladeEmbers * a.heatGain);
+    VfxParameters::SetFloat(parameters, kEmbersInput, s.bodyBladeEmbers * a.heatGain * lit * lit);
     VfxParameters::SetColorAlpha(parameters, kFlameInput, {flame, flame, flame}, std::clamp(flame, 0.0f, 1.0f));
     if (fluidFire && a.heatGain > kBladeFireStopHeat) {
         HIKARI::GameProjectTransform fire = BladeTransform(boss, look, pose);
         const float scale = fire.scale.x / kBladeFireAuthoredSpan;
         fire.scale = {scale, scale, scale};
         HIKARI::GameProjectVfxParameterOverrides fuel{};
-        VfxParameters::SetFloat(fuel, kAmountInput, s.bodyBladeFireAmount * a.heatGain);
+        // 火が届いた所までの区間だけ燃やす（届いた先の区間は、届いた分だけ）。
+        const float amount = s.bodyBladeFireAmount * a.heatGain;
+        const float reach = lit * static_cast<float>(kBladeFireSegmentInputs.size());
+        for (size_t k = 0; k < kBladeFireSegmentInputs.size(); ++k)
+            VfxParameters::SetFloat(fuel, kBladeFireSegmentInputs[k],
+                                    amount * std::clamp(reach - static_cast<float>(k), 0.0f, 1.0f));
         StartOrSend(world, a.bladeFireVfx, VfxPlayback::Reference(s.bodyBladeFireEffect), fire, fuel);
     } else {
         StopHandle(world, a.bladeFireVfx);

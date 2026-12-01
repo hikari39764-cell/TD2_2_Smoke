@@ -120,7 +120,8 @@ struct BossBody : HIKARI::Component {
           HIKARI::Group("体：技の演出（見た目だけ）", false))
     NOTE("技の点描の演出です。当たり・F 数は変えません。色・明るさ・消える時間は、演出の値の資産と各エフェクトの中に"
          "あります。")
-    FIELD(float, bodyBladeFromShare, 0.14f, "刀に付くエフェクト：刃の始まり（握りから剣先までの割合）",
+    // 大剣の刃は、握りから 0.535 m の所（鍔の下）で始まる（握りから剣先まで 5.0355 m）。
+    FIELD(float, bodyBladeFromShare, 0.106f, "刀に付くエフェクト：刃の始まり（握りから剣先までの割合）",
           HIKARI::Range(0.0f, 0.9f))
     FIELD(bool, bodyTrail, true, "刀光：振りの間、刃が通った面に光る帯とゆがみを出す")
     FIELD(float, bodyTrailFollowSeconds, 0.08f, "刀光：命中の窓の後も、振り抜きの間は出し続ける時間 (秒)",
@@ -151,6 +152,9 @@ struct BossBody : HIKARI::Component {
     FIELD(HIKARI::VfxAsset, bodyBladeFireEffect, {},
           "燃える刀身：流体の炎のエフェクト（刃に付いて動く流体域。空ならシェーダーの炎の帯だけ）")
     FIELD(float, bodyBladeFireAmount, 1.0f, "…流体の炎の燃料の量（倍率。0 で出さない）", HIKARI::Range(0.0f, 4.0f))
+    FIELD(float, bodyBladeFireReach, 1.0f,
+          "…流体の炎が届く所（刃の根元から剣先への割合。1 で刃の全体。刀に火を移す演出は、これに掛けて根元から進める）",
+          HIKARI::Range(0.0f, 1.0f))
     FIELD(float, bodyBladeFlameShare, 0.25f, "…流体の炎を出している間に残す、シェーダーの炎の帯の割合（0 で消す）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, bodyBladeFireGlowShare, 0.8f, "…流体の炎を出している間に残す、刀身の光の層の割合",
@@ -324,10 +328,12 @@ struct BossBody : HIKARI::Component {
     // 振っている間の見える軌跡と、規則が使う判定の軌跡はこの骨の補正で動かさない。
     FIELD(std::string, animCarryBone, "RightHand", "担いだ刀を逃がす：動かす骨（模型の節点）",
           HIKARI::Group("骨格の体：担いだ刀を兜から逃がす"),
-          HIKARI::Tip(
-              "刀を肩に担いでいる間だけ、右手の骨を少し回して刀を兜の角から離します。振っている間は掛けません。"
-              "当たりの刀（規則の刀）は変えないので、見た目と当たりが少しずれます。回転を 0 にすると前の姿です。"))
-    FIELD(HIKARI::Vec3, animCarryRotation, (HIKARI::Vec3{12.0f, 0.0f, -9.5f}),
+          HIKARI::Tip("刀を肩に担いでいる間だけ、右手の骨を回して、刀身を右の肩当ての上に載せます（兜を貫かない）。"
+                      "振っている間は掛けません。当たりの刀（規則の刀）は変えないので、見た目と当たりが少しずれます。"
+                      "回転を 0 にすると、動きを捕まえたままの姿（刀は頭の後ろに立つ）です。"))
+    // 既定は幅の広い大剣（BossIntroActor の刀の網）に合わせた値：待機のクリップの全体で、刀身が兜・肩当て・胴を貫かず、
+    // 右の肩当てとの隙間が約 2 cm（模型の空間）になる回転のうち、いちばん小さいもの。刀の網を替えたら測り直す。
+    FIELD(HIKARI::Vec3, animCarryRotation, (HIKARI::Vec3{0.0f, 20.0f, 40.0f}),
           "骨に足す回転 (度。骨の局所の X・Y・Z の順)")
     FIELD(float, animCarryNear, 0.25f, "骨が担いだ所からこの距離 (m、模型の空間) 以内で全部掛ける",
           HIKARI::Range(0.0f, 10.0f))
