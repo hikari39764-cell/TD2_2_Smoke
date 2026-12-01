@@ -6,6 +6,7 @@
 
 #include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
+#include "BossAnimRecovery.h"
 #include "BossBodyComponent.h"
 #include "BossBodyMath.h"
 #include "BossBodyModel.h"
@@ -231,7 +232,6 @@ void ReleaseCinematic(const HIKARI::AnimationView& animation, uint64_t handle, B
         (void)animation.ClearMaskedPoseLayer(handle, std::max(0.0f, state.cinematicBlendOut));
         state.cinematicLayered = false;
         state.layerClip.clear();
-        state.layerOffSeconds = 0.0f;
     }
 }
 
@@ -245,13 +245,10 @@ const std::string* ChooseClip(const BossAnimBodyState& state, const BossMove* mo
 
 void ClearMoveLayer(const HIKARI::AnimationView& animation, uint64_t handle, const Boss& settings,
                     BossAnimBodyState& state, float seconds) {
-    if (!state.layerClip.empty()) {
-        (void)animation.ClearMaskedPoseLayer(handle, settings.animBodyBlendSeconds);
-        state.layerClip.clear();
-        state.layerOffSeconds = 0.0f;
-    }
+    if (!state.layerClip.empty())
+        BossAnimRecovery::Begin(animation, handle, settings, state);
+    BossAnimRecovery::StepRelease(animation, handle, kSkeletonRoot, state, seconds);
     state.layerWeight = 0.0f;
-    state.layerOffSeconds += std::max(0.0f, seconds);
 }
 
 bool FailClip(HIKARI::ObjectView object, BossAnimBodyState& state, const std::string& clip) {
@@ -268,7 +265,8 @@ bool FailClip(HIKARI::ObjectView object, BossAnimBodyState& state, const std::st
 bool EnsureBaseClip(const HIKARI::AnimationView& animation, HIKARI::ObjectView object, uint64_t handle,
                     const Boss& settings, BossAnimBodyState& state, bool idle, const std::string* moveClip,
                     bool& startedNow) {
-    if (idle && state.playing != settings.animBodyIdleClip) {
+    // 収めのクリップを下の層で流している間は待機へ替えない（終わりで BossAnimRecovery が待機へ混ぜる）。
+    if (idle && state.recoverClip.empty() && state.playing != settings.animBodyIdleClip) {
         if (!animation.CrossFade(handle, settings.animBodyIdleClip, settings.animBodyBlendSeconds, 1u, 1u))
             return FailClip(object, state, settings.animBodyIdleClip);
         state.playing = settings.animBodyIdleClip;
@@ -299,16 +297,21 @@ bool ApplyMoveLayer(const HIKARI::AnimationView& animation, HIKARI::ObjectView o
             static_cast<float>(move->clipFrames > 0 ? move->clipFrames : move->pre + move->act + move->post);
         const float elapsed = MoveElapsed(boss, *move) + std::clamp(alpha, 0.0f, 1.0f);
         normalized = std::clamp(elapsed / std::max(1.0f, length), 0.0f, 1.0f);
-        // 待機の姿から重ね始める時（層を外し切った後）は、重みを混ぜる長さで 0 から上げる（技の始めの姿へ跳ばない）。
-        // 技から技へ続く時・外している途中で次の技が始まった時は 1 のまま（1 つの層しか無いので、混ぜる元が無い）。
-        if (state.layerClip != moveClip)
-            state.layerFromIdle = idle && state.layerClip.empty() &&
-                                  state.layerOffSeconds >= std::max(0.0f, settings.animBodyBlendSeconds);
+        // 層を外した後（下の層が収め・待機の姿）に重ね始める時は、重みを混ぜる長さで 0 から上げる（技の始めの姿へ
+        // 跳ばない。収めの途中なら、収めている体から技へ混ざる）。技から技へ続く時は 1 のまま（層は 1 つなので、
+        // 前の技の姿を混ぜる元に残せない）。下ろしている途中の層は、新しいクリップで置き直すと消える。
+        if (state.layerClip != moveClip) {
+            BossAnimRecovery::CancelRelease(state);
+            state.layerFromIdle = idle && state.layerClip.empty();
+        }
+        state.layerNormalized = normalized;
+        state.layerFrames = static_cast<int>(length);
         const float blendFrames = std::max(1.0f, settings.animBodyBlendSeconds * FixedTick::kPerSecond);
         weight = state.layerFromIdle ? BossMath::Smooth(elapsed / blendFrames) : 1.0f;
     } else {
         // 演出はカットで入るので、混ぜずに初めから全身をクリップの姿にする。
         state.layerFromIdle = false;
+        state.layerFrames = 0;
     }
     state.layerWeight = weight;
     // 時刻を指定する層は毎フレーム置き直すので、混ぜる長さは 0（0 より大きいと置き直すたびに混ぜ始めから
@@ -405,6 +408,7 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
     if (moveClip != nullptr &&
         !ApplyMoveLayer(animation, object, handle, boss, state, move, *moveClip, cinematic, idle, alpha))
         return false;
+    BossAnimRecovery::StepBase(animation, handle, settings, state, seconds);
     // 隠した体を見せる前に、始めたクリップが次のフレームで評価されるのを待つ。
     if (startedNow && state.shown != 1) {
         BossBodyModel::HideAll(object, state.shown);
@@ -420,11 +424,13 @@ void BossAnimBody::Stop(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
     BossAnimBodyState& state = look.anim;
     state.active = false;
     state.playing.clear();
+    const bool releasing = !state.releaseClip.empty();
+    BossAnimRecovery::Reset(state);
     if (!boss.animBodyObject.IsAlive())
         return;
     if (const HIKARI::ObjectView object = world.FindObject(HIKARI::Extend::HandleOf(boss.animBodyObject));
         object.IsValid()) {
-        if (!state.layerClip.empty() && world.GetAnimation().IsValid())
+        if ((!state.layerClip.empty() || releasing) && world.GetAnimation().IsValid())
             (void)world.GetAnimation().ClearMaskedPoseLayer(object.GetHandle().value, 0.0f);
         state.layerClip.clear();
         if (state.carryApplied && !look.animCarryBone.empty() && world.GetAnimation().IsValid())
@@ -444,10 +450,11 @@ void BossAnimBody::Hold(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
     if (!object.IsValid() || !animation.IsValid())
         return;
     const uint64_t handle = object.GetHandle().value;
-    if (!state.layerClip.empty()) {
+    if (!state.layerClip.empty() || !state.releaseClip.empty()) {
         (void)animation.ClearMaskedPoseLayer(handle, 0.0f);
         state.layerClip.clear();
     }
+    BossAnimRecovery::Reset(state);
     BossBodyModel::HideAll(object, state.shown);
     const std::string& idle = boss.animBodyIdleClip;
     if (idle.empty() || idle == state.failedClip || state.playing == idle)

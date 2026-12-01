@@ -64,11 +64,25 @@ struct BossAnimBodyState {
     // 見えている左手の骨の所（世界。描画のフレーム。1 フレーム前に描いた姿）と、それを読めたか。
     HIKARI::GameProjectFloat3 leftHandWorld{};
     bool leftHandSeen = false;
-    // 技のクリップの層の重み（0〜1。待機の姿から重ね始める時は、混ぜる長さで 0 から上げる。いきなり 1 に
-    // すると待機の姿から技の始めの姿へ跳ぶ）、待機の姿から重ね始めたか、層を外してからの秒。
+    // 技のクリップの層の重み（0〜1。下の層の姿から重ね始める時は、混ぜる長さで 0 から上げる。いきなり 1 に
+    // すると下の層の姿から技の始めの姿へ跳ぶ）、下の層の姿から重ね始めたか。
     float layerWeight = 0.0f;
     bool layerFromIdle = false;
-    float layerOffSeconds = 1000.0f;
+    // 技の層に最後に置いた時刻（0〜1）とクリップの長さ (F。演出は 0)：技を流し切ってから外すかを見る。
+    float layerNormalized = 0.0f;
+    int layerFrames = 0;
+    // 技の層をなめらかに下ろしている間（BossAnimRecovery）：そのクリップ（空は下ろしていない）、止めた時刻、
+    // 下ろし始めの重み、下ろす秒と経った秒。
+    std::string releaseClip;
+    float releaseNormalized = 0.0f;
+    float releaseStartWeight = 0.0f;
+    float releaseSeconds = 0.0f;
+    float releaseElapsed = 0.0f;
+    // 下の層で流している収めのクリップ（空は流していない）と流してからの秒、模型に無かった収めのクリップ
+    // （何度も試さない）。
+    std::string recoverClip;
+    float recoverElapsed = 0.0f;
+    std::vector<std::string> recoverMissing;
     // 前のフレームの剣先（剣先の速さを出す）。
     HIKARI::GameProjectFloat3 lastTip{};
     bool lastTipValid = false;

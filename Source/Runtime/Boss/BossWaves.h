@@ -11,6 +11,8 @@ struct BossSlashLaunch {
     HIKARI::GameProjectFloat3 across{1.0f, 0.0f, 0.0f};
     // 振った弧の長さ。放った直後はこの幅から判定サイズまで伸びる（弧と斬撃を地続きにする）。
     float startWidth = 0.0f;
+    // 斬撃の大きさの倍率（表の判定サイズに掛ける。溜めの後の一刀は大きい）。
+    float sizeScale = 1.0f;
     // 振っている剣がもう当たっていたら、飛ぶ斬撃は当たらない（同じ一撃）。
     bool noHit = false;
     int move = -1;

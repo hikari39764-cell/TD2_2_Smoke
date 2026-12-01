@@ -244,19 +244,24 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
     if (!boss.ringVfx.IsValid())
         return;
     const bool flying = ring != nullptr && ring->id == boss.ringVfxId;
+    const float linger = std::max(boss.ringFadeSeconds, boss.ringSmokeSeconds);
     if (flying) {
         boss.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
     } else {
         if (boss.ringFade < 0.0f)
-            boss.ringFade = boss.ringFadeSeconds;
+            boss.ringFade = linger;
         boss.ringFade -= seconds;
         if (boss.ringFade <= 0.0f) {
             StopHandle(world, boss.ringVfx);
             return;
         }
     }
-    // シェーダーの輪は、輪が消えたら明るさを 0 へ下げる（流体の炎は自分で燃え尽きる）。
-    const float glow = flying ? 1.0f : std::clamp(boss.ringFade / std::max(0.001f, boss.ringFadeSeconds), 0.0f, 1.0f);
+    // シェーダーの輪は、輪が消えたら ringFadeSeconds で明るさを 0 へ下げる。流体の霞・炎は自分で薄れるので、薄れ切るまで
+    // （ringSmokeSeconds）エフェクトを残す：止めると域が中の煙ごと消え、残っている霞が 1 フレームで無くなる。
+    const float glow =
+        flying ? 1.0f
+               : std::clamp((boss.ringFade - (linger - boss.ringFadeSeconds)) / std::max(0.001f, boss.ringFadeSeconds),
+                            0.0f, 1.0f);
     Send(world, boss.ringVfx, Placed(boss.ringCenter, boss.ringScale), RingParameters(flying, glow));
 }
 

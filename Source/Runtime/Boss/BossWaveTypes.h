@@ -152,6 +152,8 @@ struct BossSwing {
     bool released = false;
     // 振っている剣そのものの当たり。飛び立った斬撃と同じ一撃なので、当たるのは 1 回だけ。
     bool done = false;
+    // 溜め（当たりの無い長い区間）の後の一刀：放つ剣気を大きくする。
+    bool charged = false;
     int strike = 0;
     int samples = 0;
     float heightSum = 0.0f;

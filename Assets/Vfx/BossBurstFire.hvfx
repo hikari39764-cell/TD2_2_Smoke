@@ -1,5 +1,5 @@
 {
-  "durationSeconds": 2.0,
+  "durationSeconds": 2.3,
   "emitters": [
     {
       "activeDuration": 0.0,
@@ -208,29 +208,69 @@
             },
             "gradient": {
               "stops": [
-                {
-                  "color": [
-                    1.0,
-                    1.0,
-                    1.0,
-                    1.0
-                  ],
-                  "id": "color.start.fluid_fireball.domain",
-                  "time": 0.0
-                },
-                {
-                  "color": [
-                    1.0,
-                    1.0,
-                    1.0,
-                    0.0
-                  ],
-                  "id": "color.end.fluid_fireball.domain",
-                  "time": 1.0
-                }
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                      ],
+                      "id": "color.start.fluid_fireball.domain",
+                      "time": 0.0
+                  },
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                      ],
+                      "id": "color.fade1.burst.domain",
+                      "time": 0.4783
+                  },
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          0.66
+                      ],
+                      "id": "color.fade2.burst.domain",
+                      "time": 0.6522
+                  },
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          0.3
+                      ],
+                      "id": "color.fade3.burst.domain",
+                      "time": 0.8261
+                  },
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          0.1
+                      ],
+                      "id": "color.fade4.burst.domain",
+                      "time": 0.9217
+                  },
+                  {
+                      "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          0.0
+                      ],
+                      "id": "color.end.fluid_fireball.domain",
+                      "time": 1.0
+                  }
               ]
             },
-            "mode": "Fixed"
+            "mode": "Gradient"
           }
         },
         "emitterTransform": {

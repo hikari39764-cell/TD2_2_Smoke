@@ -158,6 +158,15 @@ struct Boss : HIKARI::Component {
     FIELD(float, preTurnRate, 360.0f, "前隙に振り向く速さ (度/秒)", HIKARI::Range(0.0f, 3600.0f))
     FIELD(float, overheadTurnRate, 220.0f, "上段の前隙に振り向く速さ (度/秒)", HIKARI::Range(0.0f, 3600.0f))
     FIELD(float, stringGapTurnRate, 200.0f, "連撃の構えの間に振り向く速さ (度/秒)", HIKARI::Range(0.0f, 3600.0f))
+    // 溜め：攻撃中の、当たりの無い区間が chargeMinFrames F 以上続く所（溜め横の、軽い一刀と重い一刀の間など）。溜めの間は
+    // プレイヤーの方へ向き続け、溜めの後の一刀は大きい剣気を放つ。連撃の型の構えは、上の項目のまま。
+    FIELD(int, chargeMinFrames, 120, "溜めとみなす長さ：攻撃中に当たりの無い区間がこの F 以上続くと溜め",
+          HIKARI::Range(1, 3600))
+    FIELD(float, chargeTurnRate, 160.0f, "溜めの間に振り向く速さ (度/秒。0 で向き直らない)",
+          HIKARI::Range(0.0f, 3600.0f))
+    FIELD(float, chargeWaveScale, 1.6f,
+          "溜めの後の一刀が放つ剣気の大きさの倍率（判定サイズに掛ける。エフェクトと吸える範囲も同じ倍率）",
+          HIKARI::Range(0.1f, 5.0f))
     // 狙いのずれ：剣の技の当たりの区間が始まる aimTwistLeadFrames F 前から、表の角度へ体を
     // aimTwistTurnRate 度/秒でねじる。
     // 角度が aimTwistMax 度を超える斬りはねじらない（横や背中を向いて振ることになるので）。
@@ -306,6 +315,18 @@ struct Boss : HIKARI::Component {
     FIELD(float, animBodyScale, 1.0f, "骨格の体の大きさの倍率", HIKARI::Range(0.1f, 10.0f))
     FIELD(std::string, animBodyIdleClip, {}, "技を出していない間に繰り返すクリップ（空なら技のクリップの間だけ出す）")
     FIELD(float, animBodyBlendSeconds, 0.15f, "クリップを替える時に混ぜる長さ (秒)", HIKARI::Range(0.0f, 2.0f))
+    // 技のクリップの終わりの姿と待機の姿は、腕で 70〜110 度ほど違う。0.15 秒では一気に戻って見えるので、
+    // 演出から戻す長さ（0.35 秒）にそろえる。
+    FIELD(float, animBodyReturnSeconds, 0.35f,
+          "技のクリップから待機の姿へ戻す長さ (秒。収めのクリップが無い技・途中で打ち切られた技。なめらかな曲線)",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(std::string, animBodyRecoverSuffix, "_Rec",
+          "収めのクリップの名前の後ろ（技のクリップ名＋これ。模型にあれば、技を流し切った後に流してから待機へ。"
+          "空なら使わない）")
+    // 収めの終わりの姿と待機の始めの姿は、まだ 20〜40 度ほど違う。0.3 秒で混ぜると剣先が速く動いて残光が明るく出たので、
+    // 長めにする。
+    FIELD(float, animBodyRecoverIdleSeconds, 0.6f, "収めのクリップの終わりから待機の姿へ混ぜる長さ (秒)",
+          HIKARI::Range(0.0f, 2.0f))
     FIELD(bool, animBodyClipSword, true,
           "クリップの刀で当てる（当たり・斬撃・刀の煙・刀光をクリップの刀の骨に合わせる）")
     FIELD(std::string, animBodySwordNode, "Sword", "刀の骨の名前（模型の節点）")
@@ -533,7 +554,10 @@ struct Boss : HIKARI::Component {
     FIELD(HIKARI::VfxAsset, ringFireEffect, {}, "…火を残す技（フェーズ 2）の輪のエフェクト（空なら上と同じ）")
     FIELD(float, ringEffectRadius, 9.0f, "…エフェクトが作られている半径 (m。輪の半径 ÷ これ が大きさの倍率)",
           HIKARI::Range(0.5f, 50.0f))
-    FIELD(float, ringFadeSeconds, 0.35f, "…輪が消えた後、炎が消えるまで残す時間 (秒)", HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, ringFadeSeconds, 0.35f, "…輪が消えた後、輪の線と光が消えるまでの時間 (秒)", HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, ringSmokeSeconds, 0.7f,
+          "…輪が消えた後、霞・炎が薄れ切るまでエフェクトを残す時間 (秒。短いと残った霞が急に消える)",
+          HIKARI::Range(0.0f, 5.0f))
     FIELD(float, ringHeight, 0.6f, "…輪の高さ（地面から m）", HIKARI::Range(0.0f, 10.0f))
     NOTE("炎の輪は流体域を 1 つ使います。回し蹴りの間は、砲撃の炎の枠がその分だけ減ります。"
          "炎・煙の濃さや色は、エフェクト BossKickRing の Fire Domain と各層で調整します。")

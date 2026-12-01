@@ -226,10 +226,24 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
     }
 }
 
-void ActMotion(BossFrame& frame, const BossMove& move, float progress) {
+// 溜め：攻撃中の、当たりの無い区間が chargeMinFrames F 以上続く所（溜め横の、軽い一刀と重い一刀の間など）。
+bool IsChargeGap(const Boss& boss, const BossMove& move, int segment) {
+    if (segment < 0 || static_cast<size_t>(segment) >= move.segments.size())
+        return false;
+    const BossSegment& gap = move.segments[static_cast<size_t>(segment)];
+    return !gap.hit && gap.length >= boss.chargeMinFrames;
+}
+
+void ActMotion(BossFrame& frame, const BossMove& move, const BossSegmentProgress& g, float progress) {
     Boss& boss = frame.boss;
-    if (move.type == BossMoveType::String && !BossPose::Progress(boss, move).hit)
-        BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
+    if (!g.hit) {
+        if (move.type == BossMoveType::String)
+            BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
+        // 溜めの間は、プレイヤーの方へ向き続ける（歩くだけでは剣気の線から外れられない）。放つ直前は
+        // 「追尾を止める F」で向きが止まるので、転がる時機で避けられる。
+        else if (BossMoveTable::IsSwingType(move.type) && IsChargeGap(boss, move, g.segment))
+            BossMoveExecutor::FaceRate(frame, boss.chargeTurnRate);
+    }
     if (BossMoveTable::IsMoveType(move.type)) {
         const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
         const float distance = FlatLength(offset);
@@ -320,6 +334,8 @@ void Release(BossFrame& frame, BossSwing& swing) {
     launch.noHit = swing.done;
     launch.move = boss.move;
     launch.strike = swing.strike;
+    // 溜めの後の一刀は、大きい剣気を放つ（長く溜めた分の見返り）。
+    launch.sizeScale = swing.charged ? boss.chargeWaveScale : 1.0f;
     if (boss.traceEveryFrames > 0) {
         // 振った剣の弧（剣先の最初と最後）と、斬撃を放つ所のずれを確かめる記録。
         GameLog::InfoBounded<384>(
@@ -351,6 +367,7 @@ void SwingStep(BossFrame& frame, const BossMove& move, const BossSegmentProgress
         swing = {};
         swing.active = true;
         swing.strike = g.hitIndex;
+        swing.charged = IsChargeGap(boss, move, g.segment - 1);
     }
     if (boss.segmentDone[static_cast<size_t>(g.segment)])
         return;
@@ -631,7 +648,7 @@ StepResult StepAct(BossFrame& frame, const BossMove& move, bool swingType, int k
         }
     }
     const float progress = static_cast<float>(boss.stateFrame) / static_cast<float>(std::max(1, boss.actFrames));
-    ActMotion(frame, move, progress);
+    ActMotion(frame, move, g, progress);
     BossSpecialMoves::Act(frame, move, g, progress);
     if (boss.stateFrame >= boss.actFrames) {
         // 回りきった体の回転は向きへ移す（後隙・次の技で回転を 0 に戻しても向きが跳ばない）。

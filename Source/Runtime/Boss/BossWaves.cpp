@@ -300,9 +300,9 @@ uint64_t BossWaves::SpawnSlash(BossFrame& frame, const BossSlashLaunch& launch) 
     wave.position = launch.from;
     wave.direction = launch.direction;
     wave.across = launch.across;
-    wave.fullWidth = strike.size;
+    wave.fullWidth = strike.size * std::max(0.1f, launch.sizeScale);
     wave.growStart =
-        launch.startWidth > 0.0f ? std::clamp(launch.startWidth / std::max(0.1f, strike.size), 0.15f, 1.0f) : 1.0f;
+        launch.startWidth > 0.0f ? std::clamp(launch.startWidth / std::max(0.1f, wave.fullWidth), 0.15f, 1.0f) : 1.0f;
     wave.grow = wave.growStart;
     wave.width = wave.fullWidth * wave.grow;
     wave.thickness = boss.thickness;

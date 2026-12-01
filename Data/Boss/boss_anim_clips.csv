@@ -20,3 +20,10 @@ Shift_Fire,1136,18.933
 Atk_Evade2,206,3.433
 HelmOn2,336,5.6
 HelmOnEyes,28,0.467
+Atk_ChargeSweep_Rec,60,1
+Atk_Combo3_Rec,128,2.133
+Atk_Dash_Rec,132,2.2
+Atk_Diag_Rec,106,1.767
+Atk_FlinchSweep_Rec,60,1
+Atk_Horizontal2_Rec,84,1.4
+Atk_JumpX_Rec,104,1.733
