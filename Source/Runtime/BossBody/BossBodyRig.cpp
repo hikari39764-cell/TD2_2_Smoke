@@ -1,14 +1,11 @@
 #include "BossBodyRig.h"
 
-#include <algorithm>
-
 #include "BossBodyMath.h"
 #include "../Boss/BossRules.h"
 
 namespace Project_TD2_2 {
 
-BossBodyPose BossBodyRig::Base(const Boss& boss, const BossBody& settings,
-                               const HIKARI::GameProjectTransform& body) {
+BossBodyPose BossBodyRig::Base(const Boss& boss, const BossBody& settings, const HIKARI::GameProjectTransform& body) {
     using namespace BossBodyMath;
     BossBodyPose pose;
     pose.bladeHot = BossRules::IsBladeLit(boss);
@@ -28,9 +25,6 @@ BossBodyPose BossBodyRig::Base(const Boss& boss, const BossBody& settings,
     pose.torso = at(size);
     pose.head = at(settings.bodyHeadScale * size);
     pose.sode = {at(size), at(size)};
-    pose.tassetCount = std::clamp(settings.bodyTassetCount, 0, kBossBodyTassetCapacity);
-    for (int k = 0; k < pose.tassetCount; ++k)
-        pose.tassets[static_cast<size_t>(k)] = at(size);
     return pose;
 }
 

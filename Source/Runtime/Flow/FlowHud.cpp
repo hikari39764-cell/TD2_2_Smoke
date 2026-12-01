@@ -1,13 +1,15 @@
 #include "FlowHud.h"
 
 #include <algorithm>
+
 #include "../Common/FieldValues.h"
+#include "../Common/UiLayout.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-// 単色の白い画像（エンジンが作る）。色は tint で付ける。
-constexpr std::string_view kSolidTexture = "generated://solid/ffffffff";
+using UiLayout::kReferenceWidth;
+using UiLayout::kSolidTexture;
 // 矩形ごとの識別（同じ矩形は毎フレーム同じ番号）。
 constexpr uint64_t kIdPlayerBack = 0x10;
 constexpr uint64_t kIdHealth = 0x11;
@@ -25,8 +27,6 @@ constexpr uint64_t kIdFade = 0x1000;
 constexpr int kOrderBack = 0;
 constexpr int kOrderFill = 1;
 constexpr int kOrderFade = 100;
-// 配置の基準にしている画面の幅（SubmitSprite の既定の参照画面と同じ）。
-constexpr float kReferenceWidth = 1920.0f;
 
 bool Rect(const HIKARI::UiView& ui, uint64_t id, int order, float x, float y, float width, float height,
           HIKARI::GameProjectFloat3 color, float opacity, uint32_t flags = 0u) {
@@ -58,8 +58,8 @@ HIKARI::GameProjectFloat3 SmokeColor(const Flow& flow, const FlowHudValues& valu
 }
 
 // 底の上に、割合だけの長さの中身を重ねる。
-bool Bar(const HIKARI::UiView& ui, const Flow& flow, uint64_t backId, uint64_t fillId, float x, float y,
-         float width, float height, float ratio, HIKARI::GameProjectFloat3 color) {
+bool Bar(const HIKARI::UiView& ui, const Flow& flow, uint64_t backId, uint64_t fillId, float x, float y, float width,
+         float height, float ratio, HIKARI::GameProjectFloat3 color) {
     const bool back = Rect(ui, backId, kOrderBack, x, y, width, height, ToGP(flow.backColor), flow.backOpacity);
     const bool fill = Rect(ui, fillId, kOrderFill, x, y, width * ratio, height, color, 1.0f);
     return back && fill;
@@ -76,9 +76,10 @@ bool FlowHud::DrawPlayer(const HIKARI::UiView& ui, const Flow& flow, const FlowH
     bool accepted = Bar(ui, flow, kIdPlayerBack, kIdHealth, flow.playerBarX, healthY, flow.playerBarWidth,
                         flow.healthBarHeight, Ratio(values.playerHealth, values.playerMaxHealth),
                         values.playerBurn > 0.0f ? ToGP(flow.burningHealthColor) : ToGP(flow.healthColor));
-    accepted = Bar(ui, flow, kIdStaminaBack, kIdStamina, flow.playerBarX, staminaY, flow.playerBarWidth,
-                   flow.staminaBarHeight, Ratio(values.playerStamina, values.playerMaxStamina), ToGP(flow.staminaColor)) &&
-               accepted;
+    accepted =
+        Bar(ui, flow, kIdStaminaBack, kIdStamina, flow.playerBarX, staminaY, flow.playerBarWidth, flow.staminaBarHeight,
+            Ratio(values.playerStamina, values.playerMaxStamina), ToGP(flow.staminaColor)) &&
+        accepted;
     // 火弾の間は、煙の条の色を変え、すぐ下に残り時間の細い条を出す（文字は出さない）。
     const bool fireShot = values.fireShotSeconds > 0.0f;
     accepted = Bar(ui, flow, kIdSmokeBack, kIdSmoke, flow.playerBarX, smokeY, flow.playerBarWidth, flow.smokeBarHeight,

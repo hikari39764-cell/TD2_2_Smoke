@@ -31,7 +31,7 @@ public:
     // 飛ばす・当てる・吸い込みの扇に入ったものを吸わせる（DeliverCatch で渡し分に足す）。
     static void Step(BossFrame& frame);
     // 吸い取った斬撃・ナイフ 1 つを、ヒョウタンへの渡し分（boss.caught）へ足す：煙・数・火の刃なら火弾の知らせ。
-    // 口へ入りきった tick に呼ぶ（c-3341a7）。
+    // 口へ入りきった tick に呼ぶ。
     static void DeliverCatch(Boss& boss, const BossWave& wave);
     // 口へ引き込み中の斬撃・ナイフが、入りきった時にヒョウタンへ入れる煙の合計（捕まえられる空きから先に引く）。
     static float GetPullingSmoke(const Boss& boss);
@@ -44,17 +44,15 @@ public:
     static bool HitPlayer(BossFrame& frame, int damage, HIKARI::GameProjectFloat3 direction, bool blow, int move,
                           int strike, const char* source, bool fire, bool* dodged = nullptr);
     // 場の霧へ少しずつ入れる煙を置く（煙の単位）。waitFrames tick 待ってから、frames tick かけて出し切る。
-    // orbitStep が 0 でなければ、出している間、orbitCenter の周りを 1 tick に orbitStep (rad) ずつ回る（弧の形に入る）。
-    static void AddDeposit(Boss& boss, HIKARI::GameProjectFloat3 position, float smoke, float radius,
-                           int frames, int waitFrames = 0, HIKARI::GameProjectFloat3 orbitCenter = {},
-                           float orbitStep = 0.0f);
+    // orbitStep が 0 でなければ、出している間、orbitCenter の周りを 1 tick に orbitStep (rad) ずつ回る（弧の形に
+    // 入る）。
+    static void AddDeposit(Boss& boss, HIKARI::GameProjectFloat3 position, float smoke, float radius, int frames,
+                           int waitFrames = 0, HIKARI::GameProjectFloat3 orbitCenter = {}, float orbitStep = 0.0f);
     // 爆発の枠へ 1 つ入れる。枠は輪で使い回し、埋まっていれば一番古いものを上書きする。
     // 爆発の跡に残す煙（blast.leavesFog）は、ここで置く（枠が上書きされても煙は残る）。
     static void AddBlast(Boss& boss, const BossBlast& blast);
     static void StepDeposits(Boss& boss);
     static void Clear(Boss& boss);
-    // 検査器の「吸い込み」の項目（斬撃・ナイフを吸える範囲と引き込み）。
-    // 検査器の「剣と斬撃の出方」の項目（剣・斬撃・ナイフ・プレイヤーの当たり）。
 };
 
 } // namespace Project_TD2_2

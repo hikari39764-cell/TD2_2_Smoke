@@ -10,7 +10,8 @@ namespace Project_TD2_2 {
 // 塗るのは燃える地面の入口（BurnField）。一撃の番号 strike は 0 から数える（表の「:N」は 1 から）。
 class BossBurnMarks final {
 public:
-    // 「線/池」「交差:2」「輪@フェーズ2」のような列を読み、move.burnMarks へ入れる。読めない項目は行の警告にして入れない。
+    // 「線/池」「交差:2」「輪@フェーズ2」のような列を読み、move.burnMarks へ入れる。読めない項目は行の警告にして
+    // 入れない。
     // 一撃の数（move.hitCount）を確かめるので、行の区間を読み終えてから呼ぶ。
     static void Read(std::string_view shapes, std::string_view widths, std::string_view seconds, BossMove& move);
     // 一撃 strike に、フェーズ phase で付く shape の火。無ければ nullptr。

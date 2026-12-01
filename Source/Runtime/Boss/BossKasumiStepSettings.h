@@ -4,14 +4,13 @@
 
 namespace Project_TD2_2 {
 
-
-// 霞歩のいまの様子。規則（BossKasumiStep）が固定 tick ごとに書く。保存しない。
+// 設定ではなく、霞歩のいまの様子を持つ（設定の項目は BossComponent.h の kasumiStep*）。規則（BossKasumiStep）
+// が固定 tick ごとに書く。保存しない。
 struct BossKasumiStepState {
-    // 跳ぶ所と行き先（地面の高さ）、跳ぶ高さ、選んだ向き（ログ用）、弾をかわす霞歩か、着地したか。技を始めた tick に決める。
+    // 跳ぶ所と行き先（地面の高さ）、跳ぶ高さ、弾をかわす霞歩か、着地したか。技を始めた tick に決める。
     HIKARI::GameProjectFloat3 from{};
     HIKARI::GameProjectFloat3 to{};
     float height = 0.0f;
-    int direction = 0;
     bool dodge = false;
     bool landed = false;
     // 続けてかわした回数、最後にかわした時刻、かわさない間の終わり（どれも boss.clockSeconds の秒）。

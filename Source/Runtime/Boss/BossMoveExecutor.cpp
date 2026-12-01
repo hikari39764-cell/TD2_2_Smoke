@@ -6,6 +6,8 @@
 #include "BossBurnMarks.h"
 #include "BossKasumiStep.h"
 #include "BossMath.h"
+#include "BossMoveExecutorInternal.h"
+#include "../BossBody/BossAnimBody.h"
 #include "BossPose.h"
 #include "BossSelection.h"
 #include "BossSpecialMoves.h"
@@ -19,8 +21,9 @@ namespace {
 constexpr int kSwordSweepSteps = 4;
 
 using namespace BossMath;
+using namespace BossMoveExecutorDetail;
 
-// 体の動きをなめらかにする追従の割合（1 tick あたり）。試作の値。
+// 体の動きをなめらかにする追従の割合（1 tick あたり）。
 constexpr float kVelocityBlend = 0.04f;
 constexpr float kIdleHeightBlend = 0.3f;
 constexpr float kFloatAttackBlend = 0.1f;
@@ -35,18 +38,6 @@ constexpr int kFloatRetargetMin = 50;
 constexpr int kFloatRetargetSpread = 80;
 // 上段：前隙の最後の 15% で踏み込む。
 constexpr float kOverheadLungeStart = 0.85f;
-
-const BossMove& CurrentMove(const Boss& boss) { return boss.table.GetMoves()[static_cast<size_t>(boss.move)]; }
-
-void Log(const Boss& boss, const char* event, const char* extra = "") {
-    const BossMove* move =
-        boss.move >= 0 && static_cast<size_t>(boss.move) < boss.table.GetMoves().size() ? &CurrentMove(boss) : nullptr;
-    char message[384]{};
-    std::snprintf(message, sizeof(message), "%s tick=%llu move=%s chain=%d stateFrame=%d %s", event,
-                  static_cast<unsigned long long>(boss.tick), move ? move->name.c_str() : "-", boss.chain,
-                  boss.stateFrame, extra);
-    BossLog::Write(message);
-}
 
 // 構え：剣が止まって霞が剣先に集まる → kamaeFrames F 後に振る。
 void Glint(Boss& boss) {
@@ -70,60 +61,11 @@ bool Holding(const Boss& boss) {
     return boss.phase == BossActPhase::Pre && boss.windupHold > 0 && boss.stateFrame == boss.windupHoldAt;
 }
 
-// いまの tick から、次の一撃を放つ tick まで何 tick あるか（放つ tick は 0）。もう放たない時は -1。
-// 剣を振る型は振り抜いた tick（SwingStep の Release）、ほかの型は打つ区間に入った tick（ナイフ・輪）に放つ。
-int FramesToRelease(const Boss& boss, const BossMove& move) {
-    const bool swingType = BossMoveTable::IsSwingType(move.type);
-    int accumulated = 0;
-    int base = 0, now = boss.stateFrame;
-    if (boss.phase == BossActPhase::Pre) {
-        // 攻撃中の 0 F 目は前隙が終わる tick。残りの前隙と、まだ止まる溜めの分だけ先になる。
-        base = move.pre - boss.stateFrame + (boss.stateFrame <= boss.windupHoldAt ? boss.windupHold : 0);
-        now = 0;
-    } else if (boss.phase != BossActPhase::Act) {
-        return -1;
-    }
-    for (size_t k = 0; k < move.segments.size(); ++k) {
-        const BossSegment& segment = move.segments[k];
-        const int length =
-            BossMoveTable::IsMoveType(move.type) && k == 0 ? std::max(1, boss.actFrames) : segment.length;
-        if (segment.hit) {
-            const int release =
-                accumulated + (swingType ? std::max(1, std::min(length, boss.swingInFrames + boss.swingFrames)) : 1);
-            if (release >= now)
-                return base + release - now;
-        }
-        accumulated += length;
-    }
-    return -1;
-}
-
-// 追尾を止める F：次の一撃を放つまでが表の F より短くなったら、向き直るのをやめ、狙いの点も止める。放ったら戻す。
-void UpdateAimFreeze(BossFrame& frame, const BossMove& move) {
-    Boss& boss = frame.boss;
-    const int remaining = move.trackStopFrames > 0 ? FramesToRelease(boss, move) : -1;
-    const bool freeze = remaining >= 0 && remaining < move.trackStopFrames;
-    if (freeze == boss.aimFrozen)
-        return;
-    boss.aimFrozen = freeze;
-    if (!freeze)
-        return;
-    boss.aimPoint = frame.player != nullptr ? frame.playerCenter : Add(boss.ground, Forward(boss.yaw));
-    char extra[160]{};
-    std::snprintf(extra, sizeof(extra), "release=%d yaw=%.4f aim=(%.3f,%.3f,%.3f)", remaining,
-                  static_cast<double>(boss.yaw), static_cast<double>(boss.aimPoint.x),
-                  static_cast<double>(boss.aimPoint.y), static_cast<double>(boss.aimPoint.z));
-    Log(boss, "AimFreeze", extra);
-}
-
 // 連撃の左右移動：一撃ごとに左右交互へ動く。構えに入るところが一番速く、振る瞬間に向けて減速する。
 void SideMove(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
     if (move.type != BossMoveType::String || !(move.side > 0.0f) || move.segments.empty())
         return;
-    const auto swingOf = [&](const BossSegment& segment) {
-        return std::max(1, std::min(segment.length, boss.swingInFrames + boss.swingFrames));
-    };
     int firstHit = 0;
     while (firstHit < static_cast<int>(move.segments.size()) && !move.segments[static_cast<size_t>(firstHit)].hit)
         ++firstHit;
@@ -132,7 +74,7 @@ void SideMove(BossFrame& frame, const BossMove& move) {
     int strike = 0, tw = 0, length = 1;
     if (boss.phase == BossActPhase::Pre) {
         tw = boss.stateFrame;
-        length = move.pre + swingOf(move.segments[static_cast<size_t>(firstHit)]);
+        length = move.pre + BossPose::SwingLength(boss, move.segments[static_cast<size_t>(firstHit)].length);
     } else if (boss.phase == BossActPhase::Act) {
         const auto g = BossPose::Progress(boss, move);
         const BossSegment& segment = move.segments[static_cast<size_t>(g.segment)];
@@ -146,7 +88,8 @@ void SideMove(BossFrame& frame, const BossMove& move) {
             if (static_cast<size_t>(g.segment + 1) >= move.segments.size())
                 return;
             tw = g.tIn;
-            length = segment.length + swingOf(move.segments[static_cast<size_t>(g.segment + 1)]);
+            length =
+                segment.length + BossPose::SwingLength(boss, move.segments[static_cast<size_t>(g.segment + 1)].length);
         }
     } else {
         return;
@@ -162,30 +105,91 @@ void SideMove(BossFrame& frame, const BossMove& move) {
                         direction == BossStrikeDirection::Right;
     const bool upright = direction == BossStrikeDirection::Vertical || direction == BossStrikeDirection::Up;
     const float sign = across ? -1.0f : upright ? 1.0f : (strike % 2 ? -1.0f : 1.0f) * boss.sideSign;
-    boss.ground = Add(boss.ground, Mul(Vec3{toPlayer.z, 0.0f, -toPlayer.x}, d * sign));
+    boss.ground = Add(boss.ground, Mul(VectorMath::FlatLeft(toPlayer), d * sign));
 }
 
-// 滑って入る（c-7b1a07）：表の「滑って入る m」がある斬りの技は、前隙の終わりの slideInFrames F で、プレイヤーの手前
-// slideInStopDistance m の所へ（最長 slideIn m）突進と同じ滑らかな速さで滑る。行き先は滑り出す tick に決め、もう手前より
-// 近ければ動かない（プレイヤーの背後へは回らない）。滑る技は前隙に歩き寄らない。
-void SlideIn(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance) {
+// 滑り出す tick に行き先を決める。プレイヤーより手前に止まり、滑り始めと終わりで速さを 0 にする。
+float Slide(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance, bool dash) {
     Boss& boss = frame.boss;
-    const int t = boss.stateFrame;
-    const int slide = std::clamp(boss.slideInFrames, 1, std::max(1, move.pre - 1));
+    const int slide = std::clamp(dash ? boss.dashSlideFrames : boss.slideInFrames, 1, std::max(1, move.pre - 1));
     const int start = move.pre - slide;
-    if (t < start || frame.player == nullptr)
-        return;
+    if (boss.stateFrame < start || frame.player == nullptr)
+        return -1.0f;
     if (!boss.dashStarted) {
         boss.dashStarted = true;
         boss.dashFrom = boss.ground;
-        const float length = std::clamp(distance - boss.slideInStopDistance, 0.0f, move.slideIn);
-        boss.dashTo = Add(boss.ground, Mul(toPlayer, length));
-        BossMoveExecutor::ClampToArena(boss, boss.dashTo);
-        char extra[96]{};
-        std::snprintf(extra, sizeof(extra), "distance=%.3f frames=%d", static_cast<double>(length), slide);
-        Log(boss, "SlideIn", extra);
+        if (dash) {
+            boss.dashTo = distance > boss.dashStopDistance
+                              ? Sub(PlayerGround(frame), Mul(toPlayer, boss.dashStopDistance))
+                              : boss.ground;
+            BossMoveExecutor::ClampToArena(boss, boss.dashTo);
+            LogExtra<96>(boss, "DashSlide", "distance=%.3f frames=%d",
+                         static_cast<double>(FlatLength(Sub(boss.dashTo, boss.dashFrom))), slide);
+        } else {
+            const float length = std::clamp(distance - boss.slideInStopDistance, 0.0f, move.slideIn);
+            boss.dashTo = Add(boss.ground, Mul(toPlayer, length));
+            BossMoveExecutor::ClampToArena(boss, boss.dashTo);
+            LogExtra<96>(boss, "SlideIn", "distance=%.3f frames=%d", static_cast<double>(length), slide);
+        }
     }
-    boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(Share(t - start, slide)));
+    const float share = Share(boss.stateFrame - start, slide);
+    boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(share));
+    return share;
+}
+
+void DashSlide(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance) {
+    Boss& boss = frame.boss;
+    const float share = Slide(frame, move, toPlayer, distance, true);
+    if (share < 0.0f)
+        return;
+    if (share >= 1.0f && !boss.dashLanded) {
+        boss.dashLanded = true;
+        BossBurnMarks::DashLanded(frame, move);
+    }
+    if (!boss.aimFrozen)
+        boss.yaw = YawOf(Sub(PlayerGround(frame), boss.ground));
+}
+
+void ComboLand(Boss& boss) {
+    if (!(boss.landFrom > 0.0f))
+        return;
+    const float k = Share(boss.stateFrame, std::max(1, boss.comboLandFrames));
+    boss.height = boss.landFrom * (1.0f - k * k);
+}
+
+void PreShift(Boss& boss, const BossMove& move, Vec3 forward) {
+    const int t = boss.stateFrame;
+    // 表の「前隙の移動 m」：構えに入るまで（振り上げの間）に、滑らかに前へ・後ろへ動く。
+    const int span = std::max(1, move.pre - std::min(boss.kamaeFrames, move.pre - 1));
+    if (t <= span) {
+        const float d = move.preShift * (Smooth(Share(t, span)) - Smooth(Share(t - 1, span)));
+        boss.ground = Add(boss.ground, Mul(forward, d));
+        BossMoveExecutor::ClampToArena(boss, boss.ground);
+    }
+}
+
+void OverheadLeap(Boss& boss, const BossMove& move, Vec3 forward, float distance, float progress) {
+    const int t = boss.stateFrame;
+    const int leap = std::clamp(boss.overheadLeapFrames, 0, std::max(0, move.pre - 1));
+    if (leap > 0) {
+        const int start = move.pre - leap;
+        if (t == start + 1) {
+            boss.dashFrom = boss.ground;
+            const float length =
+                std::clamp(distance - boss.overheadLeapStop, -boss.overheadLeapBack, boss.overheadLeapMax);
+            boss.dashTo = Add(boss.ground, Mul(forward, length));
+            BossMoveExecutor::ClampToArena(boss, boss.dashTo);
+            LogExtra<64>(boss, "OverheadLeap", "distance=%.3f", static_cast<double>(length));
+        }
+        if (t > start) {
+            const float k = Share(t - start, leap);
+            boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(k));
+            boss.height = boss.overheadLeapHeight * std::sin(kPi * k);
+        }
+    } else if (progress > kOverheadLungeStart) {
+        boss.ground = Add(boss.ground, Mul(forward, boss.overheadLungeDistance /
+                                                        std::max(1.0f, move.pre * (1.0f - kOverheadLungeStart))));
+    }
 }
 
 void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPlayer, float distance) {
@@ -197,91 +201,24 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
     BossMoveExecutor::FaceRate(frame, move.type == BossMoveType::Overhead ? boss.overheadTurnRate : boss.preTurnRate);
     const Vec3 forward = Forward(boss.yaw);
     switch (move.type) {
-    case BossMoveType::Dash: {
-        // 構えてから、前隙の終わりの dashSlideFrames F で低く滑って詰める（c-2dd9a2。前は構えの前に 12 F で瞬間移動して
-        // いた）。速さは始めと終わりで 0 の滑らかな曲線。行き先はプレイヤーの手前で、もう手前より近ければ動かない
-        // （プレイヤーの背後へは回らない）。
-        const int slide = std::clamp(boss.dashSlideFrames, 1, std::max(1, move.pre - 1));
-        const int start = move.pre - slide;
-        if (t >= start && frame.player != nullptr) {
-            if (!boss.dashStarted) {
-                boss.dashStarted = true;
-                boss.dashFrom = boss.ground;
-                boss.dashTo = distance > boss.dashStopDistance
-                                  ? Sub(PlayerGround(frame), Mul(toPlayer, boss.dashStopDistance))
-                                  : boss.ground;
-                BossMoveExecutor::ClampToArena(boss, boss.dashTo);
-                char extra[96]{};
-                std::snprintf(extra, sizeof(extra), "distance=%.3f frames=%d",
-                              static_cast<double>(FlatLength(Sub(boss.dashTo, boss.dashFrom))), slide);
-                Log(boss, "DashSlide", extra);
-            }
-            const float k = Share(t - start, slide);
-            boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(k));
-            if (k >= 1.0f && !boss.dashLanded) {
-                boss.dashLanded = true;
-                BossBurnMarks::DashLanded(frame, move);
-            }
-            if (!boss.aimFrozen)
-                boss.yaw = YawOf(Sub(PlayerGround(frame), boss.ground));
-        }
-        break;
-    }
+    case BossMoveType::Dash: DashSlide(frame, move, toPlayer, distance); break;
     case BossMoveType::SlashR:
     case BossMoveType::SlashL:
     case BossMoveType::SlashH:
     case BossMoveType::SlashHR:
     case BossMoveType::SlashV:
-        // 空中で終わった技（跳躍）から続いた時は、始めの comboLandFrames F で落ちて着地する（だんだん速く）。
-        if (boss.landFrom > 0.0f) {
-            const float k = Share(t, std::max(1, boss.comboLandFrames));
-            boss.height = boss.landFrom * (1.0f - k * k);
-        }
-        if (move.slideIn > 0.0f) {
-            SlideIn(frame, move, toPlayer, distance);
-        } else if (move.preShift != 0.0f) {
-            // 表の「前隙の移動 m」：構えに入るまで（振り上げの間）に、滑らかに前へ・後ろへ動く。
-            const int span = std::max(1, move.pre - std::min(boss.kamaeFrames, move.pre - 1));
-            if (t <= span) {
-                const float d = move.preShift * (Smooth(Share(t, span)) - Smooth(Share(t - 1, span)));
-                boss.ground = Add(boss.ground, Mul(forward, d));
-                BossMoveExecutor::ClampToArena(boss, boss.ground);
-            }
-        } else if (!inKamae)
+        ComboLand(boss);
+        if (move.slideIn > 0.0f)
+            Slide(frame, move, toPlayer, distance, false);
+        else if (move.preShift != 0.0f)
+            PreShift(boss, move, forward);
+        else if (!inKamae)
             boss.ground = Add(boss.ground, Mul(forward, boss.slashApproachSpeed * frame.dt));
         break;
-    case BossMoveType::Overhead: {
-        // 跳び込み（c-b1824c）：前隙の終わりの overheadLeapFrames F で、プレイヤーから overheadLeapStop m の所へ（最長
-        // overheadLeapMax m。近すぎれば後ろへ最長 overheadLeapBack m）滑らかに弧を描いて跳び、前隙の終わりに着地する（そこから
-        // 斬り下ろす）。行き先は跳ぶ時に決める（突進と同じく dashFrom・dashTo に覚える）。跳ばない時（0 F）は前の作り
-        // （終わりの 15 % で踏み込む）。
-        const int leap = std::clamp(boss.overheadLeapFrames, 0, std::max(0, move.pre - 1));
-        if (leap > 0) {
-            const int start = move.pre - leap;
-            if (t == start + 1) {
-                boss.dashFrom = boss.ground;
-                const float length =
-                    std::clamp(distance - boss.overheadLeapStop, -boss.overheadLeapBack, boss.overheadLeapMax);
-                boss.dashTo = Add(boss.ground, Mul(forward, length));
-                BossMoveExecutor::ClampToArena(boss, boss.dashTo);
-                char extra[64]{};
-                std::snprintf(extra, sizeof(extra), "distance=%.3f", static_cast<double>(length));
-                Log(boss, "OverheadLeap", extra);
-            }
-            if (t > start) {
-                const float k = Share(t - start, leap);
-                boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(k));
-                boss.height = boss.overheadLeapHeight * std::sin(kPi * k);
-            }
-        } else if (progress > kOverheadLungeStart) {
-            boss.ground = Add(boss.ground, Mul(forward, boss.overheadLungeDistance /
-                                                            std::max(1.0f, move.pre * (1.0f - kOverheadLungeStart))));
-        }
-        break;
-    }
+    case BossMoveType::Overhead: OverheadLeap(boss, move, forward, distance, progress); break;
     case BossMoveType::String:
         if (move.slideIn > 0.0f)
-            SlideIn(frame, move, toPlayer, distance);
+            Slide(frame, move, toPlayer, distance, false);
         else if (distance > boss.stringApproachStop && !inKamae)
             boss.ground = Add(boss.ground, Mul(forward, boss.stringApproachSpeed * frame.dt));
         break;
@@ -333,7 +270,7 @@ void Release(BossFrame& frame, BossSwing& swing) {
     if (swing.samples < 2 || swing.released)
         return;
     swing.released = true;
-    // 当て方が「実」の技・斬撃速度が 0 の一撃は、斬撃を飛ばさない（実体の刀だけで当てる。c-2dd9a2）。
+    // 当て方が「実」の技・斬撃速度が 0 の一撃は、斬撃を飛ばさない（実体の刀だけで当てる）。
     if (CurrentMove(boss).delivery == BossDelivery::Blade ||
         !(BossMoveTable::Strike(CurrentMove(boss), swing.strike).speed > 0.0f))
         return;
@@ -385,9 +322,8 @@ void Release(BossFrame& frame, BossSwing& swing) {
     launch.strike = swing.strike;
     if (boss.traceEveryFrames > 0) {
         // 振った剣の弧（剣先の最初と最後）と、斬撃を放つ所のずれを確かめる記録。
-        char message[384]{};
-        std::snprintf(
-            message, sizeof(message),
+        GameLog::InfoBounded<384>(
+            "Boss",
             "SlashArc tick=%llu strike=%d samples=%d fromBlade=%d firstOuter=(%.3f,%.3f,%.3f) "
             "lastOuter=(%.3f,%.3f,%.3f) "
             "lastBase=(%.3f,%.3f,%.3f) from=(%.3f,%.3f,%.3f) ground=(%.3f,%.3f,%.3f) forward=(%.3f,%.3f)",
@@ -399,10 +335,8 @@ void Release(BossFrame& frame, BossSwing& swing) {
             static_cast<double>(swing.lastBase.z), static_cast<double>(from.x), static_cast<double>(from.y),
             static_cast<double>(from.z), static_cast<double>(boss.ground.x), static_cast<double>(boss.ground.y),
             static_cast<double>(boss.ground.z), static_cast<double>(forward.x), static_cast<double>(forward.z));
-        BossLog::Write(message);
     }
     swing.waveId = BossWaves::SpawnSlash(frame, launch);
-    boss.releaseTick = boss.tick;
     ++boss.releaseCount;
     BossBurnMarks::Released(frame, CurrentMove(boss), swing.strike);
 }
@@ -416,7 +350,6 @@ void SwingStep(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     if (!swing.active) {
         swing = {};
         swing.active = true;
-        swing.segment = g.segment;
         swing.strike = g.hitIndex;
     }
     if (boss.segmentDone[static_cast<size_t>(g.segment)])
@@ -462,7 +395,7 @@ void SwingStep(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     boss.swordSmokeRate = boss.swingSmoke / static_cast<float>(std::max(1, g.swingLength)) / frame.dt;
     // 振っている剣そのものの当たり：剣が描いている霞の弧と同じ一撃（当たる・抜けるは 1 回だけ）。速い振りは 1 tick に
     // 40 度ほど回り、プレイヤーの体を tick の間で飛び越えるので、前の tick の剣からいまの剣までを分けて確かめる。
-    // 当て方が「霞」の技は、刀そのものでは当てない（飛ぶ斬撃だけ。c-2dd9a2）。
+    // 当て方が「霞」の技は、刀そのものでは当てない（飛ぶ斬撃だけ）。
     bool touched = false;
     for (int k = 1; k <= kSwordSweepSteps && !swing.done && !touched && move.delivery != BossDelivery::Haze; ++k) {
         const float u = static_cast<float>(k) / static_cast<float>(kSwordSweepSteps);
@@ -492,7 +425,7 @@ void BossMoveExecutor::StepBack(BossFrame& frame, float progress) {
     Boss& boss = frame.boss;
     const Vec3 toPlayer = FlatNormalize(Sub(PlayerGround(frame), boss.ground));
     const float u = std::clamp(progress, 0.0f, 1.0f);
-    // 重さ（c-95444e）：始めは動かずに蹴り、空中は速さが始めと終わりで 0 の曲線（1 tick の進みが途切れない）、
+    // 重さ：始めは動かずに蹴り、空中は速さが始めと終わりで 0 の曲線（1 tick の進みが途切れない）、
     // 終わりは着地して止まる。
     const float takeoff = std::clamp(boss.backstepTakeoffShare, 0.0f, 0.5f);
     const float land = std::clamp(boss.backstepLandShare, 0.0f, 0.5f);
@@ -555,88 +488,6 @@ void BossMoveExecutor::StepFloat(Boss& boss) {
     boss.floatHeight = std::clamp(boss.floatHeight, boss.floatMin, std::max(boss.floatMin, boss.floatMax));
 }
 
-namespace {
-
-// 狙いのずれで、いま狙う斬り（c-884095）。
-struct AimPlan {
-    // 次に放つ（または振っている）斬り。-1 はねじらない（技の外・剣を振らない技・当たりの区間がまだ遠い・最後の当たりの後）。
-    int strike = -1;
-    // その斬りの角度を動かさない間か（振っている間と、向きを止めている間＝避けるための見せ場）。strike が -1 なら偽。
-    bool hold = false;
-};
-
-AimPlan PlanAim(const Boss& boss) {
-    if (boss.state != BossState::Act || boss.phase == BossActPhase::Post || boss.move < 0 ||
-        static_cast<size_t>(boss.move) >= boss.table.GetMoves().size())
-        return {};
-    const BossMove& move = CurrentMove(boss);
-    if (!BossMoveTable::IsSwingType(move.type) || move.segments.empty())
-        return {};
-    // 次の当たりの区間（クリップの技は当たりの窓）が始まるまでの F。放つ F（FramesToRelease）では数えない：クリップの
-    // 技は窓の終わりに放つので、そこから数えると窓の始めにねじり終わらない。
-    AimPlan plan;
-    int toHit = 0;
-    bool swinging = false;
-    if (boss.phase == BossActPhase::Pre) {
-        plan.strike = 0;
-        toHit = move.pre - boss.stateFrame + (boss.stateFrame <= boss.windupHoldAt ? boss.windupHold : 0);
-    } else {
-        // 当たりの区間ならその斬り、間の区間なら次の斬り（Progress の hitIndex は通り過ぎた当たりの数）。
-        const BossSegmentProgress g = BossPose::Progress(boss, move);
-        if (g.hitIndex >= static_cast<int>(move.strikes.size()))
-            return {};
-        plan.strike = g.hitIndex;
-        swinging = g.hit;
-        toHit = swinging ? 0 : move.segments[static_cast<size_t>(g.segment)].length - g.tIn;
-    }
-    if (toHit > boss.aimTwistLeadFrames)
-        return {};
-    plan.hold = swinging || boss.aimFrozen;
-    return plan;
-}
-
-// 表から引いた、斬り strike をプレイヤーが distance m にいる時に当てるねじり（rad）。
-// 表の角度 θ（正がボスの右）は、刀が一番当たる「ボスから見た向き」。体の向きを yaw + θ にすると、ボスから見たプレイヤーの
-// 向きがちょうど θ になる（右は −X、yaw は +X へ増えるので、右に落ちる斬りは体を左へ回すことになる）。上限を超える角度は
-// ねじらない。
-float AimTarget(const Boss& boss, int strike, float distance) {
-    const float degrees = BossMoveTable::AimDegrees(BossMoveTable::Strike(CurrentMove(boss), strike), distance);
-    return std::abs(degrees) <= boss.aimTwistMax ? degrees * kRadiansPerDegree : 0.0f;
-}
-
-// 狙いのずれの記録（調整と確かめ用。verify.py aimcheck が読む）。
-void LogAim(const Boss& boss, const char* event, int strike, float target, float distance) {
-    char extra[128]{};
-    std::snprintf(extra, sizeof(extra), "strike=%d used=%.1f distance=%.2f", strike,
-                  static_cast<double>(target / kRadiansPerDegree), static_cast<double>(distance));
-    Log(boss, event, extra);
-}
-
-} // namespace
-
-void BossMoveExecutor::StepAimTwist(BossFrame& frame) {
-    Boss& boss = frame.boss;
-    const AimPlan plan = PlanAim(boss);
-    const float distance = FlatLength(Sub(PlayerGround(frame), boss.ground));
-    const bool sameStrike = plan.strike == boss.aimTwistStrike;
-    // 狙う斬りが無い・プレイヤーがいない間は 0 へ戻す。狙う斬りがあれば、止めている間はその角度のまま、それ以外は距離で
-    // 引き直す。
-    float target = 0.0f;
-    if (plan.strike >= 0 && frame.player != nullptr) {
-        target = plan.hold && sameStrike ? boss.aimTwistTarget : AimTarget(boss, plan.strike, distance);
-        if (!sameStrike)
-            LogAim(boss, "AimTwist", plan.strike, target, distance);
-    }
-    // 角度を止めた時（振り始め・向きを止めた時）：その斬りを振った距離と角度。
-    if (plan.hold && !boss.aimTwistHeld)
-        LogAim(boss, "AimHold", plan.strike, target, distance);
-    boss.aimTwistHeld = plan.hold;
-    boss.aimTwistStrike = plan.strike;
-    boss.aimTwistTarget = target;
-    const float limit = boss.aimTwistTurnRate * kRadiansPerDegree * frame.dt;
-    boss.aimTwist += std::clamp(target - boss.aimTwist, -limit, limit);
-}
-
 void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     Boss& boss = frame.boss;
     const BossMove& move = boss.table.GetMoves()[static_cast<size_t>(moveIndex)];
@@ -674,7 +525,8 @@ void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     boss.windupHits = 0;
     boss.windupHold = 0;
     boss.switchRolled = false;
-    // 構えきる F（構えの合図の F）。前隙が短すぎて止まれない技は揺らがない。突進横なぎは滑り出す前（滑る途中で止まらない）。
+    // 構えきる F（構えの合図の F）。前隙が短すぎて止まれない技は揺らがない。突進横なぎは滑り出す前（滑る途中で
+    // 止まらない）。
     boss.windupHoldAt = move.pre - std::min(boss.kamaeFrames, move.pre - 1);
     if (move.type == BossMoveType::Dash)
         boss.windupHoldAt = std::max(1, move.pre - std::clamp(boss.dashSlideFrames, 1, std::max(1, move.pre - 1)) - 1);
@@ -682,29 +534,134 @@ void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     if (move.type == BossMoveType::Overhead && boss.overheadLeapFrames > 0)
         boss.windupHoldAt =
             std::max(1, move.pre - std::clamp(boss.overheadLeapFrames, 1, std::max(1, move.pre - 1)) - 1);
-    // フェーズ 2 は表の「フェーズ2の溜めの揺らぎ F」があればそちら（c-14392d。フェーズ 1 は前のまま）。
     const std::vector<int>& extras =
         boss.lastPhaseNumber >= 2 && !move.windupExtrasPhase2.empty() ? move.windupExtrasPhase2 : move.windupExtras;
     if (!extras.empty() && move.pre >= 2) {
-        // 見た目の乱数で選ぶ。技選びの乱数や、プレイヤーに見える合図とは結び付かない。
-        // 始めた tick を混ぜる：見た目の乱数は種が決まっているので、混ぜないと Play のたびに最初の溜めが同じ長さになる。
-        boss.random ^= static_cast<uint32_t>(boss.tick) * 2654435761u;
+        // 最初の溜めが毎回同じ長さにならないよう、技を始めた tick を乱数に混ぜる。
+        boss.random ^= static_cast<uint32_t>(boss.tick) * kBossRandomSeedMix;
         const size_t count = extras.size();
         const size_t pick = std::min(count - 1, static_cast<size_t>(BossRandom(boss) * static_cast<float>(count)));
         boss.windupHold = std::max(0, extras[pick]);
-        char message[192]{};
-        std::snprintf(message, sizeof(message), "Windup tick=%llu move=%s extra=%d pick=%zu/%zu",
-                      static_cast<unsigned long long>(boss.tick), move.name.c_str(), boss.windupHold, pick + 1, count);
-        BossLog::Write(message);
+        GameLog::InfoBounded<192>("Boss", "Windup tick=%llu move=%s extra=%d pick=%zu/%zu",
+                                  static_cast<unsigned long long>(boss.tick), move.name.c_str(), boss.windupHold,
+                                  pick + 1, count);
     }
-    char extra[192]{};
-    std::snprintf(extra, sizeof(extra), "type=%s pre=%d extra=%d act=%d post=%d hits=%d",
+    LogExtra<192>(boss, "MoveStart", "type=%s pre=%d extra=%d act=%d post=%d hits=%d",
                   BossMoveTable::TypeKey(move.type), move.pre, boss.windupHold, boss.actFrames, move.post,
                   move.hitCount);
-    Log(boss, "MoveStart", extra);
     BossBurnMarks::LightBlade(boss, move);
     BossKasumiStep::Begin(frame, move);
 }
+
+namespace {
+using StepResult = BossMoveExecutor::StepResult;
+
+bool TryWindupSwitch(BossFrame& frame, const BossMove& move) {
+    Boss& boss = frame.boss;
+    // 構えきった時だけ変化を試す。いまの構えから、変化先の短い前隙へつなぐ。
+    if (boss.phase != BossActPhase::Pre || boss.switchRolled || move.switchMove < 0 ||
+        boss.stateFrame < boss.windupHoldAt)
+        return false;
+    boss.switchRolled = true;
+    const float chance = BossSelection::SwitchChance(boss, boss.move);
+    if (!(BossRandom(boss) * 100.0f < chance))
+        return false;
+    LogExtra<160>(boss, "Switch", "to=%s chance=%.0f",
+                  boss.table.GetMoves()[static_cast<size_t>(move.switchMove)].name.c_str(),
+                  static_cast<double>(chance));
+    BossMoveExecutor::Start(frame, move.switchMove, boss.chain);
+    return true;
+}
+
+StepResult StepPre(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance, bool swingType, int kamae) {
+    Boss& boss = frame.boss;
+    const float progress = move.pre > 0 ? static_cast<float>(boss.stateFrame) / move.pre : 1.0f;
+    // 構え（剣先に霞が集まる）は、溜めの揺らぎで止まった後、振るまでいつもの長さの所で出す。
+    if (swingType && move.pre - boss.stateFrame == std::min(kamae, move.pre - 1) && boss.windupHold == 0)
+        Glint(boss);
+    PreMotion(frame, move, progress, toPlayer, distance);
+    SideMove(frame, move);
+    if (boss.stateFrame >= move.pre) {
+        boss.phase = BossActPhase::Act;
+        boss.stateFrame = 0;
+        Log(boss, "ActStart");
+    }
+    return StepResult::Running;
+}
+
+void ReleaseNonSwing(BossFrame& frame, const BossMove& move, const BossSegmentProgress& g) {
+    Boss& boss = frame.boss;
+    if (boss.segmentDone[static_cast<size_t>(g.segment)])
+        return;
+    boss.segmentDone[static_cast<size_t>(g.segment)] = true;
+    if (move.type == BossMoveType::Knife) {
+        const Vec3 forward = Forward(boss.yaw);
+        Vec3 from = Add(boss.ground, Mul(forward, boss.knifeForward));
+        from.y = boss.ground.y + BossPose::RootHeight(boss) + boss.knifeHeight;
+        // 動捕の技は、見えている左手の骨の所から出す。
+        if (Vec3 hand{}; BossAnimBody::LeftHandPoint(boss, hand))
+            from = hand;
+        BossWaves::SpawnKnives(frame, boss.move, from, AimDirection(frame, from));
+    }
+    BossBurnMarks::Released(frame, move, g.hitIndex);
+}
+
+StepResult StepAct(BossFrame& frame, const BossMove& move, bool swingType, int kamae) {
+    Boss& boss = frame.boss;
+    SideMove(frame, move);
+    const auto g = BossPose::Progress(boss, move);
+    const BossSegment& segment = move.segments[static_cast<size_t>(g.segment)];
+    if (!g.hit && swingType && static_cast<size_t>(g.segment + 1) < move.segments.size() &&
+        move.segments[static_cast<size_t>(g.segment + 1)].hit &&
+        segment.length - g.tIn == std::min(kamae, segment.length - 1))
+        Glint(boss);
+    if (g.hit) {
+        const BossStrikeData& strike = BossMoveTable::Strike(move, g.hitIndex);
+        if (!swingType) {
+            ReleaseNonSwing(frame, move, g);
+        } else {
+            // 追尾するのはボスの振り（向き）。斬撃そのものは追尾しない。
+            if (g.tIn <= g.swingLength && strike.homing > 0.0f)
+                BossMoveExecutor::FaceRate(frame, strike.homing);
+            StepIn(frame, strike, g);
+            // 体の回転（表の「体の回転 °」）：振りの速さで体ごと回す。当たりを見る前に回す（刀の当たりも回る）。
+            if (move.actSpin != 0.0f && g.hitIndex == 0)
+                boss.spin = move.actSpin * BossPose::SwingShare(boss, g.tIn, g.swingLength);
+            SwingStep(frame, move, g);
+        }
+    }
+    const float progress = static_cast<float>(boss.stateFrame) / static_cast<float>(std::max(1, boss.actFrames));
+    ActMotion(frame, move, progress);
+    BossSpecialMoves::Act(frame, move, g, progress);
+    if (boss.stateFrame >= boss.actFrames) {
+        // 回りきった体の回転は向きへ移す（後隙・次の技で回転を 0 に戻しても向きが跳ばない）。
+        if (move.actSpin != 0.0f) {
+            boss.yaw = WrapPi(boss.yaw + boss.spin);
+            boss.spin = 0.0f;
+        }
+        Log(boss, "ActEnd");
+        return StepResult::ActFinished;
+    }
+    return StepResult::Running;
+}
+
+StepResult StepPost(BossFrame& frame, const BossMove& move) {
+    Boss& boss = frame.boss;
+    if (move.type == BossMoveType::Backstep)
+        boss.height = 0.0f;
+    // 歩きと次の動きのつなぎで立ち止まらないよう、後隙も歩いていた速さを使う。
+    if (move.type == BossMoveType::WalkSide || move.type == BossMoveType::WalkIn)
+        boss.ground = Add(boss.ground, Mul(boss.velocity, frame.dt));
+    BossSpecialMoves::Post(boss, move,
+                           static_cast<float>(boss.stateFrame) / static_cast<float>(std::max(1, move.post)));
+    if (boss.stateFrame >= move.post) {
+        Log(boss, "MoveEnd");
+        return StepResult::Finished;
+    }
+    return StepResult::Running;
+}
+
+} // namespace
 
 BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     Boss& boss = frame.boss;
@@ -720,96 +677,15 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     const Vec3 toPlayer = FlatNormalize(offset, Forward(boss.yaw));
     const bool swingType = BossMoveTable::IsSwingType(move.type);
     const int kamae = boss.kamaeFrames;
-    StepResult result = StepResult::Running;
-    // 構えの途中の変化：構えきる F に 1 回だけ確率を振り、当たれば変化先（前隙の短い行）へ切り替える。いま見えている構え
-    // （振りかぶった所）から、変化先の振り上げ・構え・振りが続く。見た目の乱数（技選びの乱数とは別）。
-    // 確率は表の「変化確率%」（咎められた技を変化しやすくする項目が入なら、その分を足す：BossSelection::SwitchChance）。
-    if (boss.phase == BossActPhase::Pre && !boss.switchRolled && move.switchMove >= 0 &&
-        boss.stateFrame >= boss.windupHoldAt) {
-        boss.switchRolled = true;
-        const float chance = BossSelection::SwitchChance(boss, boss.move);
-        if (BossRandom(boss) * 100.0f < chance) {
-            char extra[160]{};
-            std::snprintf(extra, sizeof(extra), "to=%s chance=%.0f",
-                          boss.table.GetMoves()[static_cast<size_t>(move.switchMove)].name.c_str(),
-                          static_cast<double>(chance));
-            Log(boss, "Switch", extra);
-            Start(frame, move.switchMove, boss.chain);
-            return StepResult::Running;
-        }
-    }
-    if (boss.phase == BossActPhase::Pre) {
-        const float progress = move.pre > 0 ? static_cast<float>(boss.stateFrame) / move.pre : 1.0f;
-        // 構え（剣先に霞が集まる）は、溜めの揺らぎで止まった後、振るまでいつもの長さの所で出す。
-        if (swingType && move.pre - boss.stateFrame == std::min(kamae, move.pre - 1) && boss.windupHold == 0)
-            Glint(boss);
-        PreMotion(frame, move, progress, toPlayer, distance);
-        SideMove(frame, move);
-        if (boss.stateFrame >= move.pre) {
-            boss.phase = BossActPhase::Act;
-            boss.stateFrame = 0;
-            Log(boss, "ActStart");
-        }
-    } else if (boss.phase == BossActPhase::Act) {
-        SideMove(frame, move);
-        const auto g = BossPose::Progress(boss, move);
-        const BossSegment& segment = move.segments[static_cast<size_t>(g.segment)];
-        if (!g.hit && swingType && static_cast<size_t>(g.segment + 1) < move.segments.size() &&
-            move.segments[static_cast<size_t>(g.segment + 1)].hit &&
-            segment.length - g.tIn == std::min(kamae, segment.length - 1))
-            Glint(boss);
-        if (g.hit) {
-            const BossStrikeData& strike = BossMoveTable::Strike(move, g.hitIndex);
-            if (!swingType) {
-                if (!boss.segmentDone[static_cast<size_t>(g.segment)]) {
-                    boss.segmentDone[static_cast<size_t>(g.segment)] = true;
-                    if (move.type == BossMoveType::Knife) {
-                        const Vec3 forward = Forward(boss.yaw);
-                        Vec3 from = Add(boss.ground, Mul(forward, boss.knifeForward));
-                        from.y = boss.ground.y + BossPose::RootHeight(boss) + boss.knifeHeight;
-                        // 動捕の技は、見えている左手の骨の所から出す（c-4be37e）。
-                        if (Vec3 hand{}; BossAnimBody::LeftHandPoint(boss, hand))
-                            from = hand;
-                        BossWaves::SpawnKnives(frame, boss.move, from, AimDirection(frame, from));
-                    }
-                    BossBurnMarks::Released(frame, move, g.hitIndex);
-                }
-            } else {
-                // 追尾するのはボスの振り（向き）。斬撃そのものは追尾しない。
-                if (g.tIn <= g.swingLength && strike.homing > 0.0f)
-                    FaceRate(frame, strike.homing);
-                StepIn(frame, strike, g);
-                // 体の回転（表の「体の回転 °」）：振りの速さで体ごと回す。当たりを見る前に回す（刀の当たりも回る）。
-                if (move.actSpin != 0.0f && g.hitIndex == 0)
-                    boss.spin = move.actSpin * BossPose::SwingShare(boss, g.tIn, g.swingLength);
-                SwingStep(frame, move, g);
-            }
-        }
-        const float progress = static_cast<float>(boss.stateFrame) / static_cast<float>(std::max(1, boss.actFrames));
-        ActMotion(frame, move, progress);
-        BossSpecialMoves::Act(frame, move, g, progress);
-        if (boss.stateFrame >= boss.actFrames) {
-            // 回りきった体の回転は向きへ移す（後隙・次の技で回転を 0 に戻しても向きが跳ばない）。
-            if (move.actSpin != 0.0f) {
-                boss.yaw = WrapPi(boss.yaw + boss.spin);
-                boss.spin = 0.0f;
-            }
-            Log(boss, "ActEnd");
-            result = StepResult::ActFinished;
-        }
-    } else {
-        if (move.type == BossMoveType::Backstep)
-            boss.height = 0.0f;
-        // 歩きの後隙も、歩いていた速さのまま進む（c-95444e。前は歩きの終わりで 1 tick 止まってから次の歩き・待機へ移った）。
-        if (move.type == BossMoveType::WalkSide || move.type == BossMoveType::WalkIn)
-            boss.ground = Add(boss.ground, Mul(boss.velocity, frame.dt));
-        BossSpecialMoves::Post(boss, move,
-                               static_cast<float>(boss.stateFrame) / static_cast<float>(std::max(1, move.post)));
-        if (boss.stateFrame >= move.post) {
-            Log(boss, "MoveEnd");
-            result = StepResult::Finished;
-        }
-    }
+    if (TryWindupSwitch(frame, move))
+        return StepResult::Running;
+    StepResult result;
+    if (boss.phase == BossActPhase::Pre)
+        result = StepPre(frame, move, toPlayer, distance, swingType, kamae);
+    else if (boss.phase == BossActPhase::Act)
+        result = StepAct(frame, move, swingType, kamae);
+    else
+        result = StepPost(frame, move);
     ClampToArena(boss, boss.ground);
     return result;
 }
@@ -845,7 +721,7 @@ void BossMoveExecutor::StepIdle(BossFrame& frame) {
             BossRandom(boss) < kStrafeFlipChance)
             boss.strafe = -boss.strafe;
         const Vec3 toPlayer = FlatNormalize(Sub(PlayerGround(frame), boss.ground));
-        want = Mul(Vec3{toPlayer.z, 0.0f, -toPlayer.x}, boss.strafe * boss.walkSpeed);
+        want = Mul(VectorMath::FlatLeft(toPlayer), boss.strafe * boss.walkSpeed);
     }
     boss.velocity = Lerp(boss.velocity, want, kVelocityBlend);
     boss.ground = Add(boss.ground, Mul(boss.velocity, frame.dt));

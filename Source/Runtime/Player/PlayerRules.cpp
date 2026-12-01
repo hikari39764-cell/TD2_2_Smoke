@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
-#include "HIKARI/Project/ProjectLog.h"
 #include "HIKARI/Extend/World.h"
+#include "../Common/PlayerMotion.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -73,15 +73,13 @@ void PlayerRules::EnterState(Player& player, PlayerState state) {
 }
 
 bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectFloat3 direction, PlayerDamageKind kind,
-                              PlayerDamageType type, float knockbackDistance) {
+                              float knockbackDistance) {
     Initialize(player);
     if (!IsAlive(player) || IsInvulnerable(player) || !std::isfinite(amount) || amount <= 0.0f ||
         !std::isfinite(direction.x) || !std::isfinite(direction.z)) {
         return false;
     }
     player.health = std::max(0.0f, player.health - amount);
-    player.lastHitType = type;
-    ++player.hitCount;
     player.actionDirection = FlatNormalize(direction, {-player.facing.x, 0.0f, -player.facing.z});
     // 押された向きの反対（攻撃した相手の方）を向いて、のけぞり・吹っ飛ぶ。
     player.facing = {-player.actionDirection.x, 0.0f, -player.actionDirection.z};
@@ -113,37 +111,33 @@ bool PlayerRules::ApplyDamageOverTime(Player& player, float amount) {
     return true;
 }
 
-bool PlayerRules::IsBurning(const Player& player) { return player.burnRemaining > 0.0f; }
+bool PlayerRules::IsPlayerOnFire(const Player& player) { return player.burnRemaining > 0.0f; }
 
 void PlayerRules::Ignite(Player& player, PlayerBurnCause cause, uint64_t tick) {
     Initialize(player);
     if (!IsAlive(player))
         return;
-    const bool wasBurning = IsBurning(player);
+    const bool wasBurning = IsPlayerOnFire(player);
     player.burnRemaining = player.burnSeconds;
     if (wasBurning)
         return;
     player.burnElapsed = 0.0f;
     player.burnDamage = 0.0f;
-    player.burnCause = cause;
-    ++player.burnIgnitions;
-    char message[160]{};
-    std::snprintf(message, sizeof(message), "BurnStart tick=%llu cause=%s health=%.3f",
-                  static_cast<unsigned long long>(tick), BurnCauseKey(cause), static_cast<double>(player.health));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+    GameLog::InfoBounded<160>("Player", "BurnStart tick=%llu cause=%s health=%.3f",
+                              static_cast<unsigned long long>(tick), BurnCauseKey(cause),
+                              static_cast<double>(player.health));
 }
 
 void PlayerRules::Extinguish(Player& player, PlayerBurnEnd reason, uint64_t tick) {
-    if (!IsBurning(player))
+    if (!IsPlayerOnFire(player))
         return;
     player.burnRemaining = 0.0f;
     player.burnEndReason = reason;
     ++player.burnEndings;
-    char message[192]{};
-    std::snprintf(message, sizeof(message), "BurnEnd tick=%llu reason=%s seconds=%.3f damage=%.3f health=%.3f",
-                  static_cast<unsigned long long>(tick), BurnEndKey(reason), static_cast<double>(player.burnElapsed),
-                  static_cast<double>(player.burnDamage), static_cast<double>(GetHealth(player)));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+    GameLog::InfoBounded<192>("Player", "BurnEnd tick=%llu reason=%s seconds=%.3f damage=%.3f health=%.3f",
+                              static_cast<unsigned long long>(tick), BurnEndKey(reason),
+                              static_cast<double>(player.burnElapsed), static_cast<double>(player.burnDamage),
+                              static_cast<double>(GetHealth(player)));
 }
 
 void PlayerRules::StepBurn(Player& player, float dt, uint64_t tick) {
@@ -152,7 +146,7 @@ void PlayerRules::StepBurn(Player& player, float dt, uint64_t tick) {
     const float ground = player.burnGroundDamagePerSecond;
     player.burnInGroundFire = false;
     player.burnGroundDamagePerSecond = 0.0f;
-    if (!IsBurning(player))
+    if (!IsPlayerOnFire(player))
         return;
     if (!IsAlive(player)) {
         Extinguish(player, PlayerBurnEnd::Death, tick);
@@ -224,8 +218,8 @@ void PlayerRules::FaceDirection(Player& player, HIKARI::GameProjectFloat3 direct
 float PlayerRules::EaseOutFraction(int elapsedFrames, int frames, float easePower) {
     if (frames <= 0)
         return 1.0f;
-    const float progress = std::clamp(static_cast<float>(elapsedFrames) / static_cast<float>(frames), 0.0f, 1.0f);
-    return 1.0f - std::pow(1.0f - progress, std::max(easePower, 0.01f));
+    return PlayerMotion::EaseOutPower(static_cast<float>(elapsedFrames) / static_cast<float>(frames),
+                                      std::max(easePower, 0.01f));
 }
 
 void PlayerRules::SetMovementSpeedScale(Player& player, float scale) {
@@ -357,7 +351,8 @@ HIKARI::GameProjectFloat3 PlayerRules::GetFacing(const Player& player) { return 
 
 HIKARI::GameProjectFloat3 PlayerRules::PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                          float alpha) {
-    // 1 tick にこれより離れていたら瞬間移動と見なし、補間しない（エンジンの表示も跳ぶ）。速い急降下でも 1 tick は 1 m 未満。
+    // 1 tick にこれより離れていたら瞬間移動と見なし、補間しない（エンジンの表示も跳ぶ）。速い急降下でも 1 tick は 1 m
+    // 未満。
     constexpr float kTeleportDistance = 5.0f;
     if (!player.tickStartKnown)
         return current;

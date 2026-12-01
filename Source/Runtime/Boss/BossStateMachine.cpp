@@ -61,7 +61,7 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
             boss.velocity = {};
             return;
         }
-        // フェーズの変わり目（c-3e0ffa）の間も、歩かず技も出さない（見た目は BossPhaseShiftVisuals）。
+        // フェーズの変わり目の間も、歩かず技も出さない（見た目は BossPhaseShiftVisuals）。
         if (BossRules::IsPhaseShifting(boss)) {
             ++boss.idleFrames;
             boss.velocity = {};
@@ -85,7 +85,8 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
                 BossMoveExecutor::EnterPost(boss);
         } else if (boss.phase == BossActPhase::Post) {
             // 後隙：brain が技を頼めば切り上げて出す（連続攻撃への割り込み）。頼まれなければ最後まで待って待機へ。
-            // 後隙の最初の recoveryGuardFrames は brain に聞かない：大技の後の隙を、撃ち返されて切り上げられる前に咎められる。
+            // 後隙の最初の recoveryGuardFrames は brain に聞かない：大技の後の隙を、撃ち返されて切り上げられる前に咎め
+            // られる。
             context.recoveryDone = result == BossMoveExecutor::StepResult::Finished;
             if (context.recoveryDone || boss.stateFrame >= boss.recoveryGuardFrames)
                 brain.OnRecovery(context);
@@ -94,7 +95,8 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
             else if (context.recoveryDone && !BossHealth::ResolvePoise(frame))
                 BossMoveExecutor::EnterIdle(boss);
         } else if (BossMoveExecutor::IsWalking(boss)) {
-            // 歩きの技の間も木を進める。「移動中も反応する」反応の枝（射撃をかわす霞歩）だけが、歩きを切り上げて技を出す。
+            // 歩きの技の間も木を進める。「移動中も反応する」反応の枝（射撃をかわす霞歩）だけが、
+            // 歩きを切り上げて技を出す。
             brain.OnWalking(context);
             if (boss.requestedMove >= 0)
                 StartRequested(frame, 0);

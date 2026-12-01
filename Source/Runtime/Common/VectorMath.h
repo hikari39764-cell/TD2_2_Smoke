@@ -10,10 +10,11 @@ namespace Project_TD2_2::VectorMath {
 using Vec3 = HIKARI::GameProjectFloat3;
 using Quat = HIKARI::GameProjectQuaternion;
 
-// 角度の定数（各ファイルで書き方の違う同じ値を持っていたものをまとめた。どの書き方も float では同じ値）。
 inline constexpr float kPi = 3.14159265358979323846f;
 inline constexpr float kTau = 2.0f * kPi;
 inline constexpr float kRadiansPerDegree = kPi / 180.0f;
+// 霧や火の点を、向きが重ならないように散らす黄金角（ラジアン）。
+inline constexpr float kGoldenAngle = 2.399963f;
 
 inline Vec3 Add(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 inline Vec3 Difference(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
@@ -30,6 +31,11 @@ inline float Clamp01(float value) { return std::clamp(value, 0.0f, 1.0f); }
 inline float Smoothstep(float x) {
     const float t = Clamp01(x);
     return t * t * (3.0f - 2.0f * t);
+}
+// 0〜1 の外は抑え、始めが速く終わりでゆるむ 2 次の曲線。
+inline float EaseOut(float x) {
+    const float t = Clamp01(x);
+    return 1.0f - (1.0f - t) * (1.0f - t);
 }
 // 0〜1 の外は抑え、両端で速さも加速も 0 になる 5 次の曲線。
 inline float Smootherstep(float x) {
@@ -56,6 +62,9 @@ inline Vec3 RotateY(Vec3 v, float angle) {
     const float c = std::cos(angle), s = std::sin(angle);
     return {v.x * c + v.z * s, v.y, -v.x * s + v.z * c};
 }
+
+// 水平な向き v に対して、水平面で直角の左の向き（RotateY(v, 90 度) の y を 0 にしたもの。長さは v の水平の長さ）。
+inline Vec3 FlatLeft(Vec3 v) { return {v.z, 0.0f, -v.x}; }
 
 // 回転（四元数）の合成 a・b、逆（長さ 1 の時）、ベクトルを回す、2 つの回転の間（短い方の向きで混ぜて長さ 1 に戻す。
 // 近い回転の間を混ぜる用）。

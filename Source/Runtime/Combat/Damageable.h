@@ -14,7 +14,7 @@ struct Damageable : HIKARI::Component {
     HIKARI_COMPONENT(Damageable, "被弾と HP")
     FIELD(float, maxHealth, 1000.0f, "最大 HP", HIKARI::Range(1, 1000000), HIKARI::Group("被弾と HP"))
     FIELD(bool, invulnerable, false, "無敵（ダメージを受けない）")
-    // 命中の止め。連射（8F ごと）でも止めが積み上がらないよう、止めている間の次の命中では延ばさない（c-d330c0）。
+    // 命中の止め。連射（8F ごと）でも止めが積み上がらないよう、止めている間の次の命中では延ばさない。
     FIELD(int, hitStopFrames, 2, "命中の停止時間 (F、0 は無効)", HIKARI::Range(0, 30), HIKARI::Group("被弾の手応え"))
     FIELD(float, hitStopScale, 0.05f, "停止中の時間倍率（1 は停止なし）", HIKARI::Range(0, 1))
     // 命中のカメラの手応え。連射が当たり続けても画面が震え続けない強さにする（当たった重さは体の光と振動で出す）。
@@ -49,7 +49,8 @@ struct Damageable : HIKARI::Component {
 
     // 当てる。無敵・死亡・非正の量は拒否し、受け付けた時だけ HP と記録を変える。direction は攻撃が押す世界の向き。
     bool Apply(float amount, HIKARI::Vec3 direction);
-    // 直前に受け付けた命中の手応えだけを強める（火弾。Apply の成功の直後に呼ぶ）。pushScale はカメラの押しと視野角に掛け、
+    // 直前に受け付けた命中の手応えだけを強める（火弾。Apply の成功の直後に呼ぶ）。pushScale
+    // はカメラの押しと視野角に掛け、
     // stopFrames は hitStopFrames より長い時だけ効く。次の命中には持ち越さない。
     void Boost(float pushScale, int stopFrames);
     // 光りだけを frames F 出す（命中ではない場面。ボスの崩し・気絶）。

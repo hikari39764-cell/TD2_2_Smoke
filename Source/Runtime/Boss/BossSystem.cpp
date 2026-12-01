@@ -1,10 +1,8 @@
 #include "BossSystem.h"
 
 #include <algorithm>
-#include <cstdio>
 
 #include "HIKARI/Project/ActionViews.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
 #include "BossFeedback.h"
 #include "BossGourdLink.h"
 #include "BossHealth.h"
@@ -27,6 +25,7 @@
 #include "BossWaves.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameSession.h"
+#include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 #include "../Common/TraceInterval.h"
 #include "../BossBody/BossBodyComponent.h"
@@ -71,7 +70,6 @@ void WithLookParts(HIKARI::ObjectView object, Callback&& callback) {
                            ComponentLookup::GameOnObject<BossBody>(object)});
 }
 
-// 場面にボスの部品があるか。旧い System はボスの部品に結んであり、ボスの居ない場面では動かなかった。
 bool HasBoss() {
     bool found = false;
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView, Boss&) { found = true; });
@@ -84,7 +82,7 @@ void Initialize(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
     boss.ground = {transform.position.x, transform.position.y - boss.bodyHalfHeight, transform.position.z};
     const Vec3 forward = Rotate(transform.rotation, {0.0f, 0.0f, 1.0f});
     boss.yaw = YawOf(forward);
-    boss.random = static_cast<uint32_t>(boss.randomSeed) * 2654435761u + 1u;
+    boss.random = static_cast<uint32_t>(boss.randomSeed) * kBossRandomSeedMix + 1u;
     boss.floatHeight = boss.floatTarget = std::clamp(0.5f, boss.floatMin, std::max(boss.floatMin, boss.floatMax));
     boss.lastBodyPosition = boss.ground;
     boss.state = BossState::Idle;
@@ -108,9 +106,8 @@ void Trace(const Boss& boss, const Damageable* health) {
         return;
     // 規則の剣の構え（握り・向き）。姿勢の切り替えでどれだけ跳ぶかを tick ごとに見るための確かめ用。
     const BossSwordPose& sword = boss.swordPose;
-    char message[640]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::InfoBounded<640>(
+        "Boss",
         "Trace tick=%llu state=%d phase=%d move=%d stateFrame=%d ground=(%.3f,%.3f,%.3f) yaw=%.3f "
         "height=%.3f float=%.3f stun=%.3f stunCount=%d health=%.3f fluid=%d "
         "grip=(%.3f,%.3f,%.3f) sword=(%.4f,%.4f,%.4f) "
@@ -123,15 +120,23 @@ void Trace(const Boss& boss, const Damageable* health) {
         static_cast<double>(sword.grip.x), static_cast<double>(sword.grip.y), static_cast<double>(sword.grip.z),
         static_cast<double>(sword.direction.x), static_cast<double>(sword.direction.y),
         static_cast<double>(sword.direction.z), boss.lastPhaseNumber, boss.phaseShiftLeft,
-        health ? static_cast<double>(health->maxHealth) : -1.0,
-        health ? static_cast<int>(health->invulnerable) : -1);
-    BossLog::Write(message);
+        health ? static_cast<double>(health->maxHealth) : -1.0, health ? static_cast<int>(health->invulnerable) : -1);
 }
 
-// 変わり目の置き直しの次の tick に、プレイヤーの足が地面より下に埋まっていたら、中心を地面＋半高へ持ち上げる（c-7d3039。
-// 置き直しの後に 1 度だけ。ほかの経路には使わない）。位置の x・z・向きはそのまま。
-void KeepPlayerAboveGround(HIKARI::WorldView& world, const Boss& boss,
-                           HIKARI::GameProjectObjectHandle playerObject) {
+bool RequestShiftTeleport(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle player, Vec3 position,
+                          Quat rotation, uint8_t clearVelocity) {
+    HIKARI::GameProjectKinematicTeleport teleport{};
+    teleport.objectHandle = player.value;
+    teleport.sourceId = kShiftPlaceSource;
+    teleport.priority = kShiftPlacePriority;
+    teleport.position = position;
+    teleport.rotation = rotation;
+    teleport.clearVelocity = clearVelocity;
+    return world.GetMotion().RequestTeleport(teleport);
+}
+
+// 高低のある地面へ置き直した直後、足が埋まっていれば当たりの中心を持ち上げる。
+void KeepPlayerAboveGround(HIKARI::WorldView& world, const Boss& boss, HIKARI::GameProjectObjectHandle playerObject) {
     const HIKARI::ObjectView object = world.FindObject(playerObject);
     HIKARI::GameProjectTransform transform{};
     if (!object.IsValid() || !object.GetWorldTransform(transform))
@@ -141,19 +146,84 @@ void KeepPlayerAboveGround(HIKARI::WorldView& world, const Boss& boss,
     const float feet = transform.position.y - stand.halfHeight;
     if (!stand.groundFound || feet >= stand.ground - kStandTolerance)
         return;
-    HIKARI::GameProjectKinematicTeleport teleport{};
-    teleport.objectHandle = playerObject.value;
-    teleport.sourceId = kShiftPlaceSource;
-    teleport.priority = kShiftPlacePriority;
-    teleport.position = {transform.position.x, stand.ground + stand.halfHeight, transform.position.z};
-    teleport.rotation = transform.rotation;
-    teleport.clearVelocity = 0u;
-    const bool placed = world.GetMotion().RequestTeleport(teleport);
-    char message[200]{};
-    std::snprintf(message, sizeof(message), "ShiftPlaceFix tick=%llu ok=%d feet=%.3f ground=%.3f lift=%.3f",
-                  static_cast<unsigned long long>(boss.tick), static_cast<int>(placed), static_cast<double>(feet),
-                  static_cast<double>(stand.ground), static_cast<double>(stand.ground + stand.halfHeight - transform.position.y));
-    BossLog::Write(message);
+    const bool placed = RequestShiftTeleport(
+        world, playerObject, {transform.position.x, stand.ground + stand.halfHeight, transform.position.z},
+        transform.rotation, 0u);
+    GameLog::InfoBounded<200>("Boss", "ShiftPlaceFix tick=%llu ok=%d feet=%.3f ground=%.3f lift=%.3f",
+                              static_cast<unsigned long long>(boss.tick), static_cast<int>(placed),
+                              static_cast<double>(feet), static_cast<double>(stand.ground),
+                              static_cast<double>(stand.ground + stand.halfHeight - transform.position.y));
+}
+
+void PlacePlayerForShift(BossFrame& frame) {
+    HIKARI::WorldView& world = frame.world;
+    Boss& boss = frame.boss;
+    const BossIntro* intro = frame.intro;
+    Player* player = frame.player;
+    // 演出の間（登場・フェーズの変わり目）は、プレイヤーの入力を止めて無敵にする（毎 tick 入れ直す。
+    // PlayerSystem が tick ごとに減らす）。変わり目の閃光の後の tick に、プレイヤーを押し出す。
+    if (player != nullptr && (BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift)))
+        PlayerRules::HoldForCinematic(*player, kCinematicHoldTicks);
+    if (BossPhaseShiftRules::TakePlaceCheck(frame.shift) && player != nullptr && frame.playerObject.value != 0u)
+        KeepPlayerAboveGround(world, boss, frame.playerObject);
+    // 変わり目の演出が舞台を決めた tick：プレイヤーをボスの正面へ置き直す（演出の間は入力が止まっている）。
+    HIKARI::GameProjectFloat3 placeAt{}, placeFacing{};
+    if (BossPhaseShiftRules::TakePlacement(frame.shift, placeAt, placeFacing) && player != nullptr &&
+        frame.playerObject.value != 0u) {
+        // 置く高さ：演出が決めた placeAt の y は「ボスの足元＋shiftPlayerLift」（足元の高さ）。
+        // 物体の位置はコライダーの中心なので、
+        // 地面に高さの半分を足して中心を置く（x・z・向きは変えない）。
+        const float lift = placeAt.y - boss.ground.y;
+        const BossPhaseShiftRules::PlayerStand stand =
+            BossPhaseShiftRules::MeasurePlayerStand(world, frame.playerObject, placeAt, boss.ground.y);
+        placeAt.y = stand.ground + stand.halfHeight + lift;
+        BossPhaseShiftRules::NotePlaced(frame.shift);
+        const bool placed =
+            RequestShiftTeleport(world, frame.playerObject, placeAt, YawRotation(YawOf(placeFacing)), 1u);
+        PlayerRules::FaceDirection(*player, placeFacing);
+        GameLog::InfoBounded<240>(
+            "Boss", "ShiftPlacePlayer tick=%llu ok=%d at=(%.2f,%.2f,%.2f) ground=%.3f half=%.3f src=%s/%s",
+            static_cast<unsigned long long>(boss.tick), static_cast<int>(placed), static_cast<double>(placeAt.x),
+            static_cast<double>(placeAt.y), static_cast<double>(placeAt.z), static_cast<double>(stand.ground),
+            static_cast<double>(stand.halfHeight), stand.groundFound ? "ray" : "boss",
+            stand.halfHeightRead ? "ray" : "fallback");
+    }
+}
+
+void PublishFlags(const BossFrame& frame) {
+    Boss& boss = frame.boss;
+    const BossIntro* intro = frame.intro;
+    boss.shownBar = BossIntroRules::BarShown(intro) ? 1.0f : 0.0f;
+    boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ? 1.0f : 0.0f;
+    if (BossIntroRules::Started(intro)) {
+        if (SessionMemory* memory = CurrentSessionMemory())
+            memory->bossIntroSeen = true;
+    }
+}
+
+BossBrainContext BuildBrainContext(const BossFrame& frame, HIKARI::ObjectView object, const Damageable* health) {
+    Boss& boss = frame.boss;
+    BossBrainContext context{boss, object.GetHandle()};
+    if (frame.player != nullptr)
+        context.playerDistance = FlatLength(Sub(frame.playerCenter, boss.ground));
+    context.phaseNumber = boss.lastPhaseNumber;
+    // 発生条件の HP は、いまの条ではなく 2 本の条の合計を基準にする。
+    if (health != nullptr && boss.healthBarsReady)
+        context.healthPercent = BossHealthBars::TotalPercent(boss, *health);
+    return context;
+}
+
+void LeaveBodyTrail(BossFrame& frame) {
+    Boss& boss = frame.boss;
+    // ボスが動いた跡にも煙が残る（bossResidueStep ごとに 1 回ぶん。吸い込める）。
+    // 空中を動いた分は数えない。
+    if (boss.height < kTrailMaxHeight)
+        boss.bodyTrail += FlatLength(Sub(boss.ground, boss.lastBodyPosition));
+    boss.lastBodyPosition = boss.ground;
+    if (boss.bodyTrail >= boss.bossResidueStep) {
+        boss.bodyTrail = 0.0f;
+        boss.bodySmokeRate = boss.bossResidue / frame.dt;
+    }
 }
 
 // ボス 1 体の 1 tick：プレイヤーを見る → 登場・HP の条・変わり目を進める → 状態を進める → 受けた当たりを読む →
@@ -176,75 +246,20 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     }
     BossHealthBars::Step(boss);
     BossPhaseShiftRules::Step(world, boss, frame.shift);
-    // 演出の間（登場・フェーズの変わり目）は、プレイヤーの入力を止めて無敵にする（毎 tick 入れ直す。
-    // PlayerSystem が tick ごとに減らす）。変わり目の閃光の後の tick に、プレイヤーを押し出す。
-    if (player != nullptr && (BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift)))
-        PlayerRules::HoldForCinematic(*player, kCinematicHoldTicks);
-    // 置き直しの次の tick：足が地面の下に埋まっていないかを 1 度だけ見る（置く場所が高低のある所でも、碰撞体の大きさが
-    // 変わっても、埋まったまま立たないように）。
-    if (BossPhaseShiftRules::TakePlaceCheck(frame.shift) && player != nullptr && frame.playerObject.value != 0u)
-        KeepPlayerAboveGround(world, boss, frame.playerObject);
-    // 変わり目の演出が舞台を決めた tick：プレイヤーをボスの正面へ置き直す（演出の間は入力が止まっている）。
-    HIKARI::GameProjectFloat3 placeAt{}, placeFacing{};
-    if (BossPhaseShiftRules::TakePlacement(frame.shift, placeAt, placeFacing) && player != nullptr &&
-        frame.playerObject.value != 0u) {
-        // 置く高さ：演出が決めた placeAt の y は「ボスの足元＋shiftPlayerLift」（足元の高さ）。物体の位置は碰撞体の中心なので、
-        // 置く所の地面に半高を足して中心の高さにする（x・z・向きは変えない）。
-        const float lift = placeAt.y - boss.ground.y;
-        const BossPhaseShiftRules::PlayerStand stand =
-            BossPhaseShiftRules::MeasurePlayerStand(world, frame.playerObject, placeAt, boss.ground.y);
-        placeAt.y = stand.ground + stand.halfHeight + lift;
-        BossPhaseShiftRules::NotePlaced(frame.shift);
-        HIKARI::GameProjectKinematicTeleport teleport{};
-        teleport.objectHandle = frame.playerObject.value;
-        teleport.sourceId = kShiftPlaceSource;
-        teleport.priority = kShiftPlacePriority;
-        teleport.position = placeAt;
-        teleport.rotation = YawRotation(YawOf(placeFacing));
-        teleport.clearVelocity = 1u;
-        const bool placed = world.GetMotion().RequestTeleport(teleport);
-        PlayerRules::FaceDirection(*player, placeFacing);
-        char message[240]{};
-        std::snprintf(message, sizeof(message),
-                      "ShiftPlacePlayer tick=%llu ok=%d at=(%.2f,%.2f,%.2f) ground=%.3f half=%.3f src=%s/%s",
-                      static_cast<unsigned long long>(boss.tick), static_cast<int>(placed),
-                      static_cast<double>(placeAt.x), static_cast<double>(placeAt.y), static_cast<double>(placeAt.z),
-                      static_cast<double>(stand.ground), static_cast<double>(stand.halfHeight),
-                      stand.groundFound ? "ray" : "boss", stand.halfHeightRead ? "ray" : "fallback");
-        BossLog::Write(message);
-    }
-    boss.shownBar = BossIntroRules::BarShown(intro) ? 1.0f : 0.0f;
-    boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ? 1.0f : 0.0f;
-    if (BossIntroRules::Started(intro)) {
-        if (SessionMemory* memory = CurrentSessionMemory())
-            memory->bossIntroSeen = true;
-    }
+    PlacePlayerForShift(frame);
+    PublishFlags(frame);
     BossMoveExecutor::StepFloat(boss);
-    BossBrainContext context{boss, object.GetHandle()};
-    if (player != nullptr)
-        context.playerDistance = FlatLength(Sub(playerCenter, boss.ground));
-    context.phaseNumber = boss.lastPhaseNumber;
-    // 「HP60%以下」などは 2 本の条の合計に対する残り（1 本目 600・2 本目 900 なら 60% ちょうどでフェーズ 2）。
-    if (health != nullptr && boss.healthBarsReady)
-        context.healthPercent = BossHealthBars::TotalPercent(boss, *health);
+    BossBrainContext context = BuildBrainContext(frame, object, health);
     // この tick に読む命中は、前の tick の終わり（＝この tick の始め）の状態の間に当たったもの。後隙だったなら
     // その技が咎められた（体を動かすと後隙が終わって待機へ戻ることがあるので、先に覚える）。
     const int recoveryRow = boss.state == BossState::Act && boss.phase == BossActPhase::Post ? boss.move : -1;
     // 狙いのずれのねじりは、状態を進める（刀の当たりを見る）前に決める（この tick の当たりと見た目を同じ向きにする）。
     BossMoveExecutor::StepAimTwist(frame);
     BossStateMachine::Step(frame, brain, context);
-    // 受けたダメージ（気絶値・フェーズ・撃破）は体を動かした後に読む（試作と同じ順で、気絶の長さが 1 F ずれない）。
+    // 動きを進めてからダメージを読む。気絶を始めた tick に残り時間を減らさないため。
     if (health != nullptr)
         BossObserver::NotePunished(boss, recoveryRow, BossHealth::Sync(frame, object, *health));
-    // ボスが動いた跡にも煙が残る（bossResidueStep ごとに 1 回ぶん。吸い込める）。
-    // 空中を動いた分は数えない。
-    if (boss.height < kTrailMaxHeight)
-        boss.bodyTrail += FlatLength(Sub(boss.ground, boss.lastBodyPosition));
-    boss.lastBodyPosition = boss.ground;
-    if (boss.bodyTrail >= boss.bossResidueStep) {
-        boss.bodyTrail = 0.0f;
-        boss.bodySmokeRate = boss.bossResidue / frame.dt;
-    }
+    LeaveBodyTrail(frame);
     BossWaves::Step(frame);
     BossWaves::StepDeposits(boss);
     // 規則の剣の向きは、この tick の状態が決まった後に 1 度だけ求める（見た目・記録が読む）。
@@ -260,27 +275,24 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
 namespace BossSystem {
 
 void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, BossBrains& brains) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f || !HasBoss())
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f || !HasBoss())
         return;
-    // 行動ツリーの節の登録は、ボスの居る場面の最初の tick に 1 度だけ（旧 OnWorldAttached）。
     if (!brains.attached) {
         brains.attached = true;
         brains.tree.Attach();
     }
     // プレイヤーのヒョウタンと砲撃を見る（吸い込み中か・捕まえられる空き・口・ボスが見る道具）。
-    BossGourdSight sight = BossGourdLink::Sense(world);
+    BossGourdSight sight = BossGourdLink::Sense();
     BossCatchHandoff caught;
     // 口へ引き込んでいる途中の斬撃・ナイフの数（ある間は、ヒョウタンが口の吸う力と見た目を保つ）。
     int pulling = 0;
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
-        // 同じ物体の登場・変わり目の演出の部品（無ければ nullptr：その演出をしない）。演出の規則は、ボスの tick の中で
-        // 前と同じ順に呼ぶ。
         BossIntro* intro = ComponentLookup::GameOnObject<BossIntro>(object);
         BossPhaseShift* shift = ComponentLookup::GameOnObject<BossPhaseShift>(object);
         if (!boss.initialized)
             Initialize(world, object, boss, intro);
-        // 技のクリップの刀の骨（c-7b1a09）を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。体の見た目が
-        // 担いだ刀を逃がす骨（c-bb2080）は、読む前に偏移を外す。
+        // 技のクリップの刀の骨を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。体の見た目が
+        // 担いだ刀を逃がす骨は、読む前に偏移を外す。
         const BossBody* look = ComponentLookup::GameOnObject<BossBody>(object);
         BossAnimBody::PrepareSword(world, boss,
                                    look != nullptr ? std::string_view(look->animCarryBone) : std::string_view{});
@@ -327,17 +339,16 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
             if (!wave.active || !wave.captured)
                 continue;
             ++pulling;
-            caught.pull = std::max(caught.pull, static_cast<float>(wave.pullFrame) /
-                                                    static_cast<float>(std::max(1, wave.pullFrames)));
+            caught.pull = std::max(caught.pull, Share(wave.pullFrame, wave.pullFrames));
         }
     });
-    BossGourdLink::HandOff(world, caught, pulling);
+    BossGourdLink::HandOff(caught, pulling);
 }
 
 void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
-    // 演出を飛ばす入力を覚える（c-164cab：入力は Update で読み、固定 tick の BossIntro・BossPhaseShift が使う）。
+    // 演出を飛ばす入力を覚える（入力は Update で読み、固定 tick の BossIntro・BossPhaseShift が使う）。
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
         if (!boss.initialized)
             return;
@@ -355,7 +366,7 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
 }
 
 void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || !HasBoss())
+    if (!IsPlaying(frame) || !HasBoss())
         return;
     size_t demand = 0;
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
@@ -366,34 +377,34 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
                                 frame.fixedInterpolationAlpha);
             BossBodyVisuals::Update(world, object, boss, parts.body, parts.intro, parts.shift, frame.gameDt,
                                     frame.fixedInterpolationAlpha);
-            // フェーズ 2 の場の色・火の粉・焦げた輪（体を出さないフレームも進める。c-857ae3）。
+            // フェーズ 2 の場の色・火の粉・焦げた輪（体を出さないフレームも進める）。
             if (parts.body != nullptr)
                 BossPhaseTwoField::Update(world, boss, *parts.body, parts.shift, frame.gameDt);
             BossFeedback::Update(world, object, boss, frame);
-            // 演出の効果の手応え：登場だけの分（衝撃の輪・星・見得の張りつめを口へ書く）→ 登場と変わり目の演出の共通の分。
+            // 演出の効果の手応え：登場だけの分（衝撃の輪・星・見得の張りつめを口へ書く）→
+            // 登場と変わり目の演出の共通の分。
             if (parts.intro != nullptr)
-                BossIntroEffects::Feedback(world, object, boss, BossBodySettingsOf(parts.body), *parts.intro,
-                                           frame.unscaledDt);
-            BossCinematicFx::Feedback(world, object, boss, frame.unscaledDt);
+                BossIntroEffects::SubmitFeedback(world, object, boss, BossBodySettingsOf(parts.body), *parts.intro,
+                                                 frame.unscaledDt);
+            BossCinematicFx::SubmitFeedback(world, object, boss, frame.unscaledDt);
             // 登場・変わり目の演出のカメラ（プレイヤーのカメラへ渡す）。
             if (parts.intro != nullptr)
                 ComponentLookup::ForEachGame<Player>(
                     [&](HIKARI::ObjectView, Player& player) { BossIntroCamera::Update(*parts.intro, player); });
             if (parts.shift != nullptr)
-                ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView, Player& player) {
-                    BossPhaseShiftCamera::Update(*parts.shift, player);
-                });
+                ComponentLookup::ForEachGame<Player>(
+                    [&](HIKARI::ObjectView, Player& player) { BossPhaseShiftCamera::Update(*parts.shift, player); });
             demand += BossVisuals::GetFluidDomainDemand(boss, parts.body);
         });
     });
     // 斬撃のエフェクトが使う流体域の分だけ、砲撃の炎の枠を譲ってもらう（毎フレーム入れ直す）。
-    BossGourdLink::ReserveFluidDomains(world, demand);
+    BossGourdLink::ReserveFluidDomains(demand);
 }
 
 void PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
-    const float smokePerVolume = BossGourdLink::SmokePerVolume(world);
+    const float smokePerVolume = BossGourdLink::SmokePerVolume();
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
         if (!boss.initialized)
             return;

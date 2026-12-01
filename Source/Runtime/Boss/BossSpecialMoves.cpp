@@ -20,7 +20,7 @@ constexpr int kSpinSweepSteps = 6;
 // 跳躍の後隙：最初の 1/3 で降りきる（試作 3.6 × (1 − 後隙の進み × 3)）。
 constexpr float kJumpLandSpeed = 3.0f;
 
-// クリップの範囲爆発（c-3c908c）：当たりの窓の始めから、輪を放つ（振りの進みが spinRingShare を過ぎる）までの F。
+// クリップの範囲爆発：当たりの窓の始めから、輪を放つ（振りの進みが spinRingShare を過ぎる）までの F。
 int RingReleaseOffset(const Boss& boss, int length) {
     const int span = std::max(1, length);
     for (int t = 0; t <= span; ++t) {
@@ -51,13 +51,13 @@ int FramesToRing(const Boss& boss, const BossMove& move) {
     return -1;
 }
 
-// 回転斬り（c-427df4）：捻り込んだ所から振りの速さの曲線で一気に回り（刀は横なぎの型で払う）、回りの進みが
+// 回転斬り：捻り込んだ所から振りの速さの曲線で一気に回り（刀は横なぎの型で払う）、回りの進みが
 // spinRingShare を過ぎた所で霞の輪を出す。刀そのものの当たり（1 回だけ）も見る。
 void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& g) {
     Boss& boss = frame.boss;
     const float coil = boss.spinCoilDegrees * kRadiansPerDegree;
     const float share = g.hit ? BossPose::SwingShare(boss, g.tIn, g.swingLength) : 1.0f;
-    // クリップの技（c-7b1a09）：回転も沈みもクリップが演じるので、規則の体は回さない（骨格の体は回らず、技の終わりに
+    // クリップの技：回転も沈みもクリップが演じるので、規則の体は回さない（骨格の体は回らず、技の終わりに
     // 向きが回転ぶん飛ぶ）。輪は当たりの窓ごとに 1 つ（叩きつけごとに広がる）。
     const bool clip = BossAnimBody::ClipMove(boss, move);
     boss.spin = clip ? 0.0f : Lerp(-coil, boss.spinTurns * 2.0f * kPi, share);
@@ -67,7 +67,7 @@ void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& 
         boss.spinRingOut = true;
         boss.spinRingHit = g.hitIndex;
         BossWaves::SpawnRing(frame, boss.move);
-        // 叩きつけの爆発（c-3c908c）：エフェクトがあるシーンでは、叩きつけの爆発を出して足元の霧を押す。無ければ
+        // 叩きつけの爆発：エフェクトがあるシーンでは、叩きつけの爆発を出して足元の霧を押す。無ければ
         // 今までの小さな爆ぜ。
         const bool burst = !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
         boss.burstFeedbackPending = burst;
@@ -117,7 +117,7 @@ void BossSpecialMoves::Pre(BossFrame& frame, const BossMove& move, float progres
     }
     case BossMoveType::Kick: {
         boss.ringCountdown = FramesToRing(boss, move);
-        // 回転斬り（c-427df4）：刀を引きながら体を逆へ捻り込み、沈んで溜める（溜めの揺らぎで止まっている間もそのまま）。
+        // 回転斬り：刀を引きながら体を逆へ捻り込み、沈んで溜める（溜めの揺らぎで止まっている間もそのまま）。
         if (BossAnimBody::ClipMove(boss, move))
             break;
         boss.spin = -boss.spinCoilDegrees * kRadiansPerDegree *

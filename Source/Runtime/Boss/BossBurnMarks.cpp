@@ -11,6 +11,7 @@
 #include "BossWaves.h"
 #include "../Burn/BurnField.h"
 #include "../Common/FieldValues.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -37,18 +38,6 @@ constexpr Shape kShapes[] = {{"線", BossBurnShape::Line},
                              {"池", BossBurnShape::Pool},
                              {"輪", BossBurnShape::Ring}};
 
-// text の中で最初に出てくる narrow か wide の位置と、その長さ。
-size_t FindMark(std::string_view text, char narrow, std::string_view wide, size_t& length) {
-    const size_t a = text.find(narrow);
-    const size_t b = text.find(wide);
-    if (b != std::string_view::npos && (a == std::string_view::npos || b < a)) {
-        length = wide.size();
-        return b;
-    }
-    length = 1;
-    return a;
-}
-
 // 1 以上の整数として読めるか（「2」「2.0」は 2。「0」「-1」「1.5」は読めない）。
 std::optional<int> CountOf(std::string_view text) {
     const auto value = NumberOf(text);
@@ -62,7 +51,7 @@ std::optional<BossBurnMark> ReadMark(std::string_view token) {
     std::string text = Trim(token);
     BossBurnMark mark;
     size_t length = 0;
-    const size_t at = FindMark(text, '@', kWideAt, length);
+    const size_t at = FindSeparator(text, '@', kWideAt, length);
     if (at != std::string::npos) {
         const std::string phase = Trim(std::string_view(text).substr(at + length));
         if (!StartsWith(phase, kPhaseWord))
@@ -73,7 +62,7 @@ std::optional<BossBurnMark> ReadMark(std::string_view token) {
         mark.minPhase = *number;
         text = Trim(std::string_view(text).substr(0, at));
     }
-    const size_t colon = FindMark(text, ':', kWideColon, length);
+    const size_t colon = FindSeparator(text, ':', kWideColon, length);
     if (colon != std::string::npos) {
         const auto number = CountOf(std::string_view(text).substr(colon + length));
         if (!number)
@@ -130,14 +119,11 @@ bool Applies(const BossBurnMark& mark, int strike, int phase) {
 
 Vec3 Floor(const Boss& boss, Vec3 point) { return {point.x, boss.ground.y, point.z}; }
 
-void LogPaint(const Boss& boss, const BossMove& move, int strike, const BossBurnMark& mark,
-              const char* geometry) {
-    char message[384]{};
-    std::snprintf(message, sizeof(message), "Paint %s tick=%llu move=%s strike=%d width=%.3f seconds=%.3f%s%s",
-                  BossMoveTable::BurnKey(mark.shape), static_cast<unsigned long long>(boss.tick), move.name.c_str(),
-                  strike + 1, static_cast<double>(mark.width), static_cast<double>(mark.seconds), *geometry ? " " : "",
-                  geometry);
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Burn", message);
+void LogPaint(const Boss& boss, const BossMove& move, int strike, const BossBurnMark& mark, const char* geometry) {
+    GameLog::InfoBounded<384>("Burn", "Paint %s tick=%llu move=%s strike=%d width=%.3f seconds=%.3f%s%s",
+                              BossMoveTable::BurnKey(mark.shape), static_cast<unsigned long long>(boss.tick),
+                              move.name.c_str(), strike + 1, static_cast<double>(mark.width),
+                              static_cast<double>(mark.seconds), *geometry ? " " : "", geometry);
 }
 
 void PaintPool(BossFrame& frame, const BossMove& move, int strike, const BossBurnMark& mark, Vec3 center) {
@@ -236,11 +222,9 @@ void BossBurnMarks::LightBlade(Boss& boss, const BossMove& move) {
     boss.bladeLit = false;
     for (int k = 0; k < move.burnMarkCount; ++k)
         boss.bladeLit = boss.bladeLit || boss.lastPhaseNumber >= move.burnMarks[static_cast<size_t>(k)].minPhase;
-    char message[192]{};
-    std::snprintf(message, sizeof(message), "BladeLit tick=%llu move=%s lit=%d phase=%d",
-                  static_cast<unsigned long long>(boss.tick), move.name.c_str(), static_cast<int>(boss.bladeLit),
-                  boss.lastPhaseNumber);
-    BossLog::Write(message);
+    GameLog::InfoBounded<192>("Boss", "BladeLit tick=%llu move=%s lit=%d phase=%d",
+                              static_cast<unsigned long long>(boss.tick), move.name.c_str(),
+                              static_cast<int>(boss.bladeLit), boss.lastPhaseNumber);
 }
 
 void BossBurnMarks::ArmWave(const Boss& boss, const BossMove& move, BossWave& wave) {
@@ -321,7 +305,7 @@ void BossBurnMarks::WaveLanded(BossFrame& frame, const BossMove& move, BossWave&
     const Vec3 center = wave.travelled >= wave.crossReach ? wave.crossCenter : Floor(boss, wave.position);
     // 外れても地面で爆ぜる（当たった時は HitPlayer が同じ爆発を出しているので足さない）。
     if (!wave.struck) {
-        // 爆発のエフェクトがあるシーンでは、叩きつけの爆発を小さく出す（c-3c908c）。
+        // 爆発のエフェクトがあるシーンでは、叩きつけの爆発を小さく出す。
         const bool burst = !!boss.burstEffect.IsSet() && boss.crossBurstScale > 0.0f;
         boss.burstFeedbackPending = burst;
         boss.burstFeedbackScale = boss.crossBurstScale;

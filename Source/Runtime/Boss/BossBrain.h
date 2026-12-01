@@ -42,7 +42,6 @@ public:
     void OnActFinished(BossBrainContext& context) override;
     void OnRecovery(BossBrainContext& context) override;
     void OnWalking(BossBrainContext& context) override;
-    // 検査器の「確かめ用」の項目（試す技・確かめのダメージ・記録）。
 };
 
 } // namespace Project_TD2_2

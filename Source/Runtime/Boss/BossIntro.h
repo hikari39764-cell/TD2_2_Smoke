@@ -3,12 +3,13 @@
 #include "HIKARI/Project/WorldView.h"
 #include "BossComponent.h"
 #include "BossIntroComponent.h"
+#include "../Common/FixedTick.h"
 
 namespace Project_TD2_2 {
 
-// 登場の規則（c-429242・役者が骨格の動画で演じる形は c-e0c500）：段を固定 tick ごとに進める。演技の段の始めに演出の
-// 資産（Sequence）を流し、その資産が終わったら、戦いの体に替えて一息の段へ進む。登場の値と状態は、ボスと同じ物体の
-// BossIntro（c-eb3b08）。問う関数は、その部品のポインタを取る：無ければ（nullptr）登場を切った時と同じ答え。
+// 登場の規則：段を固定 tick ごとに進める。演技の段の始めに演出の資産（Sequence）を流し、その資産が終わったら、
+// 戦いの体に替えて一息の段へ進む。登場の値と状態は、ボスと同じ物体の BossIntro。問う関数は、その部品のポインタを
+// 取る：無ければ（nullptr）登場を切った時と同じ答え。
 class BossIntroRules final {
 public:
     // 始めの足元と向きを覚え、登場をする時は「散らばって待つ」から始める（ボスの Initialize が呼ぶ）。
@@ -16,7 +17,8 @@ public:
     static void Begin(const Boss& boss, BossIntro& intro, bool seen);
     // 登場をやめる（役者がシーンにいない時。Begin の後に呼ぶ）：初めから構えて立つ。
     static void Cancel(BossIntro& intro);
-    // 流している演出の資産 handle の事件段を、効果の拍として写す（流し始めた時・プレビューの手綱が変わった時に 1 回）。
+    // 流している演出の資産 handle のイベント区間を、効果の拍として写す（流し始めた時・プレビューの手綱が変わった時に
+    // 1 回）。
     static void ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequencePlaybackHandle handle,
                          BossIntroState& state);
     // 登場が始まっている（演技が始まった後）。
@@ -47,7 +49,7 @@ public:
             return false;
         const BossIntroState& state = intro->state;
         return state.phase == BossIntroPhase::Settle && !state.skipped &&
-               static_cast<float>(state.frame) < intro->introSettleSwapSeconds * 60.0f;
+               static_cast<float>(state.frame) < intro->introSettleSwapSeconds * FixedTick::kPerSecond;
     }
     // 体の物体を舞台の枠に止めておく間（散らばって待つ・演技。演出の資産のカメラが物体に付くので動かさない）。
     static bool Pinned(const BossIntro* intro) {

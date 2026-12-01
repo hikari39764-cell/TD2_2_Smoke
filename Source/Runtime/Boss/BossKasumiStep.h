@@ -7,8 +7,8 @@
 namespace Project_TD2_2 {
 
 // 霞歩（横っ飛び）の規則：行き先の決め方（戦場の縁・燃えている地面・プレイヤーの近くを避ける、弾の線から離れる側）、
-// 跳ぶ体の動き（前隙で屈む → 攻撃中に弧を描いて跳ぶ → 後隙で着地に沈む）、跳ぶ向きへの体の傾き、弾をかわす霞歩の
-// 当たらない F と、続けてかわせる回数（使い切るとしばらくかわさない）。値はボスの項目 kasumiStep と技の表の行。
+// 攻撃中に弧を描いて跳ぶ動き（後隙で高さを戻す）、弾をかわす霞歩の当たらない F と、続けてかわせる回数（使い切ると
+// しばらくかわさない）。値はボスの項目 kasumiStep と技の表の行。
 class BossKasumiStep final {
 public:
     // 表の「跳ぶ向き」「跳ぶ距離 m」「跳ぶ高さ m」を読む（型が霞歩の行だけ）。読めない値は move.warnings へ。
@@ -22,8 +22,6 @@ public:
     static bool Guarding(const Boss& boss);
     // 弾をかわせる（続けてかわせる回数を使い切った後の、かわさない間でない）。
     static bool CanDodge(const Boss& boss);
-    // かわさない間（息が切れている。胴の煙が薄くなる）。
-    static bool Spent(const Boss& boss);
     // 霞歩の行をいま出せるか（かわさない間は様子見の霞歩も出さない設定なら、出せない）。霞歩でない行は true。
     static bool Allows(const Boss& boss, const BossMove& move);
     static const char* DirectionKey(BossStepDirection direction);

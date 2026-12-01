@@ -26,9 +26,10 @@ enum class BossMoveType {
     WalkIn,
     Backstep,
     // 霞歩：プレイヤーを見たまま、横・斜め前・斜め後ろ、またはプレイヤーの弾の線から離れる側へ 1 歩で跳ぶ
-    // （攻撃中＝跳ぶ F、後隙＝着地の止まり。向き・距離・高さは表の「跳ぶ向き」「跳ぶ距離 m」「跳ぶ高さ m」）。当たりは無い。
+    // （攻撃中＝跳ぶ F、後隙＝着地の止まり。向き・距離・高さは表の「跳ぶ向き」「跳ぶ距離 m」「跳ぶ高さ m」）。
+    // 当たりは無い。
     KasumiStep,
-    // 返し横（c-2dd9a2）：左から右へ薙ぐ横なぎ（横なぎの型を左右に映す）。前の振りから手首で返してつなぐ速い一撃。
+    // 返し横：左から右へ薙ぐ横なぎ（横なぎの型を左右に映す）。前の振りから手首で返してつなぐ速い一撃。
     SlashHR,
     Count
 };
@@ -43,7 +44,8 @@ enum class BossStepDirection { Left, Right, LeftForward, RightForward, LeftBack,
 // 「跳ぶ向き」に書ける項目の数（同じ向きを何度か書くと、その向きが選ばれやすくなる）。
 inline constexpr size_t kBossStepDirectionCapacity = 8;
 
-// 霞歩の行の値（「跳ぶ向き」「跳ぶ距離 m」「跳ぶ高さ m」）。距離・高さの空欄はボスの項目（kasumiStepDistance・Height）。
+// 霞歩の行の値（「跳ぶ向き」「跳ぶ距離 m」「跳ぶ高さ m」）。距離・高さの空欄はボスの項目（kasumiStepDistance・
+// Height）。
 struct BossStepSpec {
     std::array<BossStepDirection, kBossStepDirectionCapacity> directions{};
     int directionCount = 0;
@@ -57,11 +59,11 @@ struct BossStepSpec {
 enum class BossKnock { Flinch, Blow, LastBlow };
 
 // 連撃の一撃の振り方。横は左右を往復、縦は上から下、袈裟・逆袈裟は斜め。
-// 矢印で書いた一撃（c-7b1a04。ボスから見た斬りつける向き）：Left ←・Right → は往復せずその向き、Up ↑ は下から上、
+// 矢印で書いた一撃（ボスから見た斬りつける向き）：Left ←・Right → は往復せずその向き、Up ↑ は下から上、
 // UpRight ↗・UpLeft ↖ は斜めに斬り上げる。↓ は Vertical、↘ は Kesa、↙ は ReverseKesa と同じ。
 enum class BossStrikeDirection { Horizontal, Vertical, Kesa, ReverseKesa, Left, Right, Up, UpRight, UpLeft };
 
-// 技の出し方（試作の use）。
+// 技の出し方。
 enum class BossMoveUse {
     // 中立の技選びで始動する。発生条件に連続攻撃も書いてあれば、割り込みにも出る。
     Start,
@@ -107,7 +109,7 @@ struct BossAimSample {
     float degrees = 0.0f;
 };
 
-// 一撃の狙いのずれ（c-884095。Data/Boss/boss_aim_offsets.csv。Tools/Verify/verify.py aim がクリップの刀から計算する）。
+// 一撃の狙いのずれ（Data/Boss/boss_aim_offsets.csv。Tools/Verify/verify.py aim がクリップの刀から計算する）。
 // clip〜fingerprint は計算した時のクリップ・長さ・当たりの窓・刀の動きの指紋（今と違えば表が古い）。
 struct BossStrikeAim {
     std::vector<BossAimSample> samples;
@@ -138,7 +140,6 @@ struct BossStrikeData {
 // 表の 1 行を読んだ結果。F は 1/60 秒の固定 tick。
 struct BossMove {
     std::string name;
-    std::string description;
     std::string role;
     std::string condition;
     std::string comboText;
@@ -153,20 +154,21 @@ struct BossMove {
     float homing = 0.0f;
     float step = 0.0f;
     float side = 0.0f;
-    // 前隙の移動（c-2dd9a2。表の「前隙の移動 m」）：構えの前（振り上げの間）にプレイヤーの方へ動く距離 (m。負は後ろへ)。
+    // 前隙の移動（表の「前隙の移動 m」）：構えの前（振り上げの間）にプレイヤーの方へ動く距離 (m。負は後ろへ)。
     // 0 でない斬りの技は、前隙に歩き寄らない。
     float preShift = 0.0f;
-    // 滑って入る（c-7b1a07。表の「滑って入る m」）：斬りの型・連撃の前隙の終わり（ボスの slideInFrames F）に、プレイヤーの
-    // 手前（ボスの slideInStopDistance m）へ低く滑って詰める最長の距離 (m)。0 は滑らない（今までどおり歩き寄る）。
+    // 滑って入る（表の「滑って入る m」）：斬りの型・連撃の前隙の終わり（ボスの slideInFrames F）に、プレイヤーの
+    // 手前（ボスの slideInStopDistance m）へ低く滑って詰める最長の距離 (m)。0 は歩き寄る。
     float slideIn = 0.0f;
-    // モーション（c-7b1a08。表の「アニメーション」）：技の始めに骨格の体で流すクリップの名前（空は流さない）。clipFrames は
-    // クリップの長さ (F。クリップの長さの表と区間の表から技の区切りを決めた時だけ 0 より大きい＝技の長さがクリップの長さ)。
+    // モーション（表の「アニメーション」）：技の始めに骨格の体で流すクリップの名前（空は流さない）。
+    // clipFrames はクリップの長さ (F。クリップの長さの表と区間の表から技の区切りを決めた時だけ 0 より大きい＝技の長さが
+    // クリップの長さ)。
     std::string clip;
     int clipFrames = 0;
-    // 体の回転（c-b1824c。表の「体の回転 °」）：攻撃中の振りに合わせて体ごと回る角度 (rad)。正は横斬りの振りと同じ向き
+    // 体の回転（表の「体の回転 °」）：攻撃中の振りに合わせて体ごと回る角度 (rad)。正は横斬りの振りと同じ向き
     // （右から左へ）、負は逆（右横なぎ）。振りの速さの曲線で回り、振り終わりで回りきる（刀の当たりも一緒に回る）。
     float actSpin = 0.0f;
-    // 当て方（c-2dd9a2。表の「当て方」）：実＝実体の刀だけで当てる（斬撃を飛ばさない。吸い込めない）、霞＝飛ぶ斬撃だけで
+    // 当て方（表の「当て方」）：実＝実体の刀だけで当てる（斬撃を飛ばさない。吸い込めない）、霞＝飛ぶ斬撃だけで
     // 当てる（刀そのものは当たらない。吸い込める）、実＋霞＝両方（空欄。前からの作り）。
     BossDelivery delivery = BossDelivery::Both;
     int damage = 0;
@@ -181,7 +183,7 @@ struct BossMove {
     int trackStopFrames = 0;
     // 溜めの揺らぎ F：出すたびに前隙の溜め（構えたまま止まる間）へ足す F の候補。同じ確率で 1 つ。空は足さない。
     std::vector<int> windupExtras;
-    // フェーズ2の溜めの揺らぎ F（c-14392d）：フェーズ 2 の間はこちらの候補を使う（空ならフェーズ 1 と同じ windupExtras）。
+    // フェーズ2の溜めの揺らぎ F：フェーズ 2 の間はこちらの候補を使う（空ならフェーズ 1 と同じ windupExtras）。
     // 遅らせる変化はローリングの無敵（15 F）と重ならない長さ（16 F 以上）にし、0 を多く書いて少なく使う。
     std::vector<int> windupExtrasPhase2;
     // 崩せる被弾数：前隙（溜めを含む）の間にこれだけ当てられると技が崩れ、気絶する。0 は崩れない。
@@ -189,7 +191,8 @@ struct BossMove {
     // 「吹っ飛びの距離 m」：この技の斬撃が吹っ飛ばす距離。空欄は 0（プレイヤーの既定）。
     float knockDistance = 0.0f;
     // 構えの途中の変化（「変化先」「変化確率%」「変化の前隙 F」）：構えきる F に switchChance %の確率で、変化先の技へ
-    // 切り替える。切り替える先は、変化先の行の前隙を switchPre F にした行（表を読む時に末尾へ足す。名前は「<変化先>（変化）」、
+    // 切り替える。切り替える先は、変化先の行の前隙を switchPre F にした行（表を読む時に末尾へ足す。
+    // 名前は「<変化先>（変化）」、
     // 行動ツリーの技選びには出ない）で、switchMove がその行（-1 は変化しない）。
     std::string switchText;
     float switchChance = 0.0f;
@@ -236,14 +239,13 @@ struct BossTypeDefaults {
     std::string act;
     int post = 0;
     float size = 0.0f;
-    float damage = 0.0f;
     float speed = 0.0f;
     float homing = 0.0f;
     float step = 0.0f;
     bool loaded = false;
 };
 
-// 技の表。読み方は試作「霞の剣客」の行動表と同じ（攻撃中の「30F/5F/35F」、連撃の「小横/大縦振り/中遅横」、移動の「40~100F」）。
+// 攻撃中の列には、当たりの区間「30F/5F/35F」、連撃「小横/大縦/中遅横」、移動「40~100F」を書ける。
 class BossMoveTable final {
 public:
     // 型の既定値の表を読む。読めない行は warnings に入れて飛ばす。
@@ -251,15 +253,16 @@ public:
     // 技の表を読む。先に LoadTypes を済ませておく。読めない値は行の warnings に入れ、既定値で動かす。
     bool LoadMoves(std::string_view csv, const BossTiming& timing, std::vector<std::string>& warnings);
     const std::vector<BossMove>& GetMoves() const { return moves_; }
-    // モーションの技の区切り（c-7b1a08）：LoadMoves の後に、クリップの長さの表（クリップ, 長さ F）と区間の表（技, 当たりの
-    // 始め F, 当たりの終わり F, 向き）を読み、アニメーションの列がある技の前隙・攻撃中・後隙をクリップの長さで決め直す。
+    // モーションの技の区切り：LoadMoves の後に、クリップの長さの表（クリップ, 長さ F）と区間の表（技, 当たりの始め F,
+    // 当たりの終わり F, 向き）を読み、アニメーションの列がある技の前隙・攻撃中・後隙をクリップの長さで決め直す。
     // 前隙＝最初の当たりの始めまで、当たりと間は区間の表どおり、後隙＝最後の当たりの終わりからクリップの終わりまで。
     void ApplyClips(std::string_view clipsCsv, std::string_view segmentsCsv, std::vector<std::string>& warnings);
-    // 狙いのずれの表（c-884095。技, 斬り, 距離 m, 狙いのずれ °, 当たりの始め F, 当たりの終わり F, クリップ,
-    // クリップの長さ F, 指紋）を ApplyClips の後に読み、一撃の aim に入れる。計算した時のクリップ・長さ・当たりの窓が今と
-    // 違う一撃は、表が古いと warnings に入れる（値はそのまま使う）。刀の動きの指紋は BossAnimBody::CheckAimFingerprints。
+    // 狙いのずれの表（技, 斬り, 距離 m, 狙いのずれ °, 当たりの始め F, 当たりの終わり F, クリップ,クリップの長さ F,
+    // 指紋）を ApplyClips の後に読み、一撃の aim に入れる。計算した時のクリップ・長さ・当たりの窓が今と違う一撃は、
+    // 表が古いと warnings に入れる（値はそのまま使う）。刀の動きの指紋は BossAnimBody::CheckAimFingerprints。
     void ApplyAim(std::string_view csv, std::vector<std::string>& warnings);
-    // 一撃の、プレイヤーが distance m にいる時の狙いのずれ（度。正がボスの右）。表の点の間は補間、端の外は端の値、無ければ 0。
+    // 一撃の、プレイヤーが distance m にいる時の狙いのずれ（度。正がボスの右）。表の点の間は補間、端の外は端の値、
+    // 無ければ 0。
     static float AimDegrees(const BossStrikeData& strike, float distance);
     // 名前が完全に一致する行。無ければ -1。
     int Find(std::string_view name) const;
@@ -271,7 +274,7 @@ public:
     static bool IsSwingType(BossMoveType type);
     // 実行器が動かせる型（いまは全部の型）。
     static bool IsExecutable(BossMoveType type);
-    // 一撃 strike の値。strike が範囲外なら最後の一撃。
+    // 斬り番号が範囲外なら、近い方の端の一撃を使う。
     static const BossStrikeData& Strike(const BossMove& move, int strike);
 
 private:

@@ -14,11 +14,11 @@ constexpr float kFovKickAttackShare = 0.5f;
 // 出だしの間は、画角のならしを cameraBoostFovKickSeconds のこの割合まで短くする（ブーストの画角へ素早く届いてから、
 // 足した分だけ行き過ぎて戻る。普段のならしのままだと届く前に足した分が消え、行き過ぎにならない）。
 constexpr float kFovKickSmoothShare = 0.2f;
-// 速さ・加速の割り算の下限（巡航・ブーストの速さを 0 にした時に割らない）。
-constexpr float kMinimumSpan = 0.01f;
 // これより弱いぼかしは出さない（ならしの尾を切る）。
 constexpr float kBlurOffWeight = 0.001f;
 
+using CloudMountLimits::kMinimumSpan;
+using VectorMath::Approach;
 using VectorMath::Clamp01;
 using VectorMath::Lerp;
 using VectorMath::Smoothstep;
@@ -27,9 +27,6 @@ using VectorMath::Smoothstep;
 float StageValue(float stage, float stop, float cruise, float boost) {
     return stage <= 1.0f ? Lerp(stop, cruise, std::max(stage, 0.0f)) : Lerp(cruise, boost, Clamp01(stage - 1.0f));
 }
-
-// 目標へ seconds の時定数で近づく（0 以下で一瞬）。
-using VectorMath::Approach;
 
 // 水平に追うならし：速さが増えている間は伸ばし（体が先に画面の奥へ出る）、減っている間は縮める。伸ばす時はすぐ、
 // 戻す時は cameraFollowRecoverSeconds でならす（伸びたまま速さが一定になると、カメラが追いついて元の構図へ戻る）。

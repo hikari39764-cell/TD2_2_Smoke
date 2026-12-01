@@ -45,7 +45,7 @@ struct BossThought {
 // 節の名前はプロセスで 1 つなので、登録は 1 つを分け合う（Acquire）。最後の持ち主が消えると登録も外れる。
 class BossBehaviorNodes final {
 public:
-    // モジュールが全部読み込まれた後（システムの OnWorldAttached）に呼ぶ。
+    // GameLoop の OnStart と、ボスがいる場面の最初の FixedUpdate から呼ぶ。
     // 行動ツリーのモジュールが無い・登録できない時は nullptr。
     static std::shared_ptr<BossBehaviorNodes> Acquire();
     // 節の関数に渡る user（登録した BossBehaviorNodes）から、いま進めている 1 回ぶん。

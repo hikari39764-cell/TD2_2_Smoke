@@ -17,12 +17,12 @@ public:
     // knockbackDistance は吹っ飛びの距離（m）。0 以下は Player の knockbackDistance を使う（のけぞりには使わない）。
     // 無敵・死亡・無効な量では false。
     static bool ApplyDamage(Player& player, float amount, HIKARI::GameProjectFloat3 direction, PlayerDamageKind kind,
-                            PlayerDamageType type, float knockbackDistance = 0.0f);
-    // 炎上で続けて受けるダメージ（種類は Burn）。HP だけを減らし、のけぞり・ヒットストップ・向きの変化・入力の取り消しは
-    // 起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
+                            float knockbackDistance = 0.0f);
+    // 炎上で続けて受けるダメージ（種類は Burn）。HP だけを減らし、のけぞり・ヒットストップ・向きの変化・入力の取り
+    // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。
     static bool ApplyDamageOverTime(Player& player, float amount);
-    static bool IsBurning(const Player& player);
+    static bool IsPlayerOnFire(const Player& player);
     // 炎上を付ける。燃えていなければ点け（BurnStart を記録）、燃えていれば残りを満タンに戻すだけ。死亡中は何もしない。
     // tick はログに書く固定 tick の番号。
     static void Ignite(Player& player, PlayerBurnCause cause, uint64_t tick);
@@ -75,7 +75,8 @@ public:
     static HIKARI::GameProjectFloat3 PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                        float alpha);
     static HIKARI::GameProjectObjectHandle GetLockTarget(const Player& player);
-    // ロックオンを押した時に狙う相手（場面で指定した物体。いなければ空）。ロックしていない時の照準補助も同じ相手を見る。
+    // ロックオンを押した時に狙う相手（場面で指定した物体。いなければ空）。ロックしていない時の照準補助も同じ相手を
+    // 見る。
     static HIKARI::GameProjectObjectHandle GetLockCandidateTarget(const Player& player);
     // 照準補助の候補（その tick にロックできる物）を入れ替える。候補を知っているボスの側が毎 tick 呼ぶ。
     static void SetLockCandidates(Player& player, const HIKARI::GameProjectObjectHandle* handles, size_t count);
@@ -85,7 +86,7 @@ public:
     static void SetLockTarget(Player& player, HIKARI::GameProjectObjectHandle target);
     // 「ロック対象を変える」が押されていたら true を返して消す（対象の候補を知っている側が呼ぶ）。
     static bool TakeLockSwitch(Player& player);
-    // ロック対象の体の高さの半分 (m)（c-880340）。対象を知っている側（ボス）が毎 tick 入れる。
+    // ロック対象の体の高さの半分 (m)。対象を知っている側（ボス）が毎 tick 入れる。
     static void SetLockTargetShape(Player& player, float halfHeight);
     // ロック中のカメラが見る点＝照準の点：対象の原点（物体の位置）＋体の高さの半分×lockAimHeightShare の上。
     // カメラ（PlayerCamera）と砲撃の照準（GourdShotSystem）が同じ点を使う。
@@ -101,8 +102,8 @@ public:
     // 騎乗中の 1 固定 tick：回避・回復の先行入力を捨てる（手柄の B・キーボードの Space は下降・上昇と回避で同じ。
     // 押した回避を降りた後へ持ち越さない）。
     static void StepRide(Player& player);
-    // その描画フレームだけカメラの追い方・見上げの限度・見せ方（距離・画角・傾きなど）を差し替える。続ける間は毎フレーム
-    // 要求する。止めると、見せ方と限度の外の見上げは要求の releaseSeconds で Player の値へ戻る。
+    // その描画フレームだけカメラの追い方・見上げの限度・見せ方（距離・画角・傾きなど）を差し替える。
+    // 続ける間は毎フレーム要求する。止めると、見せ方と限度の外の見上げは要求の releaseSeconds で Player の値へ戻る。
     static void RequestCamera(Player& player, const PlayerCameraRequest& request);
     static HIKARI::GameProjectFloat3 GetCameraLook(const Player& player);
     // 演出のカメラ（ボスの登場・変わり目）：その描画フレームだけ、カメラをこの姿勢にしてゲームのカメラと混ぜる。
@@ -121,7 +122,7 @@ public:
     static float GetMaximumFallSpeed(const Player& player);
     // プレイヤーのカメラの物体（無ければ空）。
     static HIKARI::Entity GetCamera(const Player& player);
-    // 一瞬の動きのぼかしを頼む（食らった・回避・斬撃を吸い取った・ボスの爆発など。c-e0a9c3）。プレイヤーのカメラが、戦いの
+    // 一瞬の動きのぼかしを頼む（食らった・回避・斬撃を吸い取った・ボスの爆発など）。プレイヤーのカメラが、戦いの
     // 間のふだんのぼかしに重ねて出し、frames F で戻る。いま残っているぼかしの方が強ければ、そのまま。
     static void KickBlur(Player& player, float shutterDegrees, float maxPixels, int frames);
     // 炎上：受けた火のダメージの累計、残り秒、消えた回数、最後に消えた訳。

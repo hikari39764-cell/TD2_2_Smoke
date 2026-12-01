@@ -1,21 +1,17 @@
 #include "BurnFieldSystem.h"
 
 #include <algorithm>
-#include <cmath>
-#include <cstdio>
 
-#include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Project/WorldView.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
-#include "BurnFieldComponent.h"
-#include "BurnFieldRules.h"
-#include "BurnFieldVisuals.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/PlayerRules.h"
+#include "BurnFieldComponent.h"
+#include "BurnFieldLookup.h"
+#include "BurnFieldVisuals.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -32,73 +28,67 @@ struct PlayerOnField {
     Player* component = nullptr;
 };
 
-// 体（足元から contactRadius）が火に触れ続けて damageDelay 秒たつと、プレイヤーを炎上させ、火の中にいる間は
-// その tick の炎上の減り方を damagePerSecond にする（減らすのは PlayerSystem の炎上）。プレイヤーは 1 人（ボスと同じ探し方）。
+// 同じ炎上でも、火の上にいる間だけ地面のダメージ率を使う。HP の更新は PlayerSystem が行う。
 PlayerOnField StepFire(BurnField& field, float dt, uint64_t tick) {
     PlayerOnField seen;
-    ComponentLookup::ForEachGame<Player>(
-        [&](HIKARI::ObjectView object, Player& player) {
-            HIKARI::GameProjectTransform transform{};
-            if (seen.found || !object.GetWorldTransform(transform))
-                return;
-            seen.found = true;
-            seen.position = transform.position;
-            seen.facing = PlayerRules::GetFacing(player);
-            seen.component = &player;
-            field.fireDamageTotal = PlayerRules::GetBurnDamageTotal(player);
-            // 無敵の間（ローリングの無敵・吹っ飛び・ダウン）は触れている時間を数えず 0 に戻す：転がって火を抜ければ燃え移らない。
-            // 床から fireReachHeight より高い所（筋斗雲で飛んでいる時など）は触れていない。
-            if (!PlayerRules::IsAlive(player) || PlayerRules::IsInvulnerable(player) ||
-                transform.position.y - field.map.FloorY() > field.fireReachHeight ||
-                !field.map.AnyBurningWithin(transform.position, field.contactRadius)) {
-                field.contactSeconds = 0.0f;
-                return;
-            }
-            field.contactSeconds += dt;
-            if (field.contactSeconds + kContactSlack < field.damageDelay)
-                return;
-            PlayerRules::Ignite(player, PlayerBurnCause::Ground, tick);
-            PlayerRules::SetGroundFire(player, field.damagePerSecond);
-        });
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        HIKARI::GameProjectTransform transform{};
+        if (seen.found || !object.GetWorldTransform(transform))
+            return;
+        seen.found = true;
+        seen.position = transform.position;
+        seen.facing = PlayerRules::GetFacing(player);
+        seen.component = &player;
+        field.fireDamageTotal = PlayerRules::GetBurnDamageTotal(player);
+        // 無敵中は接触時間を数えない。ローリングで抜ける間は燃え移らない。
+        // 床から fireReachHeight より高い所（筋斗雲で飛んでいる時など）は触れていない。
+        if (!PlayerRules::IsAlive(player) || PlayerRules::IsInvulnerable(player) ||
+            transform.position.y - field.map.FloorY() > field.fireReachHeight ||
+            !field.map.AnyBurningWithin(transform.position, field.contactRadius)) {
+            field.contactSeconds = 0.0f;
+            return;
+        }
+        field.contactSeconds += dt;
+        if (field.contactSeconds + kContactSlack < field.damageDelay)
+            return;
+        PlayerRules::Ignite(player, PlayerBurnCause::Ground, tick);
+        PlayerRules::SetGroundFire(player, field.damagePerSecond);
+    });
     if (!seen.found)
         field.contactSeconds = 0.0f;
     return seen;
 }
 
-// 吸い込み中で物を取り込めるヒョウタンがあれば、プレイヤーの前の扇の火を近い順に消して、その面積ぶんの煙を渡し、火弾の
-// 元として数える。満杯で吸えない間は火を消さない（火弾にもならない）。空きが少しでもあれば 1 tick の量を消し、
-// 入りきらない煙は捨てる。ヒョウタンの「満杯でも吸える」（Gourd.absorbWhenFull）を入にすると、満杯でも消せる。
-// 吸っている tick には、プレイヤーの体の火も消える（触れている時間も 0 に戻し、足元の火を吸い切るまで燃え移り直さない）。
+// 吸い込み中は近くの火から消し、消した面積を煙と火弾の残りへ反映する。
 void StepAbsorb(BurnField& field, const PlayerOnField& player, float dt, uint64_t tick) {
     bool handled = false;
-    ComponentLookup::ForEachGame<Gourd>(
-        [&](HIKARI::ObjectView, Gourd& gourd) {
-            if (handled)
-                return;
-            handled = true;
-            if (!player.found || !GourdRules::CanTakeIn(gourd)) {
-                field.absorbBudget = 0.0f;
-                return;
-            }
-            if (PlayerRules::IsBurning(*player.component)) {
-                PlayerRules::Extinguish(*player.component, PlayerBurnEnd::Absorb, tick);
-                field.contactSeconds = 0.0f;
-            }
-            const float rate = std::max(0.0f, field.absorbAreaPerSecond) * dt;
-            // 1 tick の量が 1 セルに満たなくても、ためて丸ごと消す。吸う相手が無い間にためすぎない。
-            field.absorbBudget = std::min(field.absorbBudget + rate, field.map.CellArea() + rate);
-            const float perArea = std::max(0.0f, field.smokePerArea);
-            const float cleared =
-                field.map.ClearFan(player.position, player.facing, field.absorbRange,
-                                   field.absorbFanDegrees * kRadiansPerDegree, field.absorbNear, field.absorbBudget);
-            if (cleared <= 0.0f)
-                return;
-            field.absorbBudget = std::max(0.0f, field.absorbBudget - cleared);
-            field.absorbedAreaTotal += static_cast<double>(cleared);
-            field.smokeGivenTotal += static_cast<double>(GourdRules::AddSmoke(gourd, cleared * perArea));
-            // 火を吸った：消した面積だけ火弾へ近づける（入りきらずに捨てた煙の分も、消した火は数える）。
-            GourdRules::AddAbsorbedFireArea(gourd, cleared);
-        });
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        if (handled)
+            return;
+        handled = true;
+        if (!player.found || !GourdRules::CanTakeIn(gourd)) {
+            field.absorbBudget = 0.0f;
+            return;
+        }
+        if (PlayerRules::IsPlayerOnFire(*player.component)) {
+            PlayerRules::Extinguish(*player.component, PlayerBurnEnd::Absorb, tick);
+            field.contactSeconds = 0.0f;
+        }
+        const float rate = std::max(0.0f, field.absorbAreaPerSecond) * dt;
+        // 1 tick の量が 1 セルに満たなくても、ためて丸ごと消す。吸う相手が無い間にためすぎない。
+        field.absorbBudget = std::min(field.absorbBudget + rate, field.map.CellArea() + rate);
+        const float perArea = std::max(0.0f, field.smokePerArea);
+        const float cleared =
+            field.map.ClearFan(player.position, player.facing, field.absorbRange,
+                               field.absorbFanDegrees * kRadiansPerDegree, field.absorbNear, field.absorbBudget);
+        if (cleared <= 0.0f)
+            return;
+        field.absorbBudget = std::max(0.0f, field.absorbBudget - cleared);
+        field.absorbedAreaTotal += static_cast<double>(cleared);
+        field.smokeGivenTotal += static_cast<double>(GourdRules::AddSmoke(gourd, cleared * perArea));
+        // 火を吸った：消した面積だけ火弾へ近づける（入りきらずに捨てた煙の分も、消した火は数える）。
+        GourdRules::AddAbsorbedFireArea(gourd, cleared);
+    });
     if (!handled)
         field.absorbBudget = 0.0f;
 }
@@ -106,17 +96,15 @@ void StepAbsorb(BurnField& field, const PlayerOnField& player, float dt, uint64_
 void Trace(const BurnField& field) {
     if (!TraceInterval::Due(field.traceEveryFrames, field.tick))
         return;
-    char message[576]{};
-    std::snprintf(message, sizeof(message),
-                  "Trace tick=%llu cells=%zu area=%.3f contact=%.3f fireDamage=%.3f absorbedArea=%.3f smokeGiven=%.3f "
-                  "emitters=%d tiles=%d stride=%d fuelLength=%.2f fuelWidth=%.2f fluidAccepted=%d maxGap=%d blasts=%u",
-                  static_cast<unsigned long long>(field.tick), field.map.BurningCells(),
-                  static_cast<double>(field.map.BurningArea()), static_cast<double>(field.contactSeconds),
-                  field.fireDamageTotal, field.absorbedAreaTotal, field.smokeGivenTotal, field.activeEmitters,
-                  field.burningTiles, field.emitterStride, static_cast<double>(field.traceAlong),
-                  static_cast<double>(field.traceAcross), static_cast<int>(field.fluidAccepted), field.maxFeedGap,
-                  field.blastCount);
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Burn", message);
+    GameLog::InfoBounded<576>(
+        "Burn",
+        "Trace tick=%llu cells=%zu area=%.3f contact=%.3f fireDamage=%.3f absorbedArea=%.3f smokeGiven=%.3f "
+        "emitters=%d tiles=%d stride=%d fuelLength=%.2f fuelWidth=%.2f fluidAccepted=%d maxGap=%d blasts=%u",
+        static_cast<unsigned long long>(field.tick), field.map.BurningCells(),
+        static_cast<double>(field.map.BurningArea()), static_cast<double>(field.contactSeconds), field.fireDamageTotal,
+        field.absorbedAreaTotal, field.smokeGivenTotal, field.activeEmitters, field.burningTiles, field.emitterStride,
+        static_cast<double>(field.traceAlong), static_cast<double>(field.traceAcross),
+        static_cast<int>(field.fluidAccepted), field.maxFeedGap, field.blastCount);
 }
 
 // 描画フレームの、プレイヤーの体の炎の様子（プレイヤーは 1 人）。
@@ -140,17 +128,10 @@ BurnBody SeeBody() {
 
 namespace BurnFieldSystem {
 
-void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!GameSession::IsPlayingFixed(world, frame))
+void FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlayingFixed(frame))
         return;
-    bool done = false;
-    ComponentLookup::ForEachGame<BurnField>([&](HIKARI::ObjectView object, BurnField& field) {
-        if (done || !field.enabled)
-            return;
-        BurnFieldRules::Initialize(object, field);
-        if (!field.map.IsReady())
-            return;
-        done = true;
+    BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::IfNeeded, [&](HIKARI::ObjectView, BurnField& field) {
         ++field.tick;
         field.map.Step(frame.fixedDt);
         const PlayerOnField player = StepFire(field, frame.fixedDt, frame.fixedTickIndex);
@@ -160,14 +141,10 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
 }
 
 void PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    bool done = false;
-    ComponentLookup::ForEachGame<BurnField>([&](HIKARI::ObjectView object, BurnField& field) {
-        // 規則と同じく、最初の有効な 1 つだけを見せる。
-        if (done || !field.enabled || !field.map.IsReady())
-            return;
-        done = true;
-        BurnFieldVisuals::Render(world, object, field, SeeBody(), frame.gameDt);
-    });
+    BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::Skip,
+                                     [&](HIKARI::ObjectView object, BurnField& field) {
+                                         BurnFieldVisuals::Render(world, object, field, SeeBody(), frame.gameDt);
+                                     });
 }
 
 } // namespace BurnFieldSystem

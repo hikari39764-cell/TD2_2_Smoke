@@ -9,15 +9,16 @@
 
 namespace Project_TD2_2 {
 
-// プレイヤーの見た目（c-e33c59）：長衣の模型（Assets/Models/Player/PlayerRobe.gltf。骨は下半身なし）を、プレイヤーの子の
-// 物体に置き、速さと状態でクリップを流し（待機・移動・速い移動・回避）、加速と旋回で上体を傾け、裾と袖をばねで遅らせる。
+// プレイヤーの見た目：長衣の模型（Assets/Models/Player/PlayerRobe.gltf。骨は下半身なし）を、プレイヤーの子の
+// 物体に置き、速さと状態でクリップを流し（待機・移動・速い移動・回避）、加速と旋回で上体を傾け、
+// 裾と袖をばねで遅らせる。
 // 規則（当たり・動き）には触れない。プレイヤーの物体に付ける。
 struct PlayerLookSpring {
     float angle = 0.0f;    // 度
     float velocity = 0.0f; // 度/秒
 };
 
-// 検査器の並び（c-d7e123）：よく触るのは「全体」の倍率（1 が既定の見た目）だけで、最初に開いているのもこの組だけ。
+// 検査器の並び：よく触るのは「全体」の倍率（1 が既定の見た目）だけで、最初に開いているのもこの組だけ。
 // 細かい値は意味ごとの組（最初は閉じる）、ふつう触らない値は「内部」。場面に保存されているのは bodyObject と mistEffect
 // だけ（ほかは既定値で動く）なので、項目の名前を変えても場面は壊れない。
 struct PlayerLook : HIKARI::Component {
@@ -73,7 +74,7 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, clothDamping, 0.45f, "収まり（1 で揺れ返さない）", HIKARI::Range(0.05f, 2.0f),
           HIKARI::Tip("裾と袖のばねの減衰。小さいほど長く揺れる。"))
 
-    // ---- 霧（c-a41ba9。部分ごとの量と熱。全体の「霧の量」「霧の光」が掛かる）
+    // ---- 霧（部分ごとの量と熱。全体の「霧の量」「霧の光」が掛かる）
     FIELD(float, bodyMist, 0.45f, "体の霧（衣の中・襟・裾）", HIKARI::Range(0.0f, 8.0f), HIKARI::Group("霧", false),
           HIKARI::Tip("エフェクトの源（芯・襟・裾・尾）の量の倍率。"))
     FIELD(float, mistHeadStrength, 260.0f, "頭の濃さ", HIKARI::Range(0.0f, 10000.0f),
@@ -132,8 +133,6 @@ struct PlayerLook : HIKARI::Component {
     HIKARI::GameProjectFloat3 velocity{};
     HIKARI::GameProjectFloat3 lastVelocity{};
     HIKARI::GameProjectFloat3 accel{};
-    float lastYaw = 0.0f;
-    float yawRate = 0.0f;
     PlayerLookSpring lean{}, bank{};
     PlayerLookSpring skirtPitch{}, skirtRoll{};
     PlayerLookSpring sleevePitch{}, sleeveRoll{};

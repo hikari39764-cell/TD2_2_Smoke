@@ -1,16 +1,15 @@
 #include "BossWaves.h"
 
-#include "BossReactionNodes.h"
-
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string_view>
 
 #include "BossBurnMarks.h"
 #include "BossGourdRead.h"
 #include "BossMath.h"
 #include "BossRules.h"
+#include "BossReactionNodes.h"
+#include "../Common/GameLog.h"
 #include "../Burn/BurnField.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/PlayerRules.h"
@@ -27,7 +26,7 @@ constexpr float kBelowGroundLimit = 1.0f;
 constexpr float kResidueStep = 2.0f;
 // 放った直後に貯めた残り煙を、1 tick にこの割合ずつ足して返す。
 constexpr float kOwedSmokeShare = 0.25f;
-// 回し蹴りの輪が消えた所に残り煙を置く点の数（試作と同じ 6 か所）。
+// 回し蹴りの輪が消えた所に残り煙を置く点の数。
 constexpr int kRingResiduePoints = 6;
 // …その 1 点の半径（斬撃が消えた所の煙の半径 depositRadius に対する割合。円に沿って滑らせるので細くする）。
 constexpr float kRingResidueRadiusShare = 0.6f;
@@ -49,9 +48,8 @@ BossWave* FreeWave(Boss& boss) {
 
 void LogWave(const Boss& boss, const BossWave& wave, const char* event) {
     const BossMove* move = BossRules::GetMove(boss, wave.move);
-    char message[512]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::InfoBounded<512>(
+        "Boss",
         "%s tick=%llu move=%s strike=%d id=%llu damage=%d blow=%d fire=%d width=%.3f speed=%.3f travelled=%.3f "
         "position=(%.3f,%.3f,%.3f) direction=(%.3f,%.3f,%.3f) across=(%.3f,%.3f,%.3f)",
         event, static_cast<unsigned long long>(boss.tick), move ? move->name.c_str() : "?", wave.strike,
@@ -61,10 +59,9 @@ void LogWave(const Boss& boss, const BossWave& wave, const char* event) {
         static_cast<double>(wave.position.z), static_cast<double>(wave.direction.x),
         static_cast<double>(wave.direction.y), static_cast<double>(wave.direction.z),
         static_cast<double>(wave.across.x), static_cast<double>(wave.across.y), static_cast<double>(wave.across.z));
-    BossLog::Write(message);
 }
 
-// 斬撃・霧の弾を放った瞬間の手応え（カメラの打ち込み。c-e0a9c3 の続き）の強さを覚える：放った所がプレイヤーから
+// 斬撃・霧の弾を放った瞬間の手応え（カメラの打ち込み）の強さを覚える：放った所がプレイヤーから
 // releaseCameraNear (m) より遠いと弱まり、releaseCameraRange (m) で 0。描画フレームの BossFeedback が使う。
 void NoteRelease(const BossFrame& frame, const BossWave& wave, float scale) {
     Boss& boss = frame.boss;
@@ -77,7 +74,7 @@ void NoteRelease(const BossFrame& frame, const BossWave& wave, float scale) {
 }
 
 // 吸い込みの扇（プレイヤーの向きの前、片側 absorbCatchAngle 度、absorbCatchRange m 以内）に斬撃・ナイフの刃が
-// 入ったか（試作の inhaleCatch：刃の線分のうちプレイヤーに一番近い点で測る。近ければ向きを問わない）。
+// 入ったか（刃の線分のうちプレイヤーに一番近い点で測る。近ければ向きを問わない）。
 // 満杯かどうかは見ない（HasCatchRoom）。
 bool InCatch(const BossFrame& frame, Vec3 a, Vec3 b) {
     if (!frame.absorbing || frame.player == nullptr)
@@ -105,12 +102,10 @@ void Refuse(const BossFrame& frame, BossWave& wave) {
     if (wave.refused)
         return;
     wave.refused = true;
-    char message[192]{};
-    std::snprintf(message, sizeof(message), "WaveRefused tick=%llu id=%llu knife=%d room=%.3f",
-                  static_cast<unsigned long long>(frame.boss.tick), static_cast<unsigned long long>(wave.id),
-                  static_cast<int>(wave.knife),
-                  frame.catchRoom != nullptr ? static_cast<double>(*frame.catchRoom) : 0.0);
-    BossLog::Write(message);
+    GameLog::InfoBounded<192>("Boss", "WaveRefused tick=%llu id=%llu knife=%d room=%.3f",
+                              static_cast<unsigned long long>(frame.boss.tick),
+                              static_cast<unsigned long long>(wave.id), static_cast<int>(wave.knife),
+                              frame.catchRoom != nullptr ? static_cast<double>(*frame.catchRoom) : 0.0);
 }
 
 // 吸い込みの扇に入った斬撃・ナイフを捕まえる。この tick から当たらず、火も残り煙も置かない。
@@ -135,14 +130,14 @@ void Capture(BossFrame& frame, BossWave& wave) {
     // 巻き込む弧は、プレイヤーの体から見てヒョウタンのある側へふくらませる（体の反対側を回ると、体とカメラの間を
     // 通って口の反対から入るように見える）。
     const Vec3 line = Sub(frame.mouth, wave.position);
-    const Vec3 side = Normalize(Vec3{line.z, 0.0f, -line.x}, Vec3{1.0f, 0.0f, 0.0f});
+    const Vec3 side = Normalize(VectorMath::FlatLeft(line), Vec3{1.0f, 0.0f, 0.0f});
     wave.pullSide = Dot(side, Sub(frame.mouth, frame.playerCenter)) >= 0.0f ? 1.0f : -1.0f;
     // 口へ向けるのは、三日月の端のうち口に近い側。
     wave.pullTip = Dot(wave.across, Sub(frame.mouth, wave.position)) >= 0.0f ? 1.0f : -1.0f;
     wave.burnWidth = 0.0f;
     wave.crossPending = false;
     wave.smokeOwed = 0.0f;
-    // ヒョウタンの「噛む」手応えへ渡す（BossGourdLink::HandOff。c-e0a9c3）。
+    // ヒョウタンの「噛む」手応えへ渡す（BossGourdLink::HandOff）。
     ++boss.caught.bites;
     boss.caught.fireBites += wave.fire ? 1 : 0;
     boss.caught.bitePosition = wave.position;
@@ -154,14 +149,13 @@ bool StepPull(const BossFrame& frame, BossWave& wave) {
     const Boss& boss = frame.boss;
     wave.previousPosition = wave.position;
     ++wave.pullFrame;
-    const float t =
-        std::clamp(static_cast<float>(wave.pullFrame) / static_cast<float>(std::max(1, wave.pullFrames)), 0.0f, 1.0f);
+    const float t = Share(wave.pullFrame, wave.pullFrames);
     // 初めゆっくり、終わり速く。
     const float eased = std::pow(t, std::max(0.1f, boss.absorbPullEasePower));
     // 口は動くので、毎 tick いまの口へ向け直す。道は、口への線から横へふくらむ弧（出だしの向きが
     // absorbPullSwirlDegrees だけ横を向く）。
     const Vec3 line = Sub(frame.mouth, wave.pullFrom);
-    const Vec3 side = Normalize(Vec3{line.z, 0.0f, -line.x}, Vec3{1.0f, 0.0f, 0.0f});
+    const Vec3 side = Normalize(VectorMath::FlatLeft(line), Vec3{1.0f, 0.0f, 0.0f});
     const float bow = FlatLength(line) * std::tan(boss.absorbPullSwirlDegrees * kRadiansPerDegree) / kPi *
                       std::sin(kPi * eased) * wave.pullSide;
     const Vec3 point = Add(Add(wave.pullFrom, Mul(line, eased)), Mul(side, bow));
@@ -170,8 +164,7 @@ bool StepPull(const BossFrame& frame, BossWave& wave) {
     const float turn = std::clamp(eased / kPullTurnShare, 0.0f, 1.0f);
     // ナイフは刃先を口へ向けきる。斬撃は absorbPullTurn の割合だけ回す（域ごと大きく回すと、域の中に残った霧が
     // 大きな扇になって振り回される。霧を口へ寄せるのは、口の力に任せる）。
-    const float aligned =
-        turn * turn * (3.0f - 2.0f * turn) * (wave.knife ? 1.0f : std::clamp(boss.absorbPullTurn, 0.0f, 1.0f));
+    const float aligned = Smooth(turn) * (wave.knife ? 1.0f : std::clamp(boss.absorbPullTurn, 0.0f, 1.0f));
     if (wave.knife) {
         // ナイフ：刃先を口へ向けて飛び込む。
         wave.direction = Normalize(Lerp(wave.pullDirection, toMouth, aligned), toMouth);
@@ -189,7 +182,7 @@ bool StepPull(const BossFrame& frame, BossWave& wave) {
     return wave.pullFrame >= wave.pullFrames;
 }
 
-// 霞の輪：広がりながら、輪の線がプレイヤーの体を通った時に当てる（高さは見ない。試作と同じ）。
+// 霞の輪：広がりながら、輪の線がプレイヤーの体を通った時に当てる（高さは見ない）。
 void StepRing(BossFrame& frame, BossWave& wave) {
     Boss& boss = frame.boss;
     for (int s = 0; s < kHitSubsteps; ++s) {
@@ -207,7 +200,7 @@ void StepRing(BossFrame& frame, BossWave& wave) {
     if (wave.radius < wave.maxRadius)
         return;
     // 消えた所に残り煙（最大半径の kickResidueRadiusShare 倍の円に 6 か所、斬撃 2 m ぶんの kickResidueScale 倍ずつ）。
-    // 6 つの点は、出している間に円に沿って隣の点の所まで滑る（球が 6 つ並ばず、霧の輪になる。c-3c908c）。
+    // 6 つの点は、出している間に円に沿って隣の点の所まで滑る（球が 6 つ並ばず、霧の輪になる）。
     const Vec3 center{wave.position.x, boss.ground.y + boss.depositHeight, wave.position.z};
     const float orbitStep =
         kTau / static_cast<float>(kRingResiduePoints) / static_cast<float>(std::max(1, boss.depositFrames));
@@ -242,30 +235,25 @@ bool BossWaves::HitPlayer(BossFrame& frame, int damage, Vec3 direction, bool blo
         return false;
     Boss& boss = frame.boss;
     const BossMove* row = BossRules::GetMove(boss, move);
-    char message[320]{};
     if (PlayerRules::IsInvulnerable(*frame.player)) {
         // 無敵で抜けた斬撃はもう当たらない（吹っ飛び・ダウン中の無敵も同じ）。
         if (dodged != nullptr)
             *dodged = true;
-        std::snprintf(message, sizeof(message), "PlayerDodge tick=%llu move=%s strike=%d source=%s playerState=%d",
-                      static_cast<unsigned long long>(boss.tick), row ? row->name.c_str() : "?", strike, source,
-                      static_cast<int>(PlayerRules::GetState(*frame.player)));
-        BossLog::Write(message);
+        GameLog::InfoBounded<320>("Boss", "PlayerDodge tick=%llu move=%s strike=%d source=%s playerState=%d",
+                                  static_cast<unsigned long long>(boss.tick), row ? row->name.c_str() : "?", strike,
+                                  source, static_cast<int>(PlayerRules::GetState(*frame.player)));
         return false;
     }
     const Vec3 push = FlatNormalize(direction);
     // 吹っ飛ばす距離は斬撃の表の値（空欄はプレイヤーの既定）。
     const float knockDistance = row != nullptr ? BossMoveTable::Strike(*row, strike).knockDistance : 0.0f;
-    const bool accepted = PlayerRules::ApplyDamage(*frame.player, static_cast<float>(damage), push,
-                                                   blow ? PlayerDamageKind::Knockback : PlayerDamageKind::Stagger,
-                                                   PlayerDamageType::Slash, knockDistance);
+    const bool accepted =
+        PlayerRules::ApplyDamage(*frame.player, static_cast<float>(damage), push,
+                                 blow ? PlayerDamageKind::Knockback : PlayerDamageKind::Stagger, knockDistance);
     // 火の刃は体に燃え移る（ログの順を「当たった → 燃えた」にするため、PlayerHit の後で点ける）。
     const bool ignite = accepted && fire;
     if (accepted) {
-        ++boss.playerHitCount;
         BossReactionNodes::NoteHit(boss);
-    }
-    if (accepted) {
         // 当たった所の手応えを出す（ナイフは小さく）。火の当たりは炎が体を突き抜け、霞の当たりは霞が弾ける。
         AddBlast(boss, {.pushPending = true,
                         .effectPending = true,
@@ -275,14 +263,14 @@ bool BossWaves::HitPlayer(BossFrame& frame, int damage, Vec3 direction, bool blo
                         .position = frame.playerCenter,
                         .direction = push});
     }
-    std::snprintf(message, sizeof(message),
-                  "PlayerHit tick=%llu move=%s strike=%d source=%s damage=%d kind=%s type=%s fire=%d accepted=%d "
-                  "playerHealth=%.3f playerState=%d",
-                  static_cast<unsigned long long>(boss.tick), row ? row->name.c_str() : "?", strike, source, damage,
-                  blow ? "Knockback" : "Stagger", "slash", static_cast<int>(fire), static_cast<int>(accepted),
-                  static_cast<double>(PlayerRules::GetHealth(*frame.player)),
-                  static_cast<int>(PlayerRules::GetState(*frame.player)));
-    BossLog::Write(message);
+    GameLog::InfoBounded<320>(
+        "Boss",
+        "PlayerHit tick=%llu move=%s strike=%d source=%s damage=%d kind=%s type=%s fire=%d accepted=%d "
+        "playerHealth=%.3f playerState=%d",
+        static_cast<unsigned long long>(boss.tick), row ? row->name.c_str() : "?", strike, source, damage,
+        blow ? "Knockback" : "Stagger", "slash", static_cast<int>(fire), static_cast<int>(accepted),
+        static_cast<double>(PlayerRules::GetHealth(*frame.player)),
+        static_cast<int>(PlayerRules::GetState(*frame.player)));
     if (ignite)
         PlayerRules::Ignite(*frame.player, PlayerBurnCause::Slash, boss.tick);
     return accepted;
@@ -323,7 +311,7 @@ uint64_t BossWaves::SpawnSlash(BossFrame& frame, const BossSlashLaunch& launch) 
     wave.blow = strike.blow;
     wave.done = launch.noHit;
     wave.absorbSmoke = boss.waveAbsorbSmoke;
-    // ヒョウタンの読み（c-14392d）：同じ側へ転がる癖があれば、横の剣気をその側へ寄せる。
+    // ヒョウタンの読み：同じ側へ転がる癖があれば、横の剣気をその側へ寄せる。
     BossGourdRead::LeanSlash(frame, wave);
     // 火は放った行そのものの値（連撃が参照した「縦振り」の行の火は持ってこない）。
     BossBurnMarks::ArmWave(boss, *move, wave);
@@ -387,16 +375,117 @@ void BossWaves::SpawnRing(BossFrame& frame, int moveIndex) {
     wave.damage = strike.damage;
     wave.blow = strike.blow;
     BossBurnMarks::ArmWave(boss, *move, wave);
-    char message[256]{};
-    std::snprintf(message, sizeof(message),
-                  "RingRelease tick=%llu move=%s id=%llu damage=%d blow=%d fire=%d startRadius=%.3f maxRadius=%.3f "
-                  "speed=%.3f",
-                  static_cast<unsigned long long>(boss.tick), move->name.c_str(),
-                  static_cast<unsigned long long>(wave.id), wave.damage, static_cast<int>(wave.blow),
-                  static_cast<int>(wave.fire), static_cast<double>(wave.radius), static_cast<double>(wave.maxRadius),
-                  static_cast<double>(wave.speed));
-    BossLog::Write(message);
+    GameLog::InfoBounded<256>(
+        "Boss",
+        "RingRelease tick=%llu move=%s id=%llu damage=%d blow=%d fire=%d startRadius=%.3f maxRadius=%.3f "
+        "speed=%.3f",
+        static_cast<unsigned long long>(boss.tick), move->name.c_str(), static_cast<unsigned long long>(wave.id),
+        wave.damage, static_cast<int>(wave.blow), static_cast<int>(wave.fire), static_cast<double>(wave.radius),
+        static_cast<double>(wave.maxRadius), static_cast<double>(wave.speed));
 }
+
+namespace {
+
+void StepCaptured(BossFrame& frame, BossWave& wave) {
+    if (!frame.hasMouth || frame.player == nullptr) {
+        wave.active = false;
+    } else if (StepPull(frame, wave)) {
+        BossWaves::DeliverCatch(frame.boss, wave);
+        LogWave(frame.boss, wave, "WaveSwallowed");
+        wave.active = false;
+    }
+}
+
+bool TryCatch(BossFrame& frame, BossWave& wave) {
+    if (wave.done || !frame.hasMouth)
+        return false;
+    const Vec3 edge = Mul(wave.across, wave.width * 0.5f);
+    if (!InCatch(frame, Sub(wave.position, edge), Add(wave.position, edge)))
+        return false;
+    if (!HasCatchRoom(frame)) {
+        Refuse(frame, wave);
+        return false;
+    }
+    Capture(frame, wave);
+    return true;
+}
+
+void AdvanceAndHit(BossFrame& frame, BossWave& wave, float growPerFrame) {
+    Boss& boss = frame.boss;
+    // 放った直後の数 F で判定サイズまで伸びる。
+    if (wave.grow < 1.0f) {
+        wave.grow = std::min(1.0f, wave.grow + (1.0f - wave.growStart) * growPerFrame);
+        wave.width = wave.fullWidth * wave.grow;
+    }
+    for (int s = 0; s < kHitSubsteps; ++s) {
+        const float stepLength = wave.speed * frame.dt / static_cast<float>(kHitSubsteps);
+        wave.position = Add(wave.position, Mul(wave.direction, stepLength));
+        wave.travelled += stepLength;
+        if (wave.done)
+            continue;
+        const Vec3 half = Mul(wave.across, wave.width * 0.5f);
+        if (BossWaves::Touches(frame, Sub(wave.position, half), Add(wave.position, half), wave.thickness)) {
+            wave.struck = BossWaves::HitPlayer(frame, wave.damage, wave.direction, wave.blow, wave.move, wave.strike,
+                                               wave.knife ? "knife" : "wave", wave.fire);
+            wave.done = true;
+            // 振り抜く前に放った斬撃が当たった（か、無敵で抜けられた）：同じ一撃の剣は、もう当たらない。
+            for (auto& swing : boss.swings) {
+                if (swing.active && swing.waveId == wave.id)
+                    swing.done = true;
+            }
+        }
+    }
+}
+
+void PaintLine(BossFrame& frame, BossWave& wave, bool ending) {
+    Boss& boss = frame.boss;
+    // 飛んだ地面を燃やす。火は刃の burnLineLag m 後ろまで（刃より先に地面が燃えて見えないように）。当たって・
+    // 飛びきって消える tick には、残りを刃の所まで塗ってから消す。
+    if (wave.burnWidth > 0.0f) {
+        const float lag = ending ? 0.0f : std::max(0.0f, boss.burnLineLag);
+        if (wave.travelled > lag) {
+            const Vec3 to = Sub(wave.position, Mul(wave.direction, lag));
+            BurnFieldAccess::PaintSegment(frame.world, wave.burnFrom, to, wave.burnWidth, wave.burnSeconds);
+            wave.burnFrom = to;
+        }
+    }
+    // 「交差」を待つ斬撃：狙った所へ届いた・当たった・飛びきった時に、そこで爆ぜて X の火を残す。
+    if (wave.crossPending && (ending || wave.travelled >= wave.crossReach)) {
+        if (const BossMove* move = BossRules::GetMove(boss, wave.move))
+            BossBurnMarks::WaveLanded(frame, *move, wave);
+    }
+}
+
+void AccrueResidue(const BossFrame& frame, BossWave& wave, float before) {
+    const Boss& boss = frame.boss;
+    // 斬撃は霞：通った跡に煙が残る（2 m 進むごとに residuePerTwoMeters）。
+    // 煙は刃の waveResidueLag 後ろへ入れる。そこまで進む前の分は貯めておき、後から少しずつ足す。
+    // ナイフ・霧の弾は、飛んだ跡の真下の地面近くへ薄く残し（2 m 進むごとに knifeTrailResidue）、消えた所にも残す。
+    if (wave.knife) {
+        wave.smokeRate = (wave.travelled - before) / kResidueStep * boss.knifeTrailResidue / frame.dt;
+    } else {
+        const float smoke = (wave.travelled - before) / kResidueStep * boss.residuePerTwoMeters;
+        if (wave.travelled < boss.waveResidueLag) {
+            wave.smokeOwed += smoke;
+        } else {
+            const float payback = wave.smokeOwed * kOwedSmokeShare;
+            wave.smokeOwed -= payback;
+            wave.smokeRate = (smoke + payback) / frame.dt;
+        }
+    }
+}
+
+void EndWave(Boss& boss, BossWave& wave) {
+    // 当たった斬撃・ナイフは、当たった所で爆発して終わる（見えない斬撃が後ろへ残り煙を引き続けないように）。
+    const float smoke = boss.residuePerTwoMeters * (wave.knife ? boss.knifeEndResidueScale : 1.0f) + wave.smokeOwed;
+    BossWaves::AddDeposit(boss, {wave.position.x, boss.ground.y + boss.depositHeight, wave.position.z}, smoke,
+                          boss.depositRadius, boss.depositFrames);
+    if (boss.traceEveryFrames > 0)
+        LogWave(boss, wave, "WaveEnd");
+    wave.active = false;
+}
+
+} // namespace
 
 void BossWaves::Step(BossFrame& frame) {
     Boss& boss = frame.boss;
@@ -409,94 +498,20 @@ void BossWaves::Step(BossFrame& frame) {
             StepRing(frame, wave);
             continue;
         }
-        // 捕まえた斬撃・ナイフ：口へ引き込み、入りきった tick に煙と吸い取りの知らせを渡す。プレイヤーやヒョウタンが
-        // いなくなったら（倒れた・シーンが変わった）、渡さずに捨てる。
         if (wave.captured) {
-            if (!frame.hasMouth || frame.player == nullptr) {
-                wave.active = false;
-            } else if (StepPull(frame, wave)) {
-                DeliverCatch(boss, wave);
-                LogWave(boss, wave, "WaveSwallowed");
-                wave.active = false;
-            }
+            StepCaptured(frame, wave);
             continue;
         }
-        // 吸い込み中なら、扇に入った斬撃・ナイフは当たらずに捕まる（振っている剣そのものは吸えない）。満杯で空きが
-        // 無ければ捕まらず、そのまま飛んで当たる。
-        const Vec3 edge = Mul(wave.across, wave.width * 0.5f);
-        if (!wave.done && frame.hasMouth && InCatch(frame, Sub(wave.position, edge), Add(wave.position, edge))) {
-            if (HasCatchRoom(frame)) {
-                Capture(frame, wave);
-                continue;
-            }
-            Refuse(frame, wave);
-        }
-        // 放った直後の数 F で判定サイズまで伸びる。
-        if (wave.grow < 1.0f) {
-            wave.grow = std::min(1.0f, wave.grow + (1.0f - wave.growStart) * growPerFrame);
-            wave.width = wave.fullWidth * wave.grow;
-        }
+        if (TryCatch(frame, wave))
+            continue;
         const float before = wave.travelled;
-        for (int s = 0; s < kHitSubsteps; ++s) {
-            const float stepLength = wave.speed * frame.dt / static_cast<float>(kHitSubsteps);
-            wave.position = Add(wave.position, Mul(wave.direction, stepLength));
-            wave.travelled += stepLength;
-            if (wave.done)
-                continue;
-            const Vec3 half = Mul(wave.across, wave.width * 0.5f);
-            if (Touches(frame, Sub(wave.position, half), Add(wave.position, half), wave.thickness)) {
-                wave.struck = HitPlayer(frame, wave.damage, wave.direction, wave.blow, wave.move, wave.strike,
-                                        wave.knife ? "knife" : "wave", wave.fire);
-                wave.done = true;
-                // 振り抜く前に放った斬撃が当たった（か、無敵で抜けられた）：同じ一撃の剣は、もう当たらない。
-                for (auto& swing : boss.swings) {
-                    if (swing.active && swing.waveId == wave.id)
-                        swing.done = true;
-                }
-            }
-        }
+        AdvanceAndHit(frame, wave, growPerFrame);
         const bool ending =
             wave.travelled > boss.range || wave.position.y < boss.ground.y - kBelowGroundLimit || wave.struck;
-        // 飛んだ地面を燃やす。火は刃の burnLineLag m 後ろまで（刃より先に地面が燃えて見えないように）。当たって・
-        // 飛びきって消える tick には、残りを刃の所まで塗ってから消す。
-        if (wave.burnWidth > 0.0f) {
-            const float lag = ending ? 0.0f : std::max(0.0f, boss.burnLineLag);
-            if (wave.travelled > lag) {
-                const Vec3 to = Sub(wave.position, Mul(wave.direction, lag));
-                BurnFieldAccess::PaintSegment(frame.world, wave.burnFrom, to, wave.burnWidth, wave.burnSeconds);
-                wave.burnFrom = to;
-            }
-        }
-        // 「交差」を待つ斬撃：狙った所へ届いた・当たった・飛びきった時に、そこで爆ぜて X の火を残す。
-        if (wave.crossPending && (ending || wave.travelled >= wave.crossReach)) {
-            if (const BossMove* move = BossRules::GetMove(boss, wave.move))
-                BossBurnMarks::WaveLanded(frame, *move, wave);
-        }
-        // 斬撃は霞：通った跡に煙が残る（2 m 進むごとに residuePerTwoMeters）。
-        // 煙は刃の waveResidueLag 後ろへ入れる。そこまで進む前の分は貯めておき、後から少しずつ足す。
-        // ナイフ・霧の弾は、飛んだ跡の真下の地面近くへ薄く残し（2 m 進むごとに knifeTrailResidue）、消えた所にも残す。
-        if (wave.knife) {
-            wave.smokeRate = (wave.travelled - before) / kResidueStep * boss.knifeTrailResidue / frame.dt;
-        } else {
-            const float smoke = (wave.travelled - before) / kResidueStep * boss.residuePerTwoMeters;
-            if (wave.travelled < boss.waveResidueLag) {
-                wave.smokeOwed += smoke;
-            } else {
-                const float payback = wave.smokeOwed * kOwedSmokeShare;
-                wave.smokeOwed -= payback;
-                wave.smokeRate = (smoke + payback) / frame.dt;
-            }
-        }
-        // 当たった斬撃・ナイフは、当たった所で爆発して終わる（見えない斬撃が後ろへ残り煙を引き続けないように）。
-        if (ending) {
-            const float smoke =
-                boss.residuePerTwoMeters * (wave.knife ? boss.knifeEndResidueScale : 1.0f) + wave.smokeOwed;
-            AddDeposit(boss, {wave.position.x, boss.ground.y + boss.depositHeight, wave.position.z}, smoke,
-                       boss.depositRadius, boss.depositFrames);
-            if (boss.traceEveryFrames > 0)
-                LogWave(boss, wave, "WaveEnd");
-            wave.active = false;
-        }
+        PaintLine(frame, wave, ending);
+        AccrueResidue(frame, wave, before);
+        if (ending)
+            EndWave(boss, wave);
     }
 }
 
@@ -513,7 +528,8 @@ void BossWaves::AddDeposit(Boss& boss, Vec3 position, float smoke, float radius,
         }
     }
     if (target == nullptr) {
-        // 空きが無ければ一番近い所へ足す（煙の総量を保つ）。待つ煙を足した時は、長い方の待ちに揃える（炎の中へ出さない）。
+        // 空きが無ければ一番近い所へ足す（煙の総量を保つ）。待つ煙を足した時は、長い方の待ちに揃える（炎の中へ
+        // 出さない）。
         float best = 0.0f;
         for (auto& deposit : boss.deposits) {
             const float distance = FlatLength(Sub(deposit.position, position));
@@ -569,15 +585,14 @@ void BossWaves::AddBlast(Boss& boss, const BossBlast& blast) {
     const Vec3 at{blast.position.x, boss.ground.y + boss.depositHeight, blast.position.z};
     AddDeposit(boss, at, smoke, radius, boss.blastFogFrames, boss.blastFogDelayFrames);
     boss.blastFogTotal += static_cast<double>(smoke);
-    char message[320]{};
-    std::snprintf(message, sizeof(message),
-                  "BlastFog tick=%llu smoke=%.3f radius=%.3f scale=%.3f wait=%d frames=%d fire=%d playerHit=%d "
-                  "position=(%.3f,%.3f,%.3f) total=%.3f",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(smoke), static_cast<double>(radius),
-                  static_cast<double>(scale), boss.blastFogDelayFrames, boss.blastFogFrames,
-                  static_cast<int>(blast.fire), static_cast<int>(blast.playerHit), static_cast<double>(at.x),
-                  static_cast<double>(at.y), static_cast<double>(at.z), boss.blastFogTotal);
-    BossLog::Write(message);
+    GameLog::InfoBounded<320>(
+        "Boss",
+        "BlastFog tick=%llu smoke=%.3f radius=%.3f scale=%.3f wait=%d frames=%d fire=%d playerHit=%d "
+        "position=(%.3f,%.3f,%.3f) total=%.3f",
+        static_cast<unsigned long long>(boss.tick), static_cast<double>(smoke), static_cast<double>(radius),
+        static_cast<double>(scale), boss.blastFogDelayFrames, boss.blastFogFrames, static_cast<int>(blast.fire),
+        static_cast<int>(blast.playerHit), static_cast<double>(at.x), static_cast<double>(at.y),
+        static_cast<double>(at.z), boss.blastFogTotal);
 }
 
 void BossWaves::StepDeposits(Boss& boss) {

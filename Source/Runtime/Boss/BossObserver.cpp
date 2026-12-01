@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <limits>
 
 #include "BossFrame.h"
@@ -11,6 +10,7 @@
 #include "BossSelection.h"
 #include "../Burn/BurnField.h"
 #include "../Player/PlayerRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -68,11 +68,9 @@ void LogHabit(const Boss& boss) {
     }
     int counts[4]{};
     const int samples = BossObserver::CountRecentRolls(watch, static_cast<int>(kBossRollHabitCapacity), counts);
-    char message[224]{};
-    std::snprintf(message, sizeof(message), "SeeHabit tick=%llu recent=%s rolls=%d away=%d toward=%d left=%d right=%d",
-                  static_cast<unsigned long long>(boss.tick), recent, samples, counts[0], counts[1], counts[2],
-                  counts[3]);
-    BossLog::Write(message);
+    GameLog::InfoBounded<224>("Boss", "SeeHabit tick=%llu recent=%s rolls=%d away=%d toward=%d left=%d right=%d",
+                              static_cast<unsigned long long>(boss.tick), recent, samples, counts[0], counts[1],
+                              counts[2], counts[3]);
 }
 
 // ローリングの始まり：転がっていなかった所から転がった、または続けてもう一度転がった（経過 F が戻った）。
@@ -85,11 +83,9 @@ void ObserveRoll(Boss& boss, const Player& player, Vec3 playerCenter) {
         watch.rollHabit[watch.rollHabitNext] = watch.rollDirection;
         watch.rollHabitNext = (watch.rollHabitNext + 1) % kBossRollHabitCapacity;
         watch.rollHabitCount = std::min(kBossRollHabitCapacity, watch.rollHabitCount + 1);
-        char message[160]{};
-        std::snprintf(message, sizeof(message), "SeeRoll tick=%llu direction=%s distance=%.3f",
-                      static_cast<unsigned long long>(boss.tick), DirectionName(watch.rollDirection),
-                      static_cast<double>(FlatLength(Sub(boss.ground, playerCenter))));
-        BossLog::Write(message);
+        GameLog::InfoBounded<160>("Boss", "SeeRoll tick=%llu direction=%s distance=%.3f",
+                                  static_cast<unsigned long long>(boss.tick), DirectionName(watch.rollDirection),
+                                  static_cast<double>(FlatLength(Sub(boss.ground, playerCenter))));
         LogHabit(boss);
     }
     watch.wasRolling = rolling;
@@ -111,13 +107,15 @@ float AimMiss(const Boss& boss, const BossGearSight& gear) {
 // streak は撃った弾（fire）か次に来る弾（windup）が続けて何発目か、interval は前の弾からの F（続けていなければ 0）。
 void LogShot(const Boss& boss, const char* sign, int streak, int interval, Vec3 playerCenter) {
     const BossPlayerWatch& watch = boss.watch;
-    char message[224]{};
-    std::snprintf(message, sizeof(message),
-                  "SeeShot tick=%llu sign=%s streak=%d interval=%d aimed=%d miss=%.3f distance=%.3f",
-                  static_cast<unsigned long long>(boss.tick), sign, streak, interval, static_cast<int>(watch.shotAimed),
-                  static_cast<double>(std::min(watch.shotMiss, 999.0f)),
-                  static_cast<double>(FlatLength(Sub(boss.ground, playerCenter))));
-    BossLog::Write(message);
+    GameLog::InfoBounded<224>("Boss",
+                              "SeeShot tick=%llu sign=%s streak=%d interval=%d aimed=%d miss=%.3f distance=%.3f",
+                              static_cast<unsigned long long>(boss.tick), sign, streak, interval,
+                              static_cast<int>(watch.shotAimed), static_cast<double>(std::min(watch.shotMiss, 999.0f)),
+                              static_cast<double>(FlatLength(Sub(boss.ground, playerCenter))));
+}
+
+bool ContinuesShotStreak(const Boss& boss, uint64_t gap) {
+    return boss.watch.shotStreak > 0 && gap <= static_cast<uint64_t>(std::max(1, boss.watchShotChainFrames));
 }
 
 // 射撃：構えに入った tick と、撃った弾（続けて撃った数・間）。狙いは構えの間と押し続けている間だけ読む。
@@ -133,8 +131,7 @@ void ObserveShot(Boss& boss, const BossGearSight& gear, Vec3 playerCenter) {
     }
     if (gear.shotsFired > watch.shotsSeen) {
         const uint64_t gap = boss.tick - watch.shotLastTick;
-        const bool chained =
-            watch.shotStreak > 0 && gap <= static_cast<uint64_t>(std::max(1, boss.watchShotChainFrames));
+        const bool chained = ContinuesShotStreak(boss, gap);
         watch.shotStreak = chained ? watch.shotStreak + 1 : 1;
         watch.shotInterval = chained ? static_cast<int>(gap) : 0;
         watch.shotLastTick = boss.tick;
@@ -171,11 +168,11 @@ void ObserveStance(Boss& boss, Vec3 playerCenter) {
     PushStance(boss.watch, angle, distance);
     if (boss.watchLogFrames <= 0 || boss.tick % static_cast<uint64_t>(boss.watchLogFrames) != 0)
         return;
-    char message[192]{};
-    std::snprintf(message, sizeof(message), "SeeStance tick=%llu angle=%.1f distance=%.3f behind=%.2f",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(angle), static_cast<double>(distance),
-                  static_cast<double>(BossObserver::SecondsBehind(boss.watch, 90.0f)));
-    BossLog::Write(message);
+    constexpr float kSideAngleDegrees = 90.0f;
+    GameLog::InfoBounded<192>("Boss", "SeeStance tick=%llu angle=%.1f distance=%.3f behind=%.2f",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(angle),
+                              static_cast<double>(distance),
+                              static_cast<double>(BossObserver::SecondsBehind(boss.watch, kSideAngleDegrees)));
 }
 
 // プレイヤーの残り：ヒョウタンの煙・満杯、精力、HP、残りの回復の数。満杯・回復の数・HP（1 % 刻み）が変わったらログ。
@@ -183,7 +180,6 @@ void ObserveRemaining(Boss& boss, const Player& player, const BossGearSight& gea
     BossPlayerWatch& watch = boss.watch;
     watch.gourdPercent = gear.hasGourd ? gear.smokePercent : -1.0f;
     watch.gourdFull = gear.hasGourd && gear.gourdFull;
-    watch.shotCostPercent = gear.hasGourd && gear.capacity > 0.0f ? gear.shotCost / gear.capacity * 100.0f : 0.0f;
     const float maxStamina = PlayerRules::GetMaxStamina(player);
     const float maxHealth = PlayerRules::GetMaxHealth(player);
     watch.staminaPercent = maxStamina > 0.0f ? PlayerRules::GetStamina(player) / maxStamina * 100.0f : 0.0f;
@@ -194,12 +190,10 @@ void ObserveRemaining(Boss& boss, const Player& player, const BossGearSight& gea
     if (key == watch.loggedRemain)
         return;
     watch.loggedRemain = key;
-    char message[224]{};
-    std::snprintf(message, sizeof(message), "SeeRemain tick=%llu gourd=%.1f full=%d stamina=%.1f health=%.1f heals=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(watch.gourdPercent),
-                  static_cast<int>(watch.gourdFull), static_cast<double>(watch.staminaPercent),
-                  static_cast<double>(watch.healthPercent), watch.healCharges);
-    BossLog::Write(message);
+    GameLog::InfoBounded<224>("Boss", "SeeRemain tick=%llu gourd=%.1f full=%d stamina=%.1f health=%.1f heals=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(watch.gourdPercent),
+                              static_cast<int>(watch.gourdFull), static_cast<double>(watch.staminaPercent),
+                              static_cast<double>(watch.healthPercent), watch.healCharges);
 }
 
 // 新しい方から、条件を満たす立ち位置が続いている tick の数。
@@ -249,13 +243,10 @@ void BossObserver::NotePunished(Boss& boss, int recoveryRow, uint64_t hits) {
     uint16_t& count = boss.watch.punished[static_cast<size_t>(recoveryRow)];
     count = static_cast<uint16_t>(std::min<uint64_t>(std::numeric_limits<uint16_t>::max(), count + hits));
     const BossMove* move = BossRules::GetMove(boss, recoveryRow);
-    char message[256]{};
-    std::snprintf(message, sizeof(message),
-                  "Punished tick=%llu move=%s count=%d hits=%llu stateFrame=%d switchChance=%.1f",
-                  static_cast<unsigned long long>(boss.tick), move != nullptr ? move->name.c_str() : "?",
-                  static_cast<int>(count), static_cast<unsigned long long>(hits), boss.stateFrame,
-                  static_cast<double>(BossSelection::SwitchChance(boss, recoveryRow)));
-    BossLog::Write(message);
+    GameLog::InfoBounded<256>("Boss", "Punished tick=%llu move=%s count=%d hits=%llu stateFrame=%d switchChance=%.1f",
+                              static_cast<unsigned long long>(boss.tick), move != nullptr ? move->name.c_str() : "?",
+                              static_cast<int>(count), static_cast<unsigned long long>(hits), boss.stateFrame,
+                              static_cast<double>(BossSelection::SwitchChance(boss, recoveryRow)));
 }
 
 int BossObserver::CountRecentRolls(const BossPlayerWatch& watch, int rolls, int (&counts)[4]) {
@@ -278,8 +269,7 @@ float BossObserver::SecondsFar(const BossPlayerWatch& watch, float atLeastMeters
 
 int BossObserver::NextShotOrdinal(const Boss& boss) {
     const BossPlayerWatch& watch = boss.watch;
-    const bool chained = watch.shotStreak > 0 && boss.tick - watch.shotLastTick <=
-                                                     static_cast<uint64_t>(std::max(1, boss.watchShotChainFrames));
+    const bool chained = ContinuesShotStreak(boss, boss.tick - watch.shotLastTick);
     return chained ? watch.shotStreak + 1 : 1;
 }
 

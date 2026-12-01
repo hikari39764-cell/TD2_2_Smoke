@@ -1,9 +1,9 @@
 #include "FeedbackCamera.h"
 
 #include "HIKARI/Project/ActionViews.h"
+#include "HIKARI/Extend/World.h"
 #include "../Common/ComponentLookup.h"
 #include "Player.h"
-#include "HIKARI/Extend/World.h"
 
 namespace Project_TD2_2 {
 

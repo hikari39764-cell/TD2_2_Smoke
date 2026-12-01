@@ -10,6 +10,12 @@
 
 namespace Project_TD2_2 {
 namespace Feedback {
+
+namespace {
+
+float RemainingShare(float elapsed, float duration) { return 1.0f - elapsed / duration; }
+
+} // namespace
 namespace {
 
 using VectorMath::kRadiansPerDegree;
@@ -44,12 +50,19 @@ void StartCameraShake(CameraShake& shake, const CameraShakeParams& params) {
     shake.active = true;
 }
 
+void SustainCameraShake(CameraShake& shake, float period, float amplitude, float frequency, float minimumFalloff) {
+    shake.ageSeconds = std::fmod(shake.ageSeconds, period);
+    const float envelope = RemainingShare(shake.ageSeconds, shake.durationSeconds);
+    shake.params.amplitude = amplitude / std::max(envelope * envelope, minimumFalloff);
+    shake.params.frequency = frequency;
+}
+
 bool SubmitCameraShake(HIKARI::WorldView& world, CameraShake& shake, HIKARI::Entity preferredCamera, float unscaledDt,
                        HIKARI::GameProjectFloat3* offsetOut) {
     if (!shake.active)
         return false;
     const auto& params = shake.params;
-    const float envelope = std::clamp(1.0f - shake.ageSeconds / shake.durationSeconds, 0.0f, 1.0f);
+    const float envelope = std::clamp(RemainingShare(shake.ageSeconds, shake.durationSeconds), 0.0f, 1.0f);
     const float falloff = envelope * envelope;
     const float phase = kTau * params.frequency * shake.ageSeconds;
     const float strength = params.amplitude * falloff;
@@ -75,9 +88,9 @@ bool SubmitCameraShake(HIKARI::WorldView& world, CameraShake& shake, HIKARI::Ent
 }
 
 bool SubmitMotionBlur(HIKARI::WorldView& world, uint64_t sourceId, int priority, float weight, float shutterDegrees,
-                      float maxPixels) {
+                      float maxPixels, uint64_t cameraHandle) {
     HIKARI::GameProjectCameraMotionBlurRequest blur{};
-    blur.cameraObjectHandle = 0; // いま画を出しているカメラ
+    blur.cameraObjectHandle = cameraHandle;
     blur.sourceId = sourceId;
     blur.priority = priority;
     blur.weight = weight;
@@ -91,7 +104,7 @@ bool SubmitMotionBlur(HIKARI::WorldView& world, uint64_t sourceId, int priority,
 static float BlurPulseWeight(const BlurPulse& pulse) {
     if (!pulse.active || !(pulse.durationSeconds > 0.0f))
         return 0.0f;
-    const float envelope = std::clamp(1.0f - pulse.ageSeconds / pulse.durationSeconds, 0.0f, 1.0f);
+    const float envelope = std::clamp(RemainingShare(pulse.ageSeconds, pulse.durationSeconds), 0.0f, 1.0f);
     return envelope * envelope;
 }
 

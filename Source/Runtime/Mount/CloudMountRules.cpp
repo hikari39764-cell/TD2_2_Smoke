@@ -2,22 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "../Common/VectorMath.h"
+#include "../Common/PlayerMotion.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
-using VectorMath::kTau;
 using VectorMath::kRadiansPerDegree;
+using VectorMath::kTau;
 // 飛ぶ向きの上り下りの限度（度）。真上・真下では左右の向きが決まらないので少し手前で止める。
 constexpr float kMaximumFlightPitch = 89.0f;
 // これより遅い間は体の向きを変えない (m/s)。止まり際に向きが震えないようにする。速度の向きも、これより遅い間は
 // 回さずに入力の向きへそろえる（止まった所からの出だし）。
 constexpr float kTurnMinimumSpeed = 0.5f;
-// 前後左右の入力として扱う最小の倒し量（ブースト・急降下の条件）。PlayerSystem の向きの入力と同じ値。
-constexpr float kDirectionalInputDeadZone = 0.1f;
 // 当たって止められた分の速さを持ち越さない判定の余裕 (m/s)。巡航・ブーストより速い分は「実際に動いた速さ＋急降下の
 // 1 tick の伸び＋この値」までにする（地面へ急降下で押し付けたまま速さを溜め、引き起こして飛び出すことをさせない）。
 constexpr float kAchievedSpeedMargin = 1.0f;
@@ -31,7 +31,7 @@ using VectorMath::Length;
 using VectorMath::Scale;
 
 bool HasDirectionalInput(const CloudMountInput& input) {
-    return std::hypot(input.strafe, input.forward) > kDirectionalInputDeadZone;
+    return std::hypot(input.strafe, input.forward) > PlayerMotion::kMoveInputDeadZone;
 }
 
 // 単位ベクトル from を、単位ベクトル to へ最大 maxAngle（ラジアン）回す。真逆なら水平に回す（横へ大回りする）。
@@ -66,7 +66,7 @@ float DiveAmount(const CloudMount& mount, Vec3 direction) {
 // 前後左右の最高速（ブースト中は boostSpeed）。
 float BaseSpeed(const CloudMount& mount) { return mount.flight.boosting ? mount.boostSpeed : mount.cruiseSpeed; }
 
-// 前後左右の入力が無い（または解除中）：② の止まり方のまま、速度を 3 次元のまま wanted へ寄せる。
+// 前後左右の入力が無い（または解除中）：速度を 3 次元のまま wanted へ寄せる。
 // 寄せる速さは「最高速に届くまでの時間」（accelSeconds、遅くする時は brakeSeconds）で決める。
 void BrakeVelocity(CloudMount& mount, Vec3 wanted, float dt) {
     mount.boostKickLeft = 0.0f;
@@ -157,8 +157,8 @@ void SteerVelocity(CloudMount& mount, Vec3 wanted, float dt) {
 // 召喚の持ち上げの輪郭：frame F たった時の高さ。出だしが速く、終わりで速さが 0 になる。
 float SummonHeightAt(const CloudMount& mount, int frame) {
     const int frames = std::max(1, mount.summonFrames);
-    const float progress = std::clamp(static_cast<float>(frame) / static_cast<float>(frames), 0.0f, 1.0f);
-    const float share = 1.0f - std::pow(1.0f - progress, std::max(mount.summonEasePower, 0.01f));
+    const float share = PlayerMotion::EaseOutPower(static_cast<float>(frame) / static_cast<float>(frames),
+                                                   std::max(mount.summonEasePower, 0.01f));
     return mount.summonStartY + (mount.summonTargetY - mount.summonStartY) * share;
 }
 
@@ -259,7 +259,7 @@ void CloudMountRules::StepFlight(CloudMount& mount, Vec3 cameraLook, Vec3 positi
     if (catching)
         mount.velocity.y = 0.0f;
     const Vec3 wanted = WantedVelocity(mount, cameraLook);
-    // 前後左右の入力が無い（止まる・上昇と下降だけ）時は ② のまま 3 次元で寄せる。旋回と急降下は前後左右の入力の間だけ。
+    // 前後左右の入力が無い（止まる・上昇と下降だけ）時は 3 次元で寄せる。旋回と急降下は前後左右の入力の間だけ。
     if (!HasDirectionalInput(mount.input) || Length(wanted) <= 0.0f || dt <= 0.0f)
         BrakeVelocity(mount, wanted, dt);
     else
@@ -376,11 +376,7 @@ float CloudMountRules::GravityForVerticalSpeed(float wanted, float baseVertical,
 Vec3 CloudMountRules::TurnFacing(Vec3 facing, Vec3 velocity, float degreesPerSecond, float dt) {
     if (std::hypot(velocity.x, velocity.z) < kTurnMinimumSpeed)
         return facing;
-    const float current = std::atan2(facing.x, facing.z);
-    const float target = std::atan2(velocity.x, velocity.z);
-    const float limit = std::max(0.0f, degreesPerSecond) * kRadiansPerDegree * dt;
-    const float yaw = current + std::clamp(std::remainder(target - current, kTau), -limit, limit);
-    return {std::sin(yaw), 0.0f, std::cos(yaw)};
+    return PlayerMotion::TurnFacing(facing, velocity, std::max(0.0f, degreesPerSecond) * kRadiansPerDegree * dt);
 }
 
 float CloudMountRules::ApplyGroundSkim(CloudMount& mount, float vertical, bool grounded, float dt) {

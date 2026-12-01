@@ -2,36 +2,30 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
-#include "HIKARI/Project/ActionViews.h"
-#include "HIKARI/Project/FluidView.h"
-#include "HIKARI/Project/ProjectLog.h"
+#include "../Common/FixedTick.h"
 #include "../Common/FluidEmit.h"
+#include "../Common/FluidSubmit.h"
+#include "../Common/GameLog.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "GourdShotGround.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-using VectorMath::Add;
-using VectorMath::Scale;
 using Vec3 = HIKARI::GameProjectFloat3;
 
-constexpr float kFramesPerSecond = 60.0f;
-// 通り道に落とす点の上限（1 発あたり）。射程 15 m・間隔 2.5 m で 4〜5 点。
-constexpr int kTrailPointLimit = 6;
 // これより近い予約は 1 つにまとめる（連射で同じ所へ落ち続けても数を増やさない）。
 constexpr float kMergeDistance = 1.5f;
 // 1 フレームに注入する予約の上限。場の霧の域が受け取れる干渉は 32 個までで、吸い込みと押し広げにも枠を残す。
 constexpr uint32_t kEmitBudget = 8;
-// 流体への提出 ID。GourdShotVisuals は 100〜599 を使う。
+// 霧を戻す予約の提出 ID。砲撃の押す力（100、300 台、700 台）と分ける。
 constexpr uint64_t kEmitInstanceBase = 600;
 // 終点の煙を降ろし始める高さの上限 (m)。高い所の命中でも、場の霧の域の中から始める。
 constexpr float kDropHeightLimit = 2.5f;
 // 落とす中心が回る速さ (rad／F) と、予約ごとに回り始めをずらす角度（黄金角。隣の予約と揃わない）。
 constexpr float kWanderRadiansPerFrame = 0.35f;
-constexpr float kWanderPhaseStep = 2.399963f;
 constexpr float kSmokeEpsilon = 0.0001f;
 
 float FlatDistance(Vec3 a, Vec3 b) {
@@ -95,25 +89,6 @@ void AddDeposit(GourdShot& shot, Vec3 ground, float dropHeight, float smoke) {
 
 } // namespace
 
-bool GourdShotFogReturn::FindGround(HIKARI::WorldView& world, Vec3 from, float reach, uint64_t ignoredObject,
-                                    Vec3& ground) {
-    HIKARI::GameProjectPhysicsRaycastQuery query{};
-    query.origin = from;
-    query.direction = {0.0f, -1.0f, 0.0f};
-    query.maxDistance = reach;
-    query.filter.ignoredObjectHandle = ignoredObject;
-    query.filter.includeTriggers = 0;
-    HIKARI::GameProjectPhysicsHit hit{};
-    if (!world.GetPhysicsQueries().Raycast(query, hit)) {
-        // 当たった相手が地面そのもの（地形）だった時は、その相手を除くと地面が見つからない。除かずに探し直す。
-        query.filter.ignoredObjectHandle = 0;
-        if (ignoredObject == 0 || !world.GetPhysicsQueries().Raycast(query, hit))
-            return false;
-    }
-    ground = hit.position;
-    return true;
-}
-
 void GourdShotFogReturn::MarkFire(GourdShot& shot, Vec3 position, int frames) {
     if (frames <= 0)
         return;
@@ -127,29 +102,9 @@ void GourdShotFogReturn::Queue(HIKARI::WorldView& world, GourdShot& shot, const 
                                uint64_t ignoredObject) {
     if (shot.fogReturnSmoke <= 0.0f)
         return;
-    // 通り道：砲口の炎と終点の炎に重なる両端を除いて、等間隔に落とす（通り道へ戻さない設定なら、地面も探さない）。
-    const float spacing = std::max(0.5f, shot.fogReturnTrailSpacing);
-    const float last = projectile.distance - spacing;
-    const float trailShare = std::clamp(shot.fogReturnTrailShare, 0.0f, 1.0f);
-    const int count = trailShare > 0.0f && last >= spacing
-                          ? std::min(kTrailPointLimit, static_cast<int>((last - spacing) / spacing) + 1)
-                          : 0;
-    const float trailSmoke = count > 0 ? shot.fogReturnSmoke * trailShare : 0.0f;
-    float placedSmoke = 0.0f;
-    for (int k = 0; k < count; ++k) {
-        const float along = spacing * static_cast<float>(k + 1);
-        Vec3 ground{};
-        if (!FindGround(world, Add(projectile.origin, Scale(projectile.direction, along)), shot.impactGroundReach,
-                        projectile.ignoredPlayer.value, ground))
-            continue;
-        const float smoke = trailSmoke / static_cast<float>(count);
-        AddDeposit(shot, ground, 0.0f, smoke);
-        placedSmoke += smoke;
-    }
-    // 終点：通り道に落とせなかった分もここへ回す。地面に届かない高さで終わった弾の煙は戻らない。
     Vec3 ground{};
-    if (FindGround(world, projectile.position, shot.impactGroundReach, ignoredObject, ground))
-        AddDeposit(shot, ground, projectile.position.y - ground.y, shot.fogReturnSmoke - placedSmoke);
+    if (GourdShotGround::Find(world, projectile.position, shot.impactGroundReach, ignoredObject, ground))
+        AddDeposit(shot, ground, projectile.position.y - ground.y, shot.fogReturnSmoke);
 }
 
 void GourdShotFogReturn::Step(GourdShot& shot) {
@@ -172,7 +127,7 @@ void GourdShotFogReturn::Step(GourdShot& shot) {
             continue;
         const float amount = std::min(deposit.smokeLeft, deposit.smokePerFrame);
         deposit.smokeLeft -= amount;
-        deposit.rate = amount * kFramesPerSecond;
+        deposit.rate = amount * FixedTick::kPerSecond;
         ++deposit.age;
         shot.fogReturned += amount;
     }
@@ -190,17 +145,16 @@ void GourdShotFogReturn::Render(HIKARI::WorldView& world, HIKARI::ObjectView obj
             continue;
         }
         // 終点の煙は爆ぜた高さから地面へ降ろす。動く注入は前のフレームからの線分に沿って広がるので、柱になって落ちる。
-        const float fall =
-            shot.fogReturnFallFrames > 0
-                ? std::clamp(1.0f - static_cast<float>(deposit.age) / static_cast<float>(shot.fogReturnFallFrames),
-                             0.0f, 1.0f)
-                : 0.0f;
+        const float fall = shot.fogReturnFallFrames > 0
+                               ? VectorMath::Clamp01(1.0f - static_cast<float>(deposit.age) /
+                                                                static_cast<float>(shot.fogReturnFallFrames))
+                               : 0.0f;
         const float height = shot.fogReturnHeight + deposit.dropHeight * fall;
         HIKARI::GameProjectFluidInteraction interaction{};
         interaction.kind = HIKARI::GameProjectFluidInteractionKind::Emit;
         // 中心を小さく回しながら、回る向きへ煙を流す。動く注入は線分に沿って広がるので、丸い塊ではなく渦の筋になる。
         const float phase =
-            kWanderPhaseStep * static_cast<float>(i) + kWanderRadiansPerFrame * static_cast<float>(deposit.age);
+            VectorMath::kGoldenAngle * static_cast<float>(i) + kWanderRadiansPerFrame * static_cast<float>(deposit.age);
         const Vec3 around{std::cos(phase), 0.0f, std::sin(phase)};
         interaction.position = {deposit.ground.x + around.x * shot.fogReturnWander, deposit.ground.y + height,
                                 deposit.ground.z + around.z * shot.fogReturnWander};
@@ -208,20 +162,15 @@ void GourdShotFogReturn::Render(HIKARI::WorldView& world, HIKARI::ObjectView obj
         interaction.extents = {shot.fogReturnRadius, 0.0f, 0.0f};
         interaction.direction = {-around.z * shot.fogReturnSwirl, -shot.fogReturnSink, around.x * shot.fogReturnSwirl};
         interaction.strength = deposit.rate / smokePerVolume / EmitVolume(shot.fogReturnRadius, height);
-        shot.fluidAccepted =
-            world.GetFluid().Submit(object.GetHandle(), kEmitInstanceBase + i, interaction).Accepted() &&
-            shot.fluidAccepted;
+        FluidSubmit::Send(world, object.GetHandle(), kEmitInstanceBase + i, interaction, shot.fluidAccepted);
         ++emitted;
         ++fluidCount;
         ++shot.fluidSubmissions;
     }
-    if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick) &&
-        (emitted > 0 || waiting > 0)) {
-        char message[192]{};
-        std::snprintf(message, sizeof(message), "FogReturn tick=%llu emitting=%u waiting=%u queued=%.3f returned=%.3f",
-                      static_cast<unsigned long long>(shot.processedTick), emitted, waiting,
-                      static_cast<double>(shot.fogReturnQueued), static_cast<double>(shot.fogReturned));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "GourdShot", message);
+    if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick) && (emitted > 0 || waiting > 0)) {
+        GameLog::InfoBounded<192>("GourdShot", "FogReturn tick=%llu emitting=%u waiting=%u queued=%.3f returned=%.3f",
+                                  static_cast<unsigned long long>(shot.processedTick), emitted, waiting,
+                                  static_cast<double>(shot.fogReturnQueued), static_cast<double>(shot.fogReturned));
     }
 }
 

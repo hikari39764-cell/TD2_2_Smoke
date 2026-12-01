@@ -37,7 +37,6 @@ public:
     // セルは丸ごと消すので、1 セルの面積に満たない残りは消さない。消した面積を返す。
     float ClearFan(HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFloat3 forward, float range,
                    float halfAngleRadians, float nearRadius, float maxArea);
-    float ClearAll();
 
     // 見た目用の読み出し。
     int Width() const { return width_; }

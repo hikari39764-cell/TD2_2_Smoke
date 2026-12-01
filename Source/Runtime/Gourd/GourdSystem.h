@@ -5,9 +5,7 @@
 
 namespace Project_TD2_2::GourdSystem {
 
-// 旧い段（PreFixedUpdate・FixedUpdate…）ごとの中身。段の名前は旧いまま。HIKARI_SYSTEM（GameLoop.cpp のシステム）が、旧い実行順
-// （Flow 80・PlayerDebug 90・Player 100・CloudMount 102・GourdShot 105・Gourd 110・GourdFeedback 115・物理 120・Boss 125・
-// BurnField 130）と同じ並びで呼ぶ。
+// 吸い込みの規則・ヒョウタンの置き場所・見た目の段ごとの中身。呼ぶ順は GameLoop.cpp の表に従う。
 void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 void PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 void PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);

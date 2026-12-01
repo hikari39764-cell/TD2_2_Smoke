@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "../Common/VectorMath.h"
 
 namespace Project_TD2_2 {
@@ -9,7 +10,7 @@ namespace {
 
 // 格子の一辺のセル数の上限。調整で極端に細かいセルを入れても、確保と走査が膨らみすぎないようにする。
 constexpr int kMaxCellsPerSide = 1024;
-// 割り算の丸め誤差で、ちょうど割り切れる大きさ（48 m ÷ 0.5 m）が 1 セル増えたり減ったりしないための余裕。
+// 割り算の丸め誤差の余裕。セル数がちょうど整数になる設定で 1 つ多く作らない・消す数が 1 つ少なくならないように。
 constexpr float kRoundingSlack = 1e-4f;
 using VectorMath::kPi;
 
@@ -87,7 +88,7 @@ void BurnMap::PaintSegment(HIKARI::GameProjectFloat3 a, HIKARI::GameProjectFloat
         for (int ix = x0; ix <= x1; ++ix) {
             const HIKARI::GameProjectFloat3 c = CellCenter(ix, iz);
             const float t = lengthSquared > 0.0f
-                                ? std::clamp(((c.x - a.x) * abX + (c.z - a.z) * abZ) / lengthSquared, 0.0f, 1.0f)
+                                ? VectorMath::Clamp01(((c.x - a.x) * abX + (c.z - a.z) * abZ) / lengthSquared)
                                 : 0.0f;
             const float dx = c.x - (a.x + abX * t), dz = c.z - (a.z + abZ * t);
             if (dx * dx + dz * dz <= half * half)
@@ -239,16 +240,6 @@ float BurnMap::ClearFan(HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFlo
     if (count > 0)
         RecomputeBounds();
     return static_cast<float>(count) * CellArea();
-}
-
-float BurnMap::ClearAll() {
-    const float area = BurningArea();
-    if (burningCells_ > 0)
-        std::fill(cells_.begin(), cells_.end(), 0.0f);
-    burningCells_ = 0;
-    minX_ = minZ_ = 0;
-    maxX_ = maxZ_ = -1;
-    return area;
 }
 
 HIKARI::GameProjectFloat3 BurnMap::CellCenter(int ix, int iz) const {

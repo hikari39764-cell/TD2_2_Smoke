@@ -9,7 +9,6 @@ namespace Project_TD2_2 {
 // 左手の所作（手の光の演出が読む）：ふだんと、投げナイフの前隙。
 enum class BossBodyLeftGesture { Balance, Knife };
 
-
 // 技の演出の実行時の状態（保存しない）。
 struct BossBodyAccentState {
     // 刀に付くエフェクトの再生。
@@ -27,7 +26,7 @@ struct BossBodyAccentState {
     float edgeGain = 0.0f;
     float edgeClock = 0.0f;
     float edgeDarkGain = 0.0f;
-    // 刃文の流れ・霞の帯の段階の倍率と、剣先の残光の明るさ（c-ecd963。0〜1）。
+    // 刃文の流れ・霞の帯の段階の倍率と、剣先の残光の明るさ（0〜1）。
     float flowGain = 0.0f;
     float wakeGain = 0.0f;
     // 目の光・刀身を走る光・溜めの気配の再生。
@@ -38,13 +37,13 @@ struct BossBodyAccentState {
     HIKARI::GameProjectVfxPlaybackHandle auraVfx{};
     // 目の閃きの明るさ（出した瞬間の強さから 0 へ）、気配の強さ（0〜1）、前のフレームに構えの合図が出ていたか。
     float flare = 0.0f;
-    // 骨格の体の面頬の隙間の光を、目の色で上書きしているか（c-271cba）。
+    // 骨格の体の面頬の隙間の光を、目の色で上書きしているか。
     bool bodyGlowOverridden = false;
     float aura = 0.0f;
     bool wasGlint = false;
-    // 見た剣気を放った数（c-ecd963。Boss::releaseCount と比べて、放つ瞬間を見つける）。
+    // 見た剣気を放った数（Boss::releaseCount と比べて、放つ瞬間を見つける）。
     uint32_t releaseSeen = 0;
-    // 見た怯みの数（c-808641。怯みの始まりに胴の煙を吹き出す）。
+    // 見た怯みの数（怯みの始まりに胴の煙を吹き出す）。
     uint32_t flinchSeen = 0;
     // 胴の煙へ掛ける量と熱さ（倍率）、振り終わりの吹き出しの残り（1→0）、前のフレームが命中の窓だったか。
     float smokeAmount = 1.0f;
@@ -64,7 +63,8 @@ struct BossBodyAccentState {
     float hand = 0.0f;
     int previousGesture = -1;
     int previousHandPhase = -1;
-    // 範囲爆発の溜め：手に集めるエフェクトと押し縮める瞬間のエフェクトの再生、出しているのが火の版か、もう押し縮めたか、
+    // 範囲爆発の溜め：手に集めるエフェクトと押し縮める瞬間のエフェクトの再生、出しているのが火の版か、
+    // もう押し縮めたか、
     // 芯の光（追う値）、明滅の時計、叩きつけの後に消すまでの残り (秒)、足元の霧を寄せる強さ（0〜1。BossSmoke が読む）。
     HIKARI::GameProjectVfxPlaybackHandle gatherVfx{};
     HIKARI::GameProjectVfxPlaybackHandle pinchVfx{};
@@ -80,14 +80,13 @@ struct BossBodyAccentState {
     HIKARI::GameProjectFloat3 gatherPoint{};
 };
 
-
 // 草摺の枚数の上限（表示の番号を先に取っておく数）。
 inline constexpr int kBossBodyTassetCapacity = 12;
 
 // 体の見た目の実行時の状態（保存しない）。
 struct BossBodyState {
     HIKARI::GameProjectVfxPlaybackHandle smokeVfx{};
-    // フェーズ 2 の燃える胴の強さ（0〜1。c-857ae3）。
+    // フェーズ 2 の燃える胴の強さ（0〜1）。
     float fire = 0.0f;
     // フェーズ 2 の場（BossPhaseTwoField）：場の色の進み（0〜1）と、最後に送った進み（負は「置き換えていない」）、
     // 置き換える前の色調整（初めて置き換える時に覚える）、火の粉と焦げた輪のエフェクト、焦げた輪の場所と進み。

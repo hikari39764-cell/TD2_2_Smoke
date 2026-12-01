@@ -2,25 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <limits>
 
-#include "HIKARI/Project/ProjectLog.h"
+#include "../Common/GameLog.h"
+#include "../Common/VectorMath.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-// 火弾の始まり・延長・終わりを記録する（見た目のカード c-5d738d と確かめが読む）。cause は fire（場の火）・blade（火の刃）・
+// 火弾の始まり・延長・終わりを記録する（検証が読む）。cause は fire（場の火）・blade（火の刃）・
 // time（時間切れ）。before は変わる前の残り秒。
 void LogFireShot(const Gourd& gourd, const char* event, const char* cause, float before) {
-    char message[224]{};
-    std::snprintf(message, sizeof(message),
-                  "FireShot tick=%llu event=%s cause=%s remaining=%.3f before=%.3f duration=%.3f areaPending=%.3f",
-                  static_cast<unsigned long long>(gourd.processedTick), event, cause,
-                  static_cast<double>(gourd.fireShotSeconds), static_cast<double>(before),
-                  static_cast<double>(GourdRules::GetFireShotDuration(gourd)),
-                  static_cast<double>(gourd.fireAreaPending));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Gourd", message);
+    GameLog::InfoBounded<224>(
+        "Gourd", "FireShot tick=%llu event=%s cause=%s remaining=%.3f before=%.3f duration=%.3f areaPending=%.3f",
+        static_cast<unsigned long long>(gourd.processedTick), event, cause, static_cast<double>(gourd.fireShotSeconds),
+        static_cast<double>(before), static_cast<double>(GourdRules::GetFireShotDuration(gourd)),
+        static_cast<double>(gourd.fireAreaPending));
 }
 
 // 残りを fireShotDuration へ戻す（短い残りを延ばすだけ。それより長くは積まない）。
@@ -79,11 +76,10 @@ bool GourdRules::StepBlocked(Gourd& gourd, float dt) {
     if (!began)
         return false;
     ++gourd.blockedCount;
-    char message[160]{};
-    std::snprintf(message, sizeof(message), "AbsorbBlocked tick=%llu smoke=%.3f capacity=%.3f count=%llu",
-                  static_cast<unsigned long long>(gourd.processedTick), static_cast<double>(GetSmoke(gourd)),
-                  static_cast<double>(GetCapacity(gourd)), static_cast<unsigned long long>(gourd.blockedCount));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Gourd", message);
+    GameLog::InfoBounded<160>("Gourd", "AbsorbBlocked tick=%llu smoke=%.3f capacity=%.3f count=%llu",
+                              static_cast<unsigned long long>(gourd.processedTick),
+                              static_cast<double>(GetSmoke(gourd)), static_cast<double>(GetCapacity(gourd)),
+                              static_cast<unsigned long long>(gourd.blockedCount));
     return true;
 }
 
@@ -120,7 +116,7 @@ void GourdRules::NotifyBite(Gourd& gourd, int count, bool fire, HIKARI::GameProj
     gourd.bitePosition = position;
 }
 
-void GourdRules::NotePull(Gourd& gourd, float progress) { gourd.pullProgress = std::clamp(progress, 0.0f, 1.0f); }
+void GourdRules::NotePull(Gourd& gourd, float progress) { gourd.pullProgress = VectorMath::Clamp01(progress); }
 
 void GourdRules::NotifySwallowing(Gourd& gourd) {
     // StepSwallow が次の tick の始めに 1 減らすので、1 足しておく（呼ばれている間は 0 にならない）。
@@ -175,12 +171,15 @@ bool GourdRules::WantsAbsorb(const Gourd& gourd) { return gourd.absorbHeld || go
 void GourdRules::CancelAbsorbRecovery(Gourd& gourd) {
     if (gourd.absorbPhase != GourdAbsorbPhase::Recovery)
         return;
-    gourd.absorbPhase = GourdAbsorbPhase::Idle;
+    EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
+}
+
+void GourdRules::EnterAbsorbPhase(Gourd& gourd, GourdAbsorbPhase phase) {
+    gourd.absorbPhase = phase;
     gourd.absorbPhaseFrames = 0;
 }
 
 HIKARI::GameProjectFloat3 GourdRules::GetMouthPosition(const Gourd& gourd) { return gourd.mouthPosition; }
-HIKARI::GameProjectFloat3 GourdRules::GetAimDirection(const Gourd& gourd) { return gourd.aimDirection; }
 
 void GourdRules::AddRecoil(Gourd& gourd, HIKARI::GameProjectFloat3 direction, float distance, int frames) {
     if (frames <= 0 || !std::isfinite(distance) || distance < 0.0f || !std::isfinite(direction.x) ||
@@ -213,9 +212,10 @@ void GourdRules::ReceiveRemovedSmoke(Gourd& gourd, double removedTotal) {
     gourd.removedDelta = 0.0;
     if (!std::isfinite(removedTotal) || removedTotal < 0.0)
         return;
+    // 渡された累計が再開した場合は、新しい累計を次の増分とする。
     gourd.removedDelta = removedTotal >= gourd.lastRemovedTotal ? removedTotal - gourd.lastRemovedTotal : removedTotal;
     gourd.lastRemovedTotal = removedTotal;
-    // 描画のフレームでは煙の量を変えず、次の固定 tick の始めに入れる（ApplyPendingSmoke。c-164cab）。
+    // 描画のフレームでは煙の量を変えず、次の固定 tick の始めに入れる。
     gourd.pendingSmoke += gourd.removedDelta * static_cast<double>(std::max(0.0f, gourd.smokePerVolume));
 }
 

@@ -5,26 +5,26 @@
 
 namespace Project_TD2_2 {
 
-// 演出の効果の部品（c-eb3b08 で登場の効果 BossIntroEffects から分けた）：登場の拍（BossIntroEffects）とフェーズの変わり目の
-// 演出（BossPhaseShiftVisuals）が、ボスの部品の頼みの口（Boss::cinematicFxState）へ書き、Feedback（全画面・揺れ・
-// 停止・閃光）と BossBodyAccents（気配・衝撃の輪・刀身の光・目の閃き）が出す。値の既定は Boss::cinematicFx。
-// 登場の部品が無くても動く。地面や画面への予告は出さない。
+// 演出の効果の部品：登場の拍（BossIntroEffects）とフェーズの変わり目の演出（BossPhaseShiftVisuals）が、
+// ボスの部品の頼みの口（Boss::cinematicFxState）へ書き、SubmitFeedback（全画面・揺れ・停止・閃光）と
+// BossBodyAccents（気配・衝撃の輪・刀身の光・目の閃き）が出す。値の既定は Boss::cinematicFx。登場の部品が無くても動く。
+// 地面や画面への予告は出さない。
 namespace BossCinematicFx {
 
 // 描画のフレームの初めに、毎フレームの頼み（気配・刃口の光・刀光・目の光）を 0 に戻す（BossBodyVisuals が、登場と
 // 変わり目の演出が書く前に呼ぶ）。
 void BeginFrame(Boss& boss);
 // 頼まれた手応え（カメラの揺れ・時間の停止・振動・閃光・白黒の閃き・全画面の効果・続けて出す揺れ）を出す（描画の
-// フレームごと。LateUpdate。登場の効果の BossIntroEffects::Feedback の後に呼ぶ）。
-void Feedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, float unscaledSeconds);
+// フレームごと。LateUpdate。登場の効果の BossIntroEffects::SubmitFeedback の後に呼ぶ）。
+void SubmitFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, float unscaledSeconds);
 
-// 効果の部品（どれも頼みの口へ書くだけ。次の Feedback・BossBodyAccents が出す）。
+// 効果の部品（どれも頼みの口へ書くだけ。次の SubmitFeedback・BossBodyAccents が出す）。
 // 白黒の閃き：強さ（0〜1）・長さ（実時間の秒。反転・白黒・戻りの割合は項目のまま）。0 以下は項目の既定。
 void MonoFlash(Boss& boss, float strength = 0.0f, float seconds = 0.0f);
 // カメラの揺れ：強さ（1 で項目の揺れ幅。1 以上で画角を広げて振動も出す）。
 void Shake(Boss& boss, float strength);
 // 続けて出す画面の揺れ（このフレームだけ。拍が毎フレーム呼ぶ）。Shake は 1 回ごとに揺れの位相が 0 へ戻るので、
-// 毎フレーム頼むと揺れずに片側へ寄るだけになる。こちらは位相を自分で進める（Feedback）。
+// 毎フレーム頼むと揺れずに片側へ寄るだけになる。こちらは位相を自分で進める（SubmitFeedback）。
 void KeepRumble(Boss& boss, float strength);
 // 時間を止める (F。間の時間の速さは introHitStopScale)・スロー (F。introDrawSlowScale)。
 void HitStop(Boss& boss, int frames);

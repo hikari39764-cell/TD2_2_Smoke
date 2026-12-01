@@ -8,17 +8,82 @@
 #include "HIKARI/Project/SequenceTypes.h"
 #include "HIKARI/Project/VfxTypes.h"
 #include "HIKARI/Project/WorldView.h"
-#include "BossIntroActorState.h"
 
 namespace Project_TD2_2 {
 
-// 登場の段階（c-e0c500）。散らばって待つ（役者は最初の片段の最初の姿）→ 演技（役者が骨格の動画を演じる）→ 一息
-// （戦いの体に替わった後、ゲームのカメラへ戻る間）→ 済み。規則（BossIntro）が固定 tick ごとに進め、見た目
-// （BossIntroVisuals・BossIntroActor）が読む。
+// 設定ではなく、登場の段・役者と部品・効果の拍・実行時の状態を持つ（設定の項目は BossIntroComponent.h）。
+
+// 登場で、体に付く前はシーンの独立した物体として置いてある部品。付いた後は、役者（骨格の動画で演じる体）の同じ部品を
+// 見せる。
+enum class BossIntroPart : uint8_t { GauntletRight, GauntletLeft, Helm, Count };
+inline constexpr size_t kBossIntroPartCount = static_cast<size_t>(BossIntroPart::Count);
+
+// 役者と部品の実行時の状態（保存しない）。見せる・隠すは同じ頼みを毎フレーム出さないよう、頼んだ値を覚える
+// （-1＝まだ頼んでいない、0＝隠した、1＝見せた）。
+struct BossIntroActorState {
+    // 役者がシーンにいて動画の機能が使えるか。
+    bool ready = false;
+    int8_t actorShown = -1;
+    int8_t lightOn = -1;
+    std::array<int8_t, kBossIntroPartCount> partShown{-1, -1, -1};
+    std::array<int8_t, kBossIntroPartCount> skinShown{-1, -1, -1};
+    // 面頬の隙間の中の光（役者のノード HelmGlowMesh）を見せているか（-1 まだ頼んでいない）。場所の印を確かめたか。
+    int8_t helmGlowShown = -1;
+    bool helmSocketLogged = false;
+    // 刃口の光を入れているか（消す時に 1 度だけ材質を戻す）。落ちている兜の隙間の瞬きを入れているか（同じ）。
+    bool bladeEdgeLit = false;
+    bool helmPartLit = false;
+    // 演出の灯が、演出の資産に置かれていた所（世界。演技の間、毎フレーム控える）。演技の後、役者がまだ出ている間は、
+    // ここに置き直す（資産は止まる時に灯を元の場所へ戻す。戻ったままだと、役者に当たる光が急に変わる）。
+    bool keyLightSeen = false;
+    HIKARI::GameProjectTransform keyLightAt{};
+    // 演出の灯の、演技の最後の明るさ（灯の単位のまま）。演技の後、ここから 0 へ落として行く（資産は止まる時に、明るさも
+    // 元の値へ戻す）。
+    bool keyLightLevelSeen = false;
+    float keyLightLevel = 0.0f;
+    // 部品を骨へ寄せる偏移を頼んであるか（付いた時・済んだ時に外す）。
+    std::array<bool, kBossIntroPartCount> offsetSet{};
+    // 部品のいまの進み（0＝置いてある所、1＝骨の所）と、痙攣の段の進み（0〜1。段の外は 0）、付いたか。効果（煙・
+    // 揺れ）が読む。
+    std::array<float, kBossIntroPartCount> fly{};
+    std::array<float, kBossIntroPartCount> twitch{};
+    std::array<bool, kBossIntroPartCount> attached{};
+    // 部品のいまの世界の位置（置いてある所から骨へ寄せた後）。
+    std::array<HIKARI::GameProjectFloat3, kBossIntroPartCount> partAt{};
+    // 役者に重ねてある姿の層を外す必要があるか（プレビューをやめた時）。記録に出したクリップのイベント区間（変わった時
+    // に 1 行出す）。
+    bool layerSet = false;
+    const void* loggedClip = nullptr;
+    std::array<bool, kBossIntroPartCount> twitchLogged{};
+    // 骨の世界の変換（1 フレーム前の姿）：腰・胸・兜・刀・両腕（肩・肘・手首）。取れたか。効果と体に付くエフェクトが
+    // 読む。
+    bool socketsValid = false;
+    HIKARI::GameProjectTransform hips{};
+    HIKARI::GameProjectTransform chest{};
+    HIKARI::GameProjectTransform head{};
+    HIKARI::GameProjectTransform sword{};
+    HIKARI::GameProjectTransform rightShoulder{};
+    HIKARI::GameProjectTransform rightElbow{};
+    HIKARI::GameProjectTransform rightHand{};
+    HIKARI::GameProjectTransform leftShoulder{};
+    HIKARI::GameProjectTransform leftElbow{};
+    HIKARI::GameProjectTransform leftHand{};
+    // 右手の指の骨（1 フレーム前の姿）：付け根 4 つ（人差し指 → 小指）、中指の先、親指。取れたか。握る拍の煙が読む。
+    bool fingersValid = false;
+    std::array<HIKARI::GameProjectTransform, 4> rightKnuckles{};
+    HIKARI::GameProjectTransform rightFingerTip{};
+    HIKARI::GameProjectTransform rightThumb{};
+    // 地に立つ刀が地面に入る所（世界）。演技が始まる前の刀の骨から決めて、演技の間は変えない。
+    bool swordEntryValid = false;
+    HIKARI::GameProjectFloat3 swordEntry{};
+};
+
+// 登場の段階。散らばって待つ（役者は最初のクリップの最初の姿）→ 演技（役者が骨格の動画を演じる）
+// →一息（戦いの体に替わった後、ゲームのカメラへ戻る間）→ 済み。規則（BossIntroRules）が固定 tick ごとに進め、
+// 見た目（BossIntroVisuals・BossIntroActor）が読む。
 enum class BossIntroPhase { Scattered, Show, Settle, Done };
 
-
-// 効果の拍（演出の資産の事件段）の種類。名前は読んだ後に 1 回だけ見分ける（毎フレーム文字を比べない）。
+// 効果の拍（演出の資産のイベント区間）の種類。名前は読んだ後に 1 回だけ見分ける（毎フレーム文字を比べない）。
 enum class BossIntroCueKind : uint8_t {
     Unread,
     Other,
@@ -39,7 +104,7 @@ enum class BossIntroCueKind : uint8_t {
     SmokeAmbient,
     Omen,
     HelmGlint,
-    // カメラの効果（c-280b71）：ピント（そのカットの始め／前の段から続く）、動きのぼかしの強い所。
+    // カメラの効果：ピント（そのカットの始め／前の段から続く）、動きのぼかしの強い所。
     Focus,
     FocusLink,
     Blur,
@@ -49,11 +114,12 @@ enum class BossIntroCueKind : uint8_t {
     HandFist
 };
 
-// 役者（BossIntroActor）が使う事件段の役：片段を流す（Anim.<片段>）、部品が骨へ飛ぶ（Part.<部品>.Fly）、落ちている部品が
-// 痙攣する（Part.<部品>.Twitch）。
+// 役者（BossIntroActor）が使うイベント区間の役：クリップを流す（Anim.<クリップ>）、部品が骨へ飛ぶ（Part.<部品>.Fly）、
+// 落ちている部品が痙攣する（Part.<部品>.Twitch）。
 enum class BossIntroCueRole : uint8_t { None, Anim, PartFly, PartTwitch };
 
-// 効果の拍 1 つ：事件段（名前・始め・長さ）と、入った・出たか。役者が使う段は、役と部品の番号（BossIntroPart。無ければ負）。
+// 効果の拍 1 つ：イベント区間（名前・始め・長さ）と、入った・出たか。役者が使う段は、役と部品の番号（BossIntroPart。
+// 無ければ負）。
 struct BossIntroCue {
     HIKARI::GameProjectSequenceEventClip clip{};
     BossIntroCueKind kind = BossIntroCueKind::Unread;
@@ -91,29 +157,30 @@ struct BossIntroState {
     float sequenceSeen = -1.0f;
     float sequenceStall = 0.0f;
     bool sequenceStalled = false;
-    // 効果の拍（読んだ数だけ使う。入れ物は Begin で確保する）。役者が使う段を見分けたか、役者と部品を隠したか。
+    // 効果の拍。読み込んだ範囲だけを使う。
     std::vector<BossIntroCue> cues;
     int cueCount = 0;
+    // 描画側で拍を分類したか、役者を隠したか。
     bool cueRolesRead = false;
     bool actorHidden = false;
     // 演技の最後に役者が担いでいた刀の置き場所（体に付く効果の置き場所の約束）。一息の段で、刀の効果をここから
     // 待機の構えへ移す。
     bool carryValid = false;
     HIKARI::GameProjectTransform carrySword{};
+    // カメラをゲームへ渡す間の描画用の時計。
     float settleClock = 0.0f;
-    // 見た目（BossIntroVisuals）：前に見た段、演技の時計（表の秒。描画のフレームで進める）、一息の段の秒、飛ばしたのを
-    // 見たか、目が灯ったか（Eyes の拍から）。
-    BossIntroPhase seenPhase = BossIntroPhase::Done;
+    // 描画用の演技の時刻と、スキップ・点灯の反映状態。
     float showSeconds = 0.0f;
-    float settleSeconds = 0.0f;
     bool skipSeen = false;
     bool eyesLit = false;
-    // 登場の黒い煙（BossIntroSmoke）：流体の域の再生、演技の後に消し続けた秒、外へ 1 回押す頼み（兜が収まった・刀が抜けた）。
+    // 登場の黒い煙（BossIntroSmoke）：流体の域の再生、演技の後に消し続けた秒、外へ 1 回押す頼み（兜が収まった・
+    // 刀が抜けた）。
     HIKARI::GameProjectVfxPlaybackHandle smokeHandle{};
     float smokeLinger = 0.0f;
+    // 目の炎の域の再生。
+    HIKARI::GameProjectVfxPlaybackHandle eyeFireHandle{};
     // 地を走る煙の域：再生、道の始めと終わり（世界。拍の始めに決める）、拍の後に置いておいた秒。
     HIKARI::GameProjectVfxPlaybackHandle streakHandle{};
-    HIKARI::GameProjectVfxPlaybackHandle eyeFireHandle{};
     bool streakSet = false;
     HIKARI::GameProjectFloat3 streakFrom{};
     HIKARI::GameProjectFloat3 streakTo{};
@@ -148,7 +215,7 @@ struct BossIntroState {
     bool skipped = false;
     // 演出の動きのぼかしを頼んで受け付けられたか（変わった時だけ記録に書く）。
     bool motionBlurAccepted = false;
-    // カメラの効果（c-280b71）。ピント：このフレームに拍が入れた距離 (m) と強さ（拍が無ければ focusSeen が false）、
+    // カメラの効果。ピント：このフレームに拍が入れた距離 (m) と強さ（拍が無ければ focusSeen が false）、
     // 掛かっている割合（0〜1。実時間で出入りする）、最後に出した距離と強さ、受け付けられたか。
     bool focusSeen = false;
     float focusWantDistance = 0.0f;
