@@ -12,6 +12,7 @@
 #include "BossPose.h"
 #include "BossSelection.h"
 #include "BossSpecialMoves.h"
+#include "BossSpinCombo.h"
 #include "BossWaves.h"
 #include "../Common/FieldValues.h"
 
@@ -221,6 +222,7 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
         break;
     case BossMoveType::Overhead: OverheadLeap(boss, move, forward, distance, progress); break;
     case BossMoveType::String:
+    case BossMoveType::SpinCombo:
         if (move.slideIn > 0.0f)
             Slide(frame, move, toPlayer, distance, false);
         else if (distance > boss.stringApproachStop && !inKamae)
@@ -243,6 +245,9 @@ void ActMotion(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     if (!g.hit) {
         if (move.type == BossMoveType::String)
             BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
+        // 回転連撃は、溜めの長い間も含めて刀と刀の間はずっと向き直る（向きを止めるのは BossSpinCombo）。
+        else if (move.type == BossMoveType::SpinCombo)
+            BossMoveExecutor::FaceRate(frame, boss.spinTurnRate);
         // 溜めの間は、プレイヤーの方へ向き続ける（歩くだけでは剣気の線から外れられない）。放つ直前は
         // 「追尾を止める F」で向きが止まるので、転がる時機で避けられる。
         else if (BossMoveTable::IsSwingType(move.type) && IsChargeGap(boss, move, g.segment))
@@ -575,6 +580,7 @@ void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     BossBurnMarks::LightBlade(boss, move);
     BossKasumiStep::Begin(frame, move);
     BossPierce::Begin(boss, move);
+    BossSpinCombo::Begin(boss, move);
 }
 
 namespace {
@@ -667,6 +673,7 @@ StepResult StepAct(BossFrame& frame, const BossMove& move, bool swingType, int k
             boss.yaw = WrapPi(boss.yaw + boss.spin);
             boss.spin = 0.0f;
         }
+        BossSpinCombo::Settle(boss, move);
         Log(boss, "ActEnd");
         return StepResult::ActFinished;
     }
@@ -709,6 +716,8 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     UpdateAimFreeze(frame, move);
     // 貫通の型は、刀の当たりと斬撃を見る前に、この tick の所へ駆けておく。
     BossPierce::Step(frame, move);
+    // 回転連撃の型は、向き直り（前隙・攻撃中の動き）より先に、この刀の向きを止めるかを決める。
+    BossSpinCombo::Step(frame, move);
     const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
     const float distance = FlatLength(offset);
     const Vec3 toPlayer = FlatNormalize(offset, Forward(boss.yaw));
@@ -736,6 +745,7 @@ void BossMoveExecutor::EnterPost(Boss& boss) {
 
 void BossMoveExecutor::EnterIdle(Boss& boss) {
     BossPierce::Stop(boss);
+    BossSpinCombo::Stop(boss);
     boss.state = BossState::Idle;
     boss.bladeLit = false;
     boss.aimFrozen = false;
@@ -770,6 +780,7 @@ void BossMoveExecutor::StepIdle(BossFrame& frame) {
 void BossMoveExecutor::Interrupt(Boss& boss) {
     // 貫通の型の回しは、下の回転と同じく向きへ移す（駆けている途中なら、その場で止まる）。
     BossPierce::Stop(boss);
+    BossSpinCombo::Stop(boss);
     for (auto& swing : boss.swings)
         swing = {};
     boss.segmentDone.clear();

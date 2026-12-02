@@ -49,6 +49,30 @@ float BurnFieldAccess::GetBurningFraction(HIKARI::WorldView&) {
     return fraction;
 }
 
+size_t BurnFieldAccess::GatherClusters(HIKARI::WorldView&, HIKARI::GameProjectFloat3 origin, float clusterSize,
+                                       BurnCluster* out, size_t capacity) {
+    size_t found = 0;
+    BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::IfNeeded, [&](HIKARI::ObjectView, BurnField& field) {
+        found = field.map.GatherClusters(origin, clusterSize, out, capacity);
+    });
+    return found;
+}
+
+float BurnFieldAccess::ClearCluster(HIKARI::WorldView&, const BurnCluster& cluster) {
+    float cleared = 0.0f;
+    BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::IfNeeded, [&](HIKARI::ObjectView, BurnField& field) {
+        cleared = field.map.ClearCluster(cluster);
+    });
+    return cleared;
+}
+
+float BurnFieldAccess::GetBurningArea(HIKARI::WorldView&) {
+    float area = 0.0f;
+    BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::IfNeeded,
+                                     [&](HIKARI::ObjectView, BurnField& field) { area = field.map.BurningArea(); });
+    return area;
+}
+
 void BurnFieldAccess::AddBlast(HIKARI::WorldView&, HIKARI::GameProjectFloat3 position, float radius,
                                BurnBlastKind kind) {
     BurnFieldLookup::FirstReadyField(BurnFieldLookup::Initialize::IfNeeded, [&](HIKARI::ObjectView, BurnField& field) {

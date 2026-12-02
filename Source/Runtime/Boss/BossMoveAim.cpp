@@ -72,7 +72,9 @@ AimPlan PlanAim(const Boss& boss) {
         swinging = g.hit;
         toHit = swinging ? 0 : move.segments[static_cast<size_t>(g.segment)].length - g.tIn;
     }
-    if (toHit > boss.aimTwistLeadFrames)
+    // 回転連撃の型は、刀ごとに背を向けるほどねじるので、早めにねじり始める。
+    const int lead = move.type == BossMoveType::SpinCombo ? boss.spinAimTwistLeadFrames : boss.aimTwistLeadFrames;
+    if (toHit > lead)
         return {};
     plan.hold = swinging || boss.aimFrozen;
     return plan;
@@ -83,8 +85,11 @@ AimPlan PlanAim(const Boss& boss) {
 // ボスから見たプレイヤーの向きがちょうど θ になる（右は −X、yaw は +X へ増えるので、右に落ちる斬りは体を左へ
 // 回すことになる）。上限を超える角度はねじらない。
 float AimTarget(const Boss& boss, int strike, float distance) {
-    const float degrees = BossMoveTable::AimDegrees(BossMoveTable::Strike(CurrentMove(boss), strike), distance);
-    return std::abs(degrees) <= boss.aimTwistMax ? degrees * kRadiansPerDegree : 0.0f;
+    const BossMove& move = CurrentMove(boss);
+    const float degrees = BossMoveTable::AimDegrees(BossMoveTable::Strike(move, strike), distance);
+    // 回転連撃はクリップの中で回るので、刀の落ちる向きが横や背中でも、ねじって正面のプレイヤーへ合わせる。
+    const float limit = move.type == BossMoveType::SpinCombo ? boss.spinAimTwistMax : boss.aimTwistMax;
+    return std::abs(degrees) <= limit ? degrees * kRadiansPerDegree : 0.0f;
 }
 
 // 狙いのずれの記録（調整と確かめ用。verify.py aimcheck が読む）。
@@ -120,7 +125,8 @@ void BossMoveExecutor::StepAimTwist(BossFrame& frame) {
 void BossMoveExecutorDetail::UpdateAimFreeze(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
     // 貫通の型の「追尾を止める F」は、放つ F からではなく技を始めてからの F。止めるのは BossPierce が向きを決める時。
-    if (move.type == BossMoveType::Pierce)
+    // 回転連撃の型は、当たりの窓が始まる F から数える。止めるのは BossSpinCombo。
+    if (move.type == BossMoveType::Pierce || move.type == BossMoveType::SpinCombo)
         return;
     const int remaining = move.trackStopFrames > 0 ? FramesToRelease(boss, move) : -1;
     const bool freeze = remaining >= 0 && remaining < move.trackStopFrames;

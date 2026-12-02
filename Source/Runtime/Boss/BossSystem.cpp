@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "HIKARI/Project/ActionViews.h"
+#include "BossDetonation.h"
 #include "BossFeedback.h"
 #include "BossGourdLink.h"
 #include "BossHealth.h"
@@ -268,6 +269,8 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     LeaveBodyTrail(frame);
     BossWaves::Step(frame);
     BossWaves::StepDeposits(boss);
+    // 引爆は技が終わっても続く（刺した後、遠い団が爆ぜる前に後隙・次の技へ移る）ので、状態とは別に毎 tick 進める。
+    BossDetonation::Step(frame);
     // 規則の剣の向きは、この tick の状態が決まった後に 1 度だけ求める（見た目・記録が読む）。
     // 状態を進めた直後ではなくここに置く：被弾の処理（気絶・撃破）が状態を変えうるので、それを済ませた向きにする。
     boss.swordPose = BossPose::Target(boss);
@@ -433,6 +436,7 @@ void OnWorldDetached(HIKARI::WorldView& world) {
                 BossPhaseTwoField::Stop(world, *parts.body);
         });
         BossWaves::Clear(boss);
+        BossDetonation::Clear(boss);
     });
 }
 

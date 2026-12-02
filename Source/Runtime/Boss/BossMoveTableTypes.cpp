@@ -8,7 +8,7 @@ constexpr int kTypeCount = static_cast<int>(BossMoveType::Count);
 // 型の名前（表の「動きの型」列に表示名の代わりに書いてもよい）。
 constexpr const char* kTypeKeys[kTypeCount] = {"dash",     "jump",       "slashR",  "slashL", "overhead", "kick",
                                                "knife",    "string",     "slashH",  "slashV", "walkSide", "walkIn",
-                                               "backstep", "kasumiStep", "slashHR", "pierce"};
+                                               "backstep", "kasumiStep", "slashHR", "pierce", "spinCombo"};
 
 } // namespace
 

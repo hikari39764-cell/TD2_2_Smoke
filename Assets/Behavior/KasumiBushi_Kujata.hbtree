@@ -73,7 +73,8 @@
         19,
         21,
         23,
-        95
+        95,
+        103
       ]
     },
     {
@@ -293,7 +294,8 @@
         44,
         46,
         48,
-        97
+        97,
+        105
       ]
     },
     {
@@ -1056,6 +1058,46 @@
       "name": "貫通攻撃",
       "params": {
         "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 103,
+      "type": "Score",
+      "name": "回転連撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        104
+      ]
+    },
+    {
+      "id": 104,
+      "type": "Project_TD2_2.BossMove",
+      "name": "回転連撃",
+      "params": {
+        "move": "回転連撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 105,
+      "type": "Score",
+      "name": "回転連撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        106
+      ]
+    },
+    {
+      "id": 106,
+      "type": "Project_TD2_2.BossMove",
+      "name": "回転連撃",
+      "params": {
+        "move": "回転連撃",
         "pick": "always"
       }
     }

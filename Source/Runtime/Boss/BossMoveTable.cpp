@@ -718,7 +718,8 @@ bool BossMoveTable::IsSwingType(BossMoveType type) {
     case BossMoveType::Overhead:
     case BossMoveType::String:
     case BossMoveType::SlashHR:
-    case BossMoveType::Pierce: return true;
+    case BossMoveType::Pierce:
+    case BossMoveType::SpinCombo: return true;
     default: return false;
     }
 }
