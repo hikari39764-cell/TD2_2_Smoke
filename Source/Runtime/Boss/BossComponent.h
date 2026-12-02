@@ -441,6 +441,15 @@ struct Boss : BossRuntime {
           "最後の刀を突き立てた瞬間の火柱のエフェクト（地面の閃光・上へ噴く炎の柱・根元の爆炎・黒い煙・火の粉。"
           "流体なし。空なら出さない）")
     FIELD(float, spinPillarScale, 1.0f, "…の大きさ（倍。1 で柱の高さ約 7 m）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(
+        float, spinVortexForce, 160.0f,
+        "回転連撃の間、刀先がボスの周りを回る向きに合わせて、足元の場の霧と場の火を周りへ回す強さ (m/秒²。0 で回さない)",
+        HIKARI::Range(0.0f, 500.0f))
+    FIELD(float, spinVortexRadius, 4.5f, "…回す輪の半径 (m。刀の届く所のあたり)", HIKARI::Range(0.5f, 20.0f))
+    FIELD(float, spinVortexFullRate, 360.0f, "…刀先がこの速さで回ると最も強く回す (度/秒。遅いほど弱い)",
+          HIKARI::Range(30.0f, 2000.0f))
+    FIELD(float, spinVortexInward, 0.3f, "…回す向きに混ぜる、内へ寄せる割合 (0〜1。渦が外へ散らないように)",
+          HIKARI::Range(0.0f, 1.0f))
     NOTE("爆発は吹っ飛ばして燃え移します（距離は技の表の「吹っ飛びの距離 m」。転がりの無敵で抜けられます）。"
          "爆ぜた団の火は消えます。予定は boss.detonation、刺した所は boss.spinCombo（エフェクトが読む）。")
     FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間にプレイヤーへ向き直る速さ (度/秒)",

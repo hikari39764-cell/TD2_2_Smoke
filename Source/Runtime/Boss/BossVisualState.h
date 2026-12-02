@@ -101,6 +101,12 @@ struct BossEffectState {
     HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
     // 回転連撃で刺した回数のうち、火柱を出した分（boss.spinCombo.plantCount が増えたら出す）。
     uint32_t plantSeen = 0;
+    // 回転連撃の渦：刀先の向き（ボスの足元から見た角、ラジアン）を最後に測った tick と角、刀先が回る速さ（向き付き、
+    // ラジアン/秒。滑らかにした値）と、いまの渦の強さ（向き付き、-1〜1）。
+    uint64_t vortexTick = 0;
+    float vortexAngle = 0.0f;
+    float vortexRate = 0.0f;
+    float vortex = 0.0f;
     // 流体を持たない技のエフェクトを、最初の描画フレームに一度読み込んだか（WarmUp）。
     bool warmed = false;
     // 炎爆の火の玉そのもの（掲げている間と落ちている間）。

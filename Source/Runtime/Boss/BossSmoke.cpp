@@ -56,6 +56,14 @@ constexpr float kGatherArmFloor = 0.15f;
 // …立ちのぼり始めを薄く入れる区間（1 周のうちの割合）と、腕ごとの濃さのばらつき（0〜1。その分だけ薄い腕が混ざる）。
 constexpr float kGatherArmFadeIn = 0.12f;
 constexpr float kGatherArmVary = 0.35f;
+// 回転連撃の渦：足元の場の霧と場の火を、ボスの周りの輪の接線へ回す力の提出 ID と、輪に並べる数。
+constexpr uint64_t kSpinVortexBase = 350;
+constexpr int kSpinVortexCount = 6;
+// …刀先がボスの足元からこれより近い時は、向きの角が定まらないので測らない (m)。刀先の回る速さを滑らかにする時間と、
+// 技が終わってから渦が収まる時間 (秒)。
+constexpr float kSpinVortexMinReach = 0.8f;
+constexpr float kSpinVortexRateSeconds = 0.12f;
+constexpr float kSpinVortexFadeSeconds = 0.5f;
 // 押す点を細かく並べ、残り煙が角ばらないようにする。
 constexpr int kRingPushCount = 12;
 // 斬撃 1 つが残り煙を入れる点の数と並び（判定の幅に対する位置）。
@@ -326,6 +334,50 @@ void PartPierceMist(Emitter& emitter, const Boss& boss) {
     }
 }
 
+void SwirlSpinVortex(Emitter& emitter, Boss& boss) {
+    // 回転連撃の渦：刀先がボスの周りを回る速さと向きを tick ごとに測り、技の間はその向きへ、足元の場の霧と場の火を
+    // ボスの周りの輪の接線へ押して回す（少し内へ寄せて、渦が外へ散らないように）。技が終わったら収める。
+    BossEffectState& fx = boss.fx;
+    if (boss.tick != fx.vortexTick) {
+        const float seconds =
+            fx.vortexTick == 0 ? 0.0f : static_cast<float>(boss.tick - fx.vortexTick) / kFramesPerSecond;
+        fx.vortexTick = boss.tick;
+        const Vec3 tip = Sub(BossPose::SwordPoints(boss, boss.swordPose).outer, boss.ground);
+        if (FlatLength(tip) > kSpinVortexMinReach) {
+            const float angle = std::atan2(tip.z, tip.x);
+            if (seconds > 0.0f && seconds < 0.5f) {
+                const float turned = std::remainder(angle - fx.vortexAngle, kTau);
+                const float blend = 1.0f - std::exp(-seconds / kSpinVortexRateSeconds);
+                fx.vortexRate += (turned / seconds - fx.vortexRate) * blend;
+            }
+            fx.vortexAngle = angle;
+        }
+        const float full = std::max(0.1f, boss.spinVortexFullRate * kTau / 360.0f);
+        const float target = boss.spinCombo.active ? std::clamp(fx.vortexRate / full, -1.0f, 1.0f) : 0.0f;
+        const float settle =
+            1.0f - std::exp(-seconds / (boss.spinCombo.active ? kSpinVortexRateSeconds : kSpinVortexFadeSeconds));
+        fx.vortex += (target - fx.vortex) * settle;
+    }
+    const float amount = std::abs(fx.vortex);
+    if (!(boss.spinVortexForce > 0.0f) || amount < 0.02f)
+        return;
+    const float radius = std::max(0.5f, boss.spinVortexRadius);
+    const float turn = fx.vortex > 0.0f ? 1.0f : -1.0f;
+    const float inward = std::clamp(boss.spinVortexInward, 0.0f, 1.0f);
+    const Vec3 center{boss.ground.x, boss.ground.y + kBlastPushHeight, boss.ground.z};
+    for (int k = 0; k < kSpinVortexCount; ++k) {
+        const float angle = kTau * static_cast<float>(k) / static_cast<float>(kSpinVortexCount);
+        const Vec3 outward{std::cos(angle), 0.0f, std::sin(angle)};
+        // 角が増える向き（x→z）の接線。刀先の角が増えていれば、その向きへ回す。
+        const Vec3 along{-outward.z * turn, 0.0f, outward.x * turn};
+        const Vec3 direction = Normalize(Add(Mul(along, 1.0f - inward), Mul(outward, -inward)));
+        const auto push =
+            FluidSubmit::Push(GameProjectFluidInteractionKind::Force, Add(center, Mul(outward, radius)), radius * 0.6f,
+                              direction, boss.spinVortexForce * amount, FluidChannels::kFog | FluidChannels::kFire);
+        emitter.Send(kSpinVortexBase + static_cast<uint64_t>(k), push);
+    }
+}
+
 void EmitWaveResidue(Emitter& emitter, const Boss& boss) {
     for (size_t i = 0; i < boss.waves.size(); ++i) {
         const auto& wave = boss.waves[i];
@@ -383,6 +435,7 @@ void BossSmoke::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
     PushRing(emitter, boss);
     PartWaveMist(emitter, boss);
     PartPierceMist(emitter, boss);
+    SwirlSpinVortex(emitter, boss);
     EmitWaveResidue(emitter, boss);
     EmitKnifeTrail(emitter, boss);
 }
