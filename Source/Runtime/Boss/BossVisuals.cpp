@@ -270,8 +270,9 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
 // 火の剣気が狙った所で爆ぜる時は、その真下の地面から小さく出す。剣が燃えている技は火、ほかは霞。再生は覚えておき、域が
 // 消えるまで流体域の枠に数える（GetFluidDomainDemand）。
 void PlayBurst(HIKARI::WorldView& world, Boss& boss, const BossBody* look, const BossBlast& blast) {
-    const auto asset = blast.fire || !boss.burstMistEffect.IsSet() ? VfxPlayback::Reference(boss.burstEffect)
-                                                                   : VfxPlayback::Reference(boss.burstMistEffect);
+    const auto asset = blast.orb && !!boss.fireOrbBurstEffect.IsSet() ? VfxPlayback::Reference(boss.fireOrbBurstEffect)
+                       : blast.fire || !boss.burstMistEffect.IsSet()  ? VfxPlayback::Reference(boss.burstEffect)
+                                                                      : VfxPlayback::Reference(boss.burstMistEffect);
     if (asset.IsEmpty())
         return;
     Vec3 at{blast.position.x, boss.ground.y, blast.position.z};
@@ -296,6 +297,18 @@ void PlayBlasts(HIKARI::WorldView& world, Boss& boss, const BossBody* look) {
         blast.effectPending = false;
         if (blast.burst) {
             PlayBurst(world, boss, look, blast);
+            continue;
+        }
+        if (blast.detonate) {
+            // 引爆：芯の火球（場の火の域）と、地面から立つ引爆の爆発のエフェクト。
+            if (blast.scale > 0.0f)
+                BurnFieldAccess::AddBlast(world, blast.position, boss.hitBlastRadius * blast.scale, BurnBlastKind::Hit);
+            const auto asset = blast.detonateLite && !!boss.detonateEffectLite.IsSet()
+                                   ? VfxPlayback::Reference(boss.detonateEffectLite)
+                                   : VfxPlayback::Reference(boss.detonateEffect);
+            if (!asset.IsEmpty() && blast.effectScale > 0.0f)
+                (void)VfxPlayback::PlayOneShot(world, asset, {blast.position.x, boss.ground.y, blast.position.z},
+                                               blast.effectScale);
             continue;
         }
         if (blast.playerHit && blast.fire) {

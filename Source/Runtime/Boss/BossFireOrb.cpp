@@ -123,7 +123,8 @@ void Land(BossFrame& frame) {
                                        true, &dodged);
     }
     // 見た目：叩きつけの爆発（エフェクトがあるシーン）と場の火の域の火球、カメラの揺れ。
-    const bool burst = !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
+    const bool burst =
+        !!boss.fireOrbBurstEffect.IsSet() || !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
     boss.feedback.burstPending = burst;
     boss.feedback.burstScale = 1.0f;
     const float lift = boss.hitBlastRadius * boss.fireOrbBlastScale * 0.5f;
@@ -131,6 +132,7 @@ void Land(BossFrame& frame) {
                                .effectPending = true,
                                .fire = true,
                                .burst = burst,
+                               .orb = true,
                                .burstScale = boss.burstScale * boss.fireOrbBurstScale,
                                .scale = boss.fireOrbBlastScale,
                                .position = {state.to.x, state.to.y + lift, state.to.z}});

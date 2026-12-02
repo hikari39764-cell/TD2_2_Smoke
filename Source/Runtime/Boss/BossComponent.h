@@ -423,8 +423,20 @@ struct Boss : BossRuntime {
     FIELD(float, detonateRadius, 2.2f, "爆発が当たる半径 (m。団の半径を足す)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, detonatePlantRadius, 1.0f, "刺した所の爆発の団の半径 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(int, detonateDamage, 24, "爆発の威力（0 で当てない）", HIKARI::Range(0, 1000))
-    FIELD(float, detonateBlastScale, 1.5f, "爆発の見た目の大きさ（当たった所の爆発に対する倍。0 で出さない）",
-          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, detonateBlastScale, 0.45f,
+          "爆発の芯の火球の大きさ（場の火の域の流体。当たった所の爆発に対する倍。0 で出さない）",
+          HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("大きくすると、炎の形の無い橙の玉に見えます。爆発の形は detonateEffect の板と粒で出します。"))
+    FIELD(HIKARI::VfxAsset, detonateEffect, (HIKARI::VfxAsset{"35a23d13b932a2e450695482b8465110"}),
+          "引爆の爆発のエフェクト（閃光・炎の噴き上がり・爆炎・黒い煙・火花。1 つずつ地面から）")
+    FIELD(float, detonateEffectScale, 1.0f, "…の大きさ（倍。当たる半径 3 m の団で 1、団が大きいほど大きく）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, detonateEffectLite, (HIKARI::VfxAsset{"b7c9aa6af4bf2f3681c0b59e998c8817"}),
+          "…軽い版（炎・爆炎・黒い煙・火花だけ。detonateEffectFullMax 番目より後の爆発。空なら全部ふつうの版）")
+    FIELD(int, detonateEffectFullMax, 8, "ふつうの版で出す爆発の数（刺した所から近い順。残りは軽い版）",
+          HIKARI::Range(0, static_cast<int>(kBossDetonationCapacity)),
+          HIKARI::Tip("引爆は 1 秒足らずで 20 を超える爆発が重なります。全部ふつうの版にすると、板と粒の描画が"
+                      "1 フレームあたり数 ms 重くなります。"))
     NOTE("爆発は吹っ飛ばして燃え移します（距離は技の表の「吹っ飛びの距離 m」。転がりの無敵で抜けられます）。"
          "爆ぜた団の火は消えます。予定は boss.detonation、刺した所は boss.spinCombo（エフェクトが読む）。")
     FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間にプレイヤーへ向き直る速さ (度/秒)",
@@ -445,8 +457,11 @@ struct Boss : BossRuntime {
     FIELD(float, fireOrbBlastRadius, 3.5f, "着弾の爆発が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, fireOrbBlastScale, 2.5f, "着弾の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）",
           HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, fireOrbBurstScale, 1.6f, "着弾の叩きつけの爆発の大きさ（burstScale に掛ける倍）",
-          HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, fireOrbBurstEffect, (HIKARI::VfxAsset{"736acd71ef51f44936f43ebc0acd18e6"}),
+          "着弾の爆発のエフェクト（自前の流体域を持つ。空なら範囲爆発の burstEffect）",
+          HIKARI::Tip(
+              "着弾はプレイヤーの足もとなので、叩きつけの爆発より閃光の板と熱いガスを抑え、煤を多くしてあります。"))
+    FIELD(float, fireOrbBurstScale, 1.6f, "着弾の爆発の大きさ（burstScale に掛ける倍）", HIKARI::Range(0.0f, 5.0f))
     FIELD(int, fireOrbRadialCount, 8, "表の残す火「放射」の線の本数", HIKARI::Range(1, 24))
     NOTE("威力・被弾・吹っ飛びの距離は技の表の炎爆の行（爆発と輪で同じ）。輪の最大半径は判定サイズ、広がる速さは"
          "斬撃速度。向きを止めるのは投げる「追尾を止める F」前。場の火は表の「残す火」（池＝着弾した所、輪＝広がり"

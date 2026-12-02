@@ -13,6 +13,9 @@ namespace Project_TD2_2 {
 namespace {
 using namespace BossMath;
 
+// 引爆の爆発のエフェクトを大きさ 1 で出す、当たる半径 (m)。
+constexpr float kDetonateEffectRadius = 3.0f;
+
 // 予定の爆ぜる tick を決める：刺した所からの距離 ÷ detonateSpeed の時刻に、1 tick に detonateMaxPerFrame まで。
 // 越えた分は次の tick へ送る（予定は距離の順なので、時刻も順に並ぶ）。
 void AssignTicks(const Boss& boss, BossDetonationState& state) {
@@ -56,8 +59,9 @@ void Fire(BossFrame& frame, BossDetonationState& state, int index) {
             blast.playerHit = BossWaves::HitPlayer(frame, boss.detonateDamage, offset, true, state.move, state.strike,
                                                    "detonate", true, &dodged);
     }
-    // 見た目：場の火の域の火球と光（当たった所の爆発の作り）。大きさは当たりの半径に合わせて大きくする。
-    if (boss.detonateBlastScale > 0.0f) {
+    // 見た目：芯は場の火の域の火球、その上に引爆の爆発のエフェクト（炎・爆炎・黒い煙・閃光）。大きさは当たりの半径に
+    // 合わせて大きくする。
+    if (boss.detonateBlastScale > 0.0f || boss.detonateEffectScale > 0.0f) {
         const float grow = boss.detonateRadius > 0.0f ? blast.radius / boss.detonateRadius : 1.0f;
         const float scale = boss.detonateBlastScale * std::max(1.0f, grow);
         const float lift = boss.hitBlastRadius * scale * 0.5f;
@@ -65,6 +69,9 @@ void Fire(BossFrame& frame, BossDetonationState& state, int index) {
                                    .effectPending = true,
                                    .fire = true,
                                    .leavesFog = false,
+                                   .detonate = true,
+                                   .detonateLite = index >= boss.detonateEffectFullMax,
+                                   .effectScale = boss.detonateEffectScale * blast.radius / kDetonateEffectRadius,
                                    .scale = scale,
                                    .position = {blast.center.x, blast.center.y + lift, blast.center.z}});
     }

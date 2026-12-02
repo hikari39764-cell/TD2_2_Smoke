@@ -106,7 +106,15 @@ struct BossBlast {
     // 倍率。
     bool burst = false;
     bool atHand = false;
+    // 炎爆の着弾：叩きつけの爆発の代わりに、着弾の爆発のエフェクト（Boss.fireOrbBurstEffect。空なら burstEffect）を出す。
+    bool orb = false;
     float burstScale = 1.0f;
+    // 引爆の 1 つ：場の火の域の火球（scale。0 なら出さない）を芯にして、引爆の爆発のエフェクト（Boss.detonateEffect）を
+    // position の真下の地面から effectScale の大きさで重ねる。
+    bool detonate = false;
+    // 軽い版のエフェクト（Boss.detonateEffectLite）にする（引爆の後ろの方。重なる数が多いと板と粒の描画が重い）。
+    bool detonateLite = false;
+    float effectScale = 1.0f;
     float scale = 1.0f;
     HIKARI::GameProjectFloat3 position{};
     HIKARI::GameProjectFloat3 direction{};
