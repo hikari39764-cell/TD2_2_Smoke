@@ -166,11 +166,11 @@ struct BossLate : HIKARI::System {
 struct PlayerLookLate : HIKARI::System {
     HIKARI_SYSTEM(PlayerLookLate)
     HIKARI_LATE_ORDER(140)
-    HIKARI_USES(Player, PlayerLook)
+    HIKARI_USES(Player, PlayerLook, Gourd, GourdShot)
 
     void LateUpdate(float dt) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
-        PlayerLookSystem::LateUpdate(world, dt);
+        PlayerLookSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame().fixedInterpolationAlpha, dt);
     }
 };
 

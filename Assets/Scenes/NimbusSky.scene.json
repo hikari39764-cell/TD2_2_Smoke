@@ -350,10 +350,17 @@
               "$hikariRef": "SceneObject",
               "id": 4
             },
+            "height": 0.7,
             "player": {
               "$hikariRef": "SceneObject",
               "id": 2
-            }
+            },
+            "radius": 0.25,
+            "shoulderOffset": [
+              0.0,
+              0.2,
+              0.4
+            ]
           },
           "type": "TD2_2.Gourd"
         },
@@ -401,7 +408,7 @@
         {
           "id": 1,
           "properties": {
-            "assetId": "286c470c39275abe8243e02c0d0b5c10",
+            "assetId": "41c06a51f19bc3f63d36ad679609c2db",
             "castShadow": true,
             "receiveShadow": true,
             "renderStatic": false,
@@ -414,7 +421,7 @@
           "properties": {
             "autoPlay": true,
             "clip": "Idle",
-            "clipModelAssetId": "286c470c39275abe8243e02c0d0b5c10",
+            "clipModelAssetId": "41c06a51f19bc3f63d36ad679609c2db",
             "finished": false,
             "loop": true,
             "playing": false,

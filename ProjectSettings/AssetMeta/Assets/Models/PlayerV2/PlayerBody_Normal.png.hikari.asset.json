@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerBody_Normal",
+  "guid": "786f04e33da4c7de61af2c6b01c71d1c",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerBody_Normal.png",
+  "type": "Texture"
+}

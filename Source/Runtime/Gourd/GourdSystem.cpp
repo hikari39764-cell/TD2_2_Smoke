@@ -148,10 +148,32 @@ void StepRecoil(Gourd& gourd, float dt) {
 }
 
 Vec3 ShoulderPosition(const Gourd& gourd, Vec3 playerPosition, Vec3 facing) {
-    const Vec3 right = VectorMath::FlatLeft(facing);
     const auto offset = gourd.shoulderOffset;
-    return {playerPosition.x + right.x * offset.x + facing.x * offset.z, playerPosition.y + offset.y,
-            playerPosition.z + right.z * offset.x + facing.z * offset.z};
+    return VectorMath::Add(playerPosition, GourdSystem::FromCarryAxes({offset.x, offset.y, offset.z}, facing));
+}
+
+// 体が持つ所（背中・両手の間）。
+Vec3 CarryPosition(const Gourd& gourd, Vec3 playerPosition, Vec3 facing) {
+    return VectorMath::Add(playerPosition, GourdSystem::FromCarryAxes(gourd.carryOffset, facing));
+}
+
+// 描画のヒョウタンの姿を物体へ渡す（口の向きを Y にし、外形の大きさと膨らみを掛ける）。
+void ApplyDrawTransform(HIKARI::ObjectView object, Gourd& gourd) {
+    HIKARI::GameProjectTransform transform{};
+    transform.position = gourd.drawPosition;
+    transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
+    transform.scale = {gourd.radius / kMeshRadius * gourd.drawPulse, gourd.height / kMeshHeight,
+                       gourd.radius / kMeshRadius * gourd.drawPulse};
+    gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
+}
+
+// 背中に負っている間は、口を体の持つ向きへ向ける（狙いへは向けない）。
+void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
+    if (!gourd.carryValid || !gourd.carryOnBack)
+        return;
+    gourd.drawAimDirection = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    gourd.drawMouthPosition =
+        VectorMath::Add(gourd.drawPosition, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
 }
 
 // 吸い込みはプレイヤーの向き、通常時はロック先かカメラの正面へ向ける。
@@ -184,10 +206,13 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         // 体が描かれる位置（tick の間の補間）を追う（tick ごとの段の位置を追うと、速く動く時にひょうたんががくつく）。
         playerTransform.position = PlayerRules::PresentedPosition(player, playerTransform.position, alpha);
         const auto facing = PlayerRules::GetFacing(player);
-        const Vec3 desired = ShoulderPosition(gourd, playerTransform.position, facing);
+        // 体が持っている間（背中・両手の間）は、その所へばねなしで置く。
+        const Vec3 desired = gourd.carryValid ? CarryPosition(gourd, playerTransform.position, facing)
+                                              : ShoulderPosition(gourd, playerTransform.position, facing);
         const auto error = Difference(desired, gourd.followPosition);
         const float distanceSquared = error.x * error.x + error.y * error.y + error.z * error.z;
-        if (!gourd.poseInitialized || distanceSquared > gourd.teleportDistance * gourd.teleportDistance) {
+        if (gourd.carryValid || !gourd.poseInitialized ||
+            distanceSquared > gourd.teleportDistance * gourd.teleportDistance) {
             gourd.followPosition = desired;
             gourd.followVelocity = {};
             gourd.poseInitialized = true;
@@ -206,13 +231,9 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         const Vec3* aimOverride = gourd.aimOverridePending ? &gourd.aimOverrideDirection : nullptr;
         MouthPose(world, gourd, player, playerTransform.position, gourd.drawPosition, facing, camera, aimOverride,
                   gourd.drawSinkPosition, gourd.drawAimDirection, gourd.drawMouthPosition);
-        HIKARI::GameProjectTransform transform{};
-        transform.position = gourd.drawPosition;
-        transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
-        const float pulse = GourdAbsorbVisuals::ScalePulse(gourd, dt);
-        transform.scale = {gourd.radius / kMeshRadius * pulse, gourd.height / kMeshHeight,
-                           gourd.radius / kMeshRadius * pulse};
-        gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
+        ApplyCarryAxis(gourd, facing);
+        gourd.drawPulse = GourdAbsorbVisuals::ScalePulse(gourd, dt);
+        ApplyDrawTransform(object, gourd);
     });
 }
 
@@ -351,6 +372,33 @@ void GourdSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext
         if (TraceInterval::Due(gourd.traceEveryFrames, gourd.renderFrameCount))
             Trace(object, gourd);
     });
+}
+
+HIKARI::GameProjectFloat3 GourdSystem::ToCarryAxes(HIKARI::GameProjectFloat3 delta, HIKARI::GameProjectFloat3 facing) {
+    const Vec3 right = VectorMath::FlatLeft(facing);
+    return {delta.x * right.x + delta.z * right.z, delta.y, delta.x * facing.x + delta.z * facing.z};
+}
+
+HIKARI::GameProjectFloat3 GourdSystem::FromCarryAxes(HIKARI::GameProjectFloat3 local,
+                                                     HIKARI::GameProjectFloat3 facing) {
+    const Vec3 right = VectorMath::FlatLeft(facing);
+    return {right.x * local.x + facing.x * local.z, local.y, right.z * local.x + facing.z * local.z};
+}
+
+void GourdSystem::PlaceCarried(HIKARI::ObjectView object, Gourd& gourd, HIKARI::GameProjectFloat3 playerPosition,
+                               HIKARI::GameProjectFloat3 facing) {
+    if (!gourd.carryValid || !gourd.poseInitialized)
+        return;
+    const Vec3 at = VectorMath::Add(CarryPosition(gourd, playerPosition, facing), gourd.recoilOffset);
+    // 吸い込みの落とし所は、置き直した分だけ水平に動かす（高さは床からの値なので変えない）。
+    const Vec3 moved = Difference(at, gourd.drawPosition);
+    gourd.drawSinkPosition = {gourd.drawSinkPosition.x + moved.x, gourd.drawSinkPosition.y,
+                              gourd.drawSinkPosition.z + moved.z};
+    gourd.drawPosition = at;
+    gourd.followPosition = Difference(at, gourd.recoilOffset);
+    gourd.drawMouthPosition = VectorMath::Add(at, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
+    ApplyCarryAxis(gourd, facing);
+    ApplyDrawTransform(object, gourd);
 }
 
 void GourdSystem::OnWorldDetached(HIKARI::WorldView& world) {
