@@ -437,6 +437,15 @@ struct Boss : BossRuntime {
           HIKARI::Range(0, static_cast<int>(kBossDetonationCapacity)),
           HIKARI::Tip("引爆は 1 秒足らずで 20 を超える爆発が重なります。全部ふつうの版にすると、板と粒の描画が"
                       "1 フレームあたり数 ms 重くなります。"))
+    FIELD(HIKARI::VfxAsset, detonateFuseEffect, (HIKARI::VfxAsset{"71589fcd318a4ead0e2047c7349e4eb5"}),
+          "引爆で、刺した所から遠い団へ地面を走る導火の光のエフェクト（引爆の広がる速さで走り、爆ぜる時に着く。"
+          "流体なし。空なら出さない）")
+    FIELD(int, detonateFuseCount, 6, "…走らせる本数（遠い団から、向きの離れたものを選ぶ。0 で出さない）",
+          HIKARI::Range(0, static_cast<int>(kBossFuseCapacity)))
+    FIELD(float, detonateFuseSpread, 25.0f, "…選ぶ団どうしの、刺した所から見た向きの最小の開き (度)",
+          HIKARI::Range(0.0f, 180.0f))
+    FIELD(float, detonateFuseMinReach, 3.0f, "…これより近い団へは走らせない (m)", HIKARI::Range(0.0f, 50.0f))
+    FIELD(float, detonateFuseScale, 1.0f, "…の大きさ（倍）", HIKARI::Range(0.0f, 5.0f))
     FIELD(HIKARI::VfxAsset, spinPillarEffect, (HIKARI::VfxAsset{"9e2e57ac3c3cebfc44b044b5d3f4253c"}),
           "最後の刀を突き立てた瞬間の火柱のエフェクト（地面の閃光・上へ噴く炎の柱・根元の爆炎・黒い煙・火の粉。"
           "流体なし。空なら出さない）")

@@ -517,8 +517,8 @@ void WarmUp(HIKARI::WorldView& world, Boss& boss) {
     if (boss.fx.warmed)
         return;
     boss.fx.warmed = true;
-    const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect, &boss.fireOrbRingEffect, &boss.detonateEffect,
-                                        &boss.detonateEffectLite, &boss.spinPillarEffect};
+    const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect,      &boss.fireOrbRingEffect,  &boss.detonateEffect,
+                                        &boss.detonateEffectLite, &boss.detonateFuseEffect, &boss.spinPillarEffect};
     const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
     for (const HIKARI::VfxAsset* asset : assets) {
         if (!asset->IsSet())
@@ -539,6 +539,87 @@ void UpdateSpinPillar(HIKARI::WorldView& world, Boss& boss) {
     boss.fx.plantSeen = spin.plantCount;
     if (boss.spinPillarEffect.IsSet() && boss.spinPillarScale > 0.0f)
         (void)VfxPlayback::PlayOneShot(world, boss.spinPillarEffect, spin.plantPoint, boss.spinPillarScale);
+}
+
+// 導火の光が団に着いた後、残った光の筋が消えるのを待つ時間 (秒。筋の粒の寿命より長く)。
+constexpr float kFuseLingerSeconds = 0.7f;
+
+HIKARI::GameProjectVfxParameterOverrides FuseParameters(float amount) {
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, kAmountInput, amount);
+    return parameters;
+}
+
+// 新しい引爆が始まった：刺した所から遠い団から順に、向きが detonateFuseSpread 以上離れたものを選んで、導火の光を
+// 割り当てる（引爆は刺した所からの距離の順に爆ぜるので、遠い団へ走る光は、途中の団が爆ぜる所を通って行く）。
+void AssignFuses(HIKARI::WorldView& world, Boss& boss) {
+    const BossDetonationState& det = boss.detonation;
+    for (auto& fuse : boss.fx.fuses) {
+        StopHandle(world, fuse.handle);
+        fuse = {};
+    }
+    const int want = boss.detonateFuseEffect.IsSet() && boss.detonateFuseScale > 0.0f
+                         ? std::clamp(boss.detonateFuseCount, 0, static_cast<int>(kBossFuseCapacity))
+                         : 0;
+    const int count = std::clamp(det.count, 0, static_cast<int>(kBossDetonationCapacity));
+    std::array<int, kBossDetonationCapacity> order{};
+    for (int i = 0; i < count; ++i)
+        order[static_cast<size_t>(i)] = i;
+    const auto reach = [&](int i) { return FlatLength(Sub(det.blasts[static_cast<size_t>(i)].center, det.origin)); };
+    std::sort(order.begin(), order.begin() + count, [&](int a, int b) { return reach(a) > reach(b); });
+    const float minCos = std::cos(std::clamp(boss.detonateFuseSpread, 0.0f, 180.0f) * kTau / 360.0f);
+    std::array<Vec3, kBossFuseCapacity> picked{};
+    int used = 0;
+    for (int n = 0; n < count && used < want; ++n) {
+        const int i = order[static_cast<size_t>(n)];
+        const BossDetonationBlast& blast = det.blasts[static_cast<size_t>(i)];
+        if (blast.plant || blast.done || reach(i) < boss.detonateFuseMinReach)
+            continue;
+        const Vec3 direction = FlatNormalize(Sub(blast.center, det.origin));
+        bool apart = true;
+        for (int k = 0; k < used && apart; ++k)
+            apart = Dot(direction, picked[static_cast<size_t>(k)]) < minCos;
+        if (!apart)
+            continue;
+        picked[static_cast<size_t>(used)] = direction;
+        boss.fx.fuses[static_cast<size_t>(used)].blast = i;
+        ++used;
+    }
+}
+
+// 導火の光：割り当てた団へ、刺した所から地面の上を、爆ぜる tick に着く速さで走らせる（描画フレームの間も tick の
+// 進みで補う）。爆ぜたら出すのをやめ、残った筋が消えてから止める。
+void UpdateFuses(HIKARI::WorldView& world, Boss& boss, float seconds, float alpha) {
+    const BossDetonationState& det = boss.detonation;
+    if (det.running && det.startTick != boss.fx.fuseStart) {
+        boss.fx.fuseStart = det.startTick;
+        AssignFuses(world, boss);
+    }
+    const auto asset = VfxPlayback::Reference(boss.detonateFuseEffect);
+    const float elapsed =
+        (static_cast<float>(boss.tick - det.startTick) - 1.0f + std::clamp(alpha, 0.0f, 1.0f)) / kFramesPerSecond;
+    for (auto& fuse : boss.fx.fuses) {
+        if (fuse.blast >= 0) {
+            const BossDetonationBlast& blast = det.blasts[static_cast<size_t>(fuse.blast)];
+            if (!blast.done && boss.detonateFuseEffect.IsSet()) {
+                const float u = std::clamp(elapsed / std::max(0.01f, blast.delaySeconds), 0.0f, 1.0f);
+                fuse.position = Lerp(det.origin, blast.center, u);
+                fuse.position.y = boss.ground.y;
+                StartOrSend(world, fuse.handle, asset, Placed(fuse.position, boss.detonateFuseScale),
+                            FuseParameters(1.0f));
+                continue;
+            }
+            fuse.blast = -1;
+            fuse.linger = kFuseLingerSeconds;
+        }
+        if (!fuse.handle.IsValid())
+            continue;
+        fuse.linger -= seconds;
+        if (fuse.linger <= 0.0f)
+            StopHandle(world, fuse.handle);
+        else
+            Send(world, fuse.handle, Placed(fuse.position, boss.detonateFuseScale), FuseParameters(0.0f));
+    }
 }
 
 // 炎爆の火の玉：掲げている間は左手の上（規則の位置）、落ちている間は弧の上（描画フレームの間を規則と同じ弧で補う）に
@@ -596,6 +677,7 @@ void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Bo
     UpdateSwordHaze(world, boss, look, phaseShift);
     UpdateFireOrb(world, boss, alpha);
     UpdateSpinPillar(world, boss);
+    UpdateFuses(world, boss, seconds, alpha);
 }
 
 void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
@@ -617,6 +699,10 @@ void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
     }
     StopHandle(world, boss.fx.swordVfx);
     StopHandle(world, boss.fx.fireOrbVfx);
+    for (auto& fuse : boss.fx.fuses) {
+        StopHandle(world, fuse.handle);
+        fuse = {};
+    }
 }
 
 } // namespace Project_TD2_2

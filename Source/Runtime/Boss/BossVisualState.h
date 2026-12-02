@@ -18,6 +18,18 @@ inline constexpr size_t kBossSlashEffectCapacity = 2;
 // 流体域は 1 フレームに 6 個までで、場の霧・場の火・胴の煙・燃える刀身で 3〜4 個は埋まっている。
 inline constexpr size_t kBossMistShotCapacity = 3;
 
+// 引爆の導火の光を同時に走らせる本数の枠（刺した所から遠い団へ地面を走る。流体域は使わない）。
+inline constexpr size_t kBossFuseCapacity = 8;
+
+// 導火の光 1 本：走って行く先の爆発（boss.detonation.blasts の添字。-1 は走っていない）と、着いた後に残った光の
+// 筋が消えるのを待つ残り秒と、最後に置いた所。
+struct BossFuseEffect {
+    HIKARI::GameProjectVfxPlaybackHandle handle{};
+    int blast = -1;
+    float linger = 0.0f;
+    HIKARI::GameProjectFloat3 position{};
+};
+
 // 飛んでいる斬撃 1 つを見せるエフェクト（自前の流体域を持つ三日月の霧）。斬撃が消えた後も、残った霧が消えるまで飛ばす。
 struct BossSlashEffect {
     HIKARI::GameProjectVfxPlaybackHandle handle{};
@@ -101,6 +113,9 @@ struct BossEffectState {
     HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
     // 回転連撃で刺した回数のうち、火柱を出した分（boss.spinCombo.plantCount が増えたら出す）。
     uint32_t plantSeen = 0;
+    // 引爆の導火の光と、割り当てた引爆の刺した tick（新しい引爆が始まったら選び直す）。
+    std::array<BossFuseEffect, kBossFuseCapacity> fuses{};
+    uint64_t fuseStart = 0;
     // 回転連撃の渦：刀先の向き（ボスの足元から見た角、ラジアン）を最後に測った tick と角、刀先が回る速さ（向き付き、
     // ラジアン/秒。滑らかにした値）と、いまの渦の強さ（向き付き、-1〜1）。
     uint64_t vortexTick = 0;
