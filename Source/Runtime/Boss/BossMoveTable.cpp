@@ -614,8 +614,16 @@ void ReadMoveDetails(const RawMove& raw, const BossTypeDefaults& defaults, BossM
     }
     ReadWindup(raw, move);
     ReadKnockDistance(raw, move);
-    if (move.type == BossMoveType::KasumiStep)
+    // 霞歩の行と、「跳ぶ向き」がある剣の行（避けながら斬る）だけが、跳ぶ向き・距離・高さを使う。
+    if (move.type == BossMoveType::KasumiStep || !Trim(raw[Column::StepDirections]).empty()) {
         BossKasumiStep::Read(raw[Column::StepDirections], raw[Column::StepDistance], raw[Column::StepHeight], move);
+        const bool slash = move.type == BossMoveType::SlashR || move.type == BossMoveType::SlashL ||
+                           move.type == BossMoveType::SlashH || move.type == BossMoveType::SlashHR ||
+                           move.type == BossMoveType::SlashV;
+        move.sidestep = slash;
+        if (move.type != BossMoveType::KasumiStep && !slash)
+            move.warnings.push_back("跳ぶ向きは、霞歩と、剣を振る型（横斬り・縦斬り・返し横など）の行だけが使います");
+    }
 }
 
 Parsed ParseMove(const RawMove& raw, const BossTypeDefaults* types, const BossTiming& timing, int self,

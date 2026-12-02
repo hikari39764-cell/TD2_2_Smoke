@@ -236,8 +236,11 @@ struct BossMove {
     // 書いていなければ 1）。コンボする時は、出せる候補の中から重みに比例した確率で 1 つ選ぶ。
     std::vector<int> comboTargets;
     std::vector<float> comboWeights;
-    // 霞歩の向き・距離・高さ（型が霞歩の行だけが使う）。
+    // 霞歩の向き・距離・高さ（型が霞歩の行と、避けながら斬る行が使う）。
     BossStepSpec kasumiStep;
+    // 避けながら斬る：剣を振る型（横斬り・縦斬りなど）で「跳ぶ向き」がある行。前隙の始めの evadeStepFrames F に、
+    // 霞歩と同じ考えで決めた先（弾の線から離れる側など）へ滑ってから斬る。
+    bool sidestep = false;
     int hitCount = 0;
     // 実行器が動かせる型か。動かせない型の行は読み込むが、出そうとすると断る。
     bool executable = false;

@@ -213,7 +213,9 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
     case BossMoveType::SlashHR:
     case BossMoveType::SlashV:
         ComboLand(boss);
-        if (move.slideIn > 0.0f)
+        if (move.sidestep)
+            BossKasumiStep::Sidestep(frame, move);
+        else if (move.slideIn > 0.0f)
             Slide(frame, move, toPlayer, distance, false);
         else if (move.preShift != 0.0f)
             PreShift(boss, move, forward);

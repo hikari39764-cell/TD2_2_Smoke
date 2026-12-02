@@ -348,6 +348,9 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 10.0f))
     FIELD(int, kasumiStepGuardFrames, 0, "弾をかわす霞歩：跳び始めから当たらない (F。0 は体が動いた分だけでよける)",
           HIKARI::Range(0, 30))
+    FIELD(int, evadeStepFrames, 30,
+          "避けながら斬る技（表の「跳ぶ向き」がある剣の技）：前隙の始めから、横へ滑り終えるまで (F。距離・高さは表)",
+          HIKARI::Range(1, 240))
     FIELD(float, kasumiStepLandPush, 0.8f, "着地で足元の霧を押す大きさ（爆発の押しに対する倍。0 で押さない）",
           HIKARI::Range(0.0f, 4.0f))
     FIELD(int, kasumiStepDodgeMax, 2, "続けてかわせる回数", HIKARI::Range(1, 10))
