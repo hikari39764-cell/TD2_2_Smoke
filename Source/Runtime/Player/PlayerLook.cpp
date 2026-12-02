@@ -33,6 +33,9 @@ constexpr float kSpringStep = 1.0f / 120.0f;
 constexpr float kRateEpsilon = 0.02f;
 // 加速の上限 (m/s²)。瞬間移動のような飛びで、傾きが振り切れないように。
 constexpr float kMaxAccel = 40.0f;
+// 走りの帯を出てから、この秒のうちに止まったら「走りから止まった」とみなす（帯が走り → 歩きと先に落ちていても、
+// 止まる動きを出す）。
+constexpr float kStopWindowSeconds = 0.25f;
 
 Quat AxisAngle(Vec3 axis, float degrees) {
     const float half = degrees * kRadiansPerDegree * 0.5f;
@@ -80,6 +83,7 @@ void ApplyModelRotation(const HIKARI::AnimationView& animation, uint64_t handle,
 
 void ResetMotion(PlayerLook& look) {
     look.velocity = look.lastVelocity = look.accel = {};
+    look.rawSpeed = 0.0f;
     look.lean = look.bank = {};
 }
 
@@ -109,6 +113,7 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
             ResetMotion(look);
         } else {
             const Vec3 raw{moved.x / dt, 0.0f, moved.z / dt};
+            look.rawSpeed = std::sqrt(raw.x * raw.x + raw.z * raw.z);
             look.velocity = Follow(look.velocity, raw, look.speedSmoothSeconds, dt);
             Vec3 accel = VectorMath::Scale(VectorMath::Difference(look.velocity, look.lastVelocity), 1.0f / dt);
             const float length = VectorMath::Length(accel);
@@ -122,15 +127,57 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
     look.lastVelocity = look.velocity;
 }
 
+// 走りから止まる：しばらく走ってから止まった時に、踏ん張って止まるクリップを一度流し、終わりの手前で待機へ混ぜる。
+// 止まったかどうかは、ならす前の速さ（rawSpeed）で見る（ならした速さは落ちるのが遅く、帯が走り → 歩き → 待機と
+// 落ちる間に歩きのクリップが挟まるため）。止まる途中で動き出す・乗るとやめる。流している間は true（帯のクリップへ
+// 替えない）。
+bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, int band, bool riding,
+              float dt) {
+    if (band == 2) {
+        look.runHeld += dt;
+        look.sinceRun = 0.0f;
+    } else {
+        look.sinceRun += dt;
+        if (look.sinceRun > kStopWindowSeconds)
+            look.runHeld = 0.0f;
+    }
+    const float moveStop = std::max(0.0f, look.moveStartSpeed - look.switchMargin);
+    if (look.stopLeft > 0.0f) {
+        if (riding || look.rawSpeed > look.moveStartSpeed) {
+            look.stopLeft = 0.0f; // 動き出した：帯のクリップへ混ぜる
+            return false;
+        }
+        look.stopLeft -= dt * look.motionSpeed;
+        if (look.stopLeft > look.stopExitSeconds)
+            return true;
+        look.stopLeft = 0.0f;
+        if (PlayClip(animation, handle, look, look.idleClip, std::max(look.blendSeconds, look.stopExitSeconds), true))
+            look.band = 0;
+        return true;
+    }
+    const bool stopOk = !look.stopClip.empty() && look.failedClip != look.stopClip;
+    if (riding || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) || !stopOk ||
+        look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
+        return false;
+    if (!PlayClip(animation, handle, look, look.stopClip, look.stopBlendSeconds, false))
+        return false;
+    look.band = 0;
+    look.runHeld = 0.0f;
+    look.stopLeft = look.stopClipSeconds;
+    return true;
+}
+
 // 境目でクリップが行き来しないよう、速さの帯には出入りで別々のしきい値を使う。
 void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const Player& player,
-               bool rolling, bool riding, float speed) {
+               bool rolling, bool riding, float speed, float dt) {
     if (!look.started) {
         look.started = PlayClip(animation, handle, look, look.idleClip, 0.0f, true);
         look.band = 0;
     }
     if (rolling && !look.dodging) {
         look.dodging = PlayClip(animation, handle, look, look.dodgeClip, look.dodgeBlendSeconds, false);
+        look.stopLeft = 0.0f;
+        look.runHeld = 0.0f;
     } else if (!rolling && look.dodging) {
         look.dodging = false;
         look.playing.clear(); // 速さの帯のクリップへ混ぜて戻す
@@ -155,7 +202,8 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         const bool rideOk = !look.rideClip.empty() && look.failedClip != look.rideClip;
         const std::string& clip = band == 3 ? (rideOk ? look.rideClip : look.idleClip)
                                             : (band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip));
-        if (clip != look.playing && PlayClip(animation, handle, look, clip, look.blendSeconds, true))
+        if (!StepStop(animation, handle, look, band, riding, dt) && clip != look.playing &&
+            PlayClip(animation, handle, look, clip, look.blendSeconds, true))
             look.band = band;
     }
     float rate = 1.0f;
@@ -363,7 +411,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const PlayerState state = PlayerRules::GetState(player);
     const bool rolling = state == PlayerState::Roll;
     const bool riding = state == PlayerState::Ride;
-    StepClips(animation, handle, look, player, rolling, riding, speed);
+    StepClips(animation, handle, look, player, rolling, riding, speed, dt);
 
     const float forward = localAccel.z * look.swayStrength;
     const float left = localAccel.x * look.swayStrength;

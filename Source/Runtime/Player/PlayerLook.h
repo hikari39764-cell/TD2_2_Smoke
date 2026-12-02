@@ -45,6 +45,12 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("この速さで動く時に、歩きのクリップを 1 倍で流す（速さに比例して再生を速める）。"
                       "接地した足が後ろへ流れる速さを模型から測った値。"))
     FIELD(float, runClipSpeed, 3.63f, "走りのクリップの 1 倍の速さ（m/s）", HIKARI::Range(0.1f, 50.0f))
+    FIELD(float, stopMinRunSeconds, 0.4f, "止まる動きを出す走りの長さ（秒）", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("これより長く走ってから止まった時だけ、踏ん張って止まるクリップ（stopClip）を流す。短い時は"
+                      "待機へ混ぜるだけ。"))
+    FIELD(float, stopBlendSeconds, 0.1f, "止まる動きに入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, stopExitSeconds, 0.35f, "止まる動きの終わりの手前から待機へ混ぜる長さ（秒）",
+          HIKARI::Range(0.0f, 2.0f))
 
     // ---- 上体の傾き（加速と旋回で傾くばね）
     FIELD(float, leanPerAccel, 1.6f, "前後の傾き（度 / m/s²）", HIKARI::Range(0.0f, 20.0f),
@@ -96,6 +102,9 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, moveClip, "Walk", "歩きのクリップ")
     FIELD(std::string, runClip, "Run", "走りのクリップ")
     FIELD(std::string, dodgeClip, "Dodge", "回避のクリップ")
+    FIELD(std::string, stopClip, "RunStop", "走りから止まるクリップ（空で使わない）",
+          HIKARI::Tip("その場で腰が前へ流れ、膝で踏ん張って起き上がる。止まる途中で動き出すとすぐやめる。"))
+    FIELD(float, stopClipSeconds, 1.125f, "走りから止まるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, rideClip, "Ride", "筋斗雲に乗っている間のクリップ",
           HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))
     FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
@@ -129,6 +138,12 @@ struct PlayerLook : HIKARI::Component {
     float playRate = 1.0f;
     int band = 0; // 0 待機・1 歩き・2 走り・3 筋斗雲に乗る
     bool dodging = false;
+    // 走りから止まる：続けて走っている長さ（秒）、最後に走っていた時からの秒、止まるクリップの残り（秒。0 は流していない）。
+    float runHeld = 0.0f;
+    float sinceRun = 1000.0f;
+    float stopLeft = 0.0f;
+    // ならす前の水平の速さ（m/s。止まったかを見る）。
+    float rawSpeed = 0.0f;
     bool hasLast = false;
     HIKARI::GameProjectFloat3 lastPosition{};
     HIKARI::GameProjectFloat3 velocity{};
