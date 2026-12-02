@@ -55,6 +55,8 @@ struct BurnTile {
     HIKARI::GameProjectVfxPlaybackHandle flame{};
     float flameAmount = 0.0f;
     HIKARI::GameProjectTransform flameTransform{};
+    // 炎の層を軽い版で出している（全部のせの数が上限に達してから燃え始めた升目。消えるまで変えない）。
+    bool flameLite = false;
 };
 // タイルごとに、そのフレームの燃えているセルを足し合わせる作業場所（タイルの中心からの相対位置で足す）。
 struct BurnTileSum {
@@ -136,6 +138,11 @@ struct BurnField : HIKARI::Component {
     FIELD(float, tileEffectAmount, 1.0f, "…炎の層の量（倍）", HIKARI::Range(0.0f, 4.0f))
     FIELD(float, tileEffectRise, 0.2f, "…燃え始めに出そろうまで (秒)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, tileEffectFade, 0.45f, "…消える時に薄れるまで (秒)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, tileEffectLite, {},
+          "…軽い版（全部のせが上限に達した後に燃え始めた升目に出す。空なら上限なしで全部のせ）")
+    FIELD(int, tileEffectFullMax, 32,
+          "…全部のせで出す升目の数の上限（升目 1 つで発射器 3 つ。広く燃えた時の重さはここで決まる）",
+          HIKARI::Range(0, 400))
     NOTE("炎そのものの色・明るさ・揺れ・煙の量は、エフェクト資産 ArenaFireField の流体域の層で決めます。"
          "燃えているセルを固定の升目でまとめ、升目ごとに燃料を入れます。"
          "燃えている升目の数が 1 フレームの上限を超えた時は、複数のフレームに分けて順番に入れます。")
@@ -197,6 +204,9 @@ struct BurnField : HIKARI::Component {
     // 最初に入れたタイルのかたまりの長さと幅 (m)。
     int activeEmitters = 0;
     int burningTiles = 0;
+    // 検証ログ用：炎の層を全部のせ・軽い版で出している升目の数。
+    int fullTileFlames = 0;
+    int liteTileFlames = 0;
     int emitterStride = 1;
     // 検証ログ用：燃え続けている升目で、燃料を入れずに最も長く空いたフレーム数。
     int maxFeedGap = 0;

@@ -99,12 +99,14 @@ void Trace(const BurnField& field) {
     GameLog::InfoBounded<576>(
         "Burn",
         "Trace tick=%llu cells=%zu area=%.3f contact=%.3f fireDamage=%.3f absorbedArea=%.3f smokeGiven=%.3f "
-        "emitters=%d tiles=%d stride=%d fuelLength=%.2f fuelWidth=%.2f fluidAccepted=%d maxGap=%d blasts=%u",
+        "emitters=%d tiles=%d stride=%d flamesFull=%d flamesLite=%d fuelLength=%.2f fuelWidth=%.2f fluidAccepted=%d "
+        "maxGap=%d blasts=%u",
         static_cast<unsigned long long>(field.tick), field.map.BurningCells(),
         static_cast<double>(field.map.BurningArea()), static_cast<double>(field.contactSeconds), field.fireDamageTotal,
         field.absorbedAreaTotal, field.smokeGivenTotal, field.activeEmitters, field.burningTiles, field.emitterStride,
-        static_cast<double>(field.traceAlong), static_cast<double>(field.traceAcross),
-        static_cast<int>(field.fluidAccepted), field.maxFeedGap, field.blastCount);
+        field.fullTileFlames, field.liteTileFlames, static_cast<double>(field.traceAlong),
+        static_cast<double>(field.traceAcross), static_cast<int>(field.fluidAccepted), field.maxFeedGap,
+        field.blastCount);
 }
 
 // 描画フレームの、プレイヤーの体の炎の様子（プレイヤーは 1 人）。

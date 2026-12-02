@@ -680,6 +680,9 @@
             "enabled": true,
             "tileEffect": {
               "$hikari.assetGuid": "350bd4dff935f6e68daa3de92adb24fe"
+            },
+            "tileEffectLite": {
+              "$hikari.assetGuid": "e2c4985ba583b57cb96f594458301deb"
             }
           },
           "type": "TD2_2.BurnField"

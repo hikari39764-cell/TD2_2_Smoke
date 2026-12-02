@@ -158,18 +158,28 @@ TileShape ShapeOf(const BurnField& field, const BurnTileSum& sum, const BurnTile
 void UpdateTileFlames(HIKARI::WorldView& world, BurnField& field, bool anyBurning, float seconds) {
     if (!field.tileEffect.IsSet()) {
         StopTileFlames(world, field);
+        field.fullTileFlames = 0;
+        field.liteTileFlames = 0;
         return;
     }
     const BurnMap& map = field.map;
     const HIKARI::VfxView vfx = world.GetVfx();
     const float tileArea = kTileAuthoredSize * kTileAuthoredSize;
-    for (size_t index = 0; index < field.tiles.size(); ++index) {
-        BurnTile& tile = field.tiles[index];
-        const bool burning = anyBurning && field.tileSums[index].cells > 0;
+    // 全部のせの数：出ている全部のせを数え、上限に達していたら、新しく燃え始めた升目は軽い版にする。
+    const bool liteReady = field.tileEffectLite.IsSet();
+    int fullCount = 0;
+    int liteCount = 0;
+    for (BurnTile& tile : field.tiles) {
         if (tile.flame.IsValid() && !vfx.IsActive(tile.flame)) {
             tile.flame = {};
             tile.flameAmount = 0.0f;
         }
+        if (tile.flame.IsValid())
+            ++(tile.flameLite ? liteCount : fullCount);
+    }
+    for (size_t index = 0; index < field.tiles.size(); ++index) {
+        BurnTile& tile = field.tiles[index];
+        const bool burning = anyBurning && field.tileSums[index].cells > 0;
         if (!burning && !tile.flame.IsValid())
             continue;
         float target = 0.0f;
@@ -209,13 +219,18 @@ void UpdateTileFlames(HIKARI::WorldView& world, BurnField& field, bool anyBurnin
             vfx.Update(tile.flame, update);
             continue;
         }
+        tile.flameLite = liteReady && fullCount >= std::max(0, field.tileEffectFullMax);
         HIKARI::GameProjectVfxPlayRequest play{};
-        play.asset = VfxPlayback::Reference(field.tileEffect);
+        play.asset = VfxPlayback::Reference(tile.flameLite ? field.tileEffectLite : field.tileEffect);
         play.transform = tile.flameTransform;
         play.parameters = parameters;
         play.randomSeed = static_cast<uint32_t>(index) * kTileSeedStep + 1u;
         tile.flame = vfx.Play(play);
+        if (tile.flame.IsValid())
+            ++(tile.flameLite ? liteCount : fullCount);
     }
+    field.fullTileFlames = fullCount;
+    field.liteTileFlames = liteCount;
 }
 
 // 何フレームに 1 回ずつ入れるか。足りなければすぐ広げ、狭めるのは、1 つ狭い間隔でも上限の 85 % に収まる時だけ
