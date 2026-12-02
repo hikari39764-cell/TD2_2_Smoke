@@ -133,6 +133,31 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
     look.lastVelocity = look.velocity;
 }
 
+// ロックオン中の足運び：走る入力なしでロックオンし、歩き・走りの帯で進んでいる間は、体の向き（bodyRotation）から
+// 移動の入力の向きへの角度で、腰のひねり（twist）と後ろ歩きにするか（backward）を決める（測った速さの向きは、
+// のけぞりの押し戻しなどが混ざって動き出しに揺れるので使わない。入力を離して止まりかけの間は前のまま）。
+// ほかの時はひねりを戻す（回避・食らった動きの間はすぐ 0）。
+void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool riding, float speed, float dt) {
+    const bool active = player.lockedOn && !player.sprinting && !riding &&
+                        PlayerRules::GetState(player) == PlayerState::Normal && look.pose == kPoseNone &&
+                        speed > std::max(0.0f, look.moveStartSpeed - look.switchMargin);
+    const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
+    float target = look.twist;
+    if (active && pushing) {
+        const Vec3 local = Rotate(Conjugate(bodyRotation), player.moveInput);
+        const float angle = std::atan2(local.x, local.z) / kRadiansPerDegree; // 左が正
+        const float open = std::fabs(angle);
+        if (look.backward ? open < look.strideBackAngle - look.strideBackMargin : open > look.strideBackAngle)
+            look.backward = !look.backward;
+        const float leg = look.backward ? angle - std::copysign(180.0f, angle) : angle;
+        target = std::clamp(leg, -look.strideTwistMax, look.strideTwistMax);
+    } else if (!active) {
+        look.backward = false;
+        target = 0.0f;
+    }
+    look.twist = look.pose != kPoseNone ? 0.0f : VectorMath::Approach(look.twist, target, look.strideTwistSeconds, dt);
+}
+
 // 走りから止まる：しばらく走ってから止まった時に、踏ん張って止まるクリップを一度流し、終わりの手前で待機へ混ぜる。
 // 止まったかどうかは、ならす前の速さ（rawSpeed）で見る（ならした速さは落ちるのが遅く、帯が走り → 歩き → 待機と
 // 落ちる間に歩きのクリップが挟まるため）。始めるのは移動の入力を離した時だけ（pushing の間は、壁やボスの体に
@@ -163,8 +188,8 @@ bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
         return true;
     }
     const bool stopOk = !look.stopClip.empty() && look.failedClip != look.stopClip;
-    if (riding || pushing || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) || !stopOk ||
-        look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
+    if (riding || pushing || look.backward || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) ||
+        !stopOk || look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
         return false;
     if (!PlayClip(animation, handle, look, look.stopClip, look.stopBlendSeconds, false))
         return false;
@@ -278,8 +303,15 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         }
         // 乗る構えのクリップが模型に無い時は、待機で乗る（流せなかったクリップは毎フレーム試し直さない）。
         const bool rideOk = !look.rideClip.empty() && look.failedClip != look.rideClip;
+        // 後ろ歩きのクリップが模型に無い時は、前へのクリップのまま。
+        const std::string& runClip = look.backward && !look.runBackClip.empty() && look.failedClip != look.runBackClip
+                                         ? look.runBackClip
+                                         : look.runClip;
+        const std::string& moveClip =
+            look.backward && !look.walkBackClip.empty() && look.failedClip != look.walkBackClip ? look.walkBackClip
+                                                                                                : look.moveClip;
         const std::string& clip = band == 3 ? (rideOk ? look.rideClip : look.idleClip)
-                                            : (band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip));
+                                            : (band == 2 ? runClip : (band == 1 ? moveClip : look.idleClip));
         const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
         if (!StepStop(animation, handle, look, band, riding, pushing, dt) && clip != look.playing &&
             PlayClip(animation, handle, look, clip, look.blendSeconds, true))
@@ -302,7 +334,8 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
 }
 
 // forward・left は体の向きの加速（m/s²。傾きの強さを掛けた後）。筋斗雲に乗っている間は、乗る時の強さと上限で傾け、
-// 水平の速さ speed に応じて前へも倒す。
+// 水平の速さ speed に応じて前へも倒す。ロックオン中の足運びのひねり（look.twist）は、腰を進む向きへ回し、背骨 3 本で
+// 同じだけ戻す（上半身は体の向きのまま）。
 void ApplySway(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, float forward, float left,
                bool riding, float speed, float dt) {
     const float hz = look.swaySpeed;
@@ -317,10 +350,17 @@ void ApplySway(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
     StepSpring(look.lean, std::clamp(leanTarget, -limit, limit), look.leanFrequency * hz, look.leanDamping, dt);
     StepSpring(look.bank, std::clamp(bankTarget, -limit, limit), look.leanFrequency * hz, look.leanDamping, dt);
     const float lowerShare = 1.0f - look.chestShare;
+    const Vec3 up{0.0f, 1.0f, 0.0f};
+    const Quat back = AxisAngle(up, -look.twist / 3.0f);
+    if (look.twist != 0.0f || look.twistApplied) {
+        ApplyModelRotation(animation, handle, look.strideNode, AxisAngle(up, look.twist));
+        ApplyModelRotation(animation, handle, look.upperBodyNode, back);
+        look.twistApplied = look.twist != 0.0f;
+    }
     ApplyModelRotation(animation, handle, look.leanLowerNode,
-                       PitchRoll(look.lean.angle * lowerShare, look.bank.angle * lowerShare));
+                       Multiply(back, PitchRoll(look.lean.angle * lowerShare, look.bank.angle * lowerShare)));
     ApplyModelRotation(animation, handle, look.leanUpperNode,
-                       PitchRoll(look.lean.angle * look.chestShare, look.bank.angle * look.chestShare));
+                       Multiply(back, PitchRoll(look.lean.angle * look.chestShare, look.bank.angle * look.chestShare)));
 }
 
 // 攻撃のクリップの前隙の進み u（0〜1）を、クリップの進みへ：初めの attackCockShare で捻って引き、残りで撃つ所へ
@@ -530,6 +570,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     HIKARI::GameProjectKinematicState kinematic{};
     const bool grounded = world.GetMotion().GetKinematicState(object.GetHandle().value, kinematic) &&
                           kinematic.groundState == HIKARI::GameProjectGroundState::OnGround;
+    StepStride(look, player, transform.rotation, riding, speed, dt);
     StepClips(animation, handle, look, player, grounded, riding, speed, dt);
 
     // 食らった時の動きの間は、加速で傾けない（吹っ飛びの急な止まりで体が倒れ込まないように）。
@@ -563,15 +604,27 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         const Vec3 l = rel(handL), r = rel(handR), b = rel(back), h = headOk ? rel(head) : Vec3{};
         const Vec3 g = held.gourd != nullptr ? held.gourd->carryOffset : Vec3{};
         const Vec3 ga = held.gourd != nullptr ? held.gourd->carryAxis : Vec3{};
-        GameLog::InfoBounded<640>(
+        // 腰と肩の向き：左右の太もも・肩を結ぶ線の、体の向きからの角度（度。左が正）。足運びのひねりの確かめ用。
+        const auto lineYaw = [&](std::string_view leftNode, std::string_view rightNode) {
+            Vec3 a{}, c{};
+            if (!SocketWorld(animation, handle, bodyTransform, leftNode, a) ||
+                !SocketWorld(animation, handle, bodyTransform, rightNode, c))
+                return 0.0f;
+            const Vec3 d = VectorMath::Difference(rel(c), rel(a));
+            return std::atan2(d.z, -d.x) / kRadiansPerDegree;
+        };
+        const float hipYaw = lineYaw("LeftUpLeg", "RightUpLeg");
+        const float chestYaw = lineYaw("LeftArm", "RightArm");
+        GameLog::InfoBounded<720>(
             "PlayerLook",
-            "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f pose=%d layer=%s layerTime=%.3f hold=%.2f "
+            "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f twist=%.1f back=%d hipYaw=%.0f chestYaw=%.0f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
             "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f)",
-            look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.pose,
-            look.layerClip.empty() ? "-" : look.layerClip.c_str(), look.layerTime, look.holdLeft, look.carry,
-            held.gourd != nullptr && held.gourd->carryValid ? 1 : 0, sockets ? 1 : 0, l.x, l.y, l.z, r.x, r.y, r.z, b.x,
-            b.y, b.z, g.x, g.y, g.z, ga.x, ga.y, ga.z, look.drinking ? 1 : 0, h.x, h.y, h.z);
+            look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.twist,
+            look.backward ? 1 : 0, hipYaw, chestYaw, look.pose, look.layerClip.empty() ? "-" : look.layerClip.c_str(),
+            look.layerTime, look.holdLeft, look.carry, held.gourd != nullptr && held.gourd->carryValid ? 1 : 0,
+            sockets ? 1 : 0, l.x, l.y, l.z, r.x, r.y, r.z, b.x, b.y, b.z, g.x, g.y, g.z, ga.x, ga.y, ga.z,
+            look.drinking ? 1 : 0, h.x, h.y, h.z);
     }
 }
 

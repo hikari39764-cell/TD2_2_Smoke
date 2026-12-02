@@ -71,6 +71,17 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("乗っている間の、横の加速（旋回を含む）1 m/s² あたりに内側へ傾ける角度。"))
     FIELD(float, rideTiltMax, 24.0f, "筋斗雲：傾きの上限（度）", HIKARI::Range(0.0f, 60.0f))
 
+    // ---- ロックオン中の足運び（ボスを向いたまま、横・後ろへ進む時）
+    FIELD(float, strideTwistMax, 55.0f, "脚を進む向きへひねる上限（度）", HIKARI::Range(0.0f, 90.0f),
+          HIKARI::Group("ロックオン中の足運び", false),
+          HIKARI::Tip("ロックオン中（走る入力なし）に体の向きと違う方へ進む時、腰から下を進む向きへこの角度までひねり、"
+                      "背骨 3 本で上半身をボスの方へ戻す。0 でひねらない。"))
+    FIELD(float, strideBackAngle, 115.0f, "後ろ歩きにする角度（度）", HIKARI::Range(90.0f, 180.0f),
+          HIKARI::Tip("体の向きと進む向きがこれより開くと、後ろ歩き・後ろ走りのクリップにし、脚は真後ろからひねる。"))
+    FIELD(float, strideBackMargin, 20.0f, "前歩きへ戻る時の差（度）", HIKARI::Range(0.0f, 60.0f),
+          HIKARI::Tip("後ろ歩きから前歩きへは、後ろ歩きにする角度よりこれだけ閉じてから戻す（境目で行き来しない）。"))
+    FIELD(float, strideTwistSeconds, 0.12f, "ひねりを追う長さ（秒）", HIKARI::Range(0.0f, 1.0f))
+
     // ---- ひょうたんを持つ（上半身に重ねる攻撃・吸い込みのクリップと、ひょうたんの置き場所）
     FIELD(float, attackCockTime, 0.294f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Group("ひょうたんを持つ", false),
@@ -112,6 +123,10 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, moveClip, "Walk", "歩きのクリップ")
     FIELD(std::string, runClip, "Run", "走りのクリップ")
     FIELD(std::string, dodgeClip, "Dodge", "回避のクリップ")
+    FIELD(std::string, walkBackClip, "WalkBack", "後ろ歩きのクリップ（空で使わない）",
+          HIKARI::Tip("ロックオン中に後ろへ下がる時に流す（歩きを逆に流したもの）。"))
+    FIELD(std::string, runBackClip, "RunBack", "後ろ走りのクリップ（空で使わない）",
+          HIKARI::Tip("ロックオン中に後ろへ速く下がる時に流す（走りを逆に流したもの）。"))
     FIELD(std::string, stopClip, "RunStop", "走りから止まるクリップ（空で使わない）",
           HIKARI::Tip(
               "その場で腰が前へ流れ、膝で踏ん張って起き上がる。移動の入力を離して止まった時だけ流す（押したまま壁や"
@@ -143,6 +158,8 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
     FIELD(std::string, leanLowerNode, "Spine1", "傾きを受け持つ下の骨")
     FIELD(std::string, leanUpperNode, "Spine2", "傾きを受け持つ上の骨")
+    FIELD(std::string, strideNode, "Hips", "ロックオン中の足運びで、進む向きへひねる腰の骨",
+          HIKARI::Tip("上半身は upperBodyNode・leanLowerNode・leanUpperNode の 3 本で同じだけ戻す。"))
     FIELD(std::string, handLeftSocket, "Socket_Hand_L", "左手の付け所")
     FIELD(std::string, handRightSocket, "Socket_Hand_R", "右手の付け所")
     FIELD(std::string, backSocket, "Socket_Back", "背中の付け所")
@@ -174,6 +191,10 @@ struct PlayerLook : HIKARI::Component {
     float runHeld = 0.0f;
     float sinceRun = 1000.0f;
     float stopLeft = 0.0f;
+    // ロックオン中の足運び：後ろ歩きにしているか、腰のひねり（度。左が正）。
+    bool backward = false;
+    float twist = 0.0f;
+    bool twistApplied = false;
     // ならす前の水平の速さ（m/s。止まったかを見る）。
     float rawSpeed = 0.0f;
     bool hasLast = false;
