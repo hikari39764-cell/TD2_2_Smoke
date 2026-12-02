@@ -140,7 +140,10 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         const float runStop = std::max(moveStop, look.runStartSpeed - look.switchMargin);
         int band = look.band;
         if (riding) {
-            band = 0;
+            band = 3;
+        } else if (band == 3) {
+            // 降りた：その時の速さの帯へ。
+            band = speed > look.runStartSpeed ? 2 : (speed > look.moveStartSpeed ? 1 : 0);
         } else if (band == 0 && speed > look.moveStartSpeed) {
             band = speed > look.runStartSpeed ? 2 : 1;
         } else if (band == 1) {
@@ -148,7 +151,10 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         } else if (band == 2) {
             band = speed < moveStop ? 0 : (speed < runStop ? 1 : 2);
         }
-        const std::string& clip = band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip);
+        // 乗る構えのクリップが模型に無い時は、待機で乗る（流せなかったクリップは毎フレーム試し直さない）。
+        const bool rideOk = !look.rideClip.empty() && look.failedClip != look.rideClip;
+        const std::string& clip = band == 3 ? (rideOk ? look.rideClip : look.idleClip)
+                                            : (band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip));
         if (clip != look.playing && PlayClip(animation, handle, look, clip, look.blendSeconds, true))
             look.band = band;
     }
@@ -169,13 +175,21 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         look.playRate = rate;
 }
 
+// forward・left は体の向きの加速（m/s²。傾きの強さを掛けた後）。筋斗雲に乗っている間は、乗る時の強さと上限で傾け、
+// 水平の速さ speed に応じて前へも倒す。
 void ApplySway(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, float forward, float left,
-               float dt) {
+               bool riding, float speed, float dt) {
     const float hz = look.swaySpeed;
-    StepSpring(look.lean, std::clamp(look.leanPerAccel * forward, -look.tiltMax, look.tiltMax), look.leanFrequency * hz,
-               look.leanDamping, dt);
-    StepSpring(look.bank, std::clamp(-look.bankPerAccel * left, -look.tiltMax, look.tiltMax), look.leanFrequency * hz,
-               look.leanDamping, dt);
+    float leanTarget = look.leanPerAccel * forward;
+    float bankTarget = -look.bankPerAccel * left;
+    float limit = look.tiltMax;
+    if (riding) {
+        leanTarget = look.rideLeanPerAccel * forward + look.rideLeanPerSpeed * speed * look.swayStrength;
+        bankTarget = -look.rideBankPerAccel * left;
+        limit = look.rideTiltMax;
+    }
+    StepSpring(look.lean, std::clamp(leanTarget, -limit, limit), look.leanFrequency * hz, look.leanDamping, dt);
+    StepSpring(look.bank, std::clamp(bankTarget, -limit, limit), look.leanFrequency * hz, look.leanDamping, dt);
     const float lowerShare = 1.0f - look.chestShare;
     ApplyModelRotation(animation, handle, look.leanLowerNode,
                        PitchRoll(look.lean.angle * lowerShare, look.bank.angle * lowerShare));
@@ -351,9 +365,9 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const bool riding = state == PlayerState::Ride;
     StepClips(animation, handle, look, player, rolling, riding, speed);
 
-    const float forward = riding ? 0.0f : localAccel.z * look.swayStrength;
-    const float left = riding ? 0.0f : localAccel.x * look.swayStrength;
-    ApplySway(animation, handle, look, forward, left, dt);
+    const float forward = localAccel.z * look.swayStrength;
+    const float left = localAccel.x * look.swayStrength;
+    ApplySway(animation, handle, look, forward, left, riding, speed, dt);
 
     // ---- ひょうたんを持つ（上半身の重ねと、ひょうたんの置き場所）
     const HeldGourd held = FindGourd(object);

@@ -55,6 +55,13 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, leanFrequency, 3.2f, "戻る速さ（Hz）", HIKARI::Range(0.1f, 20.0f),
           HIKARI::Tip("ばねの速さ。小さいほどゆっくり戻る（全体の「傾きの速さ」が掛かる）。"))
     FIELD(float, leanDamping, 0.75f, "収まり（1 で揺れ返さない）", HIKARI::Range(0.05f, 2.0f))
+    FIELD(float, rideLeanPerSpeed, 0.6f, "筋斗雲：速さで前へ倒す（度 / m/s）", HIKARI::Range(0.0f, 5.0f),
+          HIKARI::Tip("筋斗雲に乗っている間、水平の速さ 1 m/s あたり前へ倒す角度（風に向かって構える）。"))
+    FIELD(float, rideLeanPerAccel, 0.3f, "筋斗雲：前後の傾き（度 / m/s²）", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Tip("乗っている間の、前後の加速 1 m/s² あたりの角度。飛ぶ加速は歩きより大きいので小さめ。"))
+    FIELD(float, rideBankPerAccel, 0.45f, "筋斗雲：左右の傾き（度 / m/s²）", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Tip("乗っている間の、横の加速（旋回を含む）1 m/s² あたりに内側へ傾ける角度。"))
+    FIELD(float, rideTiltMax, 24.0f, "筋斗雲：傾きの上限（度）", HIKARI::Range(0.0f, 60.0f))
 
     // ---- ひょうたんを持つ（上半身に重ねる攻撃・吸い込みのクリップと、ひょうたんの置き場所）
     FIELD(float, attackCockTime, 0.294f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
@@ -89,6 +96,8 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, moveClip, "Walk", "歩きのクリップ")
     FIELD(std::string, runClip, "Run", "走りのクリップ")
     FIELD(std::string, dodgeClip, "Dodge", "回避のクリップ")
+    FIELD(std::string, rideClip, "Ride", "筋斗雲に乗っている間のクリップ",
+          HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))
     FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("ローリングの全体（Player の rollFrames）で流し切るよう、再生の速さをこの長さから決める。"))
     FIELD(std::string, attackClip, "Attack", "攻撃のクリップ（上半身に重ねる）")
@@ -118,7 +127,7 @@ struct PlayerLook : HIKARI::Component {
     bool started = false;
     std::string playing;
     float playRate = 1.0f;
-    int band = 0; // 0 待機・1 歩き・2 走り
+    int band = 0; // 0 待機・1 歩き・2 走り・3 筋斗雲に乗る
     bool dodging = false;
     bool hasLast = false;
     HIKARI::GameProjectFloat3 lastPosition{};
