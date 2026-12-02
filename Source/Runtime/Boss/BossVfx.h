@@ -23,6 +23,9 @@ inline constexpr const char* kFlyInput = "input.fly";
 inline constexpr const char* kImpactInput = "input.impact";
 // 光の層（刃口・炎・光・屈折）の大きさ。霧の源（fly）とは別に、数フレームかけて縮める。
 inline constexpr const char* kGlowInput = "input.glow";
+// 刃の芯の線と面に貼った層（Blade Core・Edge Hard・膜・刃口の線）の明るさ（Color。層の色の倍率につなぐので色の
+// 入力。飛んで来る刃を正面から見る時に 0 へ下げる）。
+inline constexpr const char* kFaceInput = "input.face";
 // 炎の輪のシェーダーの層の明るさ（Color。輪が消える時に 0 へ下げる）。
 inline constexpr const char* kFadeInput = "input.fade";
 
@@ -94,6 +97,7 @@ inline HIKARI::GameProjectVfxParameterOverrides SlashParameters(const BossSlashE
     VfxParameters::SetFloat(parameters, kFlyInput, effect.flying ? effect.fly : 0.0f);
     VfxParameters::SetFloat(parameters, kImpactInput, effect.impactSeconds > 0.0f ? 1.0f : 0.0f);
     VfxParameters::SetFloat(parameters, kGlowInput, effect.glow * (1.0f + effect.bite));
+    VfxParameters::SetColorAlpha(parameters, kFaceInput, {effect.face, effect.face, effect.face}, effect.face);
     return parameters;
 }
 

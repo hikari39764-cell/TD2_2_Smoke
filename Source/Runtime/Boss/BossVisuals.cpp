@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 
+#include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/FluidView.h"
 #include "HIKARI/Project/VfxView.h"
 #include "BossMath.h"
@@ -160,6 +161,24 @@ bool FadeOut(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, floa
     return true;
 }
 
+// 刃の芯の線と、面に貼った平らな層の明るさ：芯の線（Blade Core・Edge Hard）は飛ぶ向き（資産の局所 +X）を軸に
+// カメラへ向く帯なので、その軸を正面から見ると 1 本の線に潰れ、加算で白い筋になって画面を貫く。描画のカメラから
+// 刃の中心への視線と飛ぶ向きの間の角度が slashEdgeOnHideDegrees 以下で 0、slashEdgeOnFullDegrees 以上で 1。
+// カメラが読めない時は 1。
+float SlashFace(HIKARI::WorldView& world, const Boss& boss, const BossSlashEffect& effect) {
+    HIKARI::GameProjectCameraPose camera{};
+    if (!world.GetCamera().GetRenderedPose(camera))
+        return 1.0f;
+    const Vec3 view = Sub(effect.position, camera.eye);
+    if (Length(view) < 0.001f)
+        return 1.0f;
+    const Vec3 axis = Rotate(effect.rotation, {1.0f, 0.0f, 0.0f});
+    const float angle = std::atan2(Length(Cross(view, axis)), std::fabs(Dot(view, axis))) / kRadiansPerDegree;
+    const float hide = boss.slashEdgeOnHideDegrees;
+    const float full = std::max(hide + 0.01f, boss.slashEdgeOnFullDegrees);
+    return VectorMath::Smoothstep((angle - hide) / (full - hide));
+}
+
 void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
     if (!boss.slashEffect.IsSet())
         return;
@@ -180,6 +199,7 @@ void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
         slot->velocity = Mul(wave.direction, wave.speed);
         slot->rotation = BasisRotation(wave.direction, wave.across);
         slot->scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
+        slot->face = SlashFace(world, boss, *slot);
         StartSlash(world, *slot, SlashAsset(boss, wave.fire), static_cast<uint32_t>(wave.id));
     }
 }
@@ -204,6 +224,7 @@ void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& bo
         effect.bite =
             std::max(0.0f, effect.bite - boss.absorbBiteGlow * seconds / std::max(0.001f, boss.absorbBiteGlowSeconds));
         effect.impactSeconds = std::max(0.0f, effect.impactSeconds - seconds);
+        effect.face = SlashFace(world, boss, effect);
         SendSlash(world, effect);
         if (effect.captured)
             Squeeze(world, object, boss, effect, static_cast<size_t>(&effect - boss.fx.slashEffects.data()));

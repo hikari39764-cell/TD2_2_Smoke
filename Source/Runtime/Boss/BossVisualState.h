@@ -52,6 +52,8 @@ struct BossSlashEffect {
     float glow = 1.0f;
     // 噛まれた瞬間の光の膨らみ（absorbBiteGlow から 0 へ引く。光の層の大きさに足す）と、引き込みの尾のエフェクト。
     float bite = 0.0f;
+    // 刃の芯の線と面に貼った層の明るさ（1＝そのまま、0＝消す）。飛んで来る刃を正面から見るほど 0 へ寄せる。
+    float face = 1.0f;
     HIKARI::GameProjectVfxPlaybackHandle trail{};
     // 捕まった刃が火の刃か（尾の色。入り切った後も、残った粒の色を変えない）。
     bool trailFire = false;

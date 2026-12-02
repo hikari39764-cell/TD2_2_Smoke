@@ -618,6 +618,12 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, slashGlowFadeSeconds, 0.1f, "刃が消える・当たる時に、光る刃口や炎の層が縮んで消えるまでの時間 (秒)",
           HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, slashEdgeOnHideDegrees, 10.0f,
+          "飛んで来る刃を正面から見る時、刃の芯の線と面に貼った層を消す角度 (度。視線と飛ぶ向きの間がこれ以下で 0。"
+          "正面では芯の線が 1 本に潰れ、加算で白い筋になって画面を貫くため)",
+          HIKARI::Range(0.0f, 45.0f))
+    FIELD(float, slashEdgeOnFullDegrees, 30.0f, "…この角度 (度) 以上はそのままの明るさ（間はなめらかに薄くする）",
+          HIKARI::Range(0.0f, 90.0f))
     NOTE("斬撃の霧の濃さ・色・光り方・尾の長さは、エフェクト BossSlashWave の Blade Domain と各層で調整します。"
          "同時に見せる斬撃は 2 つまで（流体域の枠）で、その間は砲撃の炎の枠が同じ数だけ減ります。")
     FIELD(HIKARI::VfxAsset, mistBlastEffect, (HIKARI::VfxAsset{"c7a41d6be2f0483a9d15b0e36f7a2c18"}),
