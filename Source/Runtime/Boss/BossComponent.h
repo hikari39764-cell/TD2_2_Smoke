@@ -12,12 +12,12 @@
 #include "BossKasumiStepSettings.h"
 #include "BossMoveTable.h"
 #include "BossParams.h"
+#include "BossPierceState.h"
 #include "BossSwordPose.h"
 #include "BossVisualState.h"
 #include "BossWatch.h"
 #include "BossWaveTypes.h"
 #include "../BossBody/BossAnimBody.h"
-#include "../Player/Feedback.h"
 
 namespace Project_TD2_2 {
 
@@ -41,6 +41,8 @@ struct Boss : HIKARI::Component {
     FIELD(std::string, aimOffsetsPath, "Boss/boss_aim_offsets.csv",
           "狙いのずれの表（Data/ からの場所。Tools/Verify/verify.py aim が書き出す。空なら体をねじらない）")
     FIELD(std::string, typesPath, "Boss/kasumi_bushi_move_types.csv", "動きの型の既定値の表（Data/ からの場所）")
+    FIELD(std::string, rootMotionPath, "Boss/boss_clip_root_motion.csv",
+          "クリップの水平の動きの表（Data/ からの場所。貫通の型が駆ける速さと向きに使う。空なら一定の速さ）")
     NOTE("次の技を選ぶ前に CSV の更新を読むため、Play 中の編集は次の技から反映します。")
     FIELD(float, range, 26.0f, "斬撃の飛距離 (m)", HIKARI::Range(1.0f, 200.0f), HIKARI::Group("斬撃の共通の値"))
     FIELD(int, swingFrames, 10, "剣を振り抜く長さ (F)", HIKARI::Range(1, 120))
@@ -373,6 +375,40 @@ struct Boss : HIKARI::Component {
     NOTE("霞歩の向き・跳ぶ F・着地の止まり（後隙）・様子見の後に何をするか（コンボ先と重み）は技の表の行"
          "（型 kasumiStep）。射撃をかわすか（確率・間隔・反応の遅れ）と、かわした後の反撃は行動ツリーの枝"
          "「射撃をかわす」。地面や画面に印は出さず、かわさない間は胴の煙が薄くなるだけです。")
+    // 貫通の型：技の表の「追尾を止める F」（技を始めてからの F）で向きと長さを決め、クリップの進みの曲線どおりに駆ける。
+    FIELD(float, pierceOvershoot, 6.0f, "駆ける長さ：プレイヤーまでの距離＋この長さ (m。プレイヤーを越えて止まる)",
+          HIKARI::Range(0.0f, 20.0f), HIKARI::Group("貫通（プレイヤーを突き抜けて駆ける斬り）", false))
+    FIELD(float, pierceMinDistance, 6.0f, "駆ける長さの最短 (m)", HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, pierceMaxDistance, 20.0f, "駆ける長さの最長 (m。戦場の縁ではさらに縮める)", HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, pierceDashRate, 1.5f,
+          "駆ける速さ：向きを決める F から駆け終える F まで、クリップ（姿・振り）と進みをこの倍で流す（倍。"
+          "大きいほど速く駆け抜ける。1 でクリップどおり。同じ長さを短い時間で駆ける）",
+          HIKARI::Range(0.5f, 4.0f))
+    FIELD(
+        bool, pierceAlignTravel, true,
+        "クリップの中で駆ける向き（体の正面からずれている）をプレイヤーへ合わせて体を回す（切ると正面を向けて駆ける）")
+    FIELD(int, pierceAlignLeadFrames, 30,
+          "…向きを決める F の何 F 前から体を回し始めるか (F。0 で決める F に一度に回す)", HIKARI::Range(0, 240))
+    FIELD(int, pierceSettleFrames, 10, "駆け終える所：この F の間の進みが", HIKARI::Range(1, 60))
+    FIELD(float, pierceSettlePercent, 1.0f, "…向きを決めてからクリップの終わりまでの道のりのこの割合より小さい F (%)",
+          HIKARI::Range(0.01f, 20.0f))
+    FIELD(int, pierceFallbackFrames, 40, "クリップの動きが表に無い時：向きを決めてから一定の速さで駆ける長さ (F)",
+          HIKARI::Range(1, 600))
+    FIELD(float, pierceBodyHitRadius, 1.35f, "駆ける体がプレイヤーに当たる半径 (m。0 で体は当てない。技に 1 回)",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(
+        float, pierceBodyHitSideAngle, 60.0f,
+        "…体で吹っ飛ばす向きを、駆ける向きからプレイヤーのいる側へ開く角度 (度。0 で駆ける向きへ飛ばし、止まる所に重なる)",
+        HIKARI::Range(0.0f, 90.0f))
+    FIELD(bool, piercePassThrough, true,
+          "駆ける間、プレイヤーとぶつからずに突き抜ける（止まった所で重なれば前へ押し出す）")
+    FIELD(float, pierceStopClearance, 0.1f, "…押し出す時に、プレイヤーとの間に空ける距離 (m)",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(bool, pierceComboAfterClip, true,
+          "コンボ先へは、クリップを最後まで流してから続ける（切ると攻撃中の終わりで続ける）")
+    FIELD(float, piercePartPush, 10.0f, "駆ける体が、足元の場の霧を左右へ割る速さ (m/s。0 で割らない)",
+          HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, piercePartRadius, 2.0f, "…割る押しの半径 (m)", HIKARI::Range(0.1f, 6.0f))
     FIELD(bool, gourdReadEnabled, true, "ヒョウタンの読みを使う（全体の入・切）",
           HIKARI::Group("ヒョウタンの読み（転がる癖）", false))
     NOTE("同じ側へ転がる癖があれば、横の剣気をその側へ寄せる。ログ [Boss] GourdLean。")
@@ -503,10 +539,14 @@ struct Boss : HIKARI::Component {
     // 見た目：火を残す技の間、剣が燃える（出す前の構えから、火を残す技だと見分けられる）
     FIELD(float, bladeLitEmber, 2.5f, "火を残す技の間の、剣先の熾火の強さ (倍)", HIKARI::Range(0.0f, 20.0f))
     FIELD(HIKARI::Color3, bladeLitColor, (HIKARI::Color3{1.0f, 0.45f, 0.14f}), "…剣先の霞の色")
+    FIELD(int, allFireFromPhase, 2,
+          "このフェーズから、全部の攻撃（剣・剣気・ナイフ・輪）を火にする（見た目と、当たるとプレイヤーが燃える）。"
+          "地面に残す火は表の「残す火」のまま (0 で切る)",
+          HIKARI::Range(0, 9))
     FIELD(float, igniteFlashRadius, 0.7f, "剣に火が付く瞬間の火球の半径 (m。0 は出さない)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, hitBlastRadius, 1.1f, "当たった所の火球・煙の塊の半径 (m)", HIKARI::Range(0.1f, 10.0f))
     NOTE("火を残す技（技の表の「残す火」）は、出す前から剣が燃え、斬撃は炎の刃になります。"
-         "残さない技は、剣は霞のまま、斬撃は暗い煙の刃です。"
+         "残さない技は、剣は霞のまま、斬撃は暗い煙の刃です（allFireFromPhase 以上のフェーズでは、残さない技も炎の刃）。"
          "剣の炎・当たった所の火球・煙の塊は、場の火の域（ArenaFireField）の流体です。")
     FIELD(HIKARI::VfxAsset, blastEffect, (HIKARI::VfxAsset{"bd16110e0b1bf90ce62d5502eb61c0d3"}),
           "当たった所の爆発のエフェクト（光・火花・爆炎）")
@@ -636,12 +676,8 @@ struct Boss : HIKARI::Component {
     int phaseShiftLeft = 0;
     bool tableLoaded = false;
     BossMoveTable table;
-    std::string loadedClipsText;
-    std::string loadedSegmentsText;
-    std::string loadedAimText;
     // 最後に読んだ表の中身。同じなら読み直さない（警告を何度も出さない）。
-    std::string loadedMovesText;
-    std::string loadedTypesText;
+    BossLoadedTables loaded;
     HIKARI::GameProjectFloat3 ground{};
     float yaw = 0.0f;
     float height = 0.0f;
@@ -655,6 +691,9 @@ struct Boss : HIKARI::Component {
     BossState state = BossState::Idle;
     BossActPhase phase = BossActPhase::Pre;
     int stateFrame = 0;
+    // この tick に stateFrame を進めた F（ふだん 1。貫通の型で駆ける間は駆ける速さで 0〜数 F。溜めの揺らぎで止める間は 0）。
+    // ちょうどその F で起きることは、この幅で跨いだかで見る（跳ばした F を取りこぼさない）。
+    int stateStep = 1;
     int idleFrames = 0;
     int move = -1;
     int chain = 0;
@@ -695,6 +734,8 @@ struct Boss : HIKARI::Component {
     // 戻しすぎない）。
     bool shieldApplied = false;
     BossKasumiStepState kasumiStepState;
+    // 貫通の型の様子（駆けているか・起点・終点・進み・向き。エフェクトが読む）。
+    BossPierceState pierce;
     // いまの技のどれかの一撃が、いまのフェーズで火を残す＝この技の間は剣が燃えている。技を始めた tick に決め、
     // 待機へ戻る・打ち切られる（気絶・崩れ・撃破）まで保つ。規則は読まず、見た目（BossVisuals）が読む。
     bool bladeLit = false;
@@ -713,17 +754,8 @@ struct Boss : HIKARI::Component {
     uint32_t flinchCount = 0;
     float flinchReadySeconds = 0.0f;
     bool recoveryBoosted = false;
-    // 崩れ・気絶に入った tick に立て、描画フレームの手応え（BossFeedback）が使ったら消す。
-    bool breakFeedbackPending = false;
-    Feedback::CameraShake breakShake{};
-    // 叩きつけの爆発の手応え（揺れ・振動）を、次の描画フレームで出す印と、その揺れ。
-    bool burstFeedbackPending = false;
-    float burstFeedbackScale = 1.0f;
-    Feedback::CameraShake burstShake{};
-    // 斬撃・霧の弾を放った tick に、手応えの強さ（0〜1。距離で弱めた後）を入れ、描画フレームの手応えが使ったら 0
-    // へ戻す。
-    float releaseFeedbackPending = 0.0f;
-    Feedback::CameraShake releaseShake{};
+    // 規則が立て、描画フレームの手応え（BossFeedback）が使ったら消す要求（崩れ・叩きつけの爆発・斬撃を放った）。
+    BossFeedbackRequests feedback;
     float stunHitSeconds = -1000.0f;
     double seenBaseDamage = 0.0;
     float clockSeconds = 0.0f;
@@ -750,25 +782,8 @@ struct Boss : HIKARI::Component {
     size_t blastCursor = 0;
     // 爆発の跡に残した煙の累計（煙の単位。ログ用）。
     double blastFogTotal = 0.0;
-    float bodyTrail = 0.0f;
-    float bodySmokeRate = 0.0f;
-    HIKARI::GameProjectFloat3 lastBodyPosition{};
-    // 描画フレームで使う剣の位置（固定 tick で決める）
-    bool swordSmoke = false;
-    // 前のフレームに剣が燃えていたか（点火の瞬間を見つける。BossVisuals が使う）。
-    bool bladeWasLit = false;
-    float swordSmokeRate = 0.0f;
-    HIKARI::GameProjectFloat3 swordInner{};
-    HIKARI::GameProjectFloat3 swordOuter{};
-    std::array<HIKARI::GameProjectVfxPlaybackHandle, kBossWaveCapacity> waveVfx{};
-    std::array<HIKARI::GameProjectVfxPlaybackHandle, kBossWaveCapacity> knifeVfx{};
-    std::array<BossMistShotEffect, kBossMistShotCapacity> mistShots{};
-    std::array<uint64_t, kBossWaveCapacity> waveVfxId{};
-    HIKARI::GameProjectVfxPlaybackHandle ringVfx{};
-    // 叩きつけの爆発のエフェクト（2 回ぶん。域が消えるまで、流体域の枠に数える）。
-    std::array<HIKARI::GameProjectVfxPlaybackHandle, 2> burstVfx{};
-    size_t burstCursor = 0;
-    uint64_t ringVfxId = 0;
+    // 煙とエフェクトの見せ方の状態（剣・胴の煙、斬撃・霧の弾・輪・爆発のエフェクト）。
+    BossEffectState fx;
     // この技で霞の輪をもう出したか（回転斬り）。
     bool spinRingOut = false;
     // クリップの回転斬りの型で、次の輪を放つまでの残りの F（放つ見込みが無い間は -1）。見た目（左手に集める霧・火）が、
@@ -776,12 +791,6 @@ struct Boss : HIKARI::Component {
     int ringCountdown = -1;
     // クリップの回転斬りの型で、最後に輪を出した当たりの番号（当たりの窓ごとに 1 つ出す。-1 はまだ）。
     int spinRingHit = -1;
-    // 輪が消えた後、炎が消えるのを待っている残り時間（秒。負は輪が広がっている間）。
-    float ringFade = -1.0f;
-    float ringScale = 0.0f;
-    HIKARI::GameProjectFloat3 ringCenter{};
-    std::array<BossSlashEffect, kBossSlashEffectCapacity> slashEffects{};
-    HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
     BossCinematicFxState cinematicFxState;
     // 技のクリップの刀（規則の側。PrepareSword が固定 tick の中で読む）。
     BossClipSwords clipSwords;

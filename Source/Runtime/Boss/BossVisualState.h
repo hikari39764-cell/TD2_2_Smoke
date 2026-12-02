@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "HIKARI/Project/ValueTypes.h"
 #include "HIKARI/Project/VfxTypes.h"
+#include "BossWaveTypes.h"
+#include "../Player/Feedback.h"
 
 namespace Project_TD2_2 {
 
@@ -63,6 +66,51 @@ struct BossMistShotEffect {
     float scale = 1.0f;
     HIKARI::GameProjectFloat3 position{};
     HIKARI::GameProjectQuaternion rotation{0.0f, 0.0f, 0.0f, 1.0f};
+};
+
+// ボスの煙とエフェクトの見せ方の状態（Boss::fx）。剣・胴の煙の位置と量は固定 tick で決め、エフェクトの再生は描画の
+// フレームで扱う。保存しない。
+struct BossEffectState {
+    // 胴の煙：動いた跡の量・いまの出す量・前の位置。
+    float bodyTrail = 0.0f;
+    float bodySmokeRate = 0.0f;
+    HIKARI::GameProjectFloat3 lastBodyPosition{};
+    // 描画フレームで使う剣の位置（固定 tick で決める）
+    bool swordSmoke = false;
+    // 前のフレームに剣が燃えていたか（点火の瞬間を見つける。BossVisuals が使う）。
+    bool bladeWasLit = false;
+    float swordSmokeRate = 0.0f;
+    HIKARI::GameProjectFloat3 swordInner{};
+    HIKARI::GameProjectFloat3 swordOuter{};
+    std::array<HIKARI::GameProjectVfxPlaybackHandle, kBossWaveCapacity> waveVfx{};
+    std::array<HIKARI::GameProjectVfxPlaybackHandle, kBossWaveCapacity> knifeVfx{};
+    std::array<BossMistShotEffect, kBossMistShotCapacity> mistShots{};
+    std::array<uint64_t, kBossWaveCapacity> waveVfxId{};
+    HIKARI::GameProjectVfxPlaybackHandle ringVfx{};
+    // 叩きつけの爆発のエフェクト（2 回ぶん。域が消えるまで、流体域の枠に数える）。
+    std::array<HIKARI::GameProjectVfxPlaybackHandle, 2> burstVfx{};
+    size_t burstCursor = 0;
+    uint64_t ringVfxId = 0;
+    // 輪が消えた後、炎が消えるのを待っている残り時間（秒。負は輪が広がっている間）。
+    float ringFade = -1.0f;
+    float ringScale = 0.0f;
+    HIKARI::GameProjectFloat3 ringCenter{};
+    std::array<BossSlashEffect, kBossSlashEffectCapacity> slashEffects{};
+    HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
+};
+
+// 規則（固定 tick）が立て、描画フレームの手応え（BossFeedback）が使ったら消す要求（Boss::feedback）。保存しない。
+struct BossFeedbackRequests {
+    // 崩れ・気絶に入った。
+    bool breakPending = false;
+    Feedback::CameraShake breakShake{};
+    // 叩きつけの爆発の手応え（揺れ・振動）を、次の描画フレームで出す印と、その強さ・揺れ。
+    bool burstPending = false;
+    float burstScale = 1.0f;
+    Feedback::CameraShake burstShake{};
+    // 斬撃・霧の弾を放った tick に、手応えの強さ（0〜1。距離で弱めた後）を入れ、使ったら 0 へ戻す。
+    float releasePending = 0.0f;
+    Feedback::CameraShake releaseShake{};
 };
 
 } // namespace Project_TD2_2

@@ -70,7 +70,7 @@ void NoteRelease(const BossFrame& frame, const BossWave& wave, float scale) {
     const float distance = Length(Sub(frame.playerCenter, wave.position));
     const float span = std::max(0.1f, boss.releaseCameraRange - boss.releaseCameraNear);
     const float falloff = std::clamp((boss.releaseCameraRange - distance) / span, 0.0f, 1.0f);
-    boss.releaseFeedbackPending = std::max(boss.releaseFeedbackPending, scale * falloff);
+    boss.feedback.releasePending = std::max(boss.feedback.releasePending, scale * falloff);
 }
 
 // 吸い込みの扇（プレイヤーの向きの前、片側 absorbCatchAngle 度、absorbCatchRange m 以内）に斬撃・ナイフの刃が

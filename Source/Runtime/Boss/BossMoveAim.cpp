@@ -52,7 +52,8 @@ AimPlan PlanAim(const Boss& boss) {
         static_cast<size_t>(boss.move) >= boss.table.GetMoves().size())
         return {};
     const BossMove& move = CurrentMove(boss);
-    if (!BossMoveTable::IsSwingType(move.type) || move.segments.empty())
+    // 貫通の型は駆けながら振るので、止まって測った狙いのずれの表は当たらない（体は駆ける向きへ BossPierce が回す）。
+    if (!BossMoveTable::IsSwingType(move.type) || move.type == BossMoveType::Pierce || move.segments.empty())
         return {};
     // 次の当たりの区間（クリップの技は当たりの窓）が始まるまでの F。放つ F（FramesToRelease）では数えない：クリップの
     // 技は窓の終わりに放つので、そこから数えると窓の始めにねじり終わらない。
@@ -118,6 +119,9 @@ void BossMoveExecutor::StepAimTwist(BossFrame& frame) {
 
 void BossMoveExecutorDetail::UpdateAimFreeze(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
+    // 貫通の型の「追尾を止める F」は、放つ F からではなく技を始めてからの F。止めるのは BossPierce が向きを決める時。
+    if (move.type == BossMoveType::Pierce)
+        return;
     const int remaining = move.trackStopFrames > 0 ? FramesToRelease(boss, move) : -1;
     const bool freeze = remaining >= 0 && remaining < move.trackStopFrames;
     if (freeze == boss.aimFrozen)

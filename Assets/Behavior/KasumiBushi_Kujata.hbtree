@@ -292,7 +292,8 @@
         42,
         44,
         46,
-        48
+        48,
+        97
       ]
     },
     {
@@ -552,7 +553,8 @@
         69,
         71,
         73,
-        75
+        75,
+        99
       ]
     },
     {
@@ -824,7 +826,8 @@
         80,
         82,
         84,
-        86
+        86,
+        101
       ]
     },
     {
@@ -993,6 +996,66 @@
       "name": "避けながら攻撃2",
       "params": {
         "move": "避けながら攻撃2",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 97,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        98
+      ]
+    },
+    {
+      "id": 98,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 99,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        100
+      ]
+    },
+    {
+      "id": 100,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 101,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        102
+      ]
+    },
+    {
+      "id": 102,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
         "pick": "always"
       }
     }

@@ -15,6 +15,7 @@
 #include "BossObserver.h"
 #include "BossPhaseShift.h"
 #include "BossPhaseShiftComponent.h"
+#include "BossPierce.h"
 #include "BossPose.h"
 #include "BossReachProbe.h"
 #include "BossSmoke.h"
@@ -44,6 +45,8 @@ namespace {
 
 // 登場の演出の間、プレイヤーの入力を止めておく長さ（毎 tick 入れ直す。tick の順がずれても途切れない）。
 constexpr int kCinematicHoldTicks = 2;
+// 貫通の型が駆ける間、プレイヤーの体がボスの体とぶつからない長さ（同じく毎 tick 入れ直す）。
+constexpr int kPassThroughTicks = 2;
 // 体がこの高さ（m）より上にある間は、通った跡の煙を地面に残さない。
 constexpr float kTrailMaxHeight = 0.5f;
 // 変わり目の演出がプレイヤーを置き直す時の、置き場所の頼みの出し元と優先度。
@@ -84,7 +87,7 @@ void Initialize(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
     boss.yaw = YawOf(forward);
     boss.random = static_cast<uint32_t>(boss.randomSeed) * kBossRandomSeedMix + 1u;
     boss.floatHeight = boss.floatTarget = std::clamp(0.5f, boss.floatMin, std::max(boss.floatMin, boss.floatMax));
-    boss.lastBodyPosition = boss.ground;
+    boss.fx.lastBodyPosition = boss.ground;
     boss.state = BossState::Idle;
     boss.initialized = true;
     // 登場（同じ物体の登場の部品。無ければ登場をしない）は Play の間に 1 度だけ：やり直し（シーンの読み直し）の後は、
@@ -218,11 +221,11 @@ void LeaveBodyTrail(BossFrame& frame) {
     // ボスが動いた跡にも煙が残る（bossResidueStep ごとに 1 回ぶん。吸い込める）。
     // 空中を動いた分は数えない。
     if (boss.height < kTrailMaxHeight)
-        boss.bodyTrail += FlatLength(Sub(boss.ground, boss.lastBodyPosition));
-    boss.lastBodyPosition = boss.ground;
-    if (boss.bodyTrail >= boss.bossResidueStep) {
-        boss.bodyTrail = 0.0f;
-        boss.bodySmokeRate = boss.bossResidue / frame.dt;
+        boss.fx.bodyTrail += FlatLength(Sub(boss.ground, boss.fx.lastBodyPosition));
+    boss.fx.lastBodyPosition = boss.ground;
+    if (boss.fx.bodyTrail >= boss.bossResidueStep) {
+        boss.fx.bodyTrail = 0.0f;
+        boss.fx.bodySmokeRate = boss.bossResidue / frame.dt;
     }
 }
 
@@ -259,6 +262,9 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     // 動きを進めてからダメージを読む。気絶を始めた tick に残り時間を減らさないため。
     if (health != nullptr)
         BossObserver::NotePunished(boss, recoveryRow, BossHealth::Sync(frame, object, *health));
+    // 貫通の型が駆けている間は、プレイヤーが体に押し返されずに突き抜けられる（被弾で打ち切られた tick は外す）。
+    if (player != nullptr && BossPierce::PassesThrough(boss))
+        PlayerRules::PassThrough(*player, object.GetHandle().value, kPassThroughTicks);
     LeaveBodyTrail(frame);
     BossWaves::Step(frame);
     BossWaves::StepDeposits(boss);
@@ -300,8 +306,8 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
         ++boss.tick;
         boss.clockSeconds += frame.fixedDt;
         boss.floatClock += frame.fixedDt;
-        boss.swordSmoke = false;
-        boss.bodySmokeRate = 0.0f;
+        boss.fx.swordSmoke = false;
+        boss.fx.bodySmokeRate = 0.0f;
         boss.glintFrames = std::max(0, boss.glintFrames - 1);
         IBossBrain& brain = BossTestBrain::Wants(boss) ? static_cast<IBossBrain&>(brains.test) : brains.tree;
         // 参照はクエリのコールバックの中だけで使うので、プレイヤー → 同じ物体の Damageable の順に入れ子で処理する。

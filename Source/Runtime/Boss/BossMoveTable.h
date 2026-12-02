@@ -10,6 +10,16 @@
 
 namespace Project_TD2_2 {
 
+// 最後に読んだ表の中身（Boss::loaded）。同じなら読み直さない。保存しない。
+struct BossLoadedTables {
+    std::string moves;
+    std::string types;
+    std::string clips;
+    std::string segments;
+    std::string aim;
+    std::string rootMotion;
+};
+
 // 動きの型。表の「動きの型」列（表示名か型の名前）で決まる。体の動かし方と斬撃の出方がこれで変わる。
 enum class BossMoveType {
     Dash,
@@ -31,6 +41,9 @@ enum class BossMoveType {
     KasumiStep,
     // 返し横：左から右へ薙ぐ横なぎ（横なぎの型を左右に映す）。前の振りから手首で返してつなぐ速い一撃。
     SlashHR,
+    // 貫通：構えてプレイヤーへ向き、「追尾を止める F」で向きと長さを決めて、クリップの進みの曲線どおりにプレイヤーを
+    // 突き抜けて駆ける（BossPierce）。剣の当たりと斬撃は剣を振る型と同じ。
+    Pierce,
     Count
 };
 
@@ -137,6 +150,15 @@ struct BossStrikeData {
     BossStrikeAim aim;
 };
 
+// クリップの水平の動きの 1 点（Data/Boss/boss_clip_root_motion.csv）。動捕で原地化して消した動きの、クリップの
+// frame F までの累計：ボスの前・右へ (m) と、水平の道のり (m)。
+struct BossRootSample {
+    float frame = 0.0f;
+    float forward = 0.0f;
+    float right = 0.0f;
+    float path = 0.0f;
+};
+
 // 表の 1 行を読んだ結果。F は 1/60 秒の固定 tick。
 struct BossMove {
     std::string name;
@@ -165,6 +187,8 @@ struct BossMove {
     // クリップの長さ)。
     std::string clip;
     int clipFrames = 0;
+    // クリップの水平の動き（F の順。表に無いクリップは空）。貫通の型が、駆ける速さの曲線と向きに使う。
+    std::vector<BossRootSample> rootMotion;
     // 体の回転（表の「体の回転 °」）：攻撃中の振りに合わせて体ごと回る角度 (rad)。正は横斬りの振りと同じ向き
     // （右から左へ）、負は逆（右横なぎ）。振りの速さの曲線で回り、振り終わりで回りきる（刀の当たりも一緒に回る）。
     float actSpin = 0.0f;
@@ -261,6 +285,9 @@ public:
     // 指紋）を ApplyClips の後に読み、一撃の aim に入れる。計算した時のクリップ・長さ・当たりの窓が今と違う一撃は、
     // 表が古いと warnings に入れる（値はそのまま使う）。刀の動きの指紋は BossAnimBody::CheckAimFingerprints。
     void ApplyAim(std::string_view csv, std::vector<std::string>& warnings);
+    // クリップの水平の動きの表（クリップ, F, 前 m, 右 m, 進み m）を読み、同じクリップを流す技の rootMotion に入れる。
+    // 貫通の型でクリップの行が無い技は warnings に入れる（一定の速さで駆ける）。
+    void ApplyRootMotion(std::string_view csv, std::vector<std::string>& warnings);
     // 一撃の、プレイヤーが distance m にいる時の狙いのずれ（度。正がボスの右）。表の点の間は補間、端の外は端の値、
     // 無ければ 0。
     static float AimDegrees(const BossStrikeData& strike, float distance);

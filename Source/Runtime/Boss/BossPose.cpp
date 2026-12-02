@@ -101,6 +101,14 @@ BossSwordPose BossPose::Target(const Boss& boss) {
 
 float BossPose::RootHeight(const Boss& boss) { return boss.height + boss.floatHeight; }
 
+int BossPose::MoveFrame(const Boss& boss, const BossMove& move) {
+    switch (boss.phase) {
+    case BossActPhase::Pre: return boss.stateFrame;
+    case BossActPhase::Act: return move.pre + boss.stateFrame;
+    default: return move.pre + move.act + boss.stateFrame;
+    }
+}
+
 BossSwordLine BossPose::SwordLine(const Boss& boss, const BossSwordPose& pose) {
     const Vec3 root{boss.ground.x, boss.ground.y + RootHeight(boss), boss.ground.z};
     return {Add(root, RotateY(pose.grip, boss.yaw)), RotateY(Normalize(pose.direction, {0.0f, -1.0f, 0.0f}), boss.yaw)};

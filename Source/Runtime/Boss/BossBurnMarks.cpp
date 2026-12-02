@@ -83,7 +83,9 @@ std::optional<BossBurnMark> ReadMark(std::string_view token) {
 const char* ShapeProblem(BossBurnShape shape, BossMoveType type) {
     switch (shape) {
     case BossBurnShape::Line: return BossMoveTable::IsSwingType(type) ? nullptr : "線は斬撃を飛ばす型だけが残します";
-    case BossBurnShape::Trail: return type == BossMoveType::Dash ? nullptr : "跡は瞬間突進の型だけが残します";
+    case BossBurnShape::Trail:
+        return type == BossMoveType::Dash || type == BossMoveType::Pierce ? nullptr
+                                                                          : "跡は瞬間突進・貫通の型だけが残します";
     case BossBurnShape::Ring: return type == BossMoveType::Kick ? nullptr : "輪は回し蹴り（霞の輪）の型だけが残します";
     default: return BossMoveTable::IsMoveType(type) ? "移動の型には一撃が無いので火を残せません" : nullptr;
     }
@@ -133,6 +135,15 @@ void PaintPool(BossFrame& frame, const BossMove& move, int strike, const BossBur
     std::snprintf(geometry, sizeof(geometry), "center=(%.3f,%.3f) radius=%.3f", static_cast<double>(center.x),
                   static_cast<double>(center.z), static_cast<double>(radius));
     LogPaint(frame.boss, move, strike, mark, geometry);
+}
+
+// 跡の記録（始まりと終わりと長さ）。
+void LogTrail(const Boss& boss, const BossMove& move, const BossBurnMark& mark, Vec3 from, Vec3 to) {
+    char geometry[192]{};
+    std::snprintf(geometry, sizeof(geometry), "from=(%.3f,%.3f) to=(%.3f,%.3f) length=%.3f",
+                  static_cast<double>(from.x), static_cast<double>(from.z), static_cast<double>(to.x),
+                  static_cast<double>(to.z), static_cast<double>(FlatLength(Sub(to, from))));
+    LogPaint(boss, move, 0, mark, geometry);
 }
 
 // 交差：center で、2 本の線分が中点で交わる X。toward はボスから狙った所への向き。
@@ -217,9 +228,14 @@ bool BossBurnMarks::StrikeLeaves(const BossMove& move, int strike, int phase) {
     return false;
 }
 
+bool BossBurnMarks::AllFire(const Boss& boss) {
+    return boss.allFireFromPhase > 0 && boss.lastPhaseNumber >= boss.allFireFromPhase;
+}
+
 void BossBurnMarks::LightBlade(Boss& boss, const BossMove& move) {
     // 火を残すのが 1 撃だけの技も、技の間ずっと燃やす（どの技が火の技かを、プレイヤーが構えから読めるように）。
-    boss.bladeLit = false;
+    // 全部の攻撃を火にするフェーズでは、火を残さない技も燃やす。
+    boss.bladeLit = AllFire(boss) && !BossMoveTable::IsMoveType(move.type);
     for (int k = 0; k < move.burnMarkCount; ++k)
         boss.bladeLit = boss.bladeLit || boss.lastPhaseNumber >= move.burnMarks[static_cast<size_t>(k)].minPhase;
     GameLog::InfoBounded<192>("Boss", "BladeLit tick=%llu move=%s lit=%d phase=%d",
@@ -230,7 +246,8 @@ void BossBurnMarks::LightBlade(Boss& boss, const BossMove& move) {
 void BossBurnMarks::ArmWave(const Boss& boss, const BossMove& move, BossWave& wave) {
     // ナイフの strike は扇の何本目か、輪は一撃しかないので、どちらも技の 1 撃目として見る。
     const int strike = wave.knife || wave.ring ? 0 : wave.strike;
-    wave.fire = StrikeLeaves(move, strike, boss.lastPhaseNumber);
+    // 火の見た目と当たり（プレイヤーが燃える）は、全部の攻撃を火にするフェーズでも付く。地面に塗る火は表の「残す火」だけ。
+    wave.fire = AllFire(boss) || StrikeLeaves(move, strike, boss.lastPhaseNumber);
     if (wave.knife)
         return;
     const BossBurnMark* mark =
@@ -289,11 +306,21 @@ void BossBurnMarks::DashLanded(BossFrame& frame, const BossMove& move) {
         return;
     const Vec3 from = Floor(boss, boss.dashFrom), to = Floor(boss, boss.dashTo);
     BurnFieldAccess::PaintSegment(frame.world, from, to, mark->width, mark->seconds);
-    char geometry[192]{};
-    std::snprintf(geometry, sizeof(geometry), "from=(%.3f,%.3f) to=(%.3f,%.3f) length=%.3f",
-                  static_cast<double>(from.x), static_cast<double>(from.z), static_cast<double>(to.x),
-                  static_cast<double>(to.z), static_cast<double>(FlatLength(Sub(to, from))));
-    LogPaint(boss, move, 0, *mark, geometry);
+    LogTrail(boss, move, *mark, from, to);
+}
+
+void BossBurnMarks::PierceMoved(BossFrame& frame, const BossMove& move, Vec3 from, Vec3 to) {
+    const Boss& boss = frame.boss;
+    // 駆けるのは 1 撃目の前からなので、1 撃目の火として見る（瞬間突進と同じ）。
+    const BossBurnMark* mark = Find(move, BossBurnShape::Trail, 0, boss.lastPhaseNumber);
+    if (mark == nullptr || FlatLength(Sub(to, from)) <= 0.0f)
+        return;
+    BurnFieldAccess::PaintSegment(frame.world, Floor(boss, from), Floor(boss, to), mark->width, mark->seconds);
+}
+
+void BossBurnMarks::PierceLanded(const Boss& boss, const BossMove& move, Vec3 from, Vec3 to) {
+    if (const BossBurnMark* mark = Find(move, BossBurnShape::Trail, 0, boss.lastPhaseNumber))
+        LogTrail(boss, move, *mark, Floor(boss, from), Floor(boss, to));
 }
 
 void BossBurnMarks::WaveLanded(BossFrame& frame, const BossMove& move, BossWave& wave) {
@@ -307,8 +334,8 @@ void BossBurnMarks::WaveLanded(BossFrame& frame, const BossMove& move, BossWave&
     if (!wave.struck) {
         // 爆発のエフェクトがあるシーンでは、叩きつけの爆発を小さく出す。
         const bool burst = !!boss.burstEffect.IsSet() && boss.crossBurstScale > 0.0f;
-        boss.burstFeedbackPending = burst;
-        boss.burstFeedbackScale = boss.crossBurstScale;
+        boss.feedback.burstPending = burst;
+        boss.feedback.burstScale = boss.crossBurstScale;
         BossWaves::AddBlast(boss, {.pushPending = true,
                                    .effectPending = true,
                                    .fire = true,

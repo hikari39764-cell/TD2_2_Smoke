@@ -32,6 +32,9 @@ constexpr float kBlastPushHeight = 0.3f;
 constexpr uint64_t kRingPushBase = 160;
 // 飛ぶ斬撃が、真下の場の霧を左右へ割る押しの提出 ID（斬撃 1 つにつき左右 2 つ）。
 constexpr uint64_t kWavePartBase = 200;
+// 貫通の型で駆ける体が、足元の場の霧を左右へ割る押しの提出 ID（左右 2 つ）。斬撃の割りの枠の後ろ。
+constexpr uint64_t kPiercePartBase = 230;
+static_assert(kWavePartBase + kBossWaveCapacity * 2 <= kPiercePartBase);
 // 振りで場の霧を揺らす力（刀の外側・内側の 2 つ）。
 constexpr uint64_t kSwingPushBase = 300;
 // 両手の霧の刀：刀身に沿って霧を入れる点の数と、その提出 ID。
@@ -120,15 +123,16 @@ struct Emitter {
 };
 
 void EmitSwordSmoke(Emitter& emitter, const Boss& boss) {
-    if (boss.swordSmoke) {
-        emitter.Emit(kSwordOuterId, boss.swordOuter, boss.swordSmokeRadius, boss.swordSmokeRate * kSwordOuterShare, {});
-        emitter.Emit(kSwordInnerId, boss.swordInner, boss.swordSmokeRadius,
-                     boss.swordSmokeRate * (1.0f - kSwordOuterShare), {});
+    if (boss.fx.swordSmoke) {
+        emitter.Emit(kSwordOuterId, boss.fx.swordOuter, boss.swordSmokeRadius,
+                     boss.fx.swordSmokeRate * kSwordOuterShare, {});
+        emitter.Emit(kSwordInnerId, boss.fx.swordInner, boss.swordSmokeRadius,
+                     boss.fx.swordSmokeRate * (1.0f - kSwordOuterShare), {});
         // 振りの空気：刃が進む向き（規則の剣の構えの斬る向き）へ、刀の外側・内側の所で場の霧を押す。
         // 向きは見えている体の向き（体の回転・狙いのずれのねじり込み。刀の点 swordOuter・swordInner と同じ）。
         const Vec3 edge = RotateY(boss.swordPose.edge, BossPose::BodyYaw(boss));
         if (boss.swingPushForce > 0.0f && Length(edge) > 0.5f) {
-            const Vec3 at[2] = {boss.swordOuter, boss.swordInner};
+            const Vec3 at[2] = {boss.fx.swordOuter, boss.fx.swordInner};
             for (uint64_t k = 0; k < 2; ++k) {
                 const auto push = FluidSubmit::Push(GameProjectFluidInteractionKind::Force, at[k], boss.swingPushRadius,
                                                     Normalize(edge), boss.swingPushForce);
@@ -227,7 +231,7 @@ void EmitNearbySmoke(Emitter& emitter, const Boss& boss) {
                      boss.kamaeSmoke / static_cast<float>(std::max(1, boss.kamaeSmokeFrames)) * kFramesPerSecond, {});
     }
     emitter.Emit(kBodyId, {boss.ground.x, boss.ground.y + boss.depositHeight, boss.ground.z}, boss.bodySmokeRadius,
-                 boss.bodySmokeRate, {});
+                 boss.fx.bodySmokeRate, {});
     for (size_t i = 0; i < boss.deposits.size(); ++i) {
         const auto& deposit = boss.deposits[i];
         if (deposit.active)
@@ -305,6 +309,23 @@ void PartWaveMist(Emitter& emitter, const Boss& boss) {
     }
 }
 
+void PartPierceMist(Emitter& emitter, const Boss& boss) {
+    // 貫通の型で駆ける体が場の霧を割る：体の真下の霧を、駆ける向きの左右へ毎フレーム押す（駆けた跡に溝が残り、
+    // 霧が戻って埋まる）。溝の中には、通った跡の煙（bossResidue）が薄く残る。
+    if (!boss.pierce.dashing || !(boss.piercePartPush > 0.0f) || !(boss.piercePartRadius > 0.0f))
+        return;
+    const Vec3 forward = FlatNormalize(boss.pierce.direction, {0.0f, 0.0f, 1.0f});
+    const Vec3 side = VectorMath::FlatLeft(forward);
+    const Vec3 center{boss.ground.x, boss.ground.y + kBlastPushHeight, boss.ground.z};
+    for (int k = 0; k < 2; ++k) {
+        const Vec3 outward = Mul(side, k == 0 ? 1.0f : -1.0f);
+        const auto push = FluidSubmit::Push(GameProjectFluidInteractionKind::Impulse,
+                                            Add(center, Mul(outward, boss.piercePartRadius * kWavePartOffsetShare)),
+                                            boss.piercePartRadius, outward, boss.piercePartPush);
+        emitter.Send(kPiercePartBase + static_cast<uint64_t>(k), push);
+    }
+}
+
 void EmitWaveResidue(Emitter& emitter, const Boss& boss) {
     for (size_t i = 0; i < boss.waves.size(); ++i) {
         const auto& wave = boss.waves[i];
@@ -361,6 +382,7 @@ void BossSmoke::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
     PushBlasts(emitter, boss);
     PushRing(emitter, boss);
     PartWaveMist(emitter, boss);
+    PartPierceMist(emitter, boss);
     EmitWaveResidue(emitter, boss);
     EmitKnifeTrail(emitter, boss);
 }

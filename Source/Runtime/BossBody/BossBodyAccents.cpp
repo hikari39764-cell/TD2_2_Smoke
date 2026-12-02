@@ -123,7 +123,7 @@ float EdgeTarget(const Boss& boss, const BossBody& look, const BossMove* move, b
         return s.bodyEdgeStunned;
     if (boss.state != BossState::Act || move == nullptr || IsFootwork(move->type) || boss.phase == BossActPhase::Post)
         return s.bodyEdgeIdle;
-    if (boss.swordSmoke)
+    if (boss.fx.swordSmoke)
         return s.bodyEdgeSwing;
     pulsing = true;
     if (boss.phase == BossActPhase::Pre) {
@@ -179,15 +179,15 @@ TrailFrame StepTrailHaze(const Boss& boss, BossBody& look, const BossBodyPose& p
     const BossBody& s = look;
     BossBodyAccentState& a = look.state.accents;
     // 刀光：命中の窓の間と、その後の振り抜き（剣先がまだ速い間）。
-    a.trailHold = boss.swordSmoke ? s.bodyTrailFollowSeconds : std::max(0.0f, a.trailHold - seconds);
+    a.trailHold = boss.fx.swordSmoke ? s.bodyTrailFollowSeconds : std::max(0.0f, a.trailHold - seconds);
     // 見えている骨格の体の刀の剣先の速さ。骨格の体が出ていなければ 0。
     const float tipSpeed = BossAnimBody::Showing(&look) ? look.anim.tipSpeed : 0.0f;
     // 剣先が地面に届く少し手前で切る（地面に止められた剣先は地面に沿って滑り、折れ線の帯を引く）。
     const bool grounded = pose.swordTipClearance < s.bodyTrailGroundCut;
     // 登場の一振りの間も出す（登場の演出が頼む）。
-    const bool swinging =
-        (s.bodyTrail && !grounded && (boss.swordSmoke || (a.trailHold > 0.0f && tipSpeed >= s.bodyTrailMinTipSpeed))) ||
-        boss.cinematicFxState.bladeSwing;
+    const bool swinging = (s.bodyTrail && !grounded &&
+                           (boss.fx.swordSmoke || (a.trailHold > 0.0f && tipSpeed >= s.bodyTrailMinTipSpeed))) ||
+                          boss.cinematicFxState.bladeSwing;
     a.trailGain = grounded ? 0.0f : Lerp(a.trailGain, swinging ? 1.0f : 0.0f, ExpFollow(seconds, kTrailRiseSeconds));
     // 振りのゆがみ：刀光の間と、刀を振る技の打ち込みで剣先が速い間（命中の窓の少し前の振り出しから）。振りかぶりでは
     // 出さない。地面に沿う剣先では切る。
@@ -494,10 +494,10 @@ void UpdateShock(HIKARI::WorldView& world, Boss& boss, BossBody& look, const HIK
         }
     }
     // 回し蹴り：霞の輪が出た（最初のフレームは、前の輪を覚えるだけ）。
-    if (a.shockSeen && boss.ringVfxId != a.previousRing && boss.ringVfxId != 0)
+    if (a.shockSeen && boss.fx.ringVfxId != a.previousRing && boss.fx.ringVfxId != 0)
         PlayShock(world, boss, look, pose, feet, s.bodyShockKick);
     a.shockSeen = true;
-    a.previousRing = boss.ringVfxId;
+    a.previousRing = boss.fx.ringVfxId;
 }
 
 // 突進の尾：体が速く動く間だけ、肩と背から流れる光の帯と、空気のゆがみの尾を引く。
@@ -691,14 +691,14 @@ void BossBodyAccents::StepSmoke(Boss& boss, BossBody& look, float seconds) {
     const BossBody& s = look;
     BossBodyAccentState& a = look.state.accents;
     // 振り終わった瞬間（命中の窓が閉じた）に吹き出し、決めた時間で収まる。
-    if (a.wasWindow && !boss.swordSmoke)
+    if (a.wasWindow && !boss.fx.swordSmoke)
         a.puff = 1.0f;
     // 怯んだ瞬間も、胴の煙が散るように吹き出す。
     if (boss.flinchCount != a.flinchSeen) {
         a.flinchSeen = boss.flinchCount;
         a.puff = 1.0f;
     }
-    a.wasWindow = boss.swordSmoke;
+    a.wasWindow = boss.fx.swordSmoke;
     a.puff = std::max(0.0f, a.puff - seconds / std::max(kTiny, s.bodySmokeSwingPuffSeconds));
     // 続けてかわせる回数を使い切った間（かわさない間）は、煙が薄く静かになる（息が切れている。
     // 地面や画面の印の代わり）。

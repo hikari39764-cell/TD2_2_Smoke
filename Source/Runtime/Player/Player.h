@@ -580,6 +580,10 @@ struct Player : HIKARI::Component {
     // 演出の間（0 より大きい間）：入力を受け付けず、ダメージを受けない。演出の側が毎 tick 入れ直し、PlayerSystem が
     // tick ごとに 1 減らす。
     int cinematicHold = 0;
+    // 通り抜ける相手（ボスが突き抜けて駆ける間）：passThroughTicks が 0 より大きい間、この物体と体がぶつからない。
+    // 頼む側が毎 tick 入れ直し、PlayerSystem が tick ごとに 1 減らす。
+    uint64_t passThroughObject = 0;
+    int passThroughTicks = 0;
     // 要求で変えた見せ方と、そのならしの速さ。cameraShaped は要求の値から Player の値へ戻り切るまで true
     // （要求が一度も無ければ見せ方は Player の値そのまま）。戻すならしは最後の要求の releaseSeconds。
     PlayerCameraShape cameraShape{};

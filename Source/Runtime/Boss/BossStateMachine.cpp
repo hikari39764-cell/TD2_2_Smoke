@@ -6,6 +6,7 @@
 #include "BossIntro.h"
 #include "BossMoveExecutor.h"
 #include "BossPhaseShift.h"
+#include "BossPierce.h"
 #include "BossRules.h"
 #include "BossSelection.h"
 #include "BossTableLoader.h"
@@ -78,8 +79,9 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
         const auto result = BossMoveExecutor::Step(frame);
         if (result == BossMoveExecutor::StepResult::ActFinished) {
             brain.OnActFinished(context);
-            // コンボ：攻撃中が終わった時点で続ける。後隙は出さない。
-            if (boss.requestedMove >= 0 && boss.requestedAsCombo)
+            // コンボ：攻撃中が終わった時点で続ける。後隙は出さない。貫通の型は、まだ駆けていてクリップが次の技の
+            // 始めの姿へ続いているので、後隙（クリップの終わり）まで流してから続ける。
+            if (boss.requestedMove >= 0 && boss.requestedAsCombo && !BossPierce::HoldsCombo(boss))
                 StartRequested(frame, boss.chain + 1);
             else
                 BossMoveExecutor::EnterPost(boss);
@@ -88,7 +90,11 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
             // 後隙の最初の recoveryGuardFrames は brain に聞かない：大技の後の隙を、撃ち返されて切り上げられる前に咎め
             // られる。
             context.recoveryDone = result == BossMoveExecutor::StepResult::Finished;
-            if (context.recoveryDone || boss.stateFrame >= boss.recoveryGuardFrames)
+            // 待たせているコンボは後隙の終わりに出す。それまでは brain に聞かない（頼んだコンボを上書きさせない）。
+            const bool comboHeld = BossPierce::HoldsCombo(boss);
+            if (comboHeld && !context.recoveryDone)
+                return;
+            if (!comboHeld && (context.recoveryDone || boss.stateFrame >= boss.recoveryGuardFrames))
                 brain.OnRecovery(context);
             if (boss.requestedMove >= 0)
                 StartRequested(frame, boss.requestedAsCombo ? boss.chain + 1 : 0);

@@ -18,7 +18,10 @@ public:
     static const BossBurnMark* Find(const BossMove& move, BossBurnShape shape, int strike, int phase);
     // 一撃 strike が、フェーズ phase で何かの火を残すか。
     static bool StrikeLeaves(const BossMove& move, int strike, int phase);
-    // 技を始めた：どれかの一撃がいまのフェーズで火を残すなら、技の間ずっと剣が燃えている（boss.bladeLit）。
+    // いまのフェーズが、全部の攻撃を火にするフェーズか（boss.allFireFromPhase）。地面に塗る火は変えない。
+    static bool AllFire(const Boss& boss);
+    // 技を始めた：どれかの一撃がいまのフェーズで火を残すなら（または AllFire なら）、技の間ずっと剣が燃えている
+    // （boss.bladeLit）。
     static void LightBlade(Boss& boss, const BossMove& move);
     // 斬撃・ナイフ・回し蹴りの輪を出した：火の刃か（wave.fire）と、線・輪の塗る幅と秒数を入れる。
     static void ArmWave(const Boss& boss, const BossMove& move, BossWave& wave);
@@ -26,6 +29,12 @@ public:
     static void Released(BossFrame& frame, const BossMove& move, int strike);
     // 瞬間突進の瞬間移動を終えた：突進の始まりから終わりまでの床に跡を塗る。
     static void DashLanded(BossFrame& frame, const BossMove& move);
+    // 貫通の型が from から to まで駆けた tick：その間の床に跡を塗る（通った所から順に燃える）。
+    static void PierceMoved(BossFrame& frame, const BossMove& move, HIKARI::GameProjectFloat3 from,
+                            HIKARI::GameProjectFloat3 to);
+    // 貫通の型が駆け終えた：塗った跡（駆けた始まり from から止まった所 to まで）を 1 行の記録に出す。
+    static void PierceLanded(const Boss& boss, const BossMove& move, HIKARI::GameProjectFloat3 from,
+                             HIKARI::GameProjectFloat3 to);
     // 回し蹴りの輪が広がりきった：その半径に帯を塗る（wave.burnWidth が 0 なら塗らない）。
     static void RingEnded(BossFrame& frame, const BossMove& move, const BossWave& wave);
     // 「交差」を待っている斬撃が、狙った所へ届いた・当たった・飛びきった時：そこで爆ぜて、X の火を塗る。

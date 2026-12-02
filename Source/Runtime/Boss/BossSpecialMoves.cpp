@@ -70,8 +70,8 @@ void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& 
         // 叩きつけの爆発：エフェクトがあるシーンでは、叩きつけの爆発を出して足元の霧を押す。無ければ
         // 今までの小さな爆ぜ。
         const bool burst = !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
-        boss.burstFeedbackPending = burst;
-        boss.burstFeedbackScale = 1.0f;
+        boss.feedback.burstPending = burst;
+        boss.feedback.burstScale = 1.0f;
         BossWaves::AddBlast(boss, {.pushPending = burst,
                                    .effectPending = true,
                                    .fire = boss.bladeLit,
@@ -140,7 +140,9 @@ void BossSpecialMoves::Act(BossFrame& frame, const BossMove& move, const BossSeg
 }
 
 void BossSpecialMoves::Post(Boss& boss, const BossMove& move, float progress) {
-    boss.spin = 0.0f;
+    // 貫通の型は、後隙にもまだ駆けていて体を回している（回しは BossPierce が駆け終えた時に向きへ移す）。
+    if (move.type != BossMoveType::Pierce)
+        boss.spin = 0.0f;
     boss.ringCountdown = -1;
     switch (move.type) {
     case BossMoveType::Jump: boss.height = boss.jumpHeight * std::max(0.0f, 1.0f - progress * kJumpLandSpeed); break;

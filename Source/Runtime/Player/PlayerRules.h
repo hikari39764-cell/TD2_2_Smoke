@@ -111,6 +111,9 @@ public:
     // 演出の間、入力を止めて無敵にする（ticks 固定 tick の間。長い方が残る。PlayerSystem が tick ごとに減らす）。
     static void HoldForCinematic(Player& player, int ticks);
     static bool IsCinematicHeld(const Player& player);
+    // 物体 objectHandle と、ticks 固定 tick の間ぶつからない（突き抜ける技の間。長い方が残る。頼む側が毎 tick
+    // 入れ直す）。
+    static void PassThrough(Player& player, uint64_t objectHandle, int ticks);
     // 燃える地面の上に立っている（この tick だけ。燃え移った火の 1 秒あたりのダメージ）。
     static void SetGroundFire(Player& player, float damagePerSecond);
     // 以下は読むだけ（ほかのモジュールがプレイヤーを見る）。

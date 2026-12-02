@@ -206,6 +206,48 @@ void BossMoveTable::ApplyAim(std::string_view csv, std::vector<std::string>& war
     }
 }
 
+void BossMoveTable::ApplyRootMotion(std::string_view csv, std::vector<std::string>& warnings) {
+    const auto rows = ParseCsv(csv);
+    std::vector<std::pair<std::string, BossRootSample>> samples;
+    if (!rows.empty()) {
+        const Row& header = rows[0];
+        const int clip = ColumnOf(header, "クリップ");
+        const int frame = ColumnOf(header, "F");
+        const int forward = ColumnOf(header, "前");
+        const int right = ColumnOf(header, "右");
+        const int path = ColumnOf(header, "進み");
+        if (clip < 0 || frame < 0 || forward < 0 || right < 0 || path < 0) {
+            warnings.push_back("クリップの動きの表：見出し（クリップ・F・前 m・右 m・進み m）が読めません");
+            return;
+        }
+        for (size_t r = 1; r < rows.size(); ++r) {
+            const std::string name = CellOf(rows[r], clip);
+            const auto f = NumberOf(CellOf(rows[r], frame));
+            const auto a = NumberOf(CellOf(rows[r], forward));
+            const auto b = NumberOf(CellOf(rows[r], right));
+            const auto c = NumberOf(CellOf(rows[r], path));
+            if (name.empty() || !f || !a || !b || !c)
+                continue;
+            samples.emplace_back(name, BossRootSample{static_cast<float>(*f), static_cast<float>(*a),
+                                                      static_cast<float>(*b), static_cast<float>(*c)});
+        }
+    }
+    for (BossMove& move : moves_) {
+        move.rootMotion.clear();
+        if (move.clip.empty())
+            continue;
+        for (const auto& [name, sample] : samples) {
+            if (name == move.clip)
+                move.rootMotion.push_back(sample);
+        }
+        std::sort(move.rootMotion.begin(), move.rootMotion.end(),
+                  [](const BossRootSample& x, const BossRootSample& y) { return x.frame < y.frame; });
+        if (move.type == BossMoveType::Pierce && move.rootMotion.size() < 2)
+            warnings.push_back("技「" + move.name + "」のクリップ「" + move.clip +
+                               "」の動きがクリップの動きの表にありません（追尾を止めてから一定の速さで駆けます）");
+    }
+}
+
 float BossMoveTable::AimDegrees(const BossStrikeData& strike, float distance) {
     const std::vector<BossAimSample>& samples = strike.aim.samples;
     if (samples.empty())

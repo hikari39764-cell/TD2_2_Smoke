@@ -102,7 +102,7 @@ void WarnAimOverLimit(const Boss& boss, const BossMoveTable& table, std::vector<
 } // namespace
 
 void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
-    TextSink types, moves, clips, segments, aim;
+    TextSink types, moves, clips, segments, aim, rootMotion;
     world.GetProjectData().ReadText(boss.typesPath, types);
     world.GetProjectData().ReadText(boss.movesPath, moves);
     if (!boss.clipsPath.empty())
@@ -111,6 +111,8 @@ void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
         world.GetProjectData().ReadText(boss.segmentsPath, segments);
     if (!boss.aimOffsetsPath.empty())
         world.GetProjectData().ReadText(boss.aimOffsetsPath, aim);
+    if (!boss.rootMotionPath.empty())
+        world.GetProjectData().ReadText(boss.rootMotionPath, rootMotion);
     if (!types.ok || !moves.ok) {
         if (!boss.tableLoaded) {
             GameLog::WarnBounded<256>("Boss", "技の表が読めません（Data/%s、Data/%s）", boss.movesPath.c_str(),
@@ -119,9 +121,9 @@ void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
         }
         return;
     }
-    if (types.text == boss.loadedTypesText && moves.text == boss.loadedMovesText &&
-        (!clips.ok || clips.text == boss.loadedClipsText) &&
-        (!segments.ok || segments.text == boss.loadedSegmentsText) && (!aim.ok || aim.text == boss.loadedAimText))
+    if (types.text == boss.loaded.types && moves.text == boss.loaded.moves &&
+        (!clips.ok || clips.text == boss.loaded.clips) && (!segments.ok || segments.text == boss.loaded.segments) &&
+        (!aim.ok || aim.text == boss.loaded.aim) && (!rootMotion.ok || rootMotion.text == boss.loaded.rootMotion))
         return;
     std::vector<std::string> warnings;
     BossMoveTable table;
@@ -133,13 +135,16 @@ void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
     // 狙いのずれ：区間の表で決め直した一撃に、斬り × 距離の角度を入れる。
     if (aim.ok)
         table.ApplyAim(aim.text, warnings);
+    // クリップの水平の動き：貫通の型が、駆ける速さの曲線と向きに使う。
+    table.ApplyRootMotion(rootMotion.ok ? std::string_view(rootMotion.text) : std::string_view{}, warnings);
     WarnAimOverLimit(boss, table, warnings);
     boss.table = std::move(table);
-    boss.loadedTypesText = types.text;
-    boss.loadedMovesText = moves.text;
-    boss.loadedClipsText = clips.ok ? clips.text : std::string{};
-    boss.loadedSegmentsText = segments.ok ? segments.text : std::string{};
-    boss.loadedAimText = aim.ok ? aim.text : std::string{};
+    boss.loaded.types = types.text;
+    boss.loaded.moves = moves.text;
+    boss.loaded.clips = clips.ok ? clips.text : std::string{};
+    boss.loaded.segments = segments.ok ? segments.text : std::string{};
+    boss.loaded.aim = aim.ok ? aim.text : std::string{};
+    boss.loaded.rootMotion = rootMotion.ok ? rootMotion.text : std::string{};
     // 刀の動きの指紋は、クリップの刀を読んだ後に表と比べ直す（BossAnimBody::CheckAimFingerprints）。
     boss.clipSwords.aimChecked = false;
     boss.tableLoaded = true;

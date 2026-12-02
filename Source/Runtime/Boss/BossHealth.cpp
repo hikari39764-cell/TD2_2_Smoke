@@ -30,7 +30,7 @@ void EnterStun(Boss& boss) {
     BossRules::CancelRequest(boss);
     boss.state = BossState::Stunned;
     boss.stateFrame = 0;
-    boss.breakFeedbackPending = true;
+    boss.feedback.breakPending = true;
     GameLog::InfoBounded<160>("Boss", "Stunned tick=%llu count=%d frames=%d",
                               static_cast<unsigned long long>(boss.tick), boss.stunCount, boss.stunFrames);
 }

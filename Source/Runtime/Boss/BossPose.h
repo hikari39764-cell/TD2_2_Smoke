@@ -45,6 +45,8 @@ public:
     static float SwingShare(const Boss& boss, int tIn, int length);
     // 地面から足元までの高さ（跳躍と浮遊。描画だけの揺れは含めない）。
     static float RootHeight(const Boss& boss);
+    // 技の規則の時計：技を始めてからの経過 F（前隙・攻撃中・後隙を通して）。技のクリップはこの F の姿を流す。
+    static int MoveFrame(const Boss& boss, const BossMove& move);
 };
 
 } // namespace Project_TD2_2

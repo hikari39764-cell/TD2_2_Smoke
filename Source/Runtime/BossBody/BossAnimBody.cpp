@@ -15,6 +15,7 @@
 #include "../Boss/BossFrame.h"
 #include "../Common/GameLog.h"
 #include "../Boss/BossMath.h"
+#include "../Boss/BossPierce.h"
 #include "../Boss/BossPose.h"
 #include "../Boss/BossRules.h"
 #include "../Common/FixedTick.h"
@@ -41,15 +42,14 @@ constexpr uint32_t kFingerprintPrime = 16777619u;
 constexpr float kFingerprintPositionScale = 1000.0f;
 constexpr float kFingerprintRotationScale = 10000.0f;
 
-// 技の規則の時計：技を始めてからの経過 F（前隙・攻撃中・後隙を通して）。
+// 技の規則の時計（BossPose::MoveFrame）。描画のフレームで F の間を補間する呼び手のため、float で返す。
+// 貫通の型で駆ける間は、時計を倍で進めた端数も足す（呼び手は描画の補間に AlphaFrames を使う）。
 float MoveElapsed(const Boss& boss, const BossMove& move) {
-    const float t = static_cast<float>(boss.stateFrame);
-    switch (boss.phase) {
-    case BossActPhase::Pre: return t;
-    case BossActPhase::Act: return static_cast<float>(move.pre) + t;
-    default: return static_cast<float>(move.pre + move.act) + t;
-    }
+    return static_cast<float>(BossPose::MoveFrame(boss, move)) + BossPierce::ClockFraction(boss);
 }
+
+// 描画のフレームの補間（0〜1。次の tick までの割合）を、技の時計の F に直す。
+float AlphaFrames(const Boss& boss, float alpha) { return std::clamp(alpha, 0.0f, 1.0f) * BossPierce::ClockRate(boss); }
 
 const BossClipSwordTrack* TrackOf(const Boss& boss, const std::string& clip) {
     for (const BossClipSwordTrack& track : boss.clipSwords.tracks) {
@@ -295,7 +295,7 @@ bool ApplyMoveLayer(const HIKARI::AnimationView& animation, HIKARI::ObjectView o
     if (!cinematic) {
         const float length =
             static_cast<float>(move->clipFrames > 0 ? move->clipFrames : move->pre + move->act + move->post);
-        const float elapsed = MoveElapsed(boss, *move) + std::clamp(alpha, 0.0f, 1.0f);
+        const float elapsed = MoveElapsed(boss, *move) + AlphaFrames(boss, alpha);
         normalized = std::clamp(elapsed / std::max(1.0f, length), 0.0f, 1.0f);
         // 層を外した後（下の層が収め・待機の姿）に重ね始める時は、重みを混ぜる長さで 0 から上げる（技の始めの姿へ
         // 跳ばない。収めの途中なら、収めている体から技へ混ざる）。技から技へ続く時は 1 のまま（層は 1 つなので、
@@ -694,7 +694,7 @@ void StepTipSpeed(const Boss& boss, BossAnimBodyState& state, const BossMove* mo
         return;
     }
     const BossClipSwordTrack& track = *TrackOf(boss, move->clip);
-    const float frame = MoveElapsed(boss, *move) + std::clamp(alpha, 0.0f, 1.0f);
+    const float frame = MoveElapsed(boss, *move) + AlphaFrames(boss, alpha);
     const Quat body = state.placed.rotation;
     const float scale = state.placed.scale.x;
     // 模型の空間の刀 → 見えている刀（骨格の体の足元・向き・大きさ）。剣先は刀の向き（+Z）へ見える刀の長さ。

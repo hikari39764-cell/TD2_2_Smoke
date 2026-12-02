@@ -316,6 +316,11 @@ void PlayerRules::HoldForCinematic(Player& player, int ticks) {
 
 bool PlayerRules::IsCinematicHeld(const Player& player) { return player.cinematicHold > 0; }
 
+void PlayerRules::PassThrough(Player& player, uint64_t objectHandle, int ticks) {
+    player.passThroughObject = objectHandle;
+    player.passThroughTicks = std::max(player.passThroughTicks, ticks);
+}
+
 void PlayerRules::SetGroundFire(Player& player, float damagePerSecond) {
     player.burnInGroundFire = true;
     player.burnGroundDamagePerSecond = damagePerSecond;

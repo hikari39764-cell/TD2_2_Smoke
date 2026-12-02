@@ -433,10 +433,15 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
     move.maximumFallSpeed = player.maximumFallSpeed;
     move.hasDesiredRotation = 1;
     move.desiredRotation = PlayerMotion::YawRotation(player.facing);
+    // 突き抜ける技の間は、その物体とぶつからない（押し返されずに体が重なって抜ける）。
+    HIKARI::GameProjectKinematicCollisionOptions collision{};
+    if (player.passThroughTicks > 0)
+        collision.ignoredObjectHandle = player.passThroughObject;
     if (StandingOnSlope(world, object, player, velocity)) {
         // 立っている間だけ、この tick の縦の重力を 0 にする（足は地面に着いたままで、坂へ沿って流れない）。
         // 押されて足場を失えば、次の tick は地面に着いていないので、いつもの重力で落ちる。
         HIKARI::GameProjectKinematicMoveOptions options{};
+        options.collision = collision;
         options.overrideVerticalGravity = 1;
         options.verticalGravityAcceleration = 0.0f;
         player.motionAccepted = world.GetMotion().SubmitKinematicMoveWithOptions(move, options);
@@ -445,7 +450,9 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
     // 着地の後は、いつもの重力で地面を滑る（着地の判定も、坂や縁の扱いも運動学ソルバーに任せる）。
     if (frozen || player.state != PlayerState::Knockback || player.knockbackHeight <= 0.0f ||
         player.stateFrame > KnockbackLandTick(MakeKnockbackProfile(player))) {
-        player.motionAccepted = world.GetMotion().SubmitKinematicMove(move);
+        player.motionAccepted = collision.ignoredObjectHandle != 0u
+                                    ? world.GetMotion().SubmitKinematicMoveWithCollisionOptions(move, collision)
+                                    : world.GetMotion().SubmitKinematicMove(move);
         return;
     }
     // 飛んでいる間だけ重力を差し替え、最初の F に跳ね上げて、上り・下りの放物線を描かせる。
@@ -457,6 +464,7 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
         move.allowJumpWithoutGroundContact = 1;
     }
     HIKARI::GameProjectKinematicMoveOptions options{};
+    options.collision = collision;
     options.overrideVerticalGravity = 1;
     options.verticalGravityAcceleration = gravity;
     player.motionAccepted = world.GetMotion().SubmitKinematicMoveWithOptions(move, options);
@@ -599,6 +607,9 @@ void PlayerSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
         // 演出の間の止め（演出の側が毎 tick 入れ直す）を 1 tick 進める。
         if (player.cinematicHold > 0)
             --player.cinematicHold;
+        // 通り抜け（突き抜ける技の側が毎 tick 入れ直す）も同じく 1 tick 進める。
+        if (player.passThroughTicks > 0)
+            --player.passThroughTicks;
         ApplyLockToggle(player);
         // この tick の始めの体の位置（描画のフレームの補間の起点）。
         HIKARI::GameProjectTransform start{};

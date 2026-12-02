@@ -8,6 +8,7 @@
 #include "BossMath.h"
 #include "BossMoveExecutorInternal.h"
 #include "../BossBody/BossAnimBody.h"
+#include "BossPierce.h"
 #include "BossPose.h"
 #include "BossSelection.h"
 #include "BossSpecialMoves.h"
@@ -198,7 +199,10 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
     // 溜めの揺らぎで止まっている間も、構えと同じく歩かない。
     const bool inKamae = move.pre - t < std::min(boss.kamaeFrames, move.pre) || Holding(boss);
     // 前隙の間はずっとプレイヤーを向く（追尾を止めている間は FaceRate が向かない）。
-    BossMoveExecutor::FaceRate(frame, move.type == BossMoveType::Overhead ? boss.overheadTurnRate : boss.preTurnRate);
+    const float turnRate = move.type == BossMoveType::Overhead ? boss.overheadTurnRate
+                           : move.type == BossMoveType::Pierce ? BossPierce::TurnRate(boss, move)
+                                                               : boss.preTurnRate;
+    BossMoveExecutor::FaceRate(frame, turnRate);
     const Vec3 forward = Forward(boss.yaw);
     switch (move.type) {
     case BossMoveType::Dash: DashSlide(frame, move, toPlayer, distance); break;
@@ -406,10 +410,10 @@ void SwingStep(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     }
     swing.lastBlade = blade;
     // 剣が描く霞（場の霧へ入れる。描画フレームで注入する）。
-    boss.swordSmoke = true;
-    boss.swordInner = sword.inner;
-    boss.swordOuter = sword.outer;
-    boss.swordSmokeRate = boss.swingSmoke / static_cast<float>(std::max(1, g.swingLength)) / frame.dt;
+    boss.fx.swordSmoke = true;
+    boss.fx.swordInner = sword.inner;
+    boss.fx.swordOuter = sword.outer;
+    boss.fx.swordSmokeRate = boss.swingSmoke / static_cast<float>(std::max(1, g.swingLength)) / frame.dt;
     // 振っている剣そのものの当たり：剣が描いている霞の弧と同じ一撃（当たる・抜けるは 1 回だけ）。速い振りは 1 tick に
     // 40 度ほど回り、プレイヤーの体を tick の間で飛び越えるので、前の tick の剣からいまの剣までを分けて確かめる。
     // 当て方が「霞」の技は、刀そのものでは当てない（飛ぶ斬撃だけ）。
@@ -507,6 +511,8 @@ void BossMoveExecutor::StepFloat(Boss& boss) {
 
 void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     Boss& boss = frame.boss;
+    // 前の技が貫通の型なら、回していた体の向きを向きへ移してから始める（下で回しを 0 に戻す）。
+    BossPierce::Stop(boss);
     const BossMove& move = boss.table.GetMoves()[static_cast<size_t>(moveIndex)];
     if (!BossMoveTable::IsMoveType(move.type))
         boss.velocity = {};
@@ -568,6 +574,7 @@ void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
                   move.hitCount);
     BossBurnMarks::LightBlade(boss, move);
     BossKasumiStep::Begin(frame, move);
+    BossPierce::Begin(boss, move);
 }
 
 namespace {
@@ -593,14 +600,17 @@ bool TryWindupSwitch(BossFrame& frame, const BossMove& move) {
 StepResult StepPre(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance, bool swingType, int kamae) {
     Boss& boss = frame.boss;
     const float progress = move.pre > 0 ? static_cast<float>(boss.stateFrame) / move.pre : 1.0f;
-    // 構え（剣先に霞が集まる）は、溜めの揺らぎで止まった後、振るまでいつもの長さの所で出す。
-    if (swingType && move.pre - boss.stateFrame == std::min(kamae, move.pre - 1) && boss.windupHold == 0)
+    // 構え（剣先に霞が集まる）は、溜めの揺らぎで止まった後、振るまでいつもの長さの所で出す（駆ける間に F を
+    // 跳ばしても出すよう、その F を跨いだかで見る）。
+    const int glintAt = move.pre - std::min(kamae, move.pre - 1);
+    if (swingType && boss.stateFrame >= glintAt && boss.stateFrame - boss.stateStep < glintAt && boss.windupHold == 0)
         Glint(boss);
     PreMotion(frame, move, progress, toPlayer, distance);
     SideMove(frame, move);
     if (boss.stateFrame >= move.pre) {
         boss.phase = BossActPhase::Act;
-        boss.stateFrame = 0;
+        // 駆ける間は 1 tick に 2 F 以上進むことがあるので、越えた分を攻撃中へ持ち越す（ふだんは 0）。
+        boss.stateFrame -= move.pre;
         Log(boss, "ActStart");
     }
     return StepResult::Running;
@@ -630,7 +640,8 @@ StepResult StepAct(BossFrame& frame, const BossMove& move, bool swingType, int k
     const BossSegment& segment = move.segments[static_cast<size_t>(g.segment)];
     if (!g.hit && swingType && static_cast<size_t>(g.segment + 1) < move.segments.size() &&
         move.segments[static_cast<size_t>(g.segment + 1)].hit &&
-        segment.length - g.tIn == std::min(kamae, segment.length - 1))
+        g.tIn >= segment.length - std::min(kamae, segment.length - 1) &&
+        g.tIn - boss.stateStep < segment.length - std::min(kamae, segment.length - 1))
         Glint(boss);
     if (g.hit) {
         const BossStrikeData& strike = BossMoveTable::Strike(move, g.hitIndex);
@@ -684,11 +695,20 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     Boss& boss = frame.boss;
     const BossMove& move = CurrentMove(boss);
     // 溜めの揺らぎの間は前隙の F を進めない：体・剣の構え・踏み込みの時間がそこで止まり、構えたまま待つ。
-    if (Holding(boss))
+    // 貫通の型で駆ける間は、駆ける速さの倍で進める（溜めの揺らぎの F は跳び越さない）。
+    if (Holding(boss)) {
         --boss.windupHold;
-    else
-        ++boss.stateFrame;
+        boss.stateStep = 0;
+    } else {
+        int step = BossPierce::Advance(boss);
+        if (boss.phase == BossActPhase::Pre && boss.windupHold > 0 && boss.stateFrame < boss.windupHoldAt)
+            step = std::min(step, boss.windupHoldAt - boss.stateFrame);
+        boss.stateFrame += step;
+        boss.stateStep = step;
+    }
     UpdateAimFreeze(frame, move);
+    // 貫通の型は、刀の当たりと斬撃を見る前に、この tick の所へ駆けておく。
+    BossPierce::Step(frame, move);
     const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
     const float distance = FlatLength(offset);
     const Vec3 toPlayer = FlatNormalize(offset, Forward(boss.yaw));
@@ -709,11 +729,13 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
 
 void BossMoveExecutor::EnterPost(Boss& boss) {
     boss.phase = BossActPhase::Post;
-    boss.stateFrame = 0;
+    // 攻撃中の終わりで呼ぶ。駆ける間に越えた分は後隙へ持ち越す（ふだんは 0）。
+    boss.stateFrame = std::max(0, boss.stateFrame - boss.actFrames);
     boss.aimFrozen = false;
 }
 
 void BossMoveExecutor::EnterIdle(Boss& boss) {
+    BossPierce::Stop(boss);
     boss.state = BossState::Idle;
     boss.bladeLit = false;
     boss.aimFrozen = false;
@@ -746,6 +768,8 @@ void BossMoveExecutor::StepIdle(BossFrame& frame) {
 }
 
 void BossMoveExecutor::Interrupt(Boss& boss) {
+    // 貫通の型の回しは、下の回転と同じく向きへ移す（駆けている途中なら、その場で止まる）。
+    BossPierce::Stop(boss);
     for (auto& swing : boss.swings)
         swing = {};
     boss.segmentDone.clear();
@@ -761,7 +785,7 @@ void BossMoveExecutor::Interrupt(Boss& boss) {
     // 回っている途中で打ち切られたら、その向きのまま止める（見える体が回転の分だけ跳ばない）。
     boss.yaw = WrapPi(boss.yaw + boss.spin);
     boss.spin = 0.0f;
-    boss.swordSmoke = false;
+    boss.fx.swordSmoke = false;
     boss.glintFrames = 0;
     boss.velocity = {};
 }
