@@ -395,10 +395,20 @@ Vec3 BodyVector(const HIKARI::GameProjectTransform& body, const HIKARI::Vec3& va
     return Rotate(body.rotation, Vec3{value.x, value.y, value.z});
 }
 
-// 上半身の重ね：撃つ・吸う間（と、その後 holdLingerSeconds の間）は、攻撃・吸い込みのクリップを重ねる。
+// 回復の進み（0〜1）を、回復のクリップの進みへ：回復が起きる F（healApplyFrame）に、飲む所（healDrinkTime）が来る。
+float HealTime(const PlayerLook& look, const Player& player, float alpha) {
+    const float frames = static_cast<float>(std::max(1, player.healFrames));
+    const float u = VectorMath::Clamp01((static_cast<float>(player.stateFrame) + VectorMath::Clamp01(alpha)) / frames);
+    const float apply = std::clamp(static_cast<float>(player.healApplyFrame) / frames, 0.05f, 0.95f);
+    const float drink = std::clamp(look.healDrinkTime, 0.05f, 0.95f);
+    return u < apply ? drink * u / apply : Lerp(drink, 1.0f, (u - apply) / (1.0f - apply));
+}
+
+// 上半身の重ね：撃つ・吸う間（と、その後 holdLingerSeconds の間）は、攻撃・吸い込みのクリップを重ねる。回復の間は
+// 回復のクリップを重ねる（healTime がクリップの進み。負なら回復していない）。
 // ローリング・筋斗雲・怯み・倒れの間は重ねない（体の動きのクリップに任せる）。抱えているかを返す。
 bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const HeldGourd& held,
-                   bool free, float alpha, float dt) {
+                   bool free, float healTime, float alpha, float dt) {
     const bool shooting = held.shot != nullptr && held.shot->phase != GourdShotPhase::Idle;
     const bool absorbing = held.gourd != nullptr && held.gourd->absorbPhase != GourdAbsorbPhase::Idle;
     if (!free) {
@@ -409,7 +419,8 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
         look.holdLeft = std::max(0.0f, look.holdLeft - dt);
     }
     look.absorbClock = absorbing ? look.absorbClock + dt : 0.0f;
-    const bool holding = free && (shooting || absorbing || look.holdLeft > 0.0f);
+    const bool healing = healTime >= 0.0f && !look.healClip.empty();
+    const bool holding = healing || (free && (shooting || absorbing || look.holdLeft > 0.0f));
     if (!holding) {
         if (!look.layerClip.empty()) {
             (void)animation.ClearMaskedPoseLayer(handle, look.layerBlendSeconds);
@@ -419,7 +430,10 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
     }
     const std::string* clip = &look.attackClip;
     float time = 0.0f;
-    if (shooting) {
+    if (healing) {
+        clip = &look.healClip;
+        time = healTime;
+    } else if (shooting) {
         // 描画は 1 つ前の tick の終わりから、いまの tick の終わりへ補間している。
         const float now = static_cast<float>(held.shot->processedTick) - 1.0f + VectorMath::Clamp01(alpha);
         time = AttackTime(look, *held.shot, now);
@@ -429,16 +443,24 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
         time = std::fmod(look.absorbClock, loop) / loop;
     }
     look.layerTime = VectorMath::Clamp01(time);
-    if (animation.SetMaskedPoseLayer(handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, look.layerBlendSeconds))
+    // 回復は、上半身の向きをクリップのまま保つ（待機の腰は斜めを向くので、腰に乗せると両手とひょうたんが横へずれる）。
+    const bool placed = healing ? animation.SetMaskedPoseLayerWithRootAlignment(
+                                      handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, look.layerBlendSeconds,
+                                      HIKARI::GameProjectAnimationLayerRootAlignment::PreserveModelRotation)
+                                : animation.SetMaskedPoseLayer(handle, *clip, look.upperBodyNode, look.layerTime, 1.0f,
+                                                               look.layerBlendSeconds);
+    if (placed)
         look.layerClip = *clip;
     return true;
 }
 
 // ひょうたんの置き場所：抱えている間は両手の付け所の間、ほかは背中の付け所。持ち替えは gourdCarrySeconds で混ぜる。
+// 回復で持った時は、背中へ戻し終わるまで、両手の間から healHoldOffset に置き、口を頭へ向ける（背中の向きから
+// 持ち替えの度合いで回す）。撃つ・吸うで持ち直したら、いつもの置き方へ戻る。
 // 付け所が読めない時は、ひょうたんは元の肩の追従に戻る。
 void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::ObjectView playerObject,
                const HIKARI::GameProjectTransform& body, PlayerLook& look, const HeldGourd& held, const Player& player,
-               bool holding, float dt) {
+               bool holding, bool healing, float dt) {
     if (held.gourd == nullptr)
         return;
     Gourd& gourd = *held.gourd;
@@ -456,16 +478,33 @@ void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::
     look.carry =
         look.carryPlaced ? std::clamp(look.carry + (holding ? step : -step), 0.0f, 1.0f) : (holding ? 1.0f : 0.0f);
     look.carryPlaced = true;
-    const Vec3 hold =
-        VectorMath::Add(VectorMath::Scale(VectorMath::Add(left, right), 0.5f), BodyVector(body, look.gourdHoldOffset));
+    if (healing)
+        look.drinking = true;
+    else if (holding || look.carry <= 0.0f)
+        look.drinking = false;
+    const Vec3 hold = VectorMath::Add(VectorMath::Scale(VectorMath::Add(left, right), 0.5f),
+                                      BodyVector(body, look.drinking ? look.healHoldOffset : look.gourdHoldOffset));
     const Vec3 slung = VectorMath::Add(back, BodyVector(body, look.gourdBackOffset));
     const float mix = Smooth(look.carry);
     const Vec3 at{Lerp(slung.x, hold.x, mix), Lerp(slung.y, hold.y, mix), Lerp(slung.z, hold.z, mix)};
     const Vec3 facing = PlayerRules::GetFacing(player);
+    Vec3 axis = VectorMath::Normalize(BodyVector(body, look.gourdBackAxis), Vec3{0.0f, 1.0f, 0.0f});
+    if (look.drinking) {
+        // 口元（頭の骨から healMouthOffset）へ向ける。頭が読めない時は、体の後ろ上へ向ける。
+        Vec3 head{};
+        const Vec3 toHead =
+            SocketWorld(animation, handle, body, look.headNode, head)
+                ? VectorMath::Normalize(
+                      VectorMath::Difference(VectorMath::Add(head, BodyVector(body, look.healMouthOffset)), at), axis)
+                : VectorMath::Normalize(BodyVector(body, HIKARI::Vec3{0.0f, 0.4f, -1.0f}), axis);
+        axis = VectorMath::Normalize(
+            Vec3{Lerp(axis.x, toHead.x, mix), Lerp(axis.y, toHead.y, mix), Lerp(axis.z, toHead.z, mix)}, toHead);
+    }
     gourd.carryValid = true;
-    gourd.carryOnBack = mix < 0.5f;
+    // carryOnBack の間は、口を carryAxis へ向ける（背中に負う時と、回復で飲む時）。
+    gourd.carryOnBack = look.drinking || mix < 0.5f;
     gourd.carryOffset = GourdSystem::ToCarryAxes(VectorMath::Difference(at, playerTransform.position), facing);
-    gourd.carryAxis = GourdSystem::ToCarryAxes(BodyVector(body, look.gourdBackAxis), facing);
+    gourd.carryAxis = GourdSystem::ToCarryAxes(axis, facing);
     GourdSystem::PlaceCarried(held.object, gourd, playerTransform.position, facing);
 }
 
@@ -498,15 +537,18 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
 
     // ---- ひょうたんを持つ（上半身の重ねと、ひょうたんの置き場所）
     const HeldGourd held = FindGourd(object);
-    const bool holding = StepUpperBody(animation, handle, look, held, state == PlayerState::Normal, alpha, dt);
+    const bool healing = state == PlayerState::Heal;
+    const float healTime = healing ? HealTime(look, player, alpha) : -1.0f;
+    const bool holding =
+        StepUpperBody(animation, handle, look, held, state == PlayerState::Normal, healTime, alpha, dt);
     HIKARI::GameProjectTransform bodyTransform{};
     if (body.GetWorldTransform(bodyTransform))
-        StepGourd(animation, handle, object, bodyTransform, look, held, player, holding, dt);
+        StepGourd(animation, handle, object, bodyTransform, look, held, player, holding, healing && holding, dt);
 
     if (look.traceEveryFrames > 0 && ++look.traceCounter >= look.traceEveryFrames) {
         look.traceCounter = 0;
         // 付け所とひょうたんの位置は、プレイヤーの向きの軸（左・上・前 m）で出す。
-        Vec3 handL{}, handR{}, back{};
+        Vec3 handL{}, handR{}, back{}, head{};
         const bool sockets = SocketWorld(animation, handle, bodyTransform, look.handLeftSocket, handL) &&
                              SocketWorld(animation, handle, bodyTransform, look.handRightSocket, handR) &&
                              SocketWorld(animation, handle, bodyTransform, look.backSocket, back);
@@ -514,17 +556,19 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         const auto rel = [&](Vec3 at) {
             return GourdSystem::ToCarryAxes(VectorMath::Difference(at, transform.position), facing);
         };
-        const Vec3 l = rel(handL), r = rel(handR), b = rel(back);
+        const bool headOk = SocketWorld(animation, handle, bodyTransform, look.headNode, head);
+        const Vec3 l = rel(handL), r = rel(handR), b = rel(back), h = headOk ? rel(head) : Vec3{};
         const Vec3 g = held.gourd != nullptr ? held.gourd->carryOffset : Vec3{};
-        GameLog::InfoBounded<512>(
+        const Vec3 ga = held.gourd != nullptr ? held.gourd->carryAxis : Vec3{};
+        GameLog::InfoBounded<640>(
             "PlayerLook",
             "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
-            "gourd=(%.2f,%.2f,%.2f)",
+            "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f)",
             look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.pose,
             look.layerClip.empty() ? "-" : look.layerClip.c_str(), look.layerTime, look.holdLeft, look.carry,
             held.gourd != nullptr && held.gourd->carryValid ? 1 : 0, sockets ? 1 : 0, l.x, l.y, l.z, r.x, r.y, r.z, b.x,
-            b.y, b.z, g.x, g.y, g.z);
+            b.y, b.z, g.x, g.y, g.z, ga.x, ga.y, ga.z, look.drinking ? 1 : 0, h.x, h.y, h.z);
     }
 }
 

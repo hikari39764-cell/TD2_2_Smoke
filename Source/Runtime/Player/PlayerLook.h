@@ -87,6 +87,14 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, holdLingerSeconds, 1.2f, "撃つ・吸うのを終えた後も抱えている時間（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("この間は構えのまま両手の間に持ち、過ぎたら背中へ戻す。続けて撃つ時に背中から出し直さない。"))
     FIELD(float, layerBlendSeconds, 0.12f, "上半身の重ねを入れる・外す混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, healDrinkTime, 0.6f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
+          HIKARI::Tip("頭をいちばん反らす所。Player の healApplyFrame（回復が起きる F）にここが来るよう流す。"))
+    FIELD(
+        HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{0.08f, 0.18f, 0.17f}), "回復：両手の間から、ひょうたんの中心（m）",
+        HIKARI::Tip(
+            "体の向きで 左・上・前。飲む間は口を口元へ向けるので、前へ離すほど口が顔から離れ、上げるほど底が上がる。"))
+    FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
+          HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(HIKARI::Vec3, gourdHoldOffset, (HIKARI::Vec3{0.0f, 0.02f, 0.1f}), "両手の間から、ひょうたんの中心（m）",
@@ -126,6 +134,10 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("崩れて手と膝を突き、最後の姿で止まる。"))
     FIELD(std::string, attackClip, "Attack", "攻撃のクリップ（上半身に重ねる）")
     FIELD(std::string, absorbClip, "Absorb", "吸い込みのクリップ（上半身に重ねる）")
+    FIELD(std::string, healClip, "Heal", "回復のクリップ（上半身に重ねる。空で使わない）",
+          HIKARI::Tip(
+              "両手のひょうたんを口の前へ持ち上げ、頭を反らして飲み、下ろす。回復（Player の healFrames）で流し切る。"))
+    FIELD(std::string, headNode, "Head", "頭の骨（回復で、ひょうたんの口を向ける所）")
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
     FIELD(std::string, leanLowerNode, "Spine1", "傾きを受け持つ下の骨")
     FIELD(std::string, leanUpperNode, "Spine2", "傾きを受け持つ上の骨")
@@ -175,8 +187,9 @@ struct PlayerLook : HIKARI::Component {
     float layerTime = 0.0f;
     float holdLeft = 0.0f;
     float absorbClock = 0.0f;
-    // ひょうたんを両手の間に持っている度合い（0 背中・1 両手）。
+    // ひょうたんを両手の間に持っている度合い（0 背中・1 両手）。回復で持った時は、背中へ戻すまで drinking を立てる。
     float carry = 0.0f;
+    bool drinking = false;
     bool carryPlaced = false;
 };
 
