@@ -136,11 +136,13 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
 // ロックオン中の足運び：走る入力なしでロックオンし、歩き・走りの帯で進んでいる間は、体の向き（bodyRotation）から
 // 移動の入力の向きへの角度で、腰のひねり（twist）と後ろ歩きにするか（backward）を決める（測った速さの向きは、
 // のけぞりの押し戻しなどが混ざって動き出しに揺れるので使わない。入力を離して止まりかけの間は前のまま）。
-// ほかの時はひねりを戻す（回避・食らった動きの間はすぐ 0）。
+// 回復の間（ゆっくり歩ける）も後ろ歩きにするかは決めるが、腰はひねらない（回復の重ねは上半身の向きをクリップのまま
+// 保つ入れ方なので、背骨で戻すと上半身がずれるおそれがある）。ほかの時はひねりを戻す（回避・食らった動きの間はすぐ 0）。
 void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool riding, float speed, float dt) {
-    const bool active = player.lockedOn && !player.sprinting && !riding &&
-                        PlayerRules::GetState(player) == PlayerState::Normal && look.pose == kPoseNone &&
-                        speed > std::max(0.0f, look.moveStartSpeed - look.switchMargin);
+    const PlayerState state = PlayerRules::GetState(player);
+    const bool healing = state == PlayerState::Heal;
+    const bool active = player.lockedOn && !player.sprinting && !riding && (state == PlayerState::Normal || healing) &&
+                        look.pose == kPoseNone && speed > std::max(0.0f, look.moveStartSpeed - look.switchMargin);
     const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
     float target = look.twist;
     if (active && pushing) {
@@ -150,7 +152,7 @@ void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool 
         if (look.backward ? open < look.strideBackAngle - look.strideBackMargin : open > look.strideBackAngle)
             look.backward = !look.backward;
         const float leg = look.backward ? angle - std::copysign(180.0f, angle) : angle;
-        target = std::clamp(leg, -look.strideTwistMax, look.strideTwistMax);
+        target = healing ? 0.0f : std::clamp(leg, -look.strideTwistMax, look.strideTwistMax);
     } else if (!active) {
         look.backward = false;
         target = 0.0f;
