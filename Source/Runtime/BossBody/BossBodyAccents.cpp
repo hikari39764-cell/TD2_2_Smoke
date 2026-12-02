@@ -222,7 +222,7 @@ void BladeFire(HIKARI::WorldView& world, const Boss& boss, BossBody& look, const
     VfxParameters::SetColor(parameters, kHeatInput, {heat, heat, heat});
     VfxParameters::SetFloat(parameters, kEmbersInput, s.bodyBladeEmbers * a.heatGain * lit * lit);
     VfxParameters::SetColorAlpha(parameters, kFlameInput, {flame, flame, flame}, std::clamp(flame, 0.0f, 1.0f));
-    if (fluidFire && a.heatGain > kBladeFireStopHeat) {
+    if (fluidFire && (a.heatGain > kBladeFireStopHeat || pose.bladeFireOpen)) {
         HIKARI::GameProjectTransform fire = BladeTransform(boss, look, pose);
         const float scale = fire.scale.x / kBladeFireAuthoredSpan;
         fire.scale = {scale, scale, scale};

@@ -59,17 +59,16 @@ inline constexpr uint64_t kFireTongueBase = 1600;
 inline constexpr uint64_t kBoneSmokeBase = 1620;
 
 // フェーズの変わり目の演出（BossPhaseShiftVisuals）。
-inline constexpr uint64_t kLeakBase = 1700;      // +0..5 継ぎ目から漏れる煙
-inline constexpr uint64_t kFistId = 1720;        // 拳の火
-inline constexpr uint64_t kSpreadBase = 1722;    // +0..4 腕を伝う火
-inline constexpr uint64_t kBladeFireBase = 1730; // +0..5 刀身の火
-inline constexpr uint64_t kFogPushBase = 1740;   // +0..7 一閃が場の霧を押す力
-inline constexpr uint64_t kQuenchBase = 1750;    // +0..8 飛ばした時に吸い消す所
-inline constexpr uint64_t kHitBurstId = 1760;    // 打ち退けの弾け
-inline constexpr uint64_t kFallBurstId = 1761;   // 崩れ落ちる弾け
-inline constexpr uint64_t kColumnBase = 1760;    // +0..4 柱を降りる火
-inline constexpr uint64_t kWallBase = 1770;      // +0..15 火の壁
-inline constexpr uint64_t kFlareBase = 1796;     // +0 胸、+1 腰、+2 外へ膨らませる 1 回の押し
+inline constexpr uint64_t kLeakBase = 1700;    // +0..5 継ぎ目から漏れる煙
+inline constexpr uint64_t kFistId = 1720;      // 拳の火
+inline constexpr uint64_t kSpreadBase = 1722;  // +0..4 腕を伝う火
+inline constexpr uint64_t kFogPushBase = 1740; // +0..7 一閃が場の霧を押す力
+inline constexpr uint64_t kQuenchBase = 1750;  // +0..8 飛ばした時に吸い消す所
+inline constexpr uint64_t kHitBurstId = 1760;  // 打ち退けの弾け
+inline constexpr uint64_t kFallBurstId = 1761; // 崩れ落ちる弾け
+inline constexpr uint64_t kColumnBase = 1760;  // +0..4 柱を降りる火
+inline constexpr uint64_t kWallBase = 1770;    // +0..15 火の壁
+inline constexpr uint64_t kFlareBase = 1796;   // +0 胸、+1 腰、+2 外へ膨らませる 1 回の押し
 
 } // namespace BossBodyFluidIds
 } // namespace Project_TD2_2

@@ -34,16 +34,23 @@ using Cue = BossShiftCue;
 // 演出の間のカメラの動きのぼけの出し元と優先度（ほかの出し元より先に採る）。
 constexpr uint64_t kMotionBlurSource = 0x5444324A23ull;
 constexpr int32_t kMotionBlurPriority = 20;
-// 継ぎ目の煙・腕を伝う火・刀身の火・霧を押す力の数（提出 ID の並びは BossBodyFluidIds.h）。
+// 継ぎ目の煙・腕を伝う火・霧を押す力の数（提出 ID の並びは BossBodyFluidIds.h）。
 constexpr int kLeakSeams = 6;
 constexpr int kSpreadPoints = 5;
-constexpr int kBladeFirePoints = 6;
 constexpr int kFogPushCount = 8;
 // 時間を止める出し元（打ち退け・一閃。ほかの手応えと重ねない）。
 constexpr uint64_t kHitStopSource = 0x5444324A21ull;
 constexpr uint64_t kSlashStopSource = 0x5444324A22ull;
-// 刀身の根元（握りから剣先へ m）。
-constexpr float kRootAlong = 0.62f;
+// 火の先のエフェクト（shiftIgniteEffect）の入力：火花の量（Float 0〜1）。火が剣先に届いた後、消し切るまでの秒。
+constexpr const char* kPowerInput = "input.power";
+constexpr float kIgniteLingerSeconds = 0.35f;
+// 拳の炎・火の先のエフェクトの暈の明るさの入力（Color。Float の入力は、エフェクトの色の倍率に結べない）。
+constexpr const char* kGlowInput = "input.glow";
+// 拳の炎：刀に触れて燃料を止めた後、残り火が消えて域ごと止めるまでの秒。火が付いた瞬間の爆ぜ（燃料と火花を何倍まで
+// 増やすか・引く秒）。
+constexpr float kFistLingerSeconds = 0.6f;
+constexpr float kFistPop = 3.0f;
+constexpr float kFistPopSeconds = 0.12f;
 // 拳の中心：手首から、前腕→手の向きへこれだけ先（1 倍の体での m）。
 constexpr float kFistReach = 0.30f;
 // 画面の星を置く所：拳から太陽の向きへこの距離（太陽を掴むカットのカメラは、拳と太陽を結ぶ線の上にいる）。
@@ -57,10 +64,6 @@ constexpr float kIgniteFade = 0.65f;
 constexpr float kSpreadGap = 0.08f;
 // 燃え上がり：Spread のこの進みで（火の先が胸に届くころ）。提出 ID は kFlareBase（胸・腰・外へ膨らませる押し）。
 constexpr float kFlareAt = 0.62f;
-// 刀に火を移す：刀身の火（流体）を、移し終えた後もこの秒だけ弱めながら出す（刀の炎のシェーダーの層へ引き継ぐ）。
-// 刀の炎の層（BossBlade の flame）を灯し始める所（Fuse の中の割合）。
-constexpr float kBladeHandoffSeconds = 1.2f;
-constexpr float kBladeShaderShare = 0.4f;
 // 一閃：画面の衝撃の輪が広がる長さ (秒) と、広がり切る大きさ（画面の高さを 1）。2 つ目の遅れ (秒)。
 constexpr float kSlashWaveSeconds = 0.5f;
 constexpr float kSlashWaveRadius = 1.5f;
@@ -199,7 +202,7 @@ void Slash(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, Boss
                               static_cast<double>(state.showSeconds));
 }
 
-// 飛ばした時に吸い消す所を覚える：拳・袖口・肩・胸と、刀身（根元から火が届いた所まで）。
+// 飛ばした時に吸い消す所を覚える：拳・袖口・肩・胸（刀身の炎は刃に付く別の域で、飛ばした先のフェーズ 2 でも燃える）。
 void RememberQuench(const BossBody& body, BossPhaseShift& shift, const BossBodyPose& pose) {
     BossPhaseShiftState& state = shift.state;
     int k = 0;
@@ -213,11 +216,6 @@ void RememberQuench(const BossBody& body, BossPhaseShift& shift, const BossBodyP
     put(pose.sode[1].position);
     put(pose.torso.position);
     put(Add(pose.torso.position, Vec3{0.0f, 0.8f, 0.0f}));
-    if (state.bladeLit > 0.0f) {
-        const Vec3 tip = Rotate(pose.sword.rotation, {0.0f, 0.0f, 1.0f});
-        for (float share : {0.0f, 0.5f, 1.0f})
-            put(Add(pose.sword.position, Mul(tip, Lerp(kRootAlong, state.bladeLit, share))));
-    }
     state.quenchCount = k;
 }
 
@@ -399,6 +397,31 @@ void FistSpread(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
     }
 }
 
+// 拳の炎：太陽を掴んだ時から、拳に付いて動く細かい格子の域のエフェクトで炎を出す。刀に触れたら燃料を止め（火は刀へ
+// 移る）、残り火が消えた頃に域ごと止める（描く流体の域を増やしたままにしない）。域は、手を太陽へ伸ばし始めた時から
+// 燃料なしで開けておく（域を開くフレームは重く、掴む瞬間に開くと画が一瞬止まる）。
+void FistFire(HIKARI::WorldView& world, BossPhaseShift& shift, Vec3 fist, float dt) {
+    BossPhaseShiftState& state = shift.state;
+    const BossPhaseShift& s = shift;
+    const bool open = Started(shift, Cue::Reach) && !Started(shift, Cue::Fuse);
+    const bool held = Started(shift, Cue::Ignite) && !Started(shift, Cue::Fuse);
+    state.fistLeft = held ? kFistLingerSeconds : std::max(0.0f, state.fistLeft - dt);
+    if ((!open && !(state.fistLeft > 0.0f)) || !s.shiftFistEffect.IsSet() || !(s.shiftFistAmount > 0.0f)) {
+        BossVfx::StopHandle(world, state.fistVfx);
+        return;
+    }
+    // 火が付いた瞬間は、燃料と火花を短い間だけ増やす（爆ぜ）。
+    const float since = state.showSeconds - CueOf(shift, Cue::Ignite).start;
+    const float rise = Smooth(since / kIgniteRiseSeconds);
+    const float pop = 1.0f + kFistPop * std::exp(-std::max(0.0f, since) / kFistPopSeconds);
+    const float glow = held ? rise : state.fistLeft / kFistLingerSeconds;
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, BossVfx::kAmountInput, held ? s.shiftFistAmount * rise * pop : 0.0f);
+    VfxParameters::SetColor(parameters, kGlowInput, {glow, glow, glow});
+    BossVfx::StartOrSend(world, state.fistVfx, VfxPlayback::Reference(s.shiftFistEffect), BossVfx::Placed(fist, 1.0f),
+                         parameters);
+}
+
 void ColumnFlare(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, BossBody& body, BossPhaseShift& shift,
                  const BossBodyPose& pose, float dt) {
     BossPhaseShiftState& state = shift.state;
@@ -449,46 +472,85 @@ void ColumnFlare(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss
     }
     state.flareLeft = std::max(0.0f, state.flareLeft - dt);
     state.embersLeft = std::max(0.0f, state.embersLeft - dt);
+    // 燃え上がりのエフェクト：燃え上がった時に胸で出し、その後は胸に付けて動かす（燃えている体の灯が、鎧と地面を
+    // 照らし続ける）。灯は、カメラをゲームのカメラへ渡す間に消す。
+    if (state.flared && !!s.shiftFlareEffect.IsSet()) {
+        const float kept =
+            state.beat == BossShiftBeat::Settle
+                ? 1.0f - Smootherstep(BossCinematicShared::SettleBySeconds(state.settleClock, s.shiftSettleSeconds))
+                : 1.0f;
+        const float glow = s.shiftBurnLight * kept;
+        HIKARI::GameProjectVfxParameterOverrides parameters{};
+        VfxParameters::SetColor(parameters, kGlowInput, {glow, glow, glow});
+        BossVfx::StartOrSend(world, state.flareVfx, VfxPlayback::Reference(s.shiftFlareEffect),
+                             BossVfx::Placed(columnTop, 1.0f), parameters);
+    }
     // 目：拳の火が兜に届くころ、ふだんの色から橙赤へ。
     state.eyesHeat = std::max(state.eyesHeat, Smooth(Progress(shift, Cue::Eyes)));
 }
 
-void BladeFuse(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, BossPhaseShift& shift,
-               const BossBodyPose& pose, Vec3 grip, Vec3 blade, float reach) {
+void BladeFuse(HIKARI::WorldView& world, Boss& boss, const BossBody& body, BossPhaseShift& shift,
+               const BossBodyPose& pose, float dt) {
     BossPhaseShiftState& state = shift.state;
     const BossPhaseShift& s = shift;
-    const float t = state.showSeconds;
-    // 刀に火を移す：左手が刀身を拭う所より先へ（fuseLead の割合で）火が進み、届いた所まで燃料を出す。
-    // 拭い終えたら刀の炎の層へ引き継ぎ、流体の火は少しの間だけ弱めながら出す。
+    // 刀に火を移す：左手が刃に触れた所（touchShare）まで一度に灯り、そこから火の先が剣先へ進む。刀身の炎そのものは、
+    // 刃に付いて動く流体の域が、届いた割合（BossBodyPose::bladeFireReach）まで出す（BossBodyAccents の BladeFire）。
+    if (Once(shift, Cue::Fuse, Started(shift, Cue::Fuse)))
+        boss.cinematicFxState.accentPending = std::max(boss.cinematicFxState.accentPending, s.shiftFuseShake);
     if (Started(shift, Cue::Fuse) && !state.bladeDone) {
         const float p = Progress(shift, Cue::Fuse);
-        const float hand = Dot(Sub(pose.leftHand.position, grip), blade);
-        float lit = kRootAlong + std::max(0.0f, hand - kRootAlong) * s.shiftFuseLead;
-        lit = std::max(lit, Lerp(kRootAlong, reach, Smooth(p)));
-        state.bladeLit = std::clamp(std::max(state.bladeLit, lit), kRootAlong, reach);
-        if (p >= 1.0f)
+        const float front = std::pow(p, std::max(0.01f, s.shiftFusePower));
+        state.bladeLit = std::max(state.bladeLit, Lerp(Clamp01(s.shiftFuseTouchShare), 1.0f, front));
+        if (p >= 1.0f) {
             state.bladeDone = true;
-    }
-    if (state.bladeLit > 0.0f && s.shiftBladeFuel > 0.0f) {
-        const BossShiftCueTime& fuse = CueOf(shift, Cue::Fuse);
-        const float after = state.bladeDone ? (t - (fuse.start + fuse.length)) / kBladeHandoffSeconds : 0.0f;
-        const float weight = 1.0f - Smooth(after);
-        if (weight > 0.0f) {
-            for (int k = 0; k < kBladeFirePoints; ++k) {
-                const float along = Lerp(kRootAlong, state.bladeLit, (static_cast<float>(k) + 0.5f) / kBladeFirePoints);
-                Inject(world, object, boss, kBladeFireBase + static_cast<uint64_t>(k),
-                       HIKARI::GameProjectFluidInteractionKind::Fuel, Add(grip, Mul(blade, along)), {0.0f, 1.0f, 0.0f},
-                       s.shiftBladeFuel / kBladeFirePoints * weight, s.shiftBladeFuelRadius, s.shiftBladeFuelHeat);
-            }
+            state.igniteLeft = kIgniteLingerSeconds;
         }
     }
+    // 火の先に付いて動くエフェクト（火花と光）：火の先の所に、刃の向きで置く。剣先に届いたら、弱めて消す。
+    const bool running = state.bladeLit > 0.0f && (!state.bladeDone || state.igniteLeft > 0.0f);
+    if (running && !!s.shiftIgniteEffect.IsSet()) {
+        const Vec3 blade = Rotate(pose.sword.rotation, {0.0f, 0.0f, 1.0f});
+        const Vec3 edge = Rotate(pose.sword.rotation, {0.0f, -1.0f, 0.0f});
+        const float reach = VisibleBladeReach(boss, body);
+        const float from = reach * std::clamp(body.bodyBladeFromShare, 0.0f, 0.9f);
+        const Vec3 at = Add(pose.sword.position, Mul(blade, Lerp(from, reach, Clamp01(state.bladeLit))));
+        const float power = state.bladeDone ? Clamp01(state.igniteLeft / kIgniteLingerSeconds) : 1.0f;
+        HIKARI::GameProjectVfxParameterOverrides parameters{};
+        VfxParameters::SetFloat(parameters, kPowerInput, power);
+        VfxParameters::SetColor(parameters, kGlowInput, {power, power, power});
+        BossVfx::StartOrSend(world, state.igniteVfx, VfxPlayback::Reference(s.shiftIgniteEffect),
+                             BossVfx::Placed(at, 1.0f, BasisRotation(blade, edge)), parameters);
+    } else {
+        BossVfx::StopHandle(world, state.igniteVfx);
+    }
+    state.igniteLeft = std::max(0.0f, state.igniteLeft - dt);
 }
 
 void FireWall(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, BossPhaseShift& shift, Vec3 wallCenter,
-              Vec3 across) {
+              Vec3 across, float dt) {
     BossPhaseShiftState& state = shift.state;
     const BossPhaseShift& s = shift;
     const float t = state.showSeconds;
+    // 立ち上がり：壁の炎（下の燃料）が育つには間が要るので、立ち上がる瞬間に、真ん中から左右へ炎の塊を壁に沿って
+    // 走らせる（壁の形と高さが一度に見える）。
+    if (Once(shift, Cue::Wall, Started(shift, Cue::Wall)) && s.shiftWallRiseRadius > 0.0f)
+        state.wallRise = 0.0f;
+    if (state.wallRise >= 0.0f) {
+        const float step = std::max(0.3f, s.shiftWallRiseRadius * kWallBurstStep);
+        const float from = state.wallRise;
+        state.wallRise += dt * s.shiftWallRiseSpeed;
+        const Vec3 lift{0.0f, s.shiftWallRiseRadius * kWallBurstLift, 0.0f};
+        for (float d = std::ceil(from / step) * step; d < state.wallRise && d <= s.shiftWallHalfWidth; d += step) {
+            for (float side : {1.0f, -1.0f}) {
+                // 真ん中の塊は 1 つだけ。
+                if (d > 0.0f || side > 0.0f)
+                    BurnFieldAccess::AddBlast(world, Add(Add(wallCenter, Mul(across, side * d)), lift),
+                                              s.shiftWallRiseRadius, BurnBlastKind::Hit);
+            }
+        }
+        if (state.wallRise > s.shiftWallHalfWidth)
+            state.wallRise = -1.0f;
+    }
     // 火の壁：左手を前へ払った後、ボスの正面（舞台の正面へ wallDistance）に、真ん中から左右へ炎が立ち上がる。
     // 地面は燃える地面として塗り（毎フレーム短い秒で塗り直す）、その上へ熱い燃料を吹き上げて壁の高さにする。
     // 一閃までで、一閃で爆ぜる。
@@ -590,6 +652,7 @@ void BossPhaseShiftVisuals::Advance(HIKARI::WorldView& world, BossBody& look, Bo
     BossPhaseShiftState& state = shift->state;
     const BossPhaseShift& s = *shift;
     const float dt = std::max(0.0f, seconds);
+    // 遅く流す区間は演出の資産の速さの軌道が受け持つ（エンジンが資産の時計を変える）。ここは資産を流す基の速さだけ。
     const float rate = BossShowPlayback::ClampRate(s.shiftPlaybackRate);
     switch (state.beat) {
     case BossShiftBeat::Show:
@@ -661,13 +724,20 @@ void BossPhaseShiftVisuals::ApplyPose(Boss& boss, BossPhaseShift* shift, BossBod
     const BossPhaseShift& s = *shift;
     const BossPhaseShiftState& state = shift->state;
     const bool phaseTwo = BossBodyMath::PhaseTwoLook(boss);
-    // 刀の炎の層：刀に火を移す間の途中から（流体の火から引き継ぐ）。目：熱さで混ぜる。
-    pose.bladeHot =
-        phaseTwo || state.bladeDone || (Started(*shift, Cue::Fuse) && Progress(*shift, Cue::Fuse) >= kBladeShaderShare);
+    // 刀の炎：左手が刃に触れた時から。火の先が剣先に届くまでは、届いた所まで。目：熱さで混ぜる。
+    pose.bladeHot = phaseTwo || state.bladeLit > 0.0f;
+    // 刀身の炎の域は、打ち退けの時間の停止の間に開けておく（開くフレームは 150〜200 ms 掛かることがあり、止まった画の
+    // 中なら見えない。刃に触れる瞬間に開くと、見せ場で画が一瞬止まる）。
+    pose.bladeFireOpen = Started(*shift, Cue::Hit);
+    if (state.bladeLit > 0.0f && !state.bladeDone)
+        pose.bladeFireReach = Clamp01(state.bladeLit);
     pose.eyesHeat = phaseTwo ? 1.0f : state.eyesHeat;
     // 振りかぶり：刃口の光・体を包む気配・画の張りつめが高まり、振り下ろしで刀光を引く。一閃の後は引く。
     BossCinematicFxState& fx = boss.cinematicFxState;
     const float t = state.showSeconds;
+    // 刀に火を移す：触れた瞬間に刃口が光り、火が剣先へ届くまでに引く。
+    if (Started(*shift, Cue::Fuse) && !state.bladeDone)
+        fx.bladeEdge = std::max(fx.bladeEdge, s.shiftFuseEdge * (1.0f - Smooth(Progress(*shift, Cue::Fuse))));
     const BossShiftCueTime& slash = CueOf(*shift, Cue::Slash);
     if (Started(*shift, Cue::Charge) && (slash.start < 0.0f || t < slash.start)) {
         const float c = Smooth(Progress(*shift, Cue::Charge));
@@ -690,8 +760,12 @@ void BossPhaseShiftVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView 
     const float dt = std::max(0.0f, seconds);
     UpdateRing(world, boss, *shift, dt);
     Quench(world, object, boss, body, *shift, dt);
-    if (!BossPhaseShiftRules::Pinned(shift) || state.skipped)
+    if (!BossPhaseShiftRules::Pinned(shift) || state.skipped) {
+        BossVfx::StopHandle(world, state.igniteVfx);
+        BossVfx::StopHandle(world, state.fistVfx);
+        BossVfx::StopHandle(world, state.flareVfx);
         return;
+    }
     RememberQuench(body, *shift, pose);
     BossCinematicFxState& fx = boss.cinematicFxState;
     for (BossCinematicFxState::Shock& shock : fx.shocks)
@@ -702,15 +776,16 @@ void BossPhaseShiftVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView 
     SeamLeak(world, object, boss, body, *shift, pose);
     SunGrab(world, boss, *shift, dt, fist);
     FistSpread(world, object, boss, body, *shift, pose, fist);
+    FistFire(world, *shift, fist, dt);
     ColumnFlare(world, object, boss, body, *shift, pose, dt);
+    BladeFuse(world, boss, body, *shift, pose, dt);
     const Vec3 grip = pose.sword.position;
     const Vec3 blade = Rotate(pose.sword.rotation, {0.0f, 0.0f, 1.0f});
     const float reach = VisibleBladeReach(boss, body);
-    BladeFuse(world, object, boss, *shift, pose, grip, blade, reach);
     const Vec3 front = Forward(state.yaw);
     const Vec3 across = VectorMath::FlatLeft(front);
     const Vec3 wallCenter = Add(state.origin, Mul(front, shift->shiftWallDistance));
-    FireWall(world, object, boss, *shift, wallCenter, across);
+    FireWall(world, object, boss, *shift, wallCenter, across, dt);
     SlashBlast(world, object, boss, body, *shift, dt, grip, blade, reach, wallCenter, across);
 }
 
@@ -719,45 +794,12 @@ bool BossPhaseShiftVisuals::HoldTongues(const BossPhaseShift* shift) {
 }
 
 void BossPhaseShiftVisuals::Stop(HIKARI::WorldView& world, BossPhaseShift* shift) {
-    if (shift != nullptr)
+    if (shift != nullptr) {
         BossVfx::StopHandle(world, shift->state.ringVfx);
-}
-
-void BossPhaseShiftVisuals::Preview(HIKARI::WorldView& world, const Boss& boss, BossPhaseShift& shift) {
-    BossPhaseShiftState& state = shift.state;
-    HIKARI::GameProjectSequencePlaybackSnapshot snapshot{};
-    const bool shown = !!shift.shiftSequence.IsSet() && world.GetSequence().GetEditorPreview(snapshot) &&
-                       std::string_view(shift.shiftSequence.guid) == snapshot.assetGuid;
-    const HIKARI::ObjectView body = boss.animBodyObject.IsAlive()
-                                        ? world.FindObject(HIKARI::Extend::HandleOf(boss.animBodyObject))
-                                        : HIKARI::ObjectView{};
-    const HIKARI::AnimationView animation = world.GetAnimation();
-    if (!shown || !body.IsValid() || !animation.IsValid()) {
-        // プレビューをやめた：重ねた姿の層を外し、動画の評価を止める（ふだんの編集の見た目へ戻す）。
-        if (state.previewing) {
-            state.previewing = false;
-            state.previewHandle = {};
-            if (body.IsValid() && animation.IsValid()) {
-                (void)animation.ClearMaskedPoseLayer(body.GetHandle().value, 0.0f);
-                (void)animation.Stop(body.GetHandle().value);
-                (void)animation.SetEvaluationEnabled(body.GetHandle().value, 0u);
-            }
-        }
-        return;
+        BossVfx::StopHandle(world, shift->state.igniteVfx);
+        BossVfx::StopHandle(world, shift->state.fistVfx);
+        BossVfx::StopHandle(world, shift->state.flareVfx);
     }
-    const uint64_t handle = body.GetHandle().value;
-    if (!state.previewing || snapshot.handle != state.previewHandle) {
-        state.previewing = true;
-        state.previewHandle = snapshot.handle;
-        BossPhaseShiftRules::ReadCues(world, snapshot.handle, shift);
-        (void)animation.SetEvaluationEnabled(handle, 1u);
-        // 下の層に流すクリップ（無いと姿の層が効かない）：同じクリップを止めて置く。
-        if (animation.Play(handle, shift.shiftClip, 0u, 1u))
-            (void)animation.Pause(handle);
-    }
-    const BossShiftCueTime& anim = CueOf(shift, Cue::Anim);
-    const float u = Clamp01((snapshot.timeSeconds - anim.start) / std::max(0.01f, anim.length));
-    (void)animation.SetMaskedPoseLayer(handle, shift.shiftClip, "Hips", u, 1.0f, 0.0f);
 }
 
 } // namespace Project_TD2_2

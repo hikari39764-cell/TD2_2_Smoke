@@ -92,9 +92,17 @@ struct BossPhaseShiftState {
     float flareLeft = 0.0f;
     float embersLeft = 0.0f;
     bool flared = false;
-    // 刀身に灯った火の、根元から届いた所（握りから剣先へ m。灯っていなければ負）。灯り切った（刀の火を出す）。
+    // 燃え上がりのエフェクト（閃き・火花と、演出の終わりまで胸に付いて動く燃えている体の灯）。
+    HIKARI::GameProjectVfxPlaybackHandle flareVfx{};
+    // 刀身に灯った火の、届いた所（刃の根元から剣先への割合 0〜1。灯っていなければ負）。剣先まで届いた。
     float bladeLit = -1.0f;
     bool bladeDone = false;
+    // 拳に付いて動く細かい炎のエフェクトと、刀に触れて燃料を止めた後、域ごと止めるまでの残り (秒)。
+    HIKARI::GameProjectVfxPlaybackHandle fistVfx{};
+    float fistLeft = 0.0f;
+    // 火の先に付いて動くエフェクト（火花と光）と、剣先に届いた後も残す秒。
+    HIKARI::GameProjectVfxPlaybackHandle igniteVfx{};
+    float igniteLeft = 0.0f;
     // 渡し：演出の資産が最後に見せたカメラの姿勢と、混ぜ始めてからの秒。
     bool filmValid = false;
     HIKARI::GameProjectFloat3 filmEye{};
@@ -109,11 +117,13 @@ struct BossPhaseShiftState {
     float blastReach = 0.0f;
     // 火の壁が爆ぜる：落ちた所から壁に沿って走った距離 (m。負は走っていない)。
     float wallBurst = -1.0f;
+    // 火の壁が立ち上がる：真ん中から壁に沿って走った距離 (m。負は走っていない)。
+    float wallRise = -1.0f;
     // 火の輪のエフェクトと、出してからの秒。
     HIKARI::GameProjectVfxPlaybackHandle ringVfx{};
     float ringAge = 0.0f;
-    // 飛ばした時に吸い消す所（拳・腕・胴・刀身）と、吸い消す残りの秒。飛ばしたのを見たか・そのフレームか。
-    std::array<HIKARI::GameProjectFloat3, 10> quenchAt{};
+    // 飛ばした時に吸い消す所（拳・腕・胴）と、吸い消す残りの秒。飛ばしたのを見たか・そのフレームか。
+    std::array<HIKARI::GameProjectFloat3, 6> quenchAt{};
     int quenchCount = 0;
     float quenchLeft = 0.0f;
     bool skipSeen = false;
@@ -121,9 +131,6 @@ struct BossPhaseShiftState {
     // 変わり目に入ってから、規則の刀の火（BossRules::IsBladeLit）が点いたのを見たか（最初に点く時は剣先の火球を
     // 出さない）。
     bool bladeLitSeen = false;
-    // 演出の作業場のプレビュー（編集中）：骨格の体を資産の時刻の姿にしているか、読んだプレビューの手綱。
-    bool previewing = false;
-    HIKARI::GameProjectSequencePlaybackHandle previewHandle{};
 };
 
 } // namespace Project_TD2_2

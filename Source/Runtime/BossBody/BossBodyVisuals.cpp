@@ -389,7 +389,7 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
 void BossBodyVisuals::UpdatePreviews(HIKARI::WorldView& world) {
     // 演出ワークスペースがボスの登場の資産を流している間だけ、役者をその時刻の姿にする（流していない時は、触った
     // ものを元へ戻す＝ふだんの編集の見た目）。胴の煙・効果は出さない。
-    ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
+    ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss&) {
         ComponentLookup::WithFirstOnObject<BossIntro>(object, [&](BossIntro* intro) {
             if (intro == nullptr)
                 return;
@@ -397,11 +397,7 @@ void BossBodyVisuals::UpdatePreviews(HIKARI::WorldView& world) {
                 BossIntroVisuals::Preview(world, BossBodySettingsOf(look), *intro);
             });
         });
-        // 変わり目の演出の資産のプレビュー：骨格の体をその時刻の姿にする。
-        ComponentLookup::WithFirstOnObject<BossPhaseShift>(object, [&](BossPhaseShift* shift) {
-            if (shift != nullptr)
-                BossPhaseShiftVisuals::Preview(world, boss, *shift);
-        });
+        // 変わり目の演出の骨格の体の姿は、演出の資産の動画の軌道（エンジン）がプレビューでも付ける。
     });
 }
 

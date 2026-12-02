@@ -36,9 +36,6 @@ public:
     // 演出を飛ばしたのを見たフレームか（このフレームは火の舌を入れない。BossBodyVisuals の火の舌が見る）。
     static bool HoldTongues(const BossPhaseShift* shift);
     static void Stop(HIKARI::WorldView& world, BossPhaseShift* shift);
-    // 編集中（Play の外）：演出の作業場がこの資産をプレビューしている間、骨格の体をその時刻のクリップの姿にする
-    // （カメラを合わせやすく）。プレビューをやめたら姿の層を外す。
-    static void Preview(HIKARI::WorldView& world, const Boss& boss, BossPhaseShift& shift);
 };
 
 } // namespace Project_TD2_2

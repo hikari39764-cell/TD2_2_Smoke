@@ -89,6 +89,10 @@ struct BossPhaseShift : HIKARI::Component {
     FIELD(float, shiftFistFuel, 150.0f, "拳の火：燃料の強さ", HIKARI::Range(0.0f, 2000.0f))
     FIELD(float, shiftFistFuelRadius, 0.3f, "拳の火：半径（1 倍の体での m）", HIKARI::Range(0.02f, 2.0f))
     FIELD(float, shiftFistFuelHeat, 3.0f, "拳の火：温度", HIKARI::Range(0.0f, 20.0f))
+    // 胴の煙の域（粗い格子）の拳の火は塊になるので、見せ場の拳は、拳に付いて動く細かい格子の域のエフェクトで炎の舌にする。
+    FIELD(HIKARI::VfxAsset, shiftFistEffect, (HIKARI::VfxAsset{"edcf8748c7bd8c058b9560adf1af1f9a"}),
+          "拳の火：拳に付いて動く細かい炎のエフェクト（掴んだ時から、刀に触れて火を移すまで。空なら出さない）")
+    FIELD(float, shiftFistAmount, 1.0f, "拳の火：細かい炎の燃料の量（倍率。0 で出さない）", HIKARI::Range(0.0f, 4.0f))
     // イベント区間 Shift.Spread。
     FIELD(float, shiftSpreadFuel, 240.0f, "火が回る：腕を伝う火の燃料の強さ", HIKARI::Range(0.0f, 2000.0f))
     FIELD(float, shiftSpreadFire, 0.9f, "火が回る：胴の煙の火の強さを、Spread の終わりにここまで（0〜1）",
@@ -110,29 +114,44 @@ struct BossPhaseShift : HIKARI::Component {
     FIELD(float, shiftFlareShake, 0.5f, "燃え上がり：揺れの強さ", HIKARI::Range(0.0f, 4.0f))
     FIELD(float, shiftFlareEmbers, 3.0f, "燃え上がり：火の粉を何倍にするか", HIKARI::Range(1.0f, 10.0f))
     FIELD(float, shiftFlareEmbersSeconds, 1.4f, "燃え上がり：火の粉が元の量へ戻るまでの秒", HIKARI::Range(0.0f, 6.0f))
+    FIELD(HIKARI::VfxAsset, shiftFlareEffect, (HIKARI::VfxAsset{"c88f4265bf5a6c1b1584559dd06e9dad"}),
+          "燃え上がり：胸に出すエフェクト（閃き・火花と、演出の終わりまで続く燃えている体の灯。空なら出さない）")
+    FIELD(float, shiftBurnLight, 1.0f, "燃え上がり：燃えている体の灯の明るさ（倍率。カメラを渡す間に消える）",
+          HIKARI::Range(0.0f, 4.0f))
     // イベント区間 Shift.Field。
     FIELD(float, shiftFieldWarm, 0.85f, "場の色：Field の終わりにフェーズ 2 の色のこの割合まで（残りは一閃で）",
           HIKARI::Range(0.0f, 1.0f))
-    // イベント区間 Shift.Fuse。
-    FIELD(float, shiftFuseLead, 1.1f, "刀に火を移す：火の先が左手より先へ進む割合（1 で手の所）",
-          HIKARI::Range(0.5f, 5.0f))
-    FIELD(float, shiftBladeFuel, 90.0f, "刀に火を移す：刀身の燃料の強さ", HIKARI::Range(0.0f, 2000.0f))
-    FIELD(float, shiftBladeFuelRadius, 0.3f, "刀に火を移す：刀身の火の半径 (m)", HIKARI::Range(0.02f, 2.0f))
-    FIELD(float, shiftBladeFuelHeat, 3.0f, "刀に火を移す：刀身の火の温度", HIKARI::Range(0.0f, 20.0f))
+    // イベント区間 Shift.Fuse：左手が刃に触れた所から、刀身の流体の炎（BossBody の bodyBladeFireEffect）が剣先へ進む。
+    FIELD(float, shiftFuseTouchShare, 0.19f,
+          "刀に火を移す：手が触れる所（刃の根元から剣先への割合。触れた時に、ここまで一度に灯る）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, shiftFusePower, 1.5f,
+          "刀に火を移す：火の先の進み方（1 で一定の速さ。大きいほど出だしが遅く、剣先へ向けて速まる）",
+          HIKARI::Range(0.3f, 4.0f))
+    FIELD(float, shiftFuseShake, 0.35f, "刀に火を移す：触れた瞬間の揺れ（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, shiftFuseEdge, 2.2f, "刀に火を移す：触れた瞬間の刃口の光の強さ（火が剣先へ届くまでに引く）",
+          HIKARI::Range(0.0f, 8.0f))
+    FIELD(HIKARI::VfxAsset, shiftIgniteEffect, (HIKARI::VfxAsset{"d0db77d9624c63e2b6a64a65739ecf5d"}),
+          "刀に火を移す：火の先に付いて動くエフェクト（火花と光。空なら出さない）")
     // イベント区間 Shift.Wall：ボスの正面に立ち上がる炎の壁（場の火の域）。一閃で壁が爆ぜる。
     FIELD(float, shiftWallDistance, 6.2f, "火の壁：舞台の足元から正面へこの距離 (m)", HIKARI::Range(1.0f, 30.0f))
     FIELD(float, shiftWallHalfWidth, 7.5f, "火の壁：半分の幅 (m)", HIKARI::Range(0.5f, 30.0f))
     FIELD(float, shiftWallPaintWidth, 1.6f, "火の壁：燃える地面として塗る幅 (m。0 で塗らない)",
           HIKARI::Range(0.0f, 6.0f))
     FIELD(float, shiftWallRiseSeconds, 0.4f, "火の壁：真ん中から端へ広がる長さ (秒)", HIKARI::Range(0.05f, 4.0f))
-    FIELD(int, shiftWallPoints, 10, "火の壁：炎を持ち上げる燃料の点の数（0 で出さない）", HIKARI::Range(0, 16))
-    FIELD(float, shiftWallFuel, 85.0f, "火の壁：燃料の強さ", HIKARI::Range(0.0f, 2000.0f))
-    FIELD(float, shiftWallFuelRadius, 0.9f, "火の壁：燃料の半径 (m)", HIKARI::Range(0.1f, 4.0f))
-    FIELD(float, shiftWallFuelHeat, 6.0f, "火の壁：燃料の温度", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, shiftWallFuelRise, 5.0f, "火の壁：上へ吹く速さ (m/秒)", HIKARI::Range(0.0f, 30.0f))
+    FIELD(int, shiftWallPoints, 16, "火の壁：炎を持ち上げる燃料の点の数（0 で出さない）", HIKARI::Range(0, 16))
+    FIELD(float, shiftWallFuel, 120.0f, "火の壁：燃料の強さ", HIKARI::Range(0.0f, 2000.0f))
+    FIELD(float, shiftWallFuelRadius, 0.55f, "火の壁：燃料の半径 (m)", HIKARI::Range(0.1f, 4.0f))
+    FIELD(float, shiftWallFuelHeat, 8.0f, "火の壁：燃料の温度", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, shiftWallFuelRise, 9.0f, "火の壁：上へ吹く速さ (m/秒)", HIKARI::Range(0.0f, 30.0f))
     FIELD(float, shiftWallBurstRadius, 2.0f, "一閃：火の壁に沿って走る炎の塊の半径 (m。0 で出さない)",
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, shiftWallBurstSpeed, 45.0f, "一閃：炎の塊が壁に沿って走る速さ (m/秒)", HIKARI::Range(1.0f, 200.0f))
+    FIELD(float, shiftWallRiseRadius, 1.8f,
+          "火の壁：立ち上がる時に、真ん中から左右へ走らせる炎の塊の半径 (m。0 で走らせない)",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, shiftWallRiseSpeed, 32.0f, "火の壁：立ち上がりの炎の塊が壁に沿って走る速さ (m/秒)",
+          HIKARI::Range(1.0f, 200.0f))
     // イベント区間 Shift.Charge。
     FIELD(float, shiftChargeEdge, 2.4f, "振りかぶり：刃口の光の強さ", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, shiftChargeAura, 1.6f, "振りかぶり：体を包む気配（ゆがみ）の強さ", HIKARI::Range(0.0f, 10.0f))

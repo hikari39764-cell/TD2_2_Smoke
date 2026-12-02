@@ -1,0 +1,221 @@
+{
+  "events": [
+    {
+      "name": "Shift.Hit",
+      "label": "被弾き：一瞬止めて揺らす",
+      "color": "#C0504D",
+      "description": "打ち退けられる。ヒットストップ（ゲームの時間）と揺れ、胴の煙が体から弾け出る。BossPhaseShiftVisuals（ゲームのコード）。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Fall",
+      "label": "崩れ落ち・刀が地を打つ",
+      "color": "#C0504D",
+      "description": "崩れ落ちて刀が地面を打つ：揺れ、胴の煙が弾ける。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Leak",
+      "label": "継ぎ目から黒煙",
+      "color": "#6B5B73",
+      "description": "崩れて座り込む間、鎧の継ぎ目から黒い煙が漏れる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Reach",
+      "label": "太陽へ手を伸ばす",
+      "color": "#E3A33B",
+      "description": "左手を太陽へ伸ばす間、太陽の光が強まる（画面の星）。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Grab",
+      "label": "太陽を掴む",
+      "color": "#E3A33B",
+      "description": "終わりの所で太陽を掴む：光を拳へ吸い込む・小さな揺れ・画が一瞬暗くなる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Ignite",
+      "label": "拳に火が付く",
+      "color": "#E0602E",
+      "description": "拳の中で火が付き、燃え上がる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Field",
+      "label": "場の色がフェーズ 2 へ",
+      "color": "#8C6BB1",
+      "description": "場の色がフェーズ 2 の色へ変わっていく。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Spread",
+      "label": "火が腕・胴へ回る",
+      "color": "#E0602E",
+      "description": "火が拳から腕・肩・胴へ回り、胴の煙が炎になる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Eyes",
+      "label": "目が橙赤に",
+      "color": "#E0602E",
+      "description": "目が橙赤へ変わる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Fuse",
+      "label": "刀に火を移す",
+      "color": "#E0602E",
+      "description": "左手が刀身を拭い、手の所から火が刀に移る。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Wall",
+      "label": "炎の壁",
+      "color": "#E0602E",
+      "description": "左手を前へ払った後、ボスの正面に炎の壁が立ち上がる（一閃で爆ぜる）。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Charge",
+      "label": "振りかぶり",
+      "color": "#D9C36A",
+      "description": "刀を頭上へ振りかぶる：刃口が光り、気配が張りつめる。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Slash",
+      "label": "一閃（フェーズ 2 へ）",
+      "color": "#F2F2F2",
+      "description": "一閃が地面に当たった所：閃光・火の輪・衝撃・ヒットストップ。ここでフェーズ 2 の見た目になり、HP の条が満ち始める。",
+      "preview": "none"
+    },
+    {
+      "name": "Shift.Settle",
+      "label": "ゲームのカメラへ渡す",
+      "color": "#7F8C99",
+      "description": "カメラをゲームのカメラへ渡し始める（演出の終わり）。",
+      "preview": "none"
+    },
+    {
+      "prefix": "Anim.",
+      "label": "役者のクリップ",
+      "color": "#4F81BD",
+      "description": "登場の役者（IntroActor）に流すクリップ。名前は Anim.<クリップ名>。プレビューでも役者がその姿になる（ゲームのコードの EditorSupport）。",
+      "preview": "game"
+    },
+    {
+      "prefix": "Part.",
+      "label": "部品が飛ぶ／痙攣",
+      "color": "#4F81BD",
+      "description": "Part.<部品>.Fly で部品が骨へ飛んで付く、Part.<部品>.Twitch で落ちている部品が痙攣する。プレビューでも役者が動く。",
+      "preview": "game"
+    },
+    {
+      "name": "Helm.Seat",
+      "label": "兜が頭に付く",
+      "color": "#9BBB59",
+      "description": "兜が頭に収まる拍。",
+      "preview": "none"
+    },
+    {
+      "name": "Helm.Glint",
+      "label": "兜のきらめき",
+      "color": "#D9C36A",
+      "description": "兜に光が走る。",
+      "preview": "none"
+    },
+    {
+      "name": "Sword.Out",
+      "label": "抜刀",
+      "color": "#D9C36A",
+      "description": "刀を抜く拍。",
+      "preview": "none"
+    },
+    {
+      "name": "Sword.Grab",
+      "label": "刀を掴む",
+      "color": "#D9C36A",
+      "description": "刀の柄を掴む拍。",
+      "preview": "none"
+    },
+    {
+      "name": "Sword.Tip",
+      "label": "剣先の寄り",
+      "color": "#D9C36A",
+      "description": "剣先の寄りのカットの間（この段がある演出は、抜刀の煙をこの段に合わせて出す）。",
+      "preview": "none"
+    },
+    {
+      "name": "Eyes",
+      "label": "目が灯る",
+      "color": "#E0602E",
+      "description": "目の光が灯る。",
+      "preview": "none"
+    },
+    {
+      "name": "Hand.Right",
+      "label": "右手",
+      "color": "#9BBB59",
+      "description": "右手の拍（煙）。",
+      "preview": "none"
+    },
+    {
+      "name": "Hand.Left",
+      "label": "左手",
+      "color": "#9BBB59",
+      "description": "左手の拍（煙）。",
+      "preview": "none"
+    },
+    {
+      "name": "Hand.Fist",
+      "label": "右手を握り込む",
+      "color": "#9BBB59",
+      "description": "右手を握り込む間（指の間から煙が押し出される）。",
+      "preview": "none"
+    },
+    {
+      "name": "Step",
+      "label": "踏み出し",
+      "color": "#9BBB59",
+      "description": "足を踏み出す拍（足元の煙）。",
+      "preview": "none"
+    },
+    {
+      "name": "Omen",
+      "label": "前兆",
+      "color": "#6B5B73",
+      "description": "登場の前兆。",
+      "preview": "none"
+    },
+    {
+      "prefix": "Smoke.",
+      "label": "煙",
+      "color": "#6B5B73",
+      "description": "登場の煙（Smoke.Ambient・Rise・Streak・Tendril・TendrilLeft・HelmLift・Disperse・Clear）。ゲームのコード（BossIntroEffects）が出す。",
+      "preview": "none"
+    },
+    {
+      "prefix": "Focus:",
+      "label": "ピント（カットの始め）",
+      "color": "#7F8C99",
+      "description": "Focus:<距離 m>:<強さ>。そのカットの始めからのピント。ゲームのコードがポストエフェクトへ送る。",
+      "preview": "none"
+    },
+    {
+      "prefix": "Focus>",
+      "label": "ピント（前から続く）",
+      "color": "#7F8C99",
+      "description": "Focus><距離 m>:<強さ>。前の段から続けて寄せるピント。",
+      "preview": "none"
+    },
+    {
+      "prefix": "Blur:",
+      "label": "動きのぼかし",
+      "color": "#7F8C99",
+      "description": "Blur:<シャッター角>:<画素>。動きのぼかしが強い所。",
+      "preview": "none"
+    }
+  ]
+}

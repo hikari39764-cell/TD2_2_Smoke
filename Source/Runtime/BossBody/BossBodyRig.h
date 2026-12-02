@@ -27,6 +27,8 @@ struct BossBodyPose {
     bool bladeHot = false;
     // 流体の刀身の炎が届いている所（刃の根元から剣先への割合 0〜1。1 で刃の全体。刀に火を移す演出が、移す間だけ書く）。
     float bladeFireReach = 1.0f;
+    // 流体の刀身の炎の域を、燃やす前から開けておく（域を開くフレームは重いので、火を移す見せ場の前に済ませる）。
+    bool bladeFireOpen = false;
     // 剣先の、地面からの高さ (m)。
     float swordTipClearance = 1000.0f;
     // 鎧：胴（胸当て）、兜（目の光も同じ置き場所）、肩当て（右・左）。
