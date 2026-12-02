@@ -99,6 +99,8 @@ struct BossEffectState {
     HIKARI::GameProjectFloat3 ringCenter{};
     std::array<BossSlashEffect, kBossSlashEffectCapacity> slashEffects{};
     HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
+    // 回転連撃で刺した回数のうち、火柱を出した分（boss.spinCombo.plantCount が増えたら出す）。
+    uint32_t plantSeen = 0;
     // 流体を持たない技のエフェクトを、最初の描画フレームに一度読み込んだか（WarmUp）。
     bool warmed = false;
     // 炎爆の火の玉そのもの（掲げている間と落ちている間）。

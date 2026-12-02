@@ -437,6 +437,10 @@ struct Boss : BossRuntime {
           HIKARI::Range(0, static_cast<int>(kBossDetonationCapacity)),
           HIKARI::Tip("引爆は 1 秒足らずで 20 を超える爆発が重なります。全部ふつうの版にすると、板と粒の描画が"
                       "1 フレームあたり数 ms 重くなります。"))
+    FIELD(HIKARI::VfxAsset, spinPillarEffect, (HIKARI::VfxAsset{"9e2e57ac3c3cebfc44b044b5d3f4253c"}),
+          "最後の刀を突き立てた瞬間の火柱のエフェクト（地面の閃光・上へ噴く炎の柱・根元の爆炎・黒い煙・火の粉。"
+          "流体なし。空なら出さない）")
+    FIELD(float, spinPillarScale, 1.0f, "…の大きさ（倍。1 で柱の高さ約 7 m）", HIKARI::Range(0.0f, 5.0f))
     NOTE("爆発は吹っ飛ばして燃え移します（距離は技の表の「吹っ飛びの距離 m」。転がりの無敵で抜けられます）。"
          "爆ぜた団の火は消えます。予定は boss.detonation、刺した所は boss.spinCombo（エフェクトが読む）。")
     FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間にプレイヤーへ向き直る速さ (度/秒)",

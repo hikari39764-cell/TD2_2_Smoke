@@ -518,7 +518,7 @@ void WarmUp(HIKARI::WorldView& world, Boss& boss) {
         return;
     boss.fx.warmed = true;
     const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect, &boss.fireOrbRingEffect, &boss.detonateEffect,
-                                        &boss.detonateEffectLite};
+                                        &boss.detonateEffectLite, &boss.spinPillarEffect};
     const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
     for (const HIKARI::VfxAsset* asset : assets) {
         if (!asset->IsSet())
@@ -529,6 +529,16 @@ void WarmUp(HIKARI::WorldView& world, Boss& boss) {
         auto handle = Start(world, play);
         StopHandle(world, handle);
     }
+}
+
+// 回転連撃の突き立て：刺した回数が増えた描画フレームに、刺した所の地面から火柱を 1 回出す（引爆の爆発の前触れ）。
+void UpdateSpinPillar(HIKARI::WorldView& world, Boss& boss) {
+    const BossSpinComboState& spin = boss.spinCombo;
+    if (spin.plantCount == boss.fx.plantSeen)
+        return;
+    boss.fx.plantSeen = spin.plantCount;
+    if (boss.spinPillarEffect.IsSet() && boss.spinPillarScale > 0.0f)
+        (void)VfxPlayback::PlayOneShot(world, boss.spinPillarEffect, spin.plantPoint, boss.spinPillarScale);
 }
 
 // 炎爆の火の玉：掲げている間は左手の上（規則の位置）、落ちている間は弧の上（描画フレームの間を規則と同じ弧で補う）に
@@ -585,6 +595,7 @@ void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Bo
     UpdateMistShots(world, boss, seconds, alpha);
     UpdateSwordHaze(world, boss, look, phaseShift);
     UpdateFireOrb(world, boss, alpha);
+    UpdateSpinPillar(world, boss);
 }
 
 void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
