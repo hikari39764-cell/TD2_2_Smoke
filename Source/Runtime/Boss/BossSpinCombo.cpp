@@ -1,6 +1,7 @@
 #include "BossSpinCombo.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "BossDetonation.h"
 #include "BossMath.h"
@@ -119,7 +120,55 @@ void BossSpinCombo::Stop(Boss& boss) {
     BossSpinComboState& state = boss.spinCombo;
     state.active = false;
     state.lockedThrough = -1;
+    state.rate = 1.0f;
+    state.clock = 0.0f;
 }
+
+int BossSpinCombo::Advance(Boss& boss, const BossMove& move) {
+    BossSpinComboState& state = boss.spinCombo;
+    if (!state.active || move.type != BossMoveType::SpinCombo)
+        return 1;
+    // この tick の速さと、速さが変わる区切りまでの F（区切りを越えて進めると、元の速さで流す所を跳ばしてしまう）。
+    float rate = 1.0f;
+    int room = 0;
+    if (boss.phase == BossActPhase::Pre) {
+        const int snap = std::max(0, boss.spinWindupSnapFrames);
+        const int remaining = RemainingPreFrames(boss, move);
+        if (remaining > snap) {
+            rate = boss.spinWindupRate;
+            room = remaining - snap;
+        }
+    } else if (boss.phase == BossActPhase::Act) {
+        const BossSegmentProgress g = BossPose::Progress(boss, move);
+        if (!g.hit && g.segment >= 0 && static_cast<size_t>(g.segment) < move.segments.size()) {
+            const BossSegment& gap = move.segments[static_cast<size_t>(g.segment)];
+            if (gap.length >= std::max(1, boss.spinLongGapFrames)) {
+                rate = boss.spinLongGapRate;
+                room = gap.length - g.tIn;
+            }
+        }
+    }
+    state.rate = std::clamp(rate, 0.05f, 8.0f);
+    if (room <= 0) {
+        // 元の速さの所：端数を持ち越さない（区切りの前の端数で 1 F 余分に進まない）。
+        state.rate = 1.0f;
+        state.clock = 0.0f;
+        return 1;
+    }
+    state.clock += state.rate;
+    int step = static_cast<int>(std::floor(state.clock));
+    if (step >= room) {
+        step = room;
+        state.clock = 0.0f;
+    } else {
+        state.clock -= static_cast<float>(step);
+    }
+    return step;
+}
+
+float BossSpinCombo::ClockFraction(const Boss& boss) { return boss.spinCombo.active ? boss.spinCombo.clock : 0.0f; }
+
+float BossSpinCombo::ClockRate(const Boss& boss) { return boss.spinCombo.active ? boss.spinCombo.rate : 1.0f; }
 
 void BossSpinCombo::Step(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;

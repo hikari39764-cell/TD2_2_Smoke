@@ -21,6 +21,9 @@ struct BossSpinComboState {
     bool active = false;
     // いま狙っている刀（0 から。当たりの窓の間はその刀、刀と刀の間は次の刀）。全部振り終えたら刀の数。
     int cut = -1;
+    // 技の時計：この tick の速さ（1 で元の速さ。前隙はゆっくり、長い間は速く）と、まだ F に満たない端数。
+    float rate = 1.0f;
+    float clock = 0.0f;
     // 刀ごとの、プレイヤーへ向き直り始めた tick（前の刀の窓が終わった tick。1 刀目は技を始めた tick）と、向きを
     // 止めた tick（当たりの窓が始まる「追尾を止める F」前。0 はまだ）。boss.tick の値。
     std::array<uint64_t, kBossSpinCutCapacity> turnTick{};

@@ -396,11 +396,23 @@ struct Boss : BossRuntime {
     FIELD(float, piercePartPush, 10.0f, "駆ける体が、足元の場の霧を左右へ割る速さ (m/s。0 で割らない)",
           HIKARI::Range(0.0f, 40.0f))
     FIELD(float, piercePartRadius, 2.0f, "…割る押しの半径 (m)", HIKARI::Range(0.1f, 6.0f))
-    FIELD(float, spinTurnRate, 200.0f, "刀と刀の間にプレイヤーへ向き直る速さ (度/秒。0 で向き直らない)",
+    FIELD(float, spinTurnRate, 0.0f,
+          "刀と刀の間にプレイヤーへ向き直る速さ (度/秒。0 で向き直らない：1 刀目の前で決めた向きから、クリップの回り"
+          "だけで斬る)",
           HIKARI::Range(0.0f, 3600.0f), HIKARI::Group("回転連撃（最後の刀を刺して場の火を引爆）", false))
-    FIELD(float, spinAimTwistMax, 180.0f, "狙いのずれでねじる上限 (度。回る技なので背を向けてもよい)",
+    FIELD(float, spinAimTwistMax, 0.0f,
+          "狙いのずれでねじる上限 (度。0 でねじらない。大きくすると刀ごとに体をプレイヤーへねじって合わせる)",
           HIKARI::Range(0.0f, 180.0f))
     FIELD(int, spinAimTwistLeadFrames, 30, "狙いのずれのねじりを始める、当たりの窓の何 F 前 (F)", HIKARI::Range(0, 240))
+    FIELD(float, spinWindupRate, 0.55f,
+          "前隙のクリップを流す速さ（1 で元の速さ。小さいほど振り上げがゆっくりになり、前兆が長く見える）",
+          HIKARI::Range(0.2f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(int, spinWindupSnapFrames, 8, "…前隙の終わりのこの F は元の速さに戻して、一気に振り出す (F)",
+          HIKARI::Range(0, 60))
+    FIELD(int, spinLongGapFrames, 60, "刀と刀の間がこの F 以上なら、その間のクリップを速く流して詰める (F)",
+          HIKARI::Range(1, 600))
+    FIELD(float, spinLongGapRate, 1.8f, "…詰める速さ（1 で詰めない。当たりの窓は元の速さのまま）",
+          HIKARI::Range(1.0f, 4.0f), HIKARI::Step(0.05f))
     FIELD(int, spinPlantLeadFrames, 4, "刀が地面に刺さる所：最後の当たりの窓の終わりのこの F 前", HIKARI::Range(0, 60))
     FIELD(int, detonateMaxBlasts, 24, "引爆の爆発の数の上限（刺した所を含む。多ければ大きい団から。0 で引爆しない）",
           HIKARI::Range(0, static_cast<int>(kBossDetonationCapacity)))

@@ -224,8 +224,9 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
             boss.ground = Add(boss.ground, Mul(forward, boss.slashApproachSpeed * frame.dt));
         break;
     case BossMoveType::Overhead: OverheadLeap(boss, move, forward, distance, progress); break;
+    // 回転連撃は、その場で構えて回る（歩み寄らない・滑り込まない）。
+    case BossMoveType::SpinCombo: break;
     case BossMoveType::String:
-    case BossMoveType::SpinCombo:
         if (move.slideIn > 0.0f)
             Slide(frame, move, toPlayer, distance, false);
         else if (distance > boss.stringApproachStop && !inKamae)
@@ -248,7 +249,7 @@ void ActMotion(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     if (!g.hit) {
         if (move.type == BossMoveType::String)
             BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
-        // 回転連撃は、溜めの長い間も含めて刀と刀の間はずっと向き直る（向きを止めるのは BossSpinCombo）。
+        // 回転連撃は、刀と刀の間に spinTurnRate で向き直る（既定の 0 は向き直らず、クリップの回りだけで斬る）。
         else if (move.type == BossMoveType::SpinCombo)
             BossMoveExecutor::FaceRate(frame, boss.spinTurnRate);
         // 溜めの間は、プレイヤーの方へ向き続ける（歩くだけでは剣気の線から外れられない）。放つ直前は
@@ -706,12 +707,13 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     Boss& boss = frame.boss;
     const BossMove& move = CurrentMove(boss);
     // 溜めの揺らぎの間は前隙の F を進めない：体・剣の構え・踏み込みの時間がそこで止まり、構えたまま待つ。
-    // 貫通の型で駆ける間は、駆ける速さの倍で進める（溜めの揺らぎの F は跳び越さない）。
+    // 貫通の型で駆ける間は、駆ける速さの倍で進める（溜めの揺らぎの F は跳び越さない）。回転連撃の型は、前隙を
+    // ゆっくり・長い間を速く進める（BossSpinCombo）。
     if (Holding(boss)) {
         --boss.windupHold;
         boss.stateStep = 0;
     } else {
-        int step = BossPierce::Advance(boss);
+        int step = boss.spinCombo.active ? BossSpinCombo::Advance(boss, move) : BossPierce::Advance(boss);
         if (boss.phase == BossActPhase::Pre && boss.windupHold > 0 && boss.stateFrame < boss.windupHoldAt)
             step = std::min(step, boss.windupHoldAt - boss.stateFrame);
         boss.stateFrame += step;

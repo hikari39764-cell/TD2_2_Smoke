@@ -18,6 +18,7 @@
 #include "../Boss/BossPierce.h"
 #include "../Boss/BossPose.h"
 #include "../Boss/BossRules.h"
+#include "../Boss/BossSpinCombo.h"
 #include "../Common/FixedTick.h"
 
 namespace Project_TD2_2 {
@@ -43,13 +44,17 @@ constexpr float kFingerprintPositionScale = 1000.0f;
 constexpr float kFingerprintRotationScale = 10000.0f;
 
 // 技の規則の時計（BossPose::MoveFrame）。描画のフレームで F の間を補間する呼び手のため、float で返す。
-// 貫通の型で駆ける間は、時計を倍で進めた端数も足す（呼び手は描画の補間に AlphaFrames を使う）。
+// 貫通の型で駆ける間・回転連撃の型の時計を速さを変えて進める間は、まだ F に満たない端数も足す（呼び手は描画の
+// 補間に AlphaFrames を使う）。
 float MoveElapsed(const Boss& boss, const BossMove& move) {
-    return static_cast<float>(BossPose::MoveFrame(boss, move)) + BossPierce::ClockFraction(boss);
+    return static_cast<float>(BossPose::MoveFrame(boss, move)) + BossPierce::ClockFraction(boss) +
+           BossSpinCombo::ClockFraction(boss);
 }
 
 // 描画のフレームの補間（0〜1。次の tick までの割合）を、技の時計の F に直す。
-float AlphaFrames(const Boss& boss, float alpha) { return std::clamp(alpha, 0.0f, 1.0f) * BossPierce::ClockRate(boss); }
+float AlphaFrames(const Boss& boss, float alpha) {
+    return std::clamp(alpha, 0.0f, 1.0f) * BossPierce::ClockRate(boss) * BossSpinCombo::ClockRate(boss);
+}
 
 const BossClipSwordTrack* TrackOf(const Boss& boss, const std::string& clip) {
     for (const BossClipSwordTrack& track : boss.clipSwords.tracks) {
