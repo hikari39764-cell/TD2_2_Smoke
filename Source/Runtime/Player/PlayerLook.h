@@ -113,7 +113,9 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, runClip, "Run", "走りのクリップ")
     FIELD(std::string, dodgeClip, "Dodge", "回避のクリップ")
     FIELD(std::string, stopClip, "RunStop", "走りから止まるクリップ（空で使わない）",
-          HIKARI::Tip("その場で腰が前へ流れ、膝で踏ん張って起き上がる。止まる途中で動き出すとすぐやめる。"))
+          HIKARI::Tip(
+              "その場で腰が前へ流れ、膝で踏ん張って起き上がる。移動の入力を離して止まった時だけ流す（押したまま壁や"
+              "ボスの体に当たって止まった時は流さない）。止まる途中で動き出すとすぐやめる。"))
     FIELD(float, stopClipSeconds, 1.125f, "走りから止まるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, rideClip, "Ride", "筋斗雲に乗っている間のクリップ",
           HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))

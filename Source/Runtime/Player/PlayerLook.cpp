@@ -8,6 +8,7 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
+#include "../Common/PlayerMotion.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdShotComponent.h"
@@ -134,10 +135,11 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
 
 // 走りから止まる：しばらく走ってから止まった時に、踏ん張って止まるクリップを一度流し、終わりの手前で待機へ混ぜる。
 // 止まったかどうかは、ならす前の速さ（rawSpeed）で見る（ならした速さは落ちるのが遅く、帯が走り → 歩き → 待機と
-// 落ちる間に歩きのクリップが挟まるため）。止まる途中で動き出す・乗るとやめる。流している間は true（帯のクリップへ
+// 落ちる間に歩きのクリップが挟まるため）。始めるのは移動の入力を離した時だけ（pushing の間は、壁やボスの体に
+// 当たって止まっても踏ん張らない）。止まる途中で動き出す・乗るとやめる。流している間は true（帯のクリップへ
 // 替えない）。
 bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, int band, bool riding,
-              float dt) {
+              bool pushing, float dt) {
     if (band == 2) {
         look.runHeld += dt;
         look.sinceRun = 0.0f;
@@ -161,7 +163,7 @@ bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
         return true;
     }
     const bool stopOk = !look.stopClip.empty() && look.failedClip != look.stopClip;
-    if (riding || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) || !stopOk ||
+    if (riding || pushing || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) || !stopOk ||
         look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
         return false;
     if (!PlayClip(animation, handle, look, look.stopClip, look.stopBlendSeconds, false))
@@ -278,7 +280,8 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         const bool rideOk = !look.rideClip.empty() && look.failedClip != look.rideClip;
         const std::string& clip = band == 3 ? (rideOk ? look.rideClip : look.idleClip)
                                             : (band == 2 ? look.runClip : (band == 1 ? look.moveClip : look.idleClip));
-        if (!StepStop(animation, handle, look, band, riding, dt) && clip != look.playing &&
+        const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
+        if (!StepStop(animation, handle, look, band, riding, pushing, dt) && clip != look.playing &&
             PlayClip(animation, handle, look, clip, look.blendSeconds, true))
             look.band = band;
     }
