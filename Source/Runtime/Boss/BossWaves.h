@@ -30,6 +30,9 @@ public:
                             HIKARI::GameProjectFloat3 aim);
     // 回し蹴りの霞の輪：ボスの足元から、表の判定サイズ（最大半径）まで斬撃速度で広がる。
     static void SpawnRing(BossFrame& frame, int moveIndex);
+    // 輪を center（床の高さ）から広げる。値（判定サイズ・斬撃速度・威力・被弾）は技の一撃 strike のもの（炎爆の着弾）。
+    // 放った輪の id を返す（放てなければ 0）。
+    static uint64_t SpawnRing(BossFrame& frame, int moveIndex, int strike, HIKARI::GameProjectFloat3 center);
     // 飛ばす・当てる・吸い込みの扇に入ったものを吸わせる（DeliverCatch で渡し分に足す）。
     static void Step(BossFrame& frame);
     // 吸い取った斬撃・ナイフ 1 つを、ヒョウタンへの渡し分（boss.caught）へ足す：煙・数・火の刃なら火弾の知らせ。

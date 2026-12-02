@@ -35,7 +35,12 @@ public:
     // 貫通の型が駆け終えた：塗った跡（駆けた始まり from から止まった所 to まで）を 1 行の記録に出す。
     static void PierceLanded(const Boss& boss, const BossMove& move, HIKARI::GameProjectFloat3 from,
                              HIKARI::GameProjectFloat3 to);
-    // 回し蹴りの輪が広がりきった：その半径に帯を塗る（wave.burnWidth が 0 なら塗らない）。
+    // 炎爆の火の玉が center に着弾した：池を塗る（strike は投げた一撃）。輪は RingEnded、放射は OrbSpread。
+    static void OrbLanded(BossFrame& frame, const BossMove& move, int strike, HIKARI::GameProjectFloat3 center);
+    // 炎爆の着弾の輪が fromRadius から toRadius まで広がった：放射の線をその間だけ塗る（yaw はボス→着弾の向き）。
+    static void OrbSpread(BossFrame& frame, const BossMove& move, int strike, HIKARI::GameProjectFloat3 center,
+                          float fromRadius, float toRadius, float yaw);
+    // 輪（回し蹴りの霞の輪・炎爆の火の輪）が広がりきった：その半径に帯を塗る（wave.burnWidth が 0 なら塗らない）。
     static void RingEnded(BossFrame& frame, const BossMove& move, const BossWave& wave);
     // 「交差」を待っている斬撃が、狙った所へ届いた・当たった・飛びきった時：そこで爆ぜて、X の火を塗る。
     static void WaveLanded(BossFrame& frame, const BossMove& move, BossWave& wave);

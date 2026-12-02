@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "BossBurnMarks.h"
+#include "BossFireOrb.h"
 #include "BossKasumiStep.h"
 #include "BossMath.h"
 #include "BossMoveExecutorInternal.h"
@@ -583,6 +584,7 @@ void BossMoveExecutor::Start(BossFrame& frame, int moveIndex, int chain) {
     BossKasumiStep::Begin(frame, move);
     BossPierce::Begin(boss, move);
     BossSpinCombo::Begin(boss, move);
+    BossFireOrb::Begin(boss, move);
 }
 
 namespace {
@@ -720,6 +722,8 @@ BossMoveExecutor::StepResult BossMoveExecutor::Step(BossFrame& frame) {
     BossPierce::Step(frame, move);
     // 回転連撃の型は、向き直り（前隙・攻撃中の動き）より先に、この刀の向きを止めるかを決める。
     BossSpinCombo::Step(frame, move);
+    // 炎爆の型は、火の玉を育て、掲げている間の向き直りと止める・投げるを決める。
+    BossFireOrb::Step(frame, move);
     const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
     const float distance = FlatLength(offset);
     const Vec3 toPlayer = FlatNormalize(offset, Forward(boss.yaw));
@@ -748,6 +752,7 @@ void BossMoveExecutor::EnterPost(Boss& boss) {
 void BossMoveExecutor::EnterIdle(Boss& boss) {
     BossPierce::Stop(boss);
     BossSpinCombo::Stop(boss);
+    BossFireOrb::Stop(boss);
     boss.state = BossState::Idle;
     boss.bladeLit = false;
     boss.aimFrozen = false;
@@ -783,6 +788,7 @@ void BossMoveExecutor::Interrupt(Boss& boss) {
     // 貫通の型の回しは、下の回転と同じく向きへ移す（駆けている途中なら、その場で止まる）。
     BossPierce::Stop(boss);
     BossSpinCombo::Stop(boss);
+    BossFireOrb::Stop(boss);
     for (auto& swing : boss.swings)
         swing = {};
     boss.segmentDone.clear();

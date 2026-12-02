@@ -7,6 +7,7 @@
 #include "HIKARI/Game.h"
 #include "BossBrainMemory.h"
 #include "BossCinematicFxSettings.h"
+#include "BossFireOrbState.h"
 #include "BossKasumiStepSettings.h"
 #include "BossMoveTable.h"
 #include "BossParams.h"
@@ -113,6 +114,8 @@ struct BossRuntime : HIKARI::Component {
     // 回転連撃の型の様子（刀ごとの向き直り・向きを止めた時刻、刺した所）と、引爆の予定（エフェクトが読む）。
     BossSpinComboState spinCombo;
     BossDetonationState detonation;
+    // 炎爆の型の火の玉の様子（集める・掲げて育つ・落ちる・着弾した所、放射の火の広がり。エフェクトが読む）。
+    BossFireOrbState fireOrb;
     // いまの技のどれかの一撃が、いまのフェーズで火を残す＝この技の間は剣が燃えている。技を始めた tick に決め、
     // 待機へ戻る・打ち切られる（気絶・崩れ・撃破）まで保つ。規則は読まず、見た目（BossVisuals）が読む。
     bool bladeLit = false;

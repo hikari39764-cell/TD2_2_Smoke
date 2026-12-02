@@ -646,24 +646,40 @@ void SendOrLinger(HIKARI::WorldView& world, BossBody& look, const HIKARI::GamePr
     StartOrSend(world, a.gatherVfx, asset, at, parameters);
 }
 
+// 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・落ちている間は 0、火の玉が無ければ -1）。
+int FireOrbCountdown(const Boss& boss, const BossMove* move) {
+    const BossFireOrbState& orb = boss.fireOrb;
+    if (orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying)
+        return 0;
+    if (orb.stage != BossFireOrbStage::Gather || move == nullptr || move->type != BossMoveType::FireOrb)
+        return -1;
+    const int now = boss.phase == BossActPhase::Pre ? boss.stateFrame : move->pre + boss.stateFrame;
+    return std::max(0, orb.bornFrame - now);
+}
+
 // 範囲爆発の溜め：叩きつけ（輪を放つ tick）までの残りの F（規則の Boss.ringCountdown）に合わせて、
 // 集める（まわりの霧・火が渦を巻いて掌へ流れ込む。量は終わりへ向けて増える）→ 押し縮める（集めるのを止め、残りが掌へ
 // 吸われて縮み、内へ縮む輪と一閃が出て、芯が強く光る）→ 叩きつけ（縮んだ芯だけが手に付いて落ち、爆発へ渡す）。
+// 炎爆も同じ拍：火の玉が生まれるまで地面から左手へ集め、生まれたら押し縮めた芯が火の玉に付いて掲げられ、投げると
+// 落ちる火の玉に付いて飛び、着弾で消える（爆発へ渡す）。
 void UpdateGather(HIKARI::WorldView& world, Boss& boss, BossBody& look, const BossBodyPose& pose, float seconds) {
     const BossBody& s = look;
     const BossMove* move = CurrentMove(boss);
     const bool kicking = boss.state == BossState::Act && move != nullptr && move->type == BossMoveType::Kick &&
                          boss.phase != BossActPhase::Post;
+    const int orbFrames = FireOrbCountdown(boss, move);
     const bool fire = pose.bladeHot;
     const HIKARI::GameProjectVfxAssetReference& asset = fire && !!s.bodyGatherFireEffect.IsSet()
                                                             ? VfxPlayback::Reference(s.bodyGatherFireEffect)
                                                             : VfxPlayback::Reference(s.bodyGatherMistEffect);
     const int lead = std::max(1, s.bodyGatherLeadFrames);
     const int pinch = std::clamp(s.bodyGatherPinchFrames, 0, lead - 1);
-    const int frames = kicking && !asset.IsEmpty() ? boss.ringCountdown : -1;
+    const int frames = asset.IsEmpty() ? -1 : kicking ? boss.ringCountdown : orbFrames;
     const bool live = frames >= 0 && frames <= lead;
-    const Vec3 point =
-        Add(pose.leftHand.position, Rotate(pose.leftHand.rotation, Mul(ToGP(s.bodyHandPoint), pose.leftHand.scale)));
+    const bool orbOut = boss.fireOrb.stage == BossFireOrbStage::Held || boss.fireOrb.stage == BossFireOrbStage::Flying;
+    const Vec3 point = orbOut ? boss.fireOrb.position
+                              : Add(pose.leftHand.position,
+                                    Rotate(pose.leftHand.rotation, Mul(ToGP(s.bodyHandPoint), pose.leftHand.scale)));
     const HIKARI::GameProjectTransform at = Placed(point, 1.0f);
 
     const bool pinched = StepGatherBeat(look, live, frames, lead, pinch, seconds, point);

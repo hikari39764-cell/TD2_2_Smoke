@@ -295,7 +295,8 @@
         46,
         48,
         97,
-        105
+        105,
+        114
       ]
     },
     {
@@ -556,7 +557,8 @@
         71,
         73,
         75,
-        99
+        99,
+        116
       ]
     },
     {
@@ -1163,6 +1165,46 @@
       "name": "霞歩でかわす（回転連撃へ）",
       "params": {
         "move": "霞歩でかわす（回転連撃へ）",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 114,
+      "type": "Score",
+      "name": "炎爆（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        115
+      ]
+    },
+    {
+      "id": 115,
+      "type": "Project_TD2_2.BossMove",
+      "name": "炎爆",
+      "params": {
+        "move": "炎爆",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 116,
+      "type": "Score",
+      "name": "炎爆（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        117
+      ]
+    },
+    {
+      "id": 117,
+      "type": "Project_TD2_2.BossMove",
+      "name": "炎爆",
+      "params": {
+        "move": "炎爆",
         "pick": "always"
       }
     }

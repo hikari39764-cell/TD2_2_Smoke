@@ -707,6 +707,7 @@ const char* BossMoveTable::BurnKey(BossBurnShape shape) {
     case BossBurnShape::Cross: return "cross";
     case BossBurnShape::Pool: return "pool";
     case BossBurnShape::Ring: return "ring";
+    case BossBurnShape::Radial: return "radial";
     default: return "none";
     }
 }

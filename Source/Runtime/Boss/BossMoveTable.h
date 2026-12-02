@@ -47,6 +47,9 @@ enum class BossMoveType {
     // 回転連撃：クリップの中で回りながら斬る連撃。刀ごとにプレイヤーへ向き直って向きを止め（BossSpinCombo）、
     // 最後の刀を地面に刺した瞬間に場の火を引爆する（BossDetonation）。剣の当たりと斬撃は剣を振る型と同じ。
     SpinCombo,
+    // 炎爆：しゃがんで左手から地面の火を集め、1 つ目の当たりの窓で左手の上に火の玉が生まれ、掲げている間に育つ。
+    // 2 つ目の窓で投げ、プレイヤーの方の地面へ落ちて爆ぜ、そこから火の輪が広がる（BossFireOrb）。剣は担いだまま。
+    FireOrb,
     Count
 };
 
@@ -89,9 +92,10 @@ enum class BossMoveUse {
     Interrupt,
 };
 
-// 技が地面に残す火の形（表の「残す火」列の 1 項目：線／跡／交差／池／輪）。どこへいつ塗るかは BossBurnMarks。
-// 線＝飛ぶ斬撃が通った地面、跡＝瞬間突進でボスが通った床、交差＝一撃の狙った所の X、池＝円、輪＝回し蹴りの輪の終わり。
-enum class BossBurnShape { None, Line, Trail, Cross, Pool, Ring };
+// 技が地面に残す火の形（表の「残す火」列の 1 項目：線／跡／交差／池／輪／放射）。どこへいつ塗るかは BossBurnMarks。
+// 線＝飛ぶ斬撃が通った地面、跡＝瞬間突進でボスが通った床、交差＝一撃の狙った所の X、池＝円、輪＝輪の終わり、
+// 放射＝炎爆の着弾した所から輪と一緒に外へ伸びる線（本数はボスの項目 fireOrbRadialCount）。
+enum class BossBurnShape { None, Line, Trail, Cross, Pool, Ring, Radial };
 
 // 1 行に書ける火の数。表の 1 行に 2〜3 個あれば足りる（増やすと BossMove が大きくなるだけ）。
 inline constexpr size_t kBossBurnMarkCapacity = 4;
@@ -103,7 +107,7 @@ struct BossBurnMark {
     int strike = 0;
     // このフェーズ以上の時だけ残す。
     int minPhase = 1;
-    // 線・跡・交差は線の幅、池は直径、輪は帯の幅 (m)。
+    // 線・跡・交差・放射は線の幅、池は直径、輪は帯の幅 (m)。
     float width = 0.0f;
     float seconds = 0.0f;
 };

@@ -26,17 +26,15 @@ constexpr std::string_view kWideAt = "\xEF\xBC\xA0";
 constexpr std::string_view kWideColon = "\xEF\xBC\x9A";
 constexpr std::string_view kPhaseWord = "フェーズ";
 constexpr const char* kSyntaxHint =
-    "（線／跡／交差／池／輪。一撃だけは「交差:2」、フェーズ 2 以上だけは「輪@フェーズ2」）";
+    "（線／跡／交差／池／輪／放射。一撃だけは「交差:2」、フェーズ 2 以上だけは「輪@フェーズ2」）";
 
 struct Shape {
     std::string_view text;
     BossBurnShape shape;
 };
-constexpr Shape kShapes[] = {{"線", BossBurnShape::Line},
-                             {"跡", BossBurnShape::Trail},
-                             {"交差", BossBurnShape::Cross},
-                             {"池", BossBurnShape::Pool},
-                             {"輪", BossBurnShape::Ring}};
+constexpr Shape kShapes[] = {{"線", BossBurnShape::Line},    {"跡", BossBurnShape::Trail},
+                             {"交差", BossBurnShape::Cross}, {"池", BossBurnShape::Pool},
+                             {"輪", BossBurnShape::Ring},    {"放射", BossBurnShape::Radial}};
 
 // 1 以上の整数として読めるか（「2」「2.0」は 2。「0」「-1」「1.5」は読めない）。
 std::optional<int> CountOf(std::string_view text) {
@@ -86,7 +84,11 @@ const char* ShapeProblem(BossBurnShape shape, BossMoveType type) {
     case BossBurnShape::Trail:
         return type == BossMoveType::Dash || type == BossMoveType::Pierce ? nullptr
                                                                           : "跡は瞬間突進・貫通の型だけが残します";
-    case BossBurnShape::Ring: return type == BossMoveType::Kick ? nullptr : "輪は回し蹴り（霞の輪）の型だけが残します";
+    case BossBurnShape::Ring:
+        return type == BossMoveType::Kick || type == BossMoveType::FireOrb
+                   ? nullptr
+                   : "輪は回し蹴り（霞の輪）・炎爆の型だけが残します";
+    case BossBurnShape::Radial: return type == BossMoveType::FireOrb ? nullptr : "放射は炎爆の型だけが残します";
     default: return BossMoveTable::IsMoveType(type) ? "移動の型には一撃が無いので火を残せません" : nullptr;
     }
 }
@@ -264,6 +266,9 @@ void BossBurnMarks::ArmWave(const Boss& boss, const BossMove& move, BossWave& wa
 
 void BossBurnMarks::Released(BossFrame& frame, const BossMove& move, int strike) {
     Boss& boss = frame.boss;
+    // 炎爆は、火の玉が着弾した時に塗る（OrbLanded・OrbSpread）。
+    if (move.type == BossMoveType::FireOrb)
+        return;
     if (const BossBurnMark* cross = Find(move, BossBurnShape::Cross, strike, boss.lastPhaseNumber)) {
         // 狙った所（プレイヤーの足元。いなければボスの前、線の長さの半分）。
         const Vec3 forward = Forward(boss.yaw);
@@ -349,6 +354,37 @@ void BossBurnMarks::WaveLanded(BossFrame& frame, const BossMove& move, BossWave&
     mark.width = wave.crossWidth;
     mark.seconds = wave.crossSeconds;
     PaintCross(frame, move, wave.strike, mark, center, wave.crossToward);
+}
+
+void BossBurnMarks::OrbLanded(BossFrame& frame, const BossMove& move, int strike, Vec3 center) {
+    if (const BossBurnMark* pool = Find(move, BossBurnShape::Pool, strike, frame.boss.lastPhaseNumber))
+        PaintPool(frame, move, strike, *pool, Floor(frame.boss, center));
+}
+
+void BossBurnMarks::OrbSpread(BossFrame& frame, const BossMove& move, int strike, Vec3 center, float fromRadius,
+                              float toRadius, float yaw) {
+    const Boss& boss = frame.boss;
+    const BossBurnMark* mark = Find(move, BossBurnShape::Radial, strike, boss.lastPhaseNumber);
+    const int count = std::max(1, boss.fireOrbRadialCount);
+    if (mark == nullptr || !(toRadius > fromRadius))
+        return;
+    const Vec3 floor = Floor(boss, center);
+    // 1 本目は、ボス→着弾の向きから半分の間だけ回す（ボスへまっすぐ戻る線にしない）。
+    const float step = kTau / static_cast<float>(count);
+    for (int k = 0; k < count; ++k) {
+        const Vec3 out = Forward(yaw + step * (static_cast<float>(k) + 0.5f));
+        BurnFieldAccess::PaintSegment(frame.world, Add(floor, Mul(out, fromRadius)), Add(floor, Mul(out, toRadius)),
+                                      mark->width, mark->seconds);
+    }
+    // 塗り始めと塗り終えた時だけ記録する（毎 tick 少しずつ伸ばすので）。
+    if (fromRadius <= 0.0f ||
+        toRadius >= std::max(boss.kickRingStartRadius, BossMoveTable::Strike(move, strike).size)) {
+        char geometry[160]{};
+        std::snprintf(geometry, sizeof(geometry), "center=(%.3f,%.3f) from=%.3f to=%.3f count=%d",
+                      static_cast<double>(floor.x), static_cast<double>(floor.z), static_cast<double>(fromRadius),
+                      static_cast<double>(toRadius), count);
+        LogPaint(boss, move, strike, *mark, geometry);
+    }
 }
 
 void BossBurnMarks::RingEnded(BossFrame& frame, const BossMove& move, const BossWave& wave) {

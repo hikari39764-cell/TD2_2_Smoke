@@ -415,6 +415,30 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 10.0f))
     NOTE("爆発は吹っ飛ばして燃え移します（距離は技の表の「吹っ飛びの距離 m」。転がりの無敵で抜けられます）。"
          "爆ぜた団の火は消えます。予定は boss.detonation、刺した所は boss.spinCombo（エフェクトが読む）。")
+    FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間にプレイヤーへ向き直る速さ (度/秒)",
+          HIKARI::Range(0.0f, 720.0f), HIKARI::Group("炎爆（左手の火の玉を落として爆ぜる）", false))
+    FIELD(float, fireOrbThrowShare, 0.4f, "投げる所：2 つ目の当たりの窓（振り下ろし）の進み (0〜1)",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fireOrbStartRadius, 0.35f, "火の玉の半径：生まれた時 (m)", HIKARI::Range(0.05f, 5.0f))
+    FIELD(float, fireOrbFullRadius, 1.6f, "…投げる時（掲げている間に育つ）(m)", HIKARI::Range(0.05f, 8.0f))
+    FIELD(float, fireOrbHandLift, 0.3f, "火の玉を左手のどれだけ上に置くか（半径の分は別に足す。m）",
+          HIKARI::Range(-2.0f, 5.0f))
+    FIELD(float, fireOrbMinDistance, 4.0f, "着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)",
+          HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, fireOrbMaxDistance, 16.0f, "…遠さの上限 (m。プレイヤーが遠ければここに落ちる)",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(int, fireOrbFlightFrames, 20, "投げてから着弾するまで (F)", HIKARI::Range(1, 240))
+    FIELD(float, fireOrbArcHeight, 1.5f, "落ちる弧の持ち上がり（まっすぐの線から真ん中で m）",
+          HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, fireOrbBlastRadius, 3.5f, "着弾の爆発が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, fireOrbBlastScale, 2.5f, "着弾の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, fireOrbBurstScale, 1.6f, "着弾の叩きつけの爆発の大きさ（burstScale に掛ける倍）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(int, fireOrbRadialCount, 8, "表の残す火「放射」の線の本数", HIKARI::Range(1, 24))
+    NOTE("威力・被弾・吹っ飛びの距離は技の表の炎爆の行（爆発と輪で同じ）。輪の最大半径は判定サイズ、広がる速さは"
+         "斬撃速度。向きを止めるのは投げる「追尾を止める F」前。場の火は表の「残す火」（池＝着弾した所、輪＝広がり"
+         "きった所、放射＝輪と一緒に外へ伸びる線）。様子は boss.fireOrb（エフェクトが読む）。")
     FIELD(bool, gourdReadEnabled, true, "ヒョウタンの読みを使う（全体の入・切）",
           HIKARI::Group("ヒョウタンの読み（転がる癖）", false))
     NOTE("同じ側へ転がる癖があれば、横の剣気をその側へ寄せる。ログ [Boss] GourdLean。")

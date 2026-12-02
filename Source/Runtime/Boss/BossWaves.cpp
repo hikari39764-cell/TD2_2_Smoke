@@ -353,19 +353,22 @@ void BossWaves::SpawnKnives(BossFrame& frame, int moveIndex, Vec3 from, Vec3 aim
     }
 }
 
-void BossWaves::SpawnRing(BossFrame& frame, int moveIndex) {
+void BossWaves::SpawnRing(BossFrame& frame, int moveIndex) { SpawnRing(frame, moveIndex, 0, frame.boss.ground); }
+
+uint64_t BossWaves::SpawnRing(BossFrame& frame, int moveIndex, int strikeIndex, Vec3 center) {
     Boss& boss = frame.boss;
     const BossMove* move = BossRules::GetMove(boss, moveIndex);
     if (move == nullptr)
-        return;
-    const BossStrikeData& strike = BossMoveTable::Strike(*move, 0);
+        return 0;
+    const BossStrikeData& strike = BossMoveTable::Strike(*move, strikeIndex);
     BossWave& wave = *FreeWave(boss);
     wave = {};
     wave.active = true;
     wave.ring = true;
     wave.id = boss.nextWaveId++;
     wave.move = moveIndex;
-    wave.position = boss.ground;
+    wave.strike = strikeIndex;
+    wave.position = center;
     // 判定サイズ＝輪の最大半径。
     wave.maxRadius = std::max(strike.size, boss.kickRingStartRadius);
     wave.radius = wave.travelled = std::min(boss.kickRingStartRadius, wave.maxRadius);
@@ -382,6 +385,7 @@ void BossWaves::SpawnRing(BossFrame& frame, int moveIndex) {
         static_cast<unsigned long long>(boss.tick), move->name.c_str(), static_cast<unsigned long long>(wave.id),
         wave.damage, static_cast<int>(wave.blow), static_cast<int>(wave.fire), static_cast<double>(wave.radius),
         static_cast<double>(wave.maxRadius), static_cast<double>(wave.speed));
+    return wave.id;
 }
 
 namespace {

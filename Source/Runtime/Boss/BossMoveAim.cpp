@@ -126,7 +126,8 @@ void BossMoveExecutorDetail::UpdateAimFreeze(BossFrame& frame, const BossMove& m
     Boss& boss = frame.boss;
     // 貫通の型の「追尾を止める F」は、放つ F からではなく技を始めてからの F。止めるのは BossPierce が向きを決める時。
     // 回転連撃の型は、当たりの窓が始まる F から数える。止めるのは BossSpinCombo。
-    if (move.type == BossMoveType::Pierce || move.type == BossMoveType::SpinCombo)
+    // 炎爆の型は、火の玉を投げる F から数える。止めるのは BossFireOrb。
+    if (move.type == BossMoveType::Pierce || move.type == BossMoveType::SpinCombo || move.type == BossMoveType::FireOrb)
         return;
     const int remaining = move.trackStopFrames > 0 ? FramesToRelease(boss, move) : -1;
     const bool freeze = remaining >= 0 && remaining < move.trackStopFrames;
