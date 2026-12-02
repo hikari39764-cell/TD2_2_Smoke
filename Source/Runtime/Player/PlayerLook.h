@@ -8,7 +8,7 @@
 namespace Project_TD2_2 {
 
 // プレイヤーの見た目：人の形の模型（Assets/Models/PlayerV2/PlayerV2.gltf。骨 SoftHuman_Rig）を、プレイヤーの子の
-// 物体に置き、速さと状態でクリップを流し（待機・歩き・走り・回避）、加速と旋回で上体を傾ける。撃つ・吸う間は
+// 物体に置き、速さと状態でクリップを流し（待機・歩き・走り・回避・食らった時）、加速と旋回で上体を傾ける。撃つ・吸う間は
 // 上半身にひょうたんを抱える動き（攻撃・吸い込みのクリップ）を重ね、ひょうたんを両手の間に持たせる。ふだんは背中に負う。
 // 規則（当たり・動き）には触れない。プレイヤーの物体に付ける。
 struct PlayerLookSpring {
@@ -36,6 +36,8 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, blendSeconds, 0.28f, "切り替えの混ぜ（秒）", HIKARI::Range(0.0f, 2.0f), HIKARI::Group("動き", false),
           HIKARI::Tip("待機・歩き・走りのクリップを替える時に混ぜる長さ。"))
     FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, hitBlendSeconds, 0.08f, "食らった時の動きに入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("のけぞり・吹っ飛び・着地・起き上がり・死の動きへ替える時の混ぜ。"))
     FIELD(float, moveStartSpeed, 0.6f, "歩き出す速さ（m/s）", HIKARI::Range(0.0f, 20.0f),
           HIKARI::Tip("これより速く動くと歩きのクリップへ替える。"))
     FIELD(float, runStartSpeed, 2.4f, "走りに入る速さ（m/s）", HIKARI::Range(0.0f, 50.0f))
@@ -109,6 +111,19 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))
     FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("ローリングの全体（Player の rollFrames）で流し切るよう、再生の速さをこの長さから決める。"))
+    FIELD(std::string, staggerClip, "HitStagger", "のけぞりのクリップ（空で使わない）",
+          HIKARI::Tip("上体が後ろへはじかれて戻る。のけぞりの全体（Player の staggerFrames）で流し切る。"))
+    FIELD(float, staggerClipSeconds, 0.5f, "のけぞりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(std::string, flyClip, "HitFly", "吹っ飛ぶ宙のクリップ（空で使わない）",
+          HIKARI::Tip("膝を抱え、体ごと後ろへ倒れて飛ぶ。地面に着くまで繰り返す。"))
+    FIELD(std::string, downClip, "HitDown", "吹っ飛んで着地し、手を突くクリップ（空で使わない）",
+          HIKARI::Tip("着地からダウンの終わり（Player の downFrames）までで流し切る。"))
+    FIELD(float, downClipSeconds, 0.917f, "着地して手を突くクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(std::string, getUpClip, "HitGetUp", "起き上がりのクリップ（空で使わない）",
+          HIKARI::Tip("起き上がり（Player の getUpFrames）で流し切る。"))
+    FIELD(float, getUpClipSeconds, 0.75f, "起き上がりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(std::string, deadClip, "HitDead", "死んだ時のクリップ（空で使わない）",
+          HIKARI::Tip("崩れて手と膝を突き、最後の姿で止まる。"))
     FIELD(std::string, attackClip, "Attack", "攻撃のクリップ（上半身に重ねる）")
     FIELD(std::string, absorbClip, "Absorb", "吸い込みのクリップ（上半身に重ねる）")
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
@@ -137,7 +152,10 @@ struct PlayerLook : HIKARI::Component {
     std::string playing;
     float playRate = 1.0f;
     int band = 0; // 0 待機・1 歩き・2 走り・3 筋斗雲に乗る
-    bool dodging = false;
+    // 状態に合わせて流している動き（PlayerLook.cpp の LookPose）と再生の速さ、その状態の経過（F。減ったら同じ状態に入り直した）。
+    int pose = 0;
+    float poseRate = 1.0f;
+    int poseFrame = 0;
     // 走りから止まる：続けて走っている長さ（秒）、最後に走っていた時からの秒、止まるクリップの残り（秒。0 は流していない）。
     float runHeld = 0.0f;
     float sinceRun = 1000.0f;

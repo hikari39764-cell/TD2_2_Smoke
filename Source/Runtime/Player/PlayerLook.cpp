@@ -36,6 +36,11 @@ constexpr float kMaxAccel = 40.0f;
 // 走りの帯を出てから、この秒のうちに止まったら「走りから止まった」とみなす（帯が走り → 歩きと先に落ちていても、
 // 止まる動きを出す）。
 constexpr float kStopWindowSeconds = 0.25f;
+// 吹っ飛びの初めの tick は地面から跳ね上がる前なので、この F より後に地面に着いていたら着地したとみなす。
+constexpr int kKnockLiftFrames = 2;
+
+// 状態に合わせて、速さの帯の代わりに流す動き。
+enum LookPose : int { kPoseNone = 0, kPoseDodge, kPoseStagger, kPoseFly, kPoseDown, kPoseGetUp, kPoseDead };
 
 Quat AxisAngle(Vec3 axis, float degrees) {
     const float half = degrees * kRadiansPerDegree * 0.5f;
@@ -167,22 +172,93 @@ bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
     return true;
 }
 
+// いまの状態で流したい動き。吹っ飛びは、宙にいる間は宙の形、地面に着いたら（地面を滑る吹っ飛びは初めから）
+// 手を突く動きにし、一度手を突いたら宙へ戻さない。
+LookPose WantedPose(const PlayerLook& look, const Player& player, bool grounded) {
+    switch (player.state) {
+    case PlayerState::Roll: return kPoseDodge;
+    case PlayerState::Stagger: return kPoseStagger;
+    case PlayerState::Knockback:
+        if (look.pose == kPoseDown || player.knockbackHeight <= 0.0f ||
+            (grounded && player.stateFrame >= kKnockLiftFrames))
+            return kPoseDown;
+        return kPoseFly;
+    case PlayerState::Down: return kPoseDown;
+    case PlayerState::GetUp: return kPoseGetUp;
+    case PlayerState::Dead: return kPoseDead;
+    default: return kPoseNone;
+    }
+}
+
+const std::string& PoseClip(const PlayerLook& look, LookPose pose) {
+    static const std::string none;
+    switch (pose) {
+    case kPoseDodge: return look.dodgeClip;
+    case kPoseStagger: return look.staggerClip;
+    case kPoseFly: return look.flyClip;
+    case kPoseDown: return look.downClip;
+    case kPoseGetUp: return look.getUpClip;
+    case kPoseDead: return look.deadClip;
+    default: return none;
+    }
+}
+
+// 動きの再生の速さ。状態の長さが決まっているもの（回避・のけぞり・手を突く・起き上がり）は、その残りで流し切る
+// （全体の「動きの速さ」は掛けない）。宙と死は全体の「動きの速さ」で流す。
+float PoseRate(const PlayerLook& look, const Player& player, LookPose pose) {
+    const auto fit = [](float clipSeconds, int frames) {
+        return clipSeconds / FixedTick::Seconds(std::max(frames, 1));
+    };
+    switch (pose) {
+    case kPoseDodge: return fit(look.dodgeClipSeconds, player.rollFrames);
+    case kPoseStagger: return fit(look.staggerClipSeconds, player.staggerFrames);
+    case kPoseDown: {
+        // 吹っ飛びの着地からなら、吹っ飛びの残りとダウンの全体。ダウンの途中からなら、ダウンの残り。
+        const int left = player.state == PlayerState::Knockback
+                             ? std::max(0, player.knockbackFrames - player.stateFrame) + player.downFrames
+                             : player.downFrames - player.stateFrame;
+        return fit(look.downClipSeconds, left);
+    }
+    case kPoseGetUp: return fit(look.getUpClipSeconds, player.getUpFrames - player.stateFrame);
+    default: return look.motionSpeed;
+    }
+}
+
+// 状態に合わせた動きへ替える（同じ状態に入り直した時は初めから流し直す）。流せないクリップの動きは出さず、
+// 速さの帯のクリップのままにする。
+void StepPose(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const Player& player,
+              bool grounded) {
+    LookPose pose = WantedPose(look, player, grounded);
+    const bool again = pose != kPoseNone && pose == look.pose && player.stateFrame < look.poseFrame;
+    look.poseFrame = player.stateFrame;
+    if (pose == look.pose && !again)
+        return;
+    const std::string& clip = PoseClip(look, pose);
+    const float blend = pose == kPoseDodge ? look.dodgeBlendSeconds : look.hitBlendSeconds;
+    if (pose != kPoseNone &&
+        (clip.empty() || look.failedClip == clip || !PlayClip(animation, handle, look, clip, blend, pose == kPoseFly)))
+        pose = kPoseNone;
+    if (pose == kPoseNone) {
+        if (look.pose != kPoseNone)
+            look.playing.clear(); // 速さの帯のクリップへ混ぜて戻す
+        look.pose = kPoseNone;
+        return;
+    }
+    look.pose = pose;
+    look.poseRate = PoseRate(look, player, pose);
+    look.stopLeft = 0.0f;
+    look.runHeld = 0.0f;
+}
+
 // 境目でクリップが行き来しないよう、速さの帯には出入りで別々のしきい値を使う。
 void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const Player& player,
-               bool rolling, bool riding, float speed, float dt) {
+               bool grounded, bool riding, float speed, float dt) {
     if (!look.started) {
         look.started = PlayClip(animation, handle, look, look.idleClip, 0.0f, true);
         look.band = 0;
     }
-    if (rolling && !look.dodging) {
-        look.dodging = PlayClip(animation, handle, look, look.dodgeClip, look.dodgeBlendSeconds, false);
-        look.stopLeft = 0.0f;
-        look.runHeld = 0.0f;
-    } else if (!rolling && look.dodging) {
-        look.dodging = false;
-        look.playing.clear(); // 速さの帯のクリップへ混ぜて戻す
-    }
-    if (!look.dodging) {
+    StepPose(animation, handle, look, player, grounded);
+    if (look.pose == kPoseNone) {
         const float moveStop = std::max(0.0f, look.moveStartSpeed - look.switchMargin);
         const float runStop = std::max(moveStop, look.runStartSpeed - look.switchMargin);
         int band = look.band;
@@ -207,18 +283,17 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
             look.band = band;
     }
     float rate = 1.0f;
-    if (look.dodging) {
-        // ローリングの全体で流し切る。
-        rate = look.dodgeClipSeconds / FixedTick::Seconds(std::max(player.rollFrames, 1));
-    } else if (look.band == 1) {
-        rate = speed / std::max(look.moveClipSpeed, 0.01f);
-    } else if (look.band == 2) {
-        rate = speed / std::max(look.runClipSpeed, 0.01f);
+    if (look.pose != kPoseNone) {
+        rate = look.poseRate; // 状態に合わせた動き（回避などは状態の長さに合わせたまま）
+    } else {
+        if (look.band == 1)
+            rate = speed / std::max(look.moveClipSpeed, 0.01f);
+        else if (look.band == 2)
+            rate = speed / std::max(look.runClipSpeed, 0.01f);
+        if (look.band != 0)
+            rate = std::clamp(rate, look.playRateMin, look.playRateMax);
+        rate *= look.motionSpeed; // 全体の「動きの速さ」
     }
-    if (!look.dodging && look.band != 0)
-        rate = std::clamp(rate, look.playRateMin, look.playRateMax);
-    if (!look.dodging)
-        rate *= look.motionSpeed; // 全体の「動きの速さ」（回避はローリングの長さに合わせたまま）
     if (std::fabs(rate - look.playRate) > kRateEpsilon && animation.SetSpeed(handle, rate))
         look.playRate = rate;
 }
@@ -409,12 +484,16 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const float speed = std::sqrt(look.velocity.x * look.velocity.x + look.velocity.z * look.velocity.z);
     const Vec3 localAccel = Rotate(Conjugate(transform.rotation), look.accel);
     const PlayerState state = PlayerRules::GetState(player);
-    const bool rolling = state == PlayerState::Roll;
     const bool riding = state == PlayerState::Ride;
-    StepClips(animation, handle, look, player, rolling, riding, speed, dt);
+    HIKARI::GameProjectKinematicState kinematic{};
+    const bool grounded = world.GetMotion().GetKinematicState(object.GetHandle().value, kinematic) &&
+                          kinematic.groundState == HIKARI::GameProjectGroundState::OnGround;
+    StepClips(animation, handle, look, player, grounded, riding, speed, dt);
 
-    const float forward = localAccel.z * look.swayStrength;
-    const float left = localAccel.x * look.swayStrength;
+    // 食らった時の動きの間は、加速で傾けない（吹っ飛びの急な止まりで体が倒れ込まないように）。
+    const bool hit = look.pose != kPoseNone && look.pose != kPoseDodge;
+    const float forward = hit ? 0.0f : localAccel.z * look.swayStrength;
+    const float left = hit ? 0.0f : localAccel.x * look.swayStrength;
     ApplySway(animation, handle, look, forward, left, riding, speed, dt);
 
     // ---- ひょうたんを持つ（上半身の重ねと、ひょうたんの置き場所）
@@ -439,10 +518,10 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         const Vec3 g = held.gourd != nullptr ? held.gourd->carryOffset : Vec3{};
         GameLog::InfoBounded<512>(
             "PlayerLook",
-            "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f layer=%s layerTime=%.3f hold=%.2f "
+            "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
             "gourd=(%.2f,%.2f,%.2f)",
-            look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle,
+            look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.pose,
             look.layerClip.empty() ? "-" : look.layerClip.c_str(), look.layerTime, look.holdLeft, look.carry,
             held.gourd != nullptr && held.gourd->carryValid ? 1 : 0, sockets ? 1 : 0, l.x, l.y, l.z, r.x, r.y, r.z, b.x,
             b.y, b.z, g.x, g.y, g.z);
