@@ -232,13 +232,16 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
         boss.fx.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
         boss.fx.ringCenter = {ring->position.x, boss.ground.y + boss.ringHeight, ring->position.z};
         HIKARI::GameProjectVfxPlayRequest play{};
-        // 火を残す輪（フェーズ 2）は炎の輪、ほかは霞の輪。
-        play.asset = ring->fire && !!boss.ringFireEffect.IsSet() ? VfxPlayback::Reference(boss.ringFireEffect)
-                                                                 : VfxPlayback::Reference(boss.ringEffect);
+        // 火を残す輪（フェーズ 2）は炎の輪、ほかは霞の輪。炎爆の着弾の輪は、流体を持たない軽い版。
+        const bool orbRing = ring->id == boss.fireOrb.ringId && !!boss.fireOrbRingEffect.IsSet();
+        play.asset = orbRing                                       ? VfxPlayback::Reference(boss.fireOrbRingEffect)
+                     : ring->fire && !!boss.ringFireEffect.IsSet() ? VfxPlayback::Reference(boss.ringFireEffect)
+                                                                   : VfxPlayback::Reference(boss.ringEffect);
         play.transform = Placed(boss.fx.ringCenter, boss.fx.ringScale);
         play.randomSeed = static_cast<uint32_t>(ring->id);
         play.parameters = RingParameters(true, 1.0f);
         boss.fx.ringVfx = Start(world, play);
+        boss.fx.ringFluid = !orbRing;
         return;
     }
     if (!boss.fx.ringVfx.IsValid())
@@ -507,10 +510,51 @@ void UpdateSwordHaze(HIKARI::WorldView& world, Boss& boss, const BossBody* look,
                 Parameters(boss, amount, ember, lit));
 }
 
+// 初めて出す時に資産を読み込むので、その描画フレームが 100 ms 以上止まる（無頭で炎爆の着弾の輪の軽い版が 2 フレーム）。
+// 場のシーンが参照していない（項目の既定値だけで決まる）流体なしのエフェクトを、最初の描画フレームに場の下で小さく
+// 出してすぐ止め、読み込みを開始の時に済ませる。流体を持つものは域を作るので入れない。
+void WarmUp(HIKARI::WorldView& world, Boss& boss) {
+    if (boss.fx.warmed)
+        return;
+    boss.fx.warmed = true;
+    const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect, &boss.fireOrbRingEffect, &boss.detonateEffect,
+                                        &boss.detonateEffectLite};
+    const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
+    for (const HIKARI::VfxAsset* asset : assets) {
+        if (!asset->IsSet())
+            continue;
+        HIKARI::GameProjectVfxPlayRequest play{};
+        play.asset = VfxPlayback::Reference(*asset);
+        play.transform = Placed(under, 0.001f);
+        auto handle = Start(world, play);
+        StopHandle(world, handle);
+    }
+}
+
+// 炎爆の火の玉：掲げている間は左手の上（規則の位置）、落ちている間は弧の上（描画フレームの間を規則と同じ弧で補う）に
+// 置き、大きさをいまの半径に合わせる。着弾したら止める（着弾の爆発が引き継ぐ）。
+void UpdateFireOrb(HIKARI::WorldView& world, Boss& boss, float alpha) {
+    const BossFireOrbState& orb = boss.fireOrb;
+    const bool out = orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying;
+    const float scale = orb.radius * boss.fireOrbEffectScale;
+    if (!out || !boss.fireOrbEffect.IsSet() || scale <= 0.0f) {
+        StopHandle(world, boss.fx.fireOrbVfx);
+        return;
+    }
+    Vec3 at = orb.position;
+    if (orb.stage == BossFireOrbStage::Flying) {
+        const float elapsed = static_cast<float>(boss.tick - orb.throwTick) - 1.0f + std::clamp(alpha, 0.0f, 1.0f);
+        const float u = std::clamp(elapsed / static_cast<float>(std::max(1, orb.flightFrames)), 0.0f, 1.0f);
+        at = Lerp(orb.from, orb.to, u);
+        at.y += boss.fireOrbArcHeight * 4.0f * u * (1.0f - u);
+    }
+    StartOrSend(world, boss.fx.fireOrbVfx, VfxPlayback::Reference(boss.fireOrbEffect), Placed(at, scale), {});
+}
+
 } // namespace
 
 size_t BossVisuals::GetFluidDomainDemand(const Boss& boss, const BossBody* look) {
-    size_t live = boss.fx.ringVfx.IsValid() ? 1 : 0;
+    size_t live = boss.fx.ringVfx.IsValid() && boss.fx.ringFluid ? 1 : 0;
     for (const auto& effect : boss.fx.slashEffects)
         live += effect.handle.IsValid() ? 1 : 0;
     size_t bursts = 0;
@@ -533,12 +577,14 @@ size_t BossVisuals::GetFluidDomainDemand(const Boss& boss, const BossBody* look)
 
 void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody* look,
                          BossPhaseShift* phaseShift, float seconds, float alpha) {
+    WarmUp(world, boss);
     UpdateSlashes(world, object, boss, seconds, alpha);
     UpdateRing(world, boss, seconds);
     PlayBlasts(world, boss, look);
     UpdateKnives(world, boss, alpha);
     UpdateMistShots(world, boss, seconds, alpha);
     UpdateSwordHaze(world, boss, look, phaseShift);
+    UpdateFireOrb(world, boss, alpha);
 }
 
 void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
@@ -559,6 +605,7 @@ void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
         effect = {};
     }
     StopHandle(world, boss.fx.swordVfx);
+    StopHandle(world, boss.fx.fireOrbVfx);
 }
 
 } // namespace Project_TD2_2

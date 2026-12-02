@@ -91,12 +91,18 @@ struct BossEffectState {
     std::array<HIKARI::GameProjectVfxPlaybackHandle, 2> burstVfx{};
     size_t burstCursor = 0;
     uint64_t ringVfxId = 0;
+    // 出ている輪が流体域を持つか（炎爆の着弾の輪の軽い版は持たない。流体域の枠に数えない）。
+    bool ringFluid = true;
     // 輪が消えた後、炎が消えるのを待っている残り時間（秒。負は輪が広がっている間）。
     float ringFade = -1.0f;
     float ringScale = 0.0f;
     HIKARI::GameProjectFloat3 ringCenter{};
     std::array<BossSlashEffect, kBossSlashEffectCapacity> slashEffects{};
     HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
+    // 流体を持たない技のエフェクトを、最初の描画フレームに一度読み込んだか（WarmUp）。
+    bool warmed = false;
+    // 炎爆の火の玉そのもの（掲げている間と落ちている間）。
+    HIKARI::GameProjectVfxPlaybackHandle fireOrbVfx{};
 };
 
 // 規則（固定 tick）が立て、描画フレームの手応え（BossFeedback）が使ったら消す要求（Boss::feedback）。保存しない。

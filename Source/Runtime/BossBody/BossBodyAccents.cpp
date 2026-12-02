@@ -647,10 +647,12 @@ void SendOrLinger(HIKARI::WorldView& world, BossBody& look, const HIKARI::GamePr
 }
 
 // 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・落ちている間は 0、火の玉が無ければ -1）。
+// 火の玉そのもののエフェクト（Boss.fireOrbEffect）がある時は、生まれたら集める火を止める（火の玉が引き継ぐ。
+// 集める火の流体が火の玉に付いて飛ぶと、粗い黒い毛のような縁が見え、流体域も 1 つ余計に使う）。
 int FireOrbCountdown(const Boss& boss, const BossMove* move) {
     const BossFireOrbState& orb = boss.fireOrb;
     if (orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying)
-        return 0;
+        return boss.fireOrbEffect.IsSet() ? -1 : 0;
     if (orb.stage != BossFireOrbStage::Gather || move == nullptr || move->type != BossMoveType::FireOrb)
         return -1;
     const int now = boss.phase == BossActPhase::Pre ? boss.stateFrame : move->pre + boss.stateFrame;

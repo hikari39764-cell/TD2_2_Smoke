@@ -462,6 +462,18 @@ struct Boss : BossRuntime {
           HIKARI::Tip(
               "着弾はプレイヤーの足もとなので、叩きつけの爆発より閃光の板と熱いガスを抑え、煤を多くしてあります。"))
     FIELD(float, fireOrbBurstScale, 1.6f, "着弾の爆発の大きさ（burstScale に掛ける倍）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, fireOrbEffect, (HIKARI::VfxAsset{"41f27eac0e97abe25fae936760df3082"}),
+          "火の玉そのもののエフェクト（掲げている間と落ちている間。空なら出さない）",
+          HIKARI::Tip("流体を持たない板と粒だけの資産です（流体の域を増やすと、画面全体の流体の描画が重くなります）。"
+                      "根を火の玉の中心に置き、大きさ 1 で半径 1 m として作ってあります。"))
+    FIELD(float, fireOrbEffectScale, 1.0f, "火の玉のエフェクトの大きさ（いまの火の玉の半径に掛ける倍）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, fireOrbRingEffect, (HIKARI::VfxAsset{"c45f37e8955d45dc73999f90546f0a86"}),
+          "着弾の輪のエフェクト（空なら輪の ringFireEffect）",
+          HIKARI::Tip(
+              "着弾の時は、着弾の爆発の流体域と場の火の域がもう出ているので、輪は流体を持たない軽い版"
+              "（BossShockRingFireLite：輪の線と炎の板だけ）にしてあります。流体の輪にすると、着弾の間の 1 フレームが"
+              "約 4 ms 重くなります。"))
     FIELD(int, fireOrbRadialCount, 8, "表の残す火「放射」の線の本数", HIKARI::Range(1, 24))
     NOTE("威力・被弾・吹っ飛びの距離は技の表の炎爆の行（爆発と輪で同じ）。輪の最大半径は判定サイズ、広がる速さは"
          "斬撃速度。向きを止めるのは投げる「追尾を止める F」前。場の火は表の「残す火」（池＝着弾した所、輪＝広がり"

@@ -1,0 +1,14 @@
+{
+  "displayName": "BossShockRingFireLite",
+  "guid": "c45f37e8955d45dc73999f90546f0a86",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossShockRingFireLite.hvfx",
+  "type": "VfxEffect"
+}
