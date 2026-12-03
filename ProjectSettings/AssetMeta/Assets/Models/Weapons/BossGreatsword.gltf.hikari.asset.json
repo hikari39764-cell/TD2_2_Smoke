@@ -1,0 +1,24 @@
+{
+  "displayName": "BossGreatsword",
+  "guid": "48b83ac8e6ff5a29a3ce2f22198dccaf",
+  "importSettings": {
+    "clusterGeometry": {
+      "enabled": true,
+      "maxLodCount": 5,
+      "profile": "Scene"
+    },
+    "lightmapUv": {
+      "mode": "GenerateIfMissingOrInvalid",
+      "padding": 8,
+      "resolution": 64
+    },
+    "meshFormat": "HCMESH",
+    "outputFormat": "HMODEL",
+    "sourceFormat": ".gltf"
+  },
+  "importerId": "ModelImporter",
+  "importerVersion": 59,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/BossGreatsword.gltf",
+  "type": "Model"
+}

@@ -1,0 +1,24 @@
+{
+  "displayName": "PlayerGourd",
+  "guid": "e1785b337a465f6699bebd58a157f958",
+  "importSettings": {
+    "clusterGeometry": {
+      "enabled": true,
+      "maxLodCount": 5,
+      "profile": "Scene"
+    },
+    "lightmapUv": {
+      "mode": "GenerateIfMissingOrInvalid",
+      "padding": 8,
+      "resolution": 64
+    },
+    "meshFormat": "HCMESH",
+    "outputFormat": "HMODEL",
+    "sourceFormat": ".gltf"
+  },
+  "importerId": "ModelImporter",
+  "importerVersion": 59,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/PlayerGourd.gltf",
+  "type": "Model"
+}

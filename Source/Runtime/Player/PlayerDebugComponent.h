@@ -4,7 +4,8 @@
 
 namespace Project_TD2_2 {
 
-// プレイヤーの検証用（新しいゲーム層の部品）。決まった tick に被弾・精力の消費・動作ロック・反動を起こし、状態を記録する。
+// プレイヤーの検証用（新しいゲーム層の部品）。決まった tick に被弾・精力の消費・動作ロック・反動を起こし、
+// 状態を記録する。
 struct PlayerDebug : HIKARI::Component {
     HIKARI_COMPONENT(PlayerDebug, "プレイヤー検証（通常は無効）")
 

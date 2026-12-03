@@ -18,15 +18,13 @@ inline constexpr std::string_view kPlayerStateVariable = "Player.State";
 // 炎上の残り秒数（燃えていなければ 0）。HUD が HP の条の色を変えるのに読む。
 inline constexpr std::string_view kPlayerBurnVariable = "Player.Burn";
 
-// 番号は Params の Player.State の値。足す時は末尾へ（Ride＝8 は筋斗雲に乗っている間。動きは CloudMountSystem が出す）。
+// 番号は Params の Player.State の値。足す時は末尾へ（Ride＝8 は筋斗雲に乗っている間。動きは CloudMountSystem が
+// 出す）。
 enum class PlayerState { Normal, Roll, Heal, Stagger, Knockback, Down, GetUp, Dead, Ride };
 HIKARI_ENUM(PlayerState, Normal, Roll, Heal, Stagger, Knockback, Down, GetUp, Dead, Ride)
-// 食らった時の体の反応（のけぞり・吹っ飛び）。ダメージの種類（PlayerDamageType）とは別に選ぶ。
+// 食らった時の体の反応（のけぞり・吹っ飛び）。
 enum class PlayerDamageKind { Stagger, Knockback };
 HIKARI_ENUM(PlayerDamageKind, Stagger, Knockback)
-// ダメージの種類。ログと、炎上の起こり方・見た目（次のカードの炎）を分けるために持つ。
-// Slash＝刃・斬撃・剣が当たった、Burn＝燃えている間に続けて減る（炎上・燃える地面）、Explosion＝爆発が当たった。
-enum class PlayerDamageType { Slash, Burn, Explosion };
 // 炎上が付いたきっかけ（ログ用）。Ground＝燃える地面に立ち続けた、Slash＝火の刃が当たった、Explosion＝爆発が当たった。
 enum class PlayerBurnCause { Ground, Slash, Explosion };
 // 炎上が消えた理由。None は一度も消えていない。
@@ -103,7 +101,6 @@ struct Player : HIKARI::Component {
     HIKARI_COMPONENT(Player, "プレイヤー")
 
     FIELD(float, maxHealth, 100.0f, "最大 HP", HIKARI::Range(1.0f, 10000.0f), HIKARI::Group("移動と体力"))
-    // ふだんの歩き。走る（Gameplay.Sprint を押している間）は sprintSpeed（c-ff3e98。元は歩き 5.2、走りは無し）。
     FIELD(float, moveSpeed, 3.8f, "歩く速さ (m/s)", HIKARI::Range(0.0f, 50.0f))
     FIELD(float, sprintSpeed, 5.2f, "走る速さ (m/s、Shift／L3 を押している間)", HIKARI::Range(0.0f, 50.0f))
     // 走っている間に使う精力（/秒）。走っている間は回復せず、止めてから staminaDelayFrames 待って回復する。
@@ -125,7 +122,6 @@ struct Player : HIKARI::Component {
           HIKARI::Range(0.0f, 89.0f),
           HIKARI::Tip("入力が無く止まっている間だけ、この傾きまでの地面の上では重力で坂を滑り落ちません。"
                       "歩き・ローリング・被弾・押されて動く時の重力はそのままです。"))
-    // 終わり際の硬直を短くして次の行動へ早く移れるようにする（c-a0a892。元の値は調整ガイド）。
     FIELD(int, rollFrames, 26, "全体 (F)", HIKARI::Range(1, 600), HIKARI::Group("ローリング"),
           HIKARI::Tip("移動 F は全体 F までに制限します。無敵は 0F から指定した F 数です。"))
     FIELD(int, rollMoveFrames, 22, "移動 (F)", HIKARI::Range(1, 600))
@@ -185,7 +181,7 @@ struct Player : HIKARI::Component {
     // 吹っ飛ばされた時にカメラを少し引いて（画角を広げて）戻す。
     FIELD(float, knockbackCameraFov, 4.0f, "吹っ飛びでカメラを引く画角 (度、0 は無効)", HIKARI::Range(0.0f, 30.0f))
     FIELD(int, knockbackCameraFovFrames, 18, "引いたカメラが戻るまで (F)", HIKARI::Range(0, 120))
-    // 食らった時のカメラの揺れと振動（c-d330c0。止めは上の値のまま）。のけぞりは小さく短く、吹っ飛びは大きく長く。
+    // 食らった時のカメラの揺れと振動（止めは上の値のまま）。のけぞりは小さく短く、吹っ飛びは大きく長く。
     FIELD(float, hitCameraAmplitudeStagger, 0.05f, "のけぞりのカメラ揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, hitCameraFramesStagger, 8, "のけぞりのカメラ揺れ時間 (F)", HIKARI::Range(0, 120))
     FIELD(float, hitCameraAmplitudeKnockback, 0.12f, "吹っ飛びのカメラ揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 1.0f))
@@ -194,7 +190,7 @@ struct Player : HIKARI::Component {
     FIELD(float, hitRumbleStagger, 0.5f, "のけぞりの振動の強さ (0〜1、0 は無効)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, hitRumbleKnockback, 0.9f, "吹っ飛びの振動の強さ (0〜1、0 は無効)", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, hitRumbleFrames, 10, "被弾の振動時間 (F、0 は無効)", HIKARI::Range(0, 120))
-    // 動きのぼかし（c-e0a9c3 の続き）：戦いの間はふだんから少し掛け（カメラの振り・ボスの速い動き・斬撃が流れて見える）、
+    // 動きのぼかし：戦いの間はふだんから少し掛け（カメラの振り・ボスの速い動き・斬撃が流れて見える）、
     // 食らった瞬間と回避の出だしで一瞬だけ強める。強さはシャッター角 (度) と、ぼかしの長さの上限 (1080p の画素)。
     // 演出のカメラの間は、ふだんの分を出さない（演出は自分のぼかしを持つ）。
     FIELD(float, combatBlurShutter, 120.0f, "戦いの間の動きのぼかし：シャッター角 (度、0 は無効)",
@@ -237,9 +233,8 @@ struct Player : HIKARI::Component {
     FIELD(float, lockYawSeconds, 0.16f, "対象の向きへ回るならし (秒、小さいほど素早く追う)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, lockYawMaxSpeed, 300.0f, "回る速さの上限 (度/s)", HIKARI::Range(10.0f, 2000.0f))
     // 演出の向く点を追う間（ロックしていない）と騎乗中のロックの見下ろし角（度）。ロックの構図の遠い時は lockPitchFar
-    // （c-da08ff で分けた。前はこの値が遠い時も兼ねていた）。
     FIELD(float, lockPitch, 17.0f, "見下ろし角度：演出の向く点・騎乗中 (度)", HIKARI::Range(-80.0f, 80.0f))
-    // c-da08ff：ロックの構図の遠い時の見下ろし角。遠いほど地面を見せ、ボスが前後した時の足元の動きを大きくする（10 m で
+    // ロックの構図の遠い時の見下ろし角。遠いほど地面を見せ、ボスが前後した時の足元の動きを大きくする（10 m で
     // 1 m 前後が約 15 px、15 m で約 10 px）。近い時は lockPitchNear、その間は「距離に合わせた見せ方」と同じ混ぜ方。
     FIELD(float, lockPitchFar, 24.0f, "見下ろし角度：遠い時 (度)", HIKARI::Range(-80.0f, 80.0f))
     // 対象が高い所にいる時に見上げる割合（0 で見上げない、1 で対象の高さの角度だけ）。
@@ -250,7 +245,7 @@ struct Player : HIKARI::Component {
     // 見る点の高さ：対象の中心から、体の高さの半分に対するこの割合だけ上（0.35 で胸のあたり）。照準も同じ点。
     FIELD(float, lockAimHeightShare, 0.35f, "見る点の高さ（対象の中心から、体の高さの半分に対する割合。照準も同じ点）",
           HIKARI::Range(-1.0f, 1.0f))
-    // c-880340：距離に合わせた見せ方。対象との水平の距離が lockNearDistance 以下で「近い」の値、lockFarDistance 以上で
+    // 距離に合わせた見せ方。対象との水平の距離が lockNearDistance 以下で「近い」の値、lockFarDistance 以上で
     // 「遠い」の値、その間はなめらかに（smoothstep）混ぜる。混ぜる割合そのものも lockFramingSeconds でならす。
     FIELD(float, lockNearDistance, 3.0f, "近い：この距離まで (m)", HIKARI::Range(0.0f, 50.0f),
           HIKARI::Group("ロックオン：距離に合わせた見せ方"),
@@ -270,28 +265,25 @@ struct Player : HIKARI::Component {
     // 近くで回り過ぎない：対象が lockTurnNearDistance 以下で「近い」のならし・速さの上限、lockTurnFarDistance 以上で
     // lockYawSeconds・lockYawMaxSpeed。その間はなめらかに混ぜる。
     FIELD(float, lockTurnNearDistance, 2.5f, "近い：この距離まで (m)", HIKARI::Range(0.0f, 50.0f),
-          HIKARI::Group("ロックオン：近くで回り過ぎない・消えた時"),
-          HIKARI::Tip(
-              "対象が近いほど向きが速く変わるので、近い時は追うならしを長く、回る速さの上限を低くします。"
-              "対象が隠れている間は向きを保ち、一瞬で離れた所へ現れた時と対象を切り替えた時は、ゆっくり向き直します"
-              "（切ると前の動き）。"))
+          HIKARI::Group("ロックオン：近くで回り過ぎない・向き直し"),
+          HIKARI::Tip("対象が近いほど向きが速く変わるので、近い時は追うならしを長く、回る速さの上限を低くします。"
+                      "対象が一瞬で離れた所へ移動した時や切り替わった時は、ゆっくり向き直します。"))
     FIELD(float, lockTurnFarDistance, 7.0f, "普段の追い：この距離から (m)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, lockYawSecondsNear, 0.4f, "近い時の追うならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, lockYawMaxSpeedNear, 160.0f, "近い時の回る速さの上限 (度/s)", HIKARI::Range(10.0f, 2000.0f))
-    // 消えた時：対象が隠れている間は向きを保ち、現れた（一瞬で lockJumpDistance 以上動いた・対象が変わった）後は
-    // lockReacquireSeconds・lockReacquireMaxSpeed でゆっくり向き直す。切ると前の動き（隠れても追い、現れたらすぐ回る）。
-    FIELD(bool, lockReacquireEnabled, true, "消えた・現れた時にゆっくり向き直す")
-    FIELD(float, lockJumpDistance, 3.0f, "現れたと見なす 1 フレームの移動 (m)", HIKARI::Range(0.5f, 100.0f))
+    FIELD(bool, lockReacquireEnabled, true, "対象が急に移動した時にゆっくり向き直す")
+    FIELD(float, lockJumpDistance, 3.0f, "向き直しを始める 1 フレームの移動 (m)", HIKARI::Range(0.5f, 100.0f))
     FIELD(float, lockReacquireSeconds, 0.45f, "向き直すならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, lockReacquireMaxSpeed, 120.0f, "向き直す速さの上限 (度/s)", HIKARI::Range(10.0f, 2000.0f))
-    // c-0b0373：二人の構図。カメラの向きを、二人を結ぶ線から lockShotAngle だけずらし、プレイヤーとボスを画面で左右に
-    // 分ける（前後の距離が、画面の上下と左右の両方で読めるように）。近い・遠いの混ぜ方は「距離に合わせた見せ方」と同じ。
-    FIELD(float, lockShotAngleNear, 22.0f, "線から外す角：近い (度、0 で線の上)", HIKARI::Range(0.0f, 60.0f),
-          HIKARI::Group("ロックオン：二人の構図"),
-          HIKARI::Tip(
-              "カメラを二人を結ぶ線から少し外し、プレイヤーとボスを画面の左右に分けます（ボスの足元がプレイヤーに"
-              "隠れないように）。プレイヤーが立つ側は、横への移動が続くとその向きへゆっくり移ります。ボスの見る点が"
-              "画面の遊びの中にある間は、カメラは回りません。角・遊び・側の切り替えを 0 にすると前の動きです。"))
+    // 二人の構図。カメラの向きを、二人を結ぶ線から lockShotAngle だけずらし、プレイヤーとボスを画面で左右に分ける
+    // （前後の距離が、画面の上下と左右の両方で読めるように）。近い・遠いの混ぜ方は「距離に合わせた見せ方」と同じ。
+    FIELD(
+        float, lockShotAngleNear, 22.0f, "線から外す角：近い (度、0 で線の上)", HIKARI::Range(0.0f, 60.0f),
+        HIKARI::Group("ロックオン：二人の構図"),
+        HIKARI::Tip(
+            "カメラを二人を結ぶ線から少し外し、プレイヤーとボスを画面の左右に分けます（ボスの足元がプレイヤーに"
+            "隠れないように）。プレイヤーが立つ側は、横への移動が続くとその向きへゆっくり移ります。ボスの見る点が"
+            "画面の遊びの中にある間は、カメラは回りません。角で構図のずれ、遊びで追う範囲、切り替えで左右の移り方を調整します。"))
     FIELD(float, lockShotAngleFar, 10.0f, "線から外す角：遠い (度)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, lockSideSwitchSeconds, 0.6f, "横への移動がこれだけ続いたら、プレイヤーの側を移す (秒、0 で移さない)",
           HIKARI::Range(0.0f, 5.0f))
@@ -308,18 +300,18 @@ struct Player : HIKARI::Component {
           HIKARI::Range(0.0f, 0.5f))
     // 近い時は、画面の少しのずれがカメラの大きな回り込みに当たる（2 m で画面の 8% が約 60°）。遊びで構図の向きから
     // ずれてよい角に上限を付け、近くでも構図が横からの眺めへ崩れないようにする。大きくすると、近くで回り込む時に
-    // 止めてから追う分だけ回る速さの山が高くなる（2.5 m で回避しながら回る確かめで、20° は前より 95% 点が 7% 速い、
-    // 10° は前と同じ）。
+    // 止めてから追う分だけ回る速さの山が高くなる（2.5 m で回避しながら回る確かめで、20° は 10° より
+    // 回る速さの 95% 点が 7% 高い）。
     FIELD(float, lockScreenDeadZoneMaxAngle, 10.0f, "遊びで構図の向きからずれてよい最大の角 (度)",
           HIKARI::Range(0.0f, 90.0f))
-    // c-be1040：ボスの突っ込み。ボスがプレイヤーへ近づく速さが lockRushSpeedMin を超えた分（lockRushSpeedFull で最大）に
+    // ボスの突っ込み。ボスがプレイヤーへ近づく速さが lockRushSpeedMin を超えた分（lockRushSpeedFull で最大）に
     // 応じて、カメラを lockRushPullBack 下げ、lockRushRise 上げる。近づきが止まったら lockRushReleaseSeconds で戻す。
     FIELD(float, lockRushSpeedMin, 4.0f, "近づく速さがこれを超えたら引く (m/s)", HIKARI::Range(0.0f, 50.0f),
           HIKARI::Group("ロックオン：突っ込み"),
           HIKARI::Tip(
               "ボスがプレイヤーへ速く近づく間（突進など）、カメラを少し下げて上げ、迫って来る距離が見えるように"
               "します。速さはボスの動きだけから出します（プレイヤーが近づいても引きません）。引く量・上げる量を 0 に"
-              "すると前の動きです。"))
+              "すると突っ込みに合わせた引きが無効になります。"))
     FIELD(float, lockRushSpeedFull, 10.0f, "この速さで一番引く (m/s)", HIKARI::Range(0.0f, 50.0f))
     FIELD(float, lockRushPullBack, 1.2f, "一番引いた時に下げる距離 (m、0 で引かない)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, lockRushRise, 0.4f, "一番引いた時に上げる高さ (m)", HIKARI::Range(0.0f, 5.0f))
@@ -345,8 +337,8 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraSideOffset, -0.6f, "肩越しの横ずらし (m、負で左。0 で真後ろ)", HIKARI::Range(-10.0f, 10.0f))
     FIELD(float, cameraFollowSeconds, 0.09f, "水平に追うならし (秒、大きいほど遅れてついてくる)",
           HIKARI::Range(0.0f, 2.0f))
-    // c-be1040：カメラの水平の向きに沿った前後だけ、横よりゆっくり追う（前へ出る・下がると、画面の中で足の位置が動いて
-    // から戻る）。0 で横と同じ（前の動き）。遅れの上限は、回避で一気に動いた時に置いて行かないため（0 で上限なし）。
+    // カメラの水平の向きに沿った前後だけ、横よりゆっくり追う（前へ出る・下がると、画面の中で足の位置が動いて
+    // から戻る）。0 で横と同じ。遅れの上限は、回避で一気に動いた時に置いて行かないため（0 で上限なし）。
     FIELD(float, cameraDepthFollowSeconds, 0.25f, "前後に追うならし (秒、0 で水平に追うならしと同じ)",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, cameraDepthLagMax, 1.2f, "前後の遅れの上限 (m、0 で上限なし)", HIKARI::Range(0.0f, 10.0f))
@@ -359,21 +351,23 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraMaxPitch, 55.0f, "見下ろす限度 (度)", HIKARI::Range(-89.0f, 89.0f))
     // 見上げた時に、視点が軸からどこまで下がってよいか (m)。地面へ潜らないようにする。
     FIELD(float, cameraEyeFloor, 1.5f, "見上げた時に視点が軸から下がれる限度 (m)", HIKARI::Range(0.0f, 10.0f))
-    // c-f7a9d2：壁・岩・地形へ潜らない。体の上の軸から、肩越しのずらし・ロックの上げで動かした軸へ、そこから視点へ、
+    // 壁・岩・地形へ潜らない。体の上の軸から、肩越しのずらし・ロックの上げで動かした軸へ、そこから視点へ、
     // この半径の球を投げ、当たったら手前へ寄せる（向きは変えず、長さだけ縮める）。プレイヤー・ボス・ロックの候補と
     // 触発体は、当たりにしない（カメラがボスをよけて急に寄ると、間合いが読めなくなる）。寄せる時は速く、離れた後は
-    // ゆっくり戻す（壁の角で寄ったり戻ったりを繰り返しても、ぱたぱたしない）。半径 0 で当たりを見ない（前の動き）。
-    FIELD(float, cameraCollisionRadius, 0.25f, "壁・岩・地形へ潜らない：球の半径 (m、0 で当たりを見ない)",
-          HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Tip(
-              "視点が壁・岩・地形に潜りそうな時、軸から視点の間で当たった所の手前まで寄せます（見る向きは"
-              "変えず、距離だけ縮めます）。プレイヤー・ボス・触発体はよけません。何も無い所では前と同じ姿勢です。"))
+    // ゆっくり戻す（壁の角で寄ったり戻ったりを繰り返しても、ぱたぱたしない）。半径 0 で当たりを見ない。
+    FIELD(
+        float, cameraCollisionRadius, 0.25f, "壁・岩・地形へ潜らない：球の半径 (m、0 で当たりを見ない)",
+        HIKARI::Range(0.0f, 1.0f),
+        HIKARI::Tip(
+            "視点が壁・岩・地形に潜りそうな時、軸から視点の間で当たった所の手前まで寄せます（見る向きは"
+            "変えず、距離だけ縮めます）。プレイヤー・ボス・触発体はよけません。何も無い所では、ふだんの距離のままです。"))
     FIELD(float, cameraCollisionInSeconds, 0.05f, "…寄せるならし (秒。0 で一瞬)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, cameraCollisionReturnSeconds, 0.4f, "…壁から離れた後に戻るならし (秒)", HIKARI::Range(0.0f, 3.0f))
-    // 寄せた時、軸のずらし（肩越し・ロックの上げ）も、距離を縮めた割合で体へ寄せる。ロック中は軸が体より 0.6〜0.9 m 上に
-    // あり、見る向きを変えずに 2 m まで寄ると、プレイヤーが画面の下の端へ外れるため（向きは変えないまま、体を画面に残す）。
+    // 寄せた時、軸のずらし（肩越し・ロックの上げ）も、距離を縮めた割合で体へ寄せる。ロック中は軸が体より 0.6〜0.9 m
+    // 上にあり、見る向きを変えずに 2 m まで寄ると、プレイヤーが画面の下の端へ外れるため（向きは変えないまま、
+    // 体を画面に残す）。
     FIELD(bool, cameraCollisionPullAxis, true, "…寄せた時、軸のずらし（肩越し・ロックの上げ）も同じ割合で体へ寄せる")
-    // c-895d0b：自由視点（ロックしていない間）の自動の動き。どれも、視点の入力（マウス・右スティック）がある間はしない
+    // 自由視点（ロックしていない間）の自動の動き。どれも、視点の入力（マウス・右スティック）がある間はしない
     // （マウスに遅れて付いてくる・操作に逆らって回ると酔う）。待つ秒は、最後に視点の入力があってから数える。
     // 背中側へ戻す：移動の入力があり、視点の入力が freeRecenterDelay 無い間、向きを進む向きへ回す。速さは差の角 ÷
     // freeRecenterSeconds（freeRecenterMaxSpeed まで）で、差が小さい斜めの前は横よりゆっくり。進む向きはカメラの向きに
@@ -390,9 +384,9 @@ struct Player : HIKARI::Component {
           HIKARI::Range(0.1f, 10.0f))
     FIELD(float, freeRecenterBackAngle, 135.0f, "…進む向きとの差がこれより大きい（後ろへ走る）間は戻さない (度)",
           HIKARI::Range(90.0f, 180.0f))
-    // ボスが近い間は戻すのを弱める：戻す速さに (1 − ボスの近さの量 × この割合) を掛ける。近さの量は下の「ボスが近い」と
-    // 同じ（freeBossAwareDistance で 0、freeBossAwareFullDistance で 1）。遠くから撃つプレイヤーがロックせずにボスの周りを
-    // 横へ動く時、進む向きへ回ると、カメラが勝手にボスを画面の外へ回してしまうため。
+    // ボスが近い間は戻すのを弱める：戻す速さに (1 − ボスの近さの量 × この割合) を掛ける。近さの量は下の「ボスが近い」
+    // と同じ（freeBossAwareDistance で 0、freeBossAwareFullDistance で 1）。遠くから撃つプレイヤーがロックせずにボスの
+    // 周りを横へ動く時、進む向きへ回ると、カメラが勝手にボスを画面の外へ回してしまうため。
     FIELD(float, freeRecenterNearBossFade, 1.0f,
           "…ボスが近い間に戻すのを弱める割合 (1 で一番近い距離より内では戻さない、0 で弱めない)",
           HIKARI::Range(0.0f, 1.0f))
@@ -445,7 +439,7 @@ struct Player : HIKARI::Component {
     HIKARI::GameProjectFloat3 recoilDirection{};
     HIKARI::GameProjectFloat3 moveInput{};
     // 移動の入力の「前」（水平の単位ベクトル）。PlayerCamera が毎フレーム入れる：ふだんはカメラの水平の向き、ロック中は
-    // プレイヤーから対象への向き（c-0b0373。カメラを線から外しても、前で対象へまっすぐ進む）。
+    // プレイヤーから対象への向き（カメラを線から外しても、前で対象へまっすぐ進む）。
     HIKARI::GameProjectFloat3 moveForward{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 facing{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 actionDirection{};
@@ -454,7 +448,7 @@ struct Player : HIKARI::Component {
     bool lockedOn = false;
     // ロック対象を変える入力（Q）が押された。対象の候補を知っている側（ボスの BossLockTarget）が使ったら消す。
     bool lockSwitchRequested = false;
-    // ロックオンの入れ切りを押した（Update で覚え、次の固定 tick の始めに入れ切りする。c-164cab）。
+    // ロックオンの入れ切りを押した（Update で覚え、次の固定 tick の始めに入れ切りする）。
     bool lockToggleRequested = false;
     // 照準補助の候補。ボス側が毎 tick 作り直す（消えた候補は次の tick で外れる）。空なら lockTarget だけを見る。
     std::array<HIKARI::GameProjectObjectHandle, kPlayerLockCandidateCapacity> lockCandidates{};
@@ -485,17 +479,13 @@ struct Player : HIKARI::Component {
     // 着地した tick に立て、描画フレームの手応え（揺れ・振動）と霧の押しが使ったら消す。
     bool pendingLandFeedback = false;
     bool pendingLandFog = false;
-    // 最後に受け入れた被弾（ApplyDamage）の種類と、被弾の通し番号（見た目が「新しく当たった」を知る）。
-    PlayerDamageType lastHitType = PlayerDamageType::Slash;
-    uint32_t hitCount = 0;
-    // 炎上。burnRemaining が 0 なら燃えていない。点いた・消えた回数は見た目（次のカードの炎）が差分で読む。
+    // 炎上。burnRemaining が 0 なら燃えていない。
     STATE(float, burnRemaining, 0.0f)
     // いまの炎上が点いてからの秒数と、いまの炎上で減った HP（消えた時のログ用）。
     float burnElapsed = 0.0f;
     float burnDamage = 0.0f;
-    uint32_t burnIgnitions = 0;
+    // 炎上が消えた回数と理由（燃える地面の見た目が、消えた回数の差分を読んで体の炎を散らす）。
     uint32_t burnEndings = 0;
-    PlayerBurnCause burnCause = PlayerBurnCause::Ground;
     PlayerBurnEnd burnEndReason = PlayerBurnEnd::None;
     // 炎上で減った HP の累計（燃える地面の検証ログ用）。
     double burnDamageTotal = 0.0;
@@ -510,8 +500,8 @@ struct Player : HIKARI::Component {
     HIKARI::GameProjectFloat3 aimTurnDirection{0.0f, 0.0f, 1.0f};
     // いまの歩く速度（歩き出し・止まる時のならし）。
     HIKARI::GameProjectFloat3 moveVelocity{};
-    // 描画のフレームで体の位置を補間するための、いまの固定 tick の始めの体の位置（PlayerSystem の PreFixedUpdate が毎 tick
-    // 書く）。PlayerRules::PresentedPosition が、エンジンが体を描く位置と同じ補間に使う。
+    // 描画のフレームで体の位置を補間するための、いまの固定 tick の始めの体の位置（PlayerSystem の PreFixedUpdate が毎
+    // tick 書く）。PlayerRules::PresentedPosition が、エンジンが体を描く位置と同じ補間に使う。
     HIKARI::GameProjectFloat3 tickStartPosition{};
     bool tickStartKnown = false;
     // カメラの状態（PlayerCamera が持つ）。角度は rad。yaw は水平の向き、pitch は見下ろす角度。
@@ -523,7 +513,7 @@ struct Player : HIKARI::Component {
     float cameraFovRadians = 0.0f;
     HIKARI::GameProjectFloat3 cameraPivot{};
     HIKARI::GameProjectFloat3 cameraPivotVelocity{};
-    // ロックの見せ方（c-880340）：ロックの重み（0 で自由視点の見せ方、1 でロックの見せ方）と近さ（1 で近い、0 で遠い）の
+    // ロックの見せ方：ロックの重み（0 で自由視点の見せ方、1 でロックの見せ方）と近さ（1 で近い、0 で遠い）の
     // いまの値とならしの速さ。向き直しの間か、前のフレームの見る点と対象（跳んだ・切り替わったを知る）。
     float lockAmount = 0.0f;
     float lockAmountVelocity = 0.0f;
@@ -533,7 +523,7 @@ struct Player : HIKARI::Component {
     bool lockPointKnown = false;
     HIKARI::GameProjectFloat3 lockPointLast{};
     HIKARI::GameProjectObjectHandle lockTargetLast{};
-    // 二人の構図（c-0b0373）：画面でプレイヤーが立つ側（+1 右、−1 左。移る間は間の値）、目指す側、反対へ押し続けた秒、
+    // 二人の構図：画面でプレイヤーが立つ側（+1 右、−1 左。移る間は間の値）、目指す側、反対へ押し続けた秒、
     // 最後に分かった「プレイヤーから対象への水平の向き」（rad。ロックを切った後、移動の前を戻す間に使う）。
     float lockSide = 1.0f;
     float lockSideTarget = 1.0f;
@@ -541,7 +531,7 @@ struct Player : HIKARI::Component {
     float lockSideTimer = 0.0f;
     float lockMoveYaw = 0.0f;
     bool lockMoveYawKnown = false;
-    // 突っ込み（c-be1040）：前のフレームの対象の見る点と、それを持っているか、ならしたボスの近づく速さ (m/s)、いまの引きの
+    // 突っ込み：前のフレームの対象の見る点と、それを持っているか、ならしたボスの近づく速さ (m/s)、いまの引きの
     // 量（0〜1）とならしの速さ。前後の遅れ (m。カメラの水平の向きに沿って、軸が体より後ろにいる長さ。確かめの記録用)。
     HIKARI::GameProjectFloat3 lockRushPoint{};
     bool lockRushPointKnown = false;
@@ -549,7 +539,7 @@ struct Player : HIKARI::Component {
     float lockRushAmount = 0.0f;
     float lockRushAmountVelocity = 0.0f;
     float cameraDepthLag = 0.0f;
-    // 自由視点の自動の動き（c-895d0b）：最後に視点の入力があってからの秒（自由視点でない間は 0）、背中側へ戻すいまの速さ
+    // 自由視点の自動の動き：最後に視点の入力があってからの秒（自由視点でない間は 0）、背中側へ戻すいまの速さ
     // (rad/s) とその変わる速さ、見下ろしを戻すならしの速さ、ボスの近さの量（0〜1）とならしの速さ。
     float cameraLookIdleSeconds = 0.0f;
     float freeRecenterRate = 0.0f;
@@ -565,8 +555,9 @@ struct Player : HIKARI::Component {
     float cameraResetFromYaw = 0.0f;
     float cameraResetFromPitch = 0.0f;
     float cameraResetToYaw = 0.0f;
-    // 壁・岩・地形へ潜らない（c-f7a9d2）：軸のずらし（肩越し・ロックの上げ）と、軸から視点までの距離を、当たりで縮めている
-    // いまの長さ (m) とならしの速さ。何も無い所では 0。確かめの記録（cameraTrace）用に、このフレームに当たった物（無ければ 0）と、
+    // 壁・岩・地形へ潜らない：軸のずらし（肩越し・ロックの上げ）と、軸から視点までの距離を、当たりで縮めている
+    // いまの長さ (m) とならしの速さ。何も無い所では 0。確かめの記録（cameraTrace）用に、このフレームに当たった物（無け
+    // れば 0）と、
     // 当たりを調べるのに掛かった時間 (µs)。
     float cameraCollisionOffsetCut = 0.0f;
     float cameraCollisionOffsetVelocity = 0.0f;
@@ -577,7 +568,8 @@ struct Player : HIKARI::Component {
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;
-    // カメラの見ている向き（見上げ・見下ろしを含む単位ベクトル。揺れ・肩越しのずらしは含まない）。筋斗雲が進む向きに使う。
+    // カメラの見ている向き（見上げ・見下ろしを含む単位ベクトル。揺れ・肩越しのずらしは含まない）。
+    // 筋斗雲が進む向きに使う。
     HIKARI::GameProjectFloat3 cameraLook{0.0f, 0.0f, 1.0f};
     // 外部のカメラの要求。PlayerCamera が使ったら消す（要求した側が消えても残さない）。
     bool cameraRequestPending = false;
@@ -588,14 +580,18 @@ struct Player : HIKARI::Component {
     // 演出の間（0 より大きい間）：入力を受け付けず、ダメージを受けない。演出の側が毎 tick 入れ直し、PlayerSystem が
     // tick ごとに 1 減らす。
     int cinematicHold = 0;
+    // 通り抜ける相手（ボスが突き抜けて駆ける間）：passThroughTicks が 0 より大きい間、この物体と体がぶつからない。
+    // 頼む側が毎 tick 入れ直し、PlayerSystem が tick ごとに 1 減らす。
+    uint64_t passThroughObject = 0;
+    int passThroughTicks = 0;
     // 要求で変えた見せ方と、そのならしの速さ。cameraShaped は要求の値から Player の値へ戻り切るまで true
     // （要求が一度も無ければ見せ方は Player の値そのまま）。戻すならしは最後の要求の releaseSeconds。
     PlayerCameraShape cameraShape{};
     PlayerCameraShape cameraShapeVelocity{};
     bool cameraShaped = false;
     float cameraReleaseSeconds = 0.4f;
-    // 確かめ用（cameraTrace）：前のフレームに出した視点。GetControlPose は前のフレームに解決した姿勢を返すので、その差が
-    // 揺れなどの補正の大きさ。
+    // 確かめ用（cameraTrace）：前のフレームに出した視点。GetControlPose は前のフレームに解決した姿勢を返すので、
+    // その差が揺れなどの補正の大きさ。
     HIKARI::GameProjectFloat3 cameraTraceEye{};
 };
 

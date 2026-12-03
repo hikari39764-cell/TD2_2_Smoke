@@ -6,6 +6,7 @@
 #include "BossFrame.h"
 #include "BossKasumiStep.h"
 #include "BossRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -58,8 +59,7 @@ float BossSelection::NeutralWeight(const Boss& boss, int row, const BossSituatio
     return weight;
 }
 
-float BossSelection::InterruptWeight(const Boss& boss, int row, const BossSituation& situation,
-                                     bool recovering) {
+float BossSelection::InterruptWeight(const Boss& boss, int row, const BossSituation& situation, bool recovering) {
     if (!IsInterruptCandidate(boss, row, situation))
         return 0.0f;
     if (recovering) {
@@ -145,10 +145,8 @@ uint64_t BossSelection::NoteHits(Boss& boss, uint64_t totalHits) {
         (current == nullptr || !BossMoveTable::IsMoveType(current->type)))
         return fresh;
     memory.moveHits += static_cast<int>(std::min<uint64_t>(fresh, kBossHitMemory));
-    char message[128]{};
-    std::snprintf(message, sizeof(message), "MoveHit tick=%llu moveHits=%d", static_cast<unsigned long long>(boss.tick),
-                  memory.moveHits);
-    BossLog::Write(message);
+    GameLog::InfoBounded<128>("Boss", "MoveHit tick=%llu moveHits=%d", static_cast<unsigned long long>(boss.tick),
+                              memory.moveHits);
     return fresh;
 }
 

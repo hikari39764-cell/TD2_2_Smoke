@@ -1,12 +1,12 @@
 #include "BossHealthBars.h"
 
 #include <algorithm>
-#include <cstdio>
 
 #include "BossMoveExecutor.h"
 #include "BossPhaseShift.h"
 #include "BossRules.h"
 #include "../Combat/Damageable.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -35,32 +35,25 @@ void BossHealthBars::Prepare(Boss& boss, const BossPhaseShift* shift, Damageable
     boss.lastPhaseNumber = 1;
     boss.phaseShiftLeft = 0;
     boss.phaseStartSeconds = boss.clockSeconds;
-    char message[160]{};
-    std::snprintf(message, sizeof(message), "HealthBars tick=%llu first=%.3f second=%.3f shiftFrames=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(BarHealth(boss, 1)),
-                  static_cast<double>(BarHealth(boss, 2)), BossPhaseShiftRules::TotalFrames(boss, shift));
-    BossLog::Write(message);
+    GameLog::InfoBounded<160>("Boss", "HealthBars tick=%llu first=%.3f second=%.3f shiftFrames=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(BarHealth(boss, 1)),
+                              static_cast<double>(BarHealth(boss, 2)), BossPhaseShiftRules::TotalFrames(boss, shift));
 }
 
 void BossHealthBars::Step(Boss& boss) {
     if (boss.phaseShiftLeft <= 0 || --boss.phaseShiftLeft > 0)
         return;
-    char message[128]{};
-    std::snprintf(message, sizeof(message), "PhaseShiftEnd tick=%llu phase=%d state=%d",
-                  static_cast<unsigned long long>(boss.tick), boss.lastPhaseNumber, static_cast<int>(boss.state));
-    BossLog::Write(message);
+    GameLog::InfoBounded<128>("Boss", "PhaseShiftEnd tick=%llu phase=%d state=%d",
+                              static_cast<unsigned long long>(boss.tick), boss.lastPhaseNumber,
+                              static_cast<int>(boss.state));
 }
 
-bool BossHealthBars::CheckEmptied(Boss& boss, const BossPhaseShift* shift,
-                                  Damageable& health, double rawDamage) {
+bool BossHealthBars::CheckEmptied(Boss& boss, const BossPhaseShift* shift, Damageable& health, double rawDamage) {
     if (boss.lastPhaseNumber >= 2 || health.IsAlive() || boss.state == BossState::Dead)
         return false;
     // いまの技を打ち切って待機へ（気絶の入り方と同じ打ち切り。跳躍の体はその場で地面へ戻る）。
     // 変わり目の間は待機のまま技を頼まない（StepState）。
-    // 場に残っている物の扱い：
-    // - 飛んでいる剣気（斬撃・ナイフ・霞の輪）はそのまま飛ばす。放った後の物を消すと、当たる直前の刃が急に消えて見え、
-    //   変わり目の演出（c-8dd296）が何を見せるかも決まっていないので、いまは触らない。
-    // - 場の火はそのまま。フェーズ 1 は火を残さない（技の表の @フェーズ2）ので、1 本目の間に燃えている火は無い。
+    // 飛んでいる剣気は残す。命中する直前に、放った刃が急に消えないようにする。
     BossMoveExecutor::Interrupt(boss);
     BossRules::CancelRequest(boss);
     BossMoveExecutor::EnterIdle(boss);
@@ -69,29 +62,25 @@ bool BossHealthBars::CheckEmptied(Boss& boss, const BossPhaseShift* shift,
     boss.stunPending = false;
     const float before = boss.shownHealth;
     boss.lastPhaseNumber = 2;
-    // 変わり目の長さは、変わり目の演出（c-8dd296）の拍の合計（演出を切った時は phaseShiftFrames）。
     boss.phaseShiftLeft = std::max(1, BossPhaseShiftRules::TotalFrames(boss, shift));
     boss.phaseStartSeconds = boss.clockSeconds;
     // 2 本目を満たす。余ったダメージは持ち越さない（Damageable は 0 で止めているので、そのまま満たせばよい）。
     health.Refill(BarHealth(boss, 2));
-    char message[256]{};
-    std::snprintf(message, sizeof(message),
-                  "PhaseChange tick=%llu phase=2 before=%.3f damage=%.3f lastHit=%.3f health=%.3f max=%.3f "
-                  "shiftFrames=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(before), rawDamage,
-                  static_cast<double>(health.LastDamage()),
-                  static_cast<double>(health.Health()),
-                  static_cast<double>(health.maxHealth), boss.phaseShiftLeft);
-    BossLog::Write(message);
+    GameLog::InfoBounded<256>("Boss",
+                              "PhaseChange tick=%llu phase=2 before=%.3f damage=%.3f lastHit=%.3f health=%.3f max=%.3f "
+                              "shiftFrames=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(before), rawDamage,
+                              static_cast<double>(health.LastDamage()), static_cast<double>(health.Health()),
+                              static_cast<double>(health.maxHealth), boss.phaseShiftLeft);
     return true;
 }
 
 double BossHealthBars::TotalPercent(const Boss& boss, const Damageable& health) {
     const double first = BarHealth(boss, 1);
     const double second = BarHealth(boss, 2);
-    const double left =
-        static_cast<double>(health.Health()) + (boss.lastPhaseNumber >= 2 ? 0.0 : second);
-    // 先に 100 を掛ける（既定の 4 : 6 なら 2 本目が満ちた時がちょうど 60 % になり、「HP60%以下」が 2 本目から成り立つ）。
+    const double left = static_cast<double>(health.Health()) + (boss.lastPhaseNumber >= 2 ? 0.0 : second);
+    // 先に 100 を掛ける（既定の 4 : 6 なら 2 本目が満ちた時がちょうど 60 % になり、「HP60%以下」
+    // が 2 本目から成り立つ）。
     return left * 100.0 / (first + second);
 }
 

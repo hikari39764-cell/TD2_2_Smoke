@@ -4,25 +4,28 @@
 #include <cmath>
 #include <cstdio>
 
-#include "HIKARI/Project/ProjectLog.h"
 #include "HIKARI/Project/VfxView.h"
 #include "HIKARI/Project/WorldView.h"
-#include "../Player/Feedback.h"
+#include "../Common/FixedTick.h"
+#include "../Common/GameLog.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Common/VfxParameters.h"
+#include "../Common/VfxPlayback.h"
+#include "../Player/Feedback.h"
 #include "../Player/PlayerRules.h"
 #include "CloudMountArrival.h"
 #include "CloudMountComponent.h"
 #include "CloudMountRules.h"
-#include "../Common/VfxPlayback.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
-// 雲のエフェクト資産の入力（資産側の契約。Tools/Nimbus/make_nimbus_cloud.py・make_nimbus_fx.py と同じ名前）。
+// 雲のエフェクト資産の入力（資産側の契約。資産は同じ名前の入力を持つ）。appear＝体の雲の量、speed＝尾の量、
+// boost＝吹き出しと金の縁の強さ、scatter＝散る間（bool）、trail＝軌跡の帯の明るさ、swirl＝渦の強さ、
+// ring・glow＝着いた時の飾り。
 constexpr const char* kAppearInput = "input.appear";
 constexpr const char* kSpeedInput = "input.speed";
 constexpr const char* kBoostInput = "input.boost";
@@ -31,26 +34,22 @@ constexpr const char* kTrailInput = "input.trail";
 constexpr const char* kSwirlInput = "input.swirl";
 constexpr const char* kRingInput = "input.ring";
 constexpr const char* kGlowInput = "input.glow";
-// 飛行の飾りの資産の入力（Tools/Nimbus/make_nimbus_trims.py と同じ名前）。衝撃の輪は kRingInput。
+// 飛行の飾りの資産の入力（資産側の契約）。streak＝尾の帯、haze＝空気のゆがみ、cone＝気流の錐。衝撃の輪は kRingInput。
 constexpr const char* kStreakInput = "input.streak";
 constexpr const char* kHazeInput = "input.haze";
 constexpr const char* kConeInput = "input.cone";
-using VectorMath::kTau;
+using VectorMath::Approach;
 using VectorMath::kRadiansPerDegree;
+using VectorMath::kTau;
 // 上り下りの角度を測る時の水平の速さの下限 (m/s)。止まっている時に角度が飛ばないように。
 constexpr float kMinimumHorizontalSpeed = 0.01f;
-// 雲の芯は資産の原点（足元）の下 0.3 m（make_nimbus_cloud.py の Core）。着いた・散る飾りはここに出す。
+// 雲のエフェクト資産は、雲の芯（Core）を資産の原点（足元）の下 0.3 m に置く。着いた・散る飾りはここに出す。
 constexpr float kCloudCoreDepth = 0.3f;
 // 軌跡の帯は、飛び始めのこのフレーム数だけ消しておく（根が足元から飛び始めの所へ移る線を帯にしない）。
 constexpr int kTrailDelayFrames = 2;
 // 着いた瞬間のカメラの沈みの送り手。優先度はプレイヤーの手応え（300）と同じ段（揺れは足し合わされる）。
 constexpr uint64_t kArriveDipSource = 0x5444324D04ull;
 constexpr int kArriveDipPriority = 300;
-
-HIKARI::GameProjectQuaternion Multiply(HIKARI::GameProjectQuaternion a, HIKARI::GameProjectQuaternion b) {
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
-}
 
 // axis（0＝X、1＝Y、2＝Z）回りに degrees 回す。
 HIKARI::GameProjectQuaternion AxisRotation(int axis, float degrees) {
@@ -63,12 +62,8 @@ HIKARI::GameProjectQuaternion AxisRotation(int axis, float degrees) {
 // 向き（+Y 回り）、上り下り（局所 +X 回り。前が下がる向きが正）、旋回の傾き（局所 +Z 回り。右旋回で右＝局所 −X が
 // 下がる向きが正）の順に掛ける。
 HIKARI::GameProjectQuaternion Orientation(float yaw, float pitch, float bank) {
-    return Multiply(Multiply(AxisRotation(1, yaw), AxisRotation(0, pitch)), AxisRotation(2, bank));
-}
-
-// target へ seconds の時定数で寄せる（0 は一瞬）。描画フレームの長さに寄らない。
-float Smooth(float current, float target, float seconds, float dt) {
-    return VectorMath::Approach(current, target, seconds, dt);
+    return VectorMath::Multiply(VectorMath::Multiply(AxisRotation(1, yaw), AxisRotation(0, pitch)),
+                                AxisRotation(2, bank));
 }
 
 // 一定の速さで target へ寄せる（0〜1 を seconds で動く。0 は一瞬）。
@@ -84,7 +79,7 @@ float PathPitch(const CloudMount& mount) {
     const HIKARI::GameProjectFloat3& velocity = mount.velocity;
     const float horizontal = std::hypot(velocity.x, velocity.z);
     const float weight = std::clamp(horizontal / mount.cloudIdleSpeed, 0.0f, 1.0f);
-    const float degrees = std::atan2(-velocity.y, std::max(horizontal, kMinimumHorizontalSpeed)) / kRadiansPerDegree;
+    const float degrees = CloudMountArrival::PitchDegrees(velocity, kMinimumHorizontalSpeed);
     const float limit = mount.cloudPitchMaxDegrees;
     return std::clamp(degrees * mount.cloudPitchFollow * weight, -limit, limit);
 }
@@ -92,15 +87,15 @@ float PathPitch(const CloudMount& mount) {
 // 出し入れ・吹き出し・傾き・揺れの時間を 1 描画フレーム進める。召喚中と騎乗中は雲を出し、解除中と乗っていない間は消す。
 void Step(CloudMount& mount, float dt) {
     const bool shown = mount.state == CloudMountState::Summoning || mount.state == CloudMountState::Riding;
-    mount.cloudAppear = Ramp(mount.cloudAppear, shown ? 1.0f : 0.0f,
-                             shown ? mount.cloudAppearSeconds : mount.cloudVanishSeconds, dt);
+    mount.cloudAppear =
+        Ramp(mount.cloudAppear, shown ? 1.0f : 0.0f, shown ? mount.cloudAppearSeconds : mount.cloudVanishSeconds, dt);
     const CloudMountFlightReadout& flight = mount.flight;
     const float boost = (flight.boosting ? mount.cloudBoostAmount : 0.0f) +
                         flight.boostKick * mount.cloudBoostKickAmount + flight.dive * mount.cloudDiveAmount;
-    mount.cloudBoost = Smooth(mount.cloudBoost, shown ? boost : 0.0f, mount.cloudBoostSeconds, dt);
-    mount.cloudBank = Smooth(mount.cloudBank, std::clamp(flight.turn, -1.0f, 1.0f) * mount.cloudBankDegrees,
-                             mount.cloudBankSeconds, dt);
-    mount.cloudPitch = Smooth(mount.cloudPitch, shown ? PathPitch(mount) : 0.0f, mount.cloudPitchSeconds, dt);
+    mount.cloudBoost = Approach(mount.cloudBoost, shown ? boost : 0.0f, mount.cloudBoostSeconds, dt);
+    mount.cloudBank = Approach(mount.cloudBank, std::clamp(flight.turn, -1.0f, 1.0f) * mount.cloudBankDegrees,
+                               mount.cloudBankSeconds, dt);
+    mount.cloudPitch = Approach(mount.cloudPitch, shown ? PathPitch(mount) : 0.0f, mount.cloudPitchSeconds, dt);
     mount.cloudBobTime = std::fmod(mount.cloudBobTime + dt, std::max(mount.cloudBobSeconds, dt));
     mount.cloudHiddenSeconds = mount.cloudAppear > 0.0f ? 0.0f : mount.cloudHiddenSeconds + dt;
 }
@@ -125,15 +120,14 @@ void PlayAccent(HIKARI::WorldView& world, const HIKARI::VfxAsset& asset, Vec3 ro
 }
 
 void LogEvent(const char* event, const HIKARI::FrameContext& frame, const char* extra) {
-    char message[256]{};
-    std::snprintf(message, sizeof(message), "%s frame=%llu tick=%llu %s", event,
-                  static_cast<unsigned long long>(frame.frameIndex),
-                  static_cast<unsigned long long>(frame.fixedTickIndex), extra);
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
+    GameLog::InfoBounded<256>("CloudMount", "%s frame=%llu tick=%llu %s", event,
+                              static_cast<unsigned long long>(frame.frameIndex),
+                              static_cast<unsigned long long>(frame.fixedTickIndex), extra);
 }
 
 // 段階の変わり目：乗り始め（乗っていない・解除中から召喚へ）で雲を飛ばし始め、降りた（召喚中・騎乗中から解除・
-// 乗っていないへ）時に、雲をその場に残して散らし始める。雲がまだ見えている間に呼び直した時は飛ばさず、その場で湧かせる。
+// 乗っていないへ）時に、雲をその場に残して散らし始める。雲がまだ見えている間に呼び直した時は飛ばさず、その場で
+// 湧かせる。
 void OnStateChange(HIKARI::WorldView& world, CloudMount& mount, const Player& player,
                    const HIKARI::FrameContext& frame) {
     CloudMountArrivalState& state = mount.arrival;
@@ -187,8 +181,7 @@ void Land(HIKARI::WorldView& world, CloudMount& mount, Vec3 root, const HIKARI::
         Feedback::CameraShakeParams dip{};
         dip.sourceId = kArriveDipSource;
         dip.priority = kArriveDipPriority;
-        dip.frames =
-            std::max(1, static_cast<int>(std::ceil(mount.summonCameraDipSeconds * Feedback::kFramesPerSecond)));
+        dip.frames = std::max(1, static_cast<int>(std::ceil(mount.summonCameraDipSeconds * FixedTick::kPerSecond)));
         dip.kickDistance = mount.summonCameraDip;
         dip.kickDirection = {0.0f, -1.0f, 0.0f};
         Feedback::StartCameraShake(state.cameraDip, dip);
@@ -211,7 +204,7 @@ HIKARI::GameProjectTransform FlyingPlacement(HIKARI::WorldView& world, CloudMoun
     Vec3 direction = CloudMountArrival::PathDirection(state, u);
     if (state.hasLastRoot && state.flyFrames > 1 && dt > 0.0f) {
         const Vec3 moved = VectorMath::Difference(root, state.lastRoot);
-        state.rootSpeed = std::sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z) / dt;
+        state.rootSpeed = VectorMath::Length(moved) / dt;
         if (state.rootSpeed > kMinimumHorizontalSpeed)
             direction = moved;
     }
@@ -275,6 +268,13 @@ HIKARI::GameProjectTransform Placement(HIKARI::WorldView& world, CloudMount& mou
     return transform;
 }
 
+// Parameters が積む入力の並び（Trace がこの添字で値を読む）。
+constexpr std::size_t kAppearParameter = 0;
+constexpr std::size_t kSpeedParameter = 1;
+constexpr std::size_t kBoostParameter = 2;
+constexpr std::size_t kScatterParameter = 3;
+constexpr std::size_t kTrailParameter = 4;
+
 HIKARI::GameProjectVfxParameterOverrides Parameters(const CloudMount& mount) {
     const CloudMountArrivalState& state = mount.arrival;
     const float tail = std::min(mount.flight.speed / mount.cloudTailFullSpeed, mount.cloudTailLimit);
@@ -301,26 +301,25 @@ void Trace(const CloudMount& mount, const HIKARI::GameProjectVfxParameterOverrid
     if (!TraceInterval::Due(mount.traceEveryFrames, frame.frameIndex))
         return;
     const CloudMountArrivalState& state = mount.arrival;
-    char message[512]{};
-    std::snprintf(message, sizeof(message),
-                  "Cloud frame=%llu tick=%llu playing=%d appear=%.3f speedInput=%.3f boostInput=%.3f scatter=%d "
-                  "trail=%.2f bank=%.2f pitch=%.2f fly=%d age=%.3f rootSpeed=%.1f landed=%.3f sink=%.3f "
-                  "root=(%.2f,%.2f,%.2f) accepted=%d streak=%.3f haze=%.3f cone=%.3f rings=%d trimAccepted=%d",
-                  static_cast<unsigned long long>(frame.frameIndex),
-                  static_cast<unsigned long long>(frame.fixedTickIndex), static_cast<int>(mount.cloudVfx.IsValid()),
-                  static_cast<double>(parameters.values[0].value.numeric[0]),
-                  static_cast<double>(parameters.values[1].value.numeric[0]),
-                  static_cast<double>(parameters.values[2].value.numeric[0]),
-                  static_cast<int>(parameters.values[3].value.boolean),
-                  static_cast<double>(parameters.values[4].value.numeric[0]), static_cast<double>(mount.cloudBank),
-                  static_cast<double>(mount.cloudPitch), static_cast<int>(state.flying), static_cast<double>(state.age),
-                  static_cast<double>(state.rootSpeed), static_cast<double>(state.landedAge),
-                  static_cast<double>(CloudMountArrival::Sink(mount, state)), static_cast<double>(transform.position.x),
-                  static_cast<double>(transform.position.y), static_cast<double>(transform.position.z),
-                  static_cast<int>(mount.cloudAccepted), static_cast<double>(mount.trimStreak),
-                  static_cast<double>(mount.trimHaze), static_cast<double>(mount.trimCone), mount.boostRings,
-                  static_cast<int>(mount.trimAccepted && mount.trimVfx.IsValid()));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
+    GameLog::InfoBounded<512>(
+        "CloudMount",
+        "Cloud frame=%llu tick=%llu playing=%d appear=%.3f speedInput=%.3f boostInput=%.3f scatter=%d "
+        "trail=%.2f bank=%.2f pitch=%.2f fly=%d age=%.3f rootSpeed=%.1f landed=%.3f sink=%.3f "
+        "root=(%.2f,%.2f,%.2f) accepted=%d streak=%.3f haze=%.3f cone=%.3f rings=%d trimAccepted=%d",
+        static_cast<unsigned long long>(frame.frameIndex), static_cast<unsigned long long>(frame.fixedTickIndex),
+        static_cast<int>(mount.cloudVfx.IsValid()),
+        static_cast<double>(parameters.values[kAppearParameter].value.numeric[0]),
+        static_cast<double>(parameters.values[kSpeedParameter].value.numeric[0]),
+        static_cast<double>(parameters.values[kBoostParameter].value.numeric[0]),
+        static_cast<int>(parameters.values[kScatterParameter].value.boolean),
+        static_cast<double>(parameters.values[kTrailParameter].value.numeric[0]), static_cast<double>(mount.cloudBank),
+        static_cast<double>(mount.cloudPitch), static_cast<int>(state.flying), static_cast<double>(state.age),
+        static_cast<double>(state.rootSpeed), static_cast<double>(state.landedAge),
+        static_cast<double>(CloudMountArrival::Sink(mount, state)), static_cast<double>(transform.position.x),
+        static_cast<double>(transform.position.y), static_cast<double>(transform.position.z),
+        static_cast<int>(mount.cloudAccepted), static_cast<double>(mount.trimStreak),
+        static_cast<double>(mount.trimHaze), static_cast<double>(mount.trimCone), mount.boostRings,
+        static_cast<int>(mount.trimAccepted && mount.trimVfx.IsValid()));
 }
 
 // 場面の始めに一度だけ、着いた瞬間の飾りを見えない強さ（輪・光・粒とも 0）で足元に出す。画面のゆがみの合成は初めて
@@ -347,17 +346,18 @@ float SpeedShare(float speed, float start, float full) {
 void StepTrims(HIKARI::WorldView& world, CloudMount& mount, Vec3 bodyCenter, float dt,
                const HIKARI::FrameContext& frame) {
     const CloudMountFlightReadout& flight = mount.flight;
-    const bool riding = mount.state == CloudMountState::Riding && !mount.arrival.flying && mount.arrival.scatterAge < 0.0f;
+    const bool riding =
+        mount.state == CloudMountState::Riding && !mount.arrival.flying && mount.arrival.scatterAge < 0.0f;
     const float speed = riding ? flight.speed : 0.0f;
     const float streakShare = SpeedShare(speed, mount.trimStreakStartSpeed, mount.trimStreakFullSpeed);
     const float streak = std::max(0.0f, riding && flight.boosting ? mount.trimStreakBoostAmount * streakShare
-                                                                   : mount.trimStreakAmount * streakShare);
-    const float haze = std::max(0.0f, mount.trimHazeAmount) *
-                       SpeedShare(speed, mount.trimHazeStartSpeed, mount.trimHazeFullSpeed);
-    const float cone = std::max(0.0f, mount.trimConeAmount) *
-                       SpeedShare(speed, mount.trimConeStartSpeed, mount.trimConeFullSpeed);
+                                                                  : mount.trimStreakAmount * streakShare);
+    const float haze =
+        std::max(0.0f, mount.trimHazeAmount) * SpeedShare(speed, mount.trimHazeStartSpeed, mount.trimHazeFullSpeed);
+    const float cone =
+        std::max(0.0f, mount.trimConeAmount) * SpeedShare(speed, mount.trimConeStartSpeed, mount.trimConeFullSpeed);
     const auto step = [&](float current, float target) {
-        return Smooth(current, target, target > current ? mount.trimRiseSeconds : mount.trimFallSeconds, dt);
+        return Approach(current, target, target > current ? mount.trimRiseSeconds : mount.trimFallSeconds, dt);
     };
     mount.trimStreak = step(mount.trimStreak, streak);
     mount.trimHaze = step(mount.trimHaze, haze);
@@ -396,23 +396,10 @@ void UpdateTrims(HIKARI::WorldView& world, CloudMount& mount, const HIKARI::Game
     if (!mount.trimEffect.IsSet())
         return;
     const HIKARI::GameProjectVfxParameterOverrides parameters = TrimParameters(mount);
-    if (mount.trimVfx.IsValid()) {
-        HIKARI::GameProjectVfxUpdateRequest update{};
-        update.updateTransform = 1u;
-        update.updateParameters = 1u;
-        update.transform = transform;
-        update.parameters = parameters;
-        mount.trimAccepted = world.GetVfx().Update(mount.trimVfx, update);
-        if (!mount.trimAccepted)
-            mount.trimVfx = {};
-        return;
-    }
-    HIKARI::GameProjectVfxPlayRequest play{};
-    play.asset = VfxPlayback::Reference(mount.trimEffect);
-    play.transform = transform;
-    play.parameters = parameters;
-    mount.trimVfx = world.GetVfx().Play(play);
-    mount.trimAccepted = mount.trimVfx.IsValid();
+    const bool playing = mount.trimVfx.IsValid();
+    mount.trimAccepted = VfxPlayback::PlayOrUpdate(world, mount.trimVfx, mount.trimEffect, transform, parameters);
+    if (playing && !mount.trimAccepted)
+        mount.trimVfx = {};
 }
 
 void Stop(HIKARI::WorldView& world, CloudMount& mount) {
@@ -451,25 +438,13 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
         PlayerRules::PresentedPosition(player, bodyTransform.position, frame.fixedInterpolationAlpha);
     const HIKARI::GameProjectTransform transform = Placement(world, mount, player, bodyTransform.position, dt, frame);
     const HIKARI::GameProjectVfxParameterOverrides parameters = Parameters(mount);
-    if (mount.cloudVfx.IsValid()) {
-        HIKARI::GameProjectVfxUpdateRequest update{};
-        update.updateTransform = 1u;
-        update.updateParameters = 1u;
-        update.transform = transform;
-        update.parameters = parameters;
-        mount.cloudAccepted = world.GetVfx().Update(mount.cloudVfx, update);
-        // 受け付けられない再生（場面の作り直しなどで消えた）は手放し、次のフレームに出し直す。
-        if (!mount.cloudAccepted)
-            mount.cloudVfx = {};
-    } else {
-        HIKARI::GameProjectVfxPlayRequest play{};
-        play.asset = VfxPlayback::Reference(mount.cloudEffect);
-        play.transform = transform;
-        play.parameters = parameters;
-        mount.cloudVfx = world.GetVfx().Play(play);
-        mount.cloudAccepted = mount.cloudVfx.IsValid();
+    const bool playing = mount.cloudVfx.IsValid();
+    mount.cloudAccepted = VfxPlayback::PlayOrUpdate(world, mount.cloudVfx, mount.cloudEffect, transform, parameters);
+    if (!playing)
         Prewarm(world, mount, transform.position);
-    }
+    else if (!mount.cloudAccepted)
+        // 受け付けられない再生（場面の作り直しなどで消えた）は手放し、次のフレームに出し直す。
+        mount.cloudVfx = {};
     StepTrims(world, mount, bodyTransform.position, dt, frame);
     UpdateTrims(world, mount, transform);
     Trace(mount, parameters, transform, frame);

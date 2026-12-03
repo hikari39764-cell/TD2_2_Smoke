@@ -12,8 +12,8 @@ SessionMemory*& Current() noexcept {
 
 } // namespace
 
-// Play の始まりに 1 つだけ作られ、シーンを変えても壊れず、Play の終わりで壊れる（旧い、Play 全体で 1 つ持つ入れ物の持ち物）。
-// 作られた時から使えるよう、持ち主の登録は構造子で行う。
+// Play の始まりに 1 つだけ作られ、シーンを変えても壊れず、Play の終わりで壊れる。作られた時から使えるよう、持ち主の
+// 登録は構造子で行う。
 struct SessionState : HIKARI::System {
     HIKARI_SYSTEM(SessionState)
     HIKARI_PERSIST

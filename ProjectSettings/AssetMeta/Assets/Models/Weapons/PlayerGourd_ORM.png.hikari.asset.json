@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerGourd_ORM",
+  "guid": "620346b30c3a5a29924ab76561537d44",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/PlayerGourd_ORM.png",
+  "type": "Texture"
+}

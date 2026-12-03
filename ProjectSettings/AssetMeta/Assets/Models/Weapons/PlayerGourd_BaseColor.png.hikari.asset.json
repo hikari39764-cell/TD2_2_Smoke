@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerGourd_BaseColor",
+  "guid": "6b688f757ffe53e0a2f52f9e176d4ca7",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Srgb",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "BaseColor"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/PlayerGourd_BaseColor.png",
+  "type": "Texture"
+}

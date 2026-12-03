@@ -33064,6 +33064,17 @@
             "moduleId": "module.scale.9378679003659e42321fe8c4bc5efdc8",
             "propertyId": "valueMultiplier"
           }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.183845865721a8c67d629d59336b5bba.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.183845865721a8c67d629d59336b5bba",
+            "moduleId": "module.color.adf0997625411352c1e2e445a909bbdd",
+            "propertyId": "valueMultiplier"
+          }
         }
       ],
       "kind": "Shape",
@@ -36059,6 +36070,17 @@
           "target": {
             "emitterId": "emitter.f7d3ae2913367212f744746c1648b072",
             "moduleId": "module.scale.44eab829ffa2710e4f97c93454b1f1ca",
+            "propertyId": "valueMultiplier"
+          }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.f7d3ae2913367212f744746c1648b072.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.f7d3ae2913367212f744746c1648b072",
+            "moduleId": "module.color.59c39ed4fd03f2d3ee6e5a3042781ff4",
             "propertyId": "valueMultiplier"
           }
         }
@@ -39058,6 +39080,17 @@
             "moduleId": "module.scale.dee9df90cd68c01744df221b1cf7d4e3",
             "propertyId": "valueMultiplier"
           }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.559974d3ac66aef7003a7f5398020e8f.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.559974d3ac66aef7003a7f5398020e8f",
+            "moduleId": "module.color.ddc05a3de5ab657c4ac0e6b645bc450d",
+            "propertyId": "valueMultiplier"
+          }
         }
       ],
       "kind": "Shape",
@@ -42053,6 +42086,17 @@
           "target": {
             "emitterId": "emitter.4ca6bd521198cb69e3d52413e031389a",
             "moduleId": "module.scale.00d80ba69af66c65d3c7d4284b7f9dc5",
+            "propertyId": "valueMultiplier"
+          }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.4ca6bd521198cb69e3d52413e031389a.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.4ca6bd521198cb69e3d52413e031389a",
+            "moduleId": "module.color.ee2634c17389879400b32cb4b13600ee",
             "propertyId": "valueMultiplier"
           }
         }
@@ -45217,6 +45261,17 @@
             "moduleId": "module.scale.87ee1e639eaa7cf041121716514697c1",
             "propertyId": "valueMultiplier"
           }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.93c258c8be3414d28203f5d73a6ff2ae.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.93c258c8be3414d28203f5d73a6ff2ae",
+            "moduleId": "module.color.b2fce35f963a2809c63e58bef8f49b2c",
+            "propertyId": "valueMultiplier"
+          }
         }
       ],
       "kind": "Shape",
@@ -48214,6 +48269,17 @@
             "moduleId": "module.scale.35779e9e44028997c16ac333f1157daa",
             "propertyId": "valueMultiplier"
           }
+        },
+        {
+          "bias": 0.0,
+          "id": "emitter.7316976d4e2dded4c8550fb5c519abcd.link.input.face.valueMultiplier",
+          "inputId": "input.face",
+          "scale": 1.0,
+          "target": {
+            "emitterId": "emitter.7316976d4e2dded4c8550fb5c519abcd",
+            "moduleId": "module.color.cef62fb5a8fef4e31fb35a9d9e83132f",
+            "propertyId": "valueMultiplier"
+          }
         }
       ],
       "kind": "Shape",
@@ -51176,6 +51242,17 @@
       "id": "input.glow",
       "name": "glow",
       "type": "Float"
+    },
+    {
+      "defaultValue": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "id": "input.face",
+      "name": "face",
+      "type": "Color"
     }
   ],
   "loop": false,

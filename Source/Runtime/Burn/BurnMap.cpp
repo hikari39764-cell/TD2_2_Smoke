@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "../Common/VectorMath.h"
 
 namespace Project_TD2_2 {
@@ -9,7 +10,7 @@ namespace {
 
 // 格子の一辺のセル数の上限。調整で極端に細かいセルを入れても、確保と走査が膨らみすぎないようにする。
 constexpr int kMaxCellsPerSide = 1024;
-// 割り算の丸め誤差で、ちょうど割り切れる大きさ（48 m ÷ 0.5 m）が 1 セル増えたり減ったりしないための余裕。
+// 割り算の丸め誤差の余裕。セル数がちょうど整数になる設定で 1 つ多く作らない・消す数が 1 つ少なくならないように。
 constexpr float kRoundingSlack = 1e-4f;
 using VectorMath::kPi;
 
@@ -87,7 +88,7 @@ void BurnMap::PaintSegment(HIKARI::GameProjectFloat3 a, HIKARI::GameProjectFloat
         for (int ix = x0; ix <= x1; ++ix) {
             const HIKARI::GameProjectFloat3 c = CellCenter(ix, iz);
             const float t = lengthSquared > 0.0f
-                                ? std::clamp(((c.x - a.x) * abX + (c.z - a.z) * abZ) / lengthSquared, 0.0f, 1.0f)
+                                ? VectorMath::Clamp01(((c.x - a.x) * abX + (c.z - a.z) * abZ) / lengthSquared)
                                 : 0.0f;
             const float dx = c.x - (a.x + abX * t), dz = c.z - (a.z + abZ * t);
             if (dx * dx + dz * dz <= half * half)
@@ -241,14 +242,92 @@ float BurnMap::ClearFan(HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFlo
     return static_cast<float>(count) * CellArea();
 }
 
-float BurnMap::ClearAll() {
-    const float area = BurningArea();
-    if (burningCells_ > 0)
-        std::fill(cells_.begin(), cells_.end(), 0.0f);
-    burningCells_ = 0;
-    minX_ = minZ_ = 0;
-    maxX_ = maxZ_ = -1;
-    return area;
+size_t BurnMap::GatherClusters(HIKARI::GameProjectFloat3 origin, float clusterSize, BurnCluster* out,
+                               size_t capacity) const {
+    if (burningCells_ == 0 || !Finite(origin) || !std::isfinite(clusterSize) || clusterSize <= 0.0f || out == nullptr ||
+        capacity == 0)
+        return 0;
+    const int span = std::max(1, static_cast<int>(std::lround(clusterSize / cellSize_)));
+    // セルの中心から角までの距離（団の半径に足す）。
+    const float corner = cellSize_ * std::sqrt(0.5f);
+    size_t found = 0;
+    size_t kept = 0;
+    // 燃えている範囲に掛かる升目だけを見る。
+    for (int tz = minZ_ / span; tz <= maxZ_ / span; ++tz) {
+        for (int tx = minX_ / span; tx <= maxX_ / span; ++tx) {
+            BurnCluster cluster;
+            cluster.x0 = tx * span;
+            cluster.z0 = tz * span;
+            cluster.x1 = std::min(width_ - 1, cluster.x0 + span - 1);
+            cluster.z1 = std::min(height_ - 1, cluster.z0 + span - 1);
+            const int x0 = std::max(cluster.x0, minX_), x1 = std::min(cluster.x1, maxX_);
+            const int z0 = std::max(cluster.z0, minZ_), z1 = std::min(cluster.z1, maxZ_);
+            float sumX = 0.0f, sumZ = 0.0f;
+            int count = 0;
+            for (int iz = z0; iz <= z1; ++iz) {
+                for (int ix = x0; ix <= x1; ++ix) {
+                    if (cells_[Index(ix, iz)] <= 0.0f)
+                        continue;
+                    const HIKARI::GameProjectFloat3 c = CellCenter(ix, iz);
+                    sumX += c.x;
+                    sumZ += c.z;
+                    ++count;
+                }
+            }
+            if (count == 0)
+                continue;
+            ++found;
+            cluster.center = {sumX / static_cast<float>(count), floorY_, sumZ / static_cast<float>(count)};
+            float farthest = 0.0f;
+            for (int iz = z0; iz <= z1; ++iz) {
+                for (int ix = x0; ix <= x1; ++ix) {
+                    if (cells_[Index(ix, iz)] <= 0.0f)
+                        continue;
+                    const HIKARI::GameProjectFloat3 c = CellCenter(ix, iz);
+                    farthest = std::max(farthest, std::hypot(c.x - cluster.center.x, c.z - cluster.center.z));
+                }
+            }
+            cluster.radius = farthest + corner;
+            cluster.area = static_cast<float>(count) * CellArea();
+            cluster.distance = std::hypot(cluster.center.x - origin.x, cluster.center.z - origin.z);
+            if (kept < capacity) {
+                out[kept++] = cluster;
+                continue;
+            }
+            // いっぱいなら、残した中で一番小さい（同じなら遠い）団と比べて、大きい方を残す。
+            size_t smallest = 0;
+            for (size_t k = 1; k < kept; ++k) {
+                const BurnCluster& a = out[k];
+                const BurnCluster& b = out[smallest];
+                if (a.area < b.area || (a.area == b.area && a.distance > b.distance))
+                    smallest = k;
+            }
+            const BurnCluster& weakest = out[smallest];
+            if (cluster.area > weakest.area || (cluster.area == weakest.area && cluster.distance < weakest.distance))
+                out[smallest] = cluster;
+        }
+    }
+    return found;
+}
+
+float BurnMap::ClearCluster(const BurnCluster& cluster) {
+    if (burningCells_ == 0 || !IsReady())
+        return 0.0f;
+    const int x0 = std::max(cluster.x0, minX_), x1 = std::min(cluster.x1, maxX_);
+    const int z0 = std::max(cluster.z0, minZ_), z1 = std::min(cluster.z1, maxZ_);
+    size_t count = 0;
+    for (int iz = z0; iz <= z1; ++iz) {
+        for (int ix = x0; ix <= x1; ++ix) {
+            float& cell = cells_[Index(ix, iz)];
+            if (cell > 0.0f) {
+                cell = 0.0f;
+                ++count;
+            }
+        }
+    }
+    if (count > 0)
+        RecomputeBounds();
+    return static_cast<float>(count) * CellArea();
 }
 
 HIKARI::GameProjectFloat3 BurnMap::CellCenter(int ix, int iz) const {

@@ -6,6 +6,7 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/CameraViewSnapshot.h"
 #include "BossBodyMath.h"
+#include "BossBodyVfx.h"
 #include "../Boss/BossVfx.h"
 #include "../Player/Feedback.h"
 #include "../Common/FieldValues.h"
@@ -22,7 +23,6 @@ constexpr uint64_t kAccentSlowSource = 0x5444324A14ull;
 constexpr uint64_t kRumbleCameraSource = 0x5444324A15ull;
 // 続けて出す揺れの 1 周（ラジアン）。全画面の効果の張りつめ・暗さを、頼まれた値へ寄せる速さ (1/秒。実時間) と、これより
 // 弱ければ出さない下限。
-constexpr float kRumbleTurn = 6.2831853f;
 constexpr float kPostEaseRate = 6.0f;
 constexpr float kPostFloor = 0.004f;
 // 白黒の閃き（Action Post）の送り手。口は 1 つなので、ほかの全画面の効果（速度感）より高い優先度で出す。
@@ -81,9 +81,9 @@ void ScreenUv(HIKARI::WorldView& world, HIKARI::GameProjectFloat3 point, float& 
     v = (result.y - rect.top) / (rect.bottom - rect.top);
 }
 
-// 全画面の効果（BossImpactMono：白黒の閃き・衝撃の輪・張りつめ・暗さ・剣先の星）。出す間は毎フレーム送る。Action Post は
-// 優先度の高い 1 つしか掛からないので、まとめて同じ効果の項目として送る。衝撃の輪と星は、登場の効果
-// （BossIntroEffects::Feedback）がこのフレームの強さを書いておく。
+// 全画面の効果（BossImpactMono：白黒の閃き・衝撃の輪・張りつめ・暗さ・剣先の星）。出す間は毎フレーム送る。Action
+// Post は優先度の高い 1 つしか掛からないので、まとめて同じ効果の項目として送る。衝撃の輪と星は、
+// 登場の効果（BossIntroEffects::SubmitFeedback）がこのフレームの強さを書いておく。
 void SubmitImpactPost(HIKARI::WorldView& world, Boss& boss, uint64_t owner, float unscaledSeconds) {
     const Boss& s = boss;
     BossCinematicFxState& state = boss.cinematicFxState;
@@ -107,7 +107,8 @@ void SubmitImpactPost(HIKARI::WorldView& world, Boss& boss, uint64_t owner, floa
     state.dimPending = 0.0f;
     const float tension = state.tensionNow > kPostFloor ? state.tensionNow : 0.0f;
     const float dim = state.dimNow > kPostFloor ? state.dimNow : 0.0f;
-    if ((mono <= 0.0f && shock <= 0.0f && tension <= 0.0f && dim <= 0.0f && star <= 0.0f) || !s.introSlashMonoProfile.IsSet())
+    if ((mono <= 0.0f && shock <= 0.0f && tension <= 0.0f && dim <= 0.0f && star <= 0.0f) ||
+        !s.introSlashMonoProfile.IsSet())
         return;
     HIKARI::GameProjectActionPostFrameRequest request{};
     request.sourceId = kMonoSource ^ owner;
@@ -145,8 +146,8 @@ void BossCinematicFx::BeginFrame(Boss& boss) {
     state.eyeGlow = 0.0f;
 }
 
-void BossCinematicFx::Feedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                               float unscaledSeconds) {
+void BossCinematicFx::SubmitFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
+                                     float unscaledSeconds) {
     const Boss& s = boss;
     BossCinematicFxState& state = boss.cinematicFxState;
     const uint64_t owner = object.GetHandle().value;
@@ -161,7 +162,8 @@ void BossCinematicFx::Feedback(HIKARI::WorldView& world, HIKARI::ObjectView obje
         shake.fovDegrees = state.accentPending >= 1.0f ? s.introAccentFovDegrees : 0.0f;
         Project_TD2_2::Feedback::StartCameraShake(state.shake, shake);
         if (state.accentPending >= 1.0f && s.introAccentRumble > 0.0f)
-            Project_TD2_2::Feedback::Rumble(world, s.introAccentRumble, s.introAccentRumble * 0.6f, s.introAccentRumbleFrames);
+            Project_TD2_2::Feedback::Rumble(world, s.introAccentRumble, s.introAccentRumble * 0.6f,
+                                            s.introAccentRumbleFrames);
         state.accentPending = 0.0f;
     }
     if (state.hitStopPending > 0) {
@@ -178,18 +180,15 @@ void BossCinematicFx::Feedback(HIKARI::WorldView& world, HIKARI::ObjectView obje
         state.flashPending = false;
         const float scale = state.flashScale > 0.0f ? state.flashScale : s.introSlashFlashScale;
         if (scale > 0.0f && !!s.introSlashFlashEffect.IsSet()) {
-            HIKARI::GameProjectVfxPlayRequest play{};
-            play.asset = VfxPlayback::Reference(s.introSlashFlashEffect);
-            play.transform = BossVfx::Placed(state.flashAt, scale);
-            play.loopMode = HIKARI::GameProjectVfxLoopMode::OneShot;
-            BossVfx::Start(world, boss, play);
+            BossBodyVfx::StartOneShot(world, VfxPlayback::Reference(s.introSlashFlashEffect),
+                                      BossVfx::Placed(state.flashAt, scale));
         }
     }
     SubmitImpactPost(world, boss, owner, unscaledSeconds);
     // 続けて出す揺れ（前触れ・刀を握る間）：位相を実時間で進め、速さの違う波を重ねる（円を描くだけの機械的な揺れに
     // しない）。
     if (state.rumblePending > 0.0f) {
-        state.rumblePhase += kRumbleTurn * s.introRumbleFrequency * std::max(0.0f, unscaledSeconds);
+        state.rumblePhase += kTau * s.introRumbleFrequency * std::max(0.0f, unscaledSeconds);
         const float amplitude = s.introAccentShake * state.rumblePending;
         const float p = state.rumblePhase;
         (void)Project_TD2_2::Feedback::SubmitCameraOffset(
@@ -235,8 +234,7 @@ void BossCinematicFx::Aura(Boss& boss, float strength) {
     boss.cinematicFxState.aura = std::max(boss.cinematicFxState.aura, strength);
 }
 
-void BossCinematicFx::Shock(Boss& boss, int slot, HIKARI::GameProjectFloat3 at, float size,
-                            float delaySeconds) {
+void BossCinematicFx::Shock(Boss& boss, int slot, HIKARI::GameProjectFloat3 at, float size, float delaySeconds) {
     BossCinematicFxState& state = boss.cinematicFxState;
     state.shocks[static_cast<size_t>(std::clamp(slot, 0, static_cast<int>(state.shocks.size()) - 1))] = {at, size,
                                                                                                          delaySeconds};
@@ -249,7 +247,7 @@ void BossCinematicFx::BladeEdge(Boss& boss, float strength) {
 }
 
 void BossCinematicFx::EyeFlare(Boss& boss, float strength) {
-    // 目の閃きは体の見た目の部品が出す（c-bd1a7a）：ここは頼みだけを書く。
+    // 目の閃きは体の見た目の部品が出す：ここは頼みだけを書く。
     float& flare = boss.cinematicFxState.eyeFlareRequest;
     flare = std::max(flare, strength > 0.0f ? strength : boss.introEyesFlare);
 }

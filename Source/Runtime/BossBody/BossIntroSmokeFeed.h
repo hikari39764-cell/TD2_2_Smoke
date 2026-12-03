@@ -6,12 +6,13 @@
 
 #include "HIKARI/Project/FluidTypes.h"
 #include "HIKARI/Project/WorldView.h"
+#include "BossBodyFluid.h"
 #include "../Boss/BossMath.h"
 #include "../Common/FluidChannels.h"
 
 namespace Project_TD2_2 {
 
-// 登場の煙（c-e0c500）の、流体への出し方：煙の点 1 つの形（Wisp）と、1 件の提出（Feed）。拍ごとの形は BossIntroSmoke.cpp。
+// 登場の煙の、流体への出し方：煙の点 1 つの形（Wisp）と、1 件の提出（Feed）。拍ごとの形は登場煙の各実装に置く。
 namespace BossIntroSmokeFeed {
 
 using namespace BossMath;
@@ -29,7 +30,7 @@ inline constexpr float kEmitVolume = 0.41888f;
 inline constexpr float kEmitStrengthMax = 10000.0f;
 // 通り道を温める時に足す煙の強さ（見えない薄さ。0 だとエンジンが受け付けない）。
 inline constexpr float kTraceStrength = 1.0e-4f;
-// 点の大きさの下限 (m)：格（15 cm）2 つより細いと、格の間に落ちて量が減る。
+// 点の大きさの下限 (m)：格（18 cm）2 つより細いと、格の間に落ちて量が減る。
 inline constexpr float kWispRadiusMin = 0.36f;
 
 // 番号・刻み・用途から決まる 0〜1 の値（同じ時刻なら同じ値。演技を流し直しても同じ煙になる）。
@@ -47,7 +48,7 @@ inline float Hash(uint64_t id, uint32_t tick, uint32_t salt) {
 inline Vec3 Up(float height) { return {0.0f, height, 0.0f}; }
 inline Vec3 Around(float angle) { return {std::sin(angle), 0.0f, std::cos(angle)}; }
 // 水平の向き out を、上から見て 90 度回した向き（輪の接線）。
-inline Vec3 Tangent(Vec3 out) { return {out.z, 0.0f, -out.x}; }
+inline Vec3 Tangent(Vec3 out) { return VectorMath::FlatLeft(out); }
 
 // 煙の点 1 つ。at の周り spread の箱の中を落ち着きなく滑り、向かう速さも gust だけ揺れる。
 struct Wisp {
@@ -71,15 +72,8 @@ struct Feed {
               uint32_t channels) const {
         if (extents.x <= 0.001f || (strength == 0.0f && absorption <= 0.0f))
             return;
-        HIKARI::GameProjectFluidInteraction fluid{};
-        fluid.kind = kind;
-        fluid.position = at;
-        fluid.extents = extents;
-        fluid.direction = direction;
-        fluid.strength = strength;
-        fluid.absorption = absorption;
-        fluid.channels = channels;
-        world.GetFluid().Submit(owner, id, fluid);
+        world.GetFluid().Submit(
+            owner, id, BossBodyFluid::Interaction(kind, at, extents, direction, strength, absorption, channels));
     }
     // 今の 0〜1 の値（行き先から行き先へ滑らかに変わる）と、各成分 -1〜1 の向き。
     float Roll(uint64_t id, uint32_t salt) const {

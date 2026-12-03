@@ -31,20 +31,22 @@ struct BossSegmentProgress {
 // 剣の構え・振り（試作の windup／swingPose／swordTarget）。見た目と剣の当たりの両方がこれを使う。
 class BossPose final {
 public:
+    static int SwingLength(const Boss& boss, int segmentLength);
     static BossSegmentProgress Progress(const Boss& boss, const BossMove& move);
     static BossSwordPose Target(const Boss& boss);
-    // 下ろした構え（待機・後隙の戻り先）。
-    static BossSwordPose Rest(const Boss& boss);
     static BossSwordLine SwordLine(const Boss& boss, const BossSwordPose& pose);
-    // 刀の点（世界）。体ごとの回転（spin。回し蹴り・体の回転の技）も含める（見える刀と同じ所。SwordLine は体の向きだけ）。
+    // 刀の点（世界）。体ごとの回転（spin。回し蹴り・体の回転の技）も含める（見える刀と同じ所。SwordLine
+    // は体の向きだけ）。
     static BossSwordPoints SwordPoints(const Boss& boss, const BossSwordPose& pose);
-    // 見えている体の向き（rad）：プレイヤーの方（yaw）に、体の回転（spin）と狙いのずれのねじり（aimTwist。c-884095）を
+    // 見えている体の向き（rad）：プレイヤーの方（yaw）に、体の回転（spin）と狙いのずれのねじり（aimTwist）を
     // 足したもの。体の物体・骨格の体・刀の当たり・左手の骨は、どれもこの向きで置く（置く所ごとに式を書かない）。
     static float BodyYaw(const Boss& boss);
     // 振りの進み（0〜1。振りの速さの曲線。tIn は振りに入ってからの F）。
     static float SwingShare(const Boss& boss, int tIn, int length);
-    // 地面から足元までの高さ（跳躍・浮遊から、霧へ沈んだ深さを引く。見た目の上下のゆれは含めない）。
+    // 地面から足元までの高さ（跳躍と浮遊。描画だけの揺れは含めない）。
     static float RootHeight(const Boss& boss);
+    // 技の規則の時計：技を始めてからの経過 F（前隙・攻撃中・後隙を通して）。技のクリップはこの F の姿を流す。
+    static int MoveFrame(const Boss& boss, const BossMove& move);
 };
 
 } // namespace Project_TD2_2

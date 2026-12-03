@@ -6,10 +6,11 @@
 
 namespace Project_TD2_2 {
 
-// ボスの HP の条（c-3e0ffa）。条はフェーズごとに 1 本：フェーズ 1 は 1 本目（phaseOneHealth）、1 本目が空になった tick
-// に変わり目（phaseShiftFrames F。無敵・技を出さない）へ入り、同じ条を 2 本目（phaseTwoHealth）として満たす。
+// ボスの HP の条。条はフェーズごとに 1 本：フェーズ 1 は 1 本目（phaseOneHealth）、1 本目が空になった tick
+// に変わり目（無敵で、技を出さない）へ入り、同じ条を 2 本目（phaseTwoHealth）として満たす。
 // HP の持ち主は Damageable のまま、いまの条の値をその最大 HP と HP に入れる（2 本目が空になれば、Damageable の死亡が
-// そのまま撃破になる）。累計のダメージ（気絶値の基準）と当たりの数は条を満たしても戻さないので、差分を読む規則はずれない。
+// そのまま撃破になる）。累計のダメージ（気絶値の基準）と当たりの数は条を満たしても戻さないので、
+// 差分を読む規則はずれない。
 class BossHealthBars final {
 public:
     // 最初の同期：Damageable の最大 HP と HP を 1 本目の値にする（シーンを読み直すと部品から作り直すので、
@@ -19,8 +20,7 @@ public:
     static void Step(Boss& boss);
     // 1 本目が空なら変わり目に入って true：いまの技を打ち切って待機へ（剣気の扱いは .cpp）、気絶値を 0 に戻し、
     // フェーズを 2 にして 2 本目を満たす（余ったダメージは持ち越さない）。rawDamage はこの tick に受けた量（ログ用）。
-    static bool CheckEmptied(Boss& boss, const BossPhaseShift* shift, Damageable& health,
-                             double rawDamage);
+    static bool CheckEmptied(Boss& boss, const BossPhaseShift* shift, Damageable& health, double rawDamage);
     // 2 本ぶんの残りの割合（%。2 本の合計に対する）。技の表の「HP60%以下」は、前と同じくボス全体の HP で見る。
     static double TotalPercent(const Boss& boss, const Damageable& health);
     // ゲーム全体の値（Params）へ出す値（いまの条の HP と最大・フェーズ・フェーズに入ってからの秒）を写す。

@@ -26,8 +26,8 @@ constexpr float kTallReach = 1000.0f;
 struct SavedState {
     explicit SavedState(Boss& boss)
         : boss_(boss), move_(boss.move), stateFrame_(boss.stateFrame), state_(boss.state), phase_(boss.phase),
-          ground_(boss.ground), yaw_(boss.yaw), height_(boss.height), floatHeight_(boss.floatHeight),
-          spin_(boss.spin), aimTwist_(boss.aimTwist) {}
+          ground_(boss.ground), yaw_(boss.yaw), height_(boss.height), floatHeight_(boss.floatHeight), spin_(boss.spin),
+          aimTwist_(boss.aimTwist) {}
     ~SavedState() {
         boss_.aimTwist = aimTwist_;
         boss_.move = move_;

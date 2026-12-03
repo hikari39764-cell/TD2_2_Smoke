@@ -9,6 +9,23 @@
 
 namespace Project_TD2_2 {
 
+// 燃えているセルを、一辺が決まった長さの升目（格子の (0,0) の角から並べる）でまとめた 1 つの団。
+// 升目は場所で決まるので、同じ火からは同じ団が出る。
+struct BurnCluster {
+    // 燃えているセルの中心の平均（Y は床の高さ）。
+    HIKARI::GameProjectFloat3 center{};
+    // center から、一番遠い燃えているセルの角までの距離 (m)。
+    float radius = 0.0f;
+    // 燃えている面積 (m²) と、まとめる時に渡した起点から center までの水平の距離 (m)。
+    float area = 0.0f;
+    float distance = 0.0f;
+    // 団の升目のセルの番号の範囲（両端を含む。ClearCluster が消す所）。
+    int x0 = 0;
+    int z0 = 0;
+    int x1 = -1;
+    int z1 = -1;
+};
+
 // 燃えている地面の格子（XZ 平面の正方形、中心と床の高さは持ち主が決める）。世界には触らない純粋な規則なので、
 // 当たり・吸い込み・見た目のどれからも同じ答えが返る。セルは残りの燃える秒数（0 は燃えていない）を持つ。
 class BurnMap final {
@@ -37,7 +54,13 @@ public:
     // セルは丸ごと消すので、1 セルの面積に満たない残りは消さない。消した面積を返す。
     float ClearFan(HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFloat3 forward, float range,
                    float halfAngleRadians, float nearRadius, float maxArea);
-    float ClearAll();
+
+    // 燃えているセルを一辺 clusterSize m の升目でまとめ、燃えているセルのある升目ごとに 1 つの団として out へ入れる。
+    // 団が capacity より多ければ、面積の大きい団（同じなら origin に近い団）を残す。見つかった団の数（capacity を
+    // 越えて捨てた分も含む）を返す。out の並びは決まっていない。確保はしない。
+    size_t GatherClusters(HIKARI::GameProjectFloat3 origin, float clusterSize, BurnCluster* out, size_t capacity) const;
+    // 団の升目の中で、いま燃えているセルを全部消す（まとめた後に塗られた火も消える）。消した面積 (m²) を返す。
+    float ClearCluster(const BurnCluster& cluster);
 
     // 見た目用の読み出し。
     int Width() const { return width_; }

@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerMask_ORM",
+  "guid": "ae57a1131c30d6992debcf2b2826bbf3",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerMask_ORM.png",
+  "type": "Texture"
+}

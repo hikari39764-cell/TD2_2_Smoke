@@ -28,6 +28,9 @@ public:
     // 向き（度）：水平の向きと、上り下りの角度（下りが正）。limitDegrees で上り下りを抑える。
     static float YawOf(HIKARI::GameProjectFloat3 direction);
     static float PitchOf(HIKARI::GameProjectFloat3 direction, float limitDegrees);
+    // 上り下りの角度（度、下りが正）。水平の長さが minimumHorizontal より短い時はその長さで測る（真上・真下の向きで
+    // 角度が飛ばないように）。
+    static float PitchDegrees(HIKARI::GameProjectFloat3 direction, float minimumHorizontal);
     // a から b へ割合 t だけ回した角度（度。近い方へ回る）。
     static float BlendDegrees(float a, float b, float t);
 };

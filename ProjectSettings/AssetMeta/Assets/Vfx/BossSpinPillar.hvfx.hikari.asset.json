@@ -1,0 +1,14 @@
+{
+  "displayName": "BossSpinPillar",
+  "guid": "9e2e57ac3c3cebfc44b044b5d3f4253c",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossSpinPillar.hvfx",
+  "type": "VfxEffect"
+}

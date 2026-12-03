@@ -102,30 +102,17 @@
           "type": "ModelComponent"
         },
         {
-          "id": 2,
-          "properties": {
-            "depth": 0.68,
-            "doubleSided": false,
-            "generateTangents": true,
-            "height": 1.7,
-            "kind": "Capsule",
-            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
-            "width": 0.68
-          },
-          "type": "ProceduralMeshComponent"
-        },
-        {
           "id": 3,
           "properties": {
             "center": [
               0.0,
-              0.0,
+              0.255,
               0.0
             ],
             "enabled": true,
             "fitMode": "Manual",
-            "height": 1.7,
-            "radius": 0.34,
+            "height": 2.21,
+            "radius": 0.44,
             "rotation": [
               0.0,
               0.0,
@@ -174,6 +161,16 @@
             "sprintStaminaPerSecond": 0.0
           },
           "type": "TD2_2.Player"
+        },
+        {
+          "id": 9,
+          "properties": {
+            "bodyObject": {
+              "$hikariRef": "SceneObject",
+              "id": 21
+            }
+          },
+          "type": "TD2_2.PlayerLook"
         }
       ],
       "editorLocked": false,
@@ -550,26 +547,13 @@
         {
           "id": 1,
           "properties": {
-            "assetId": "",
+            "assetId": "e1785b337a465f6699bebd58a157f958",
             "castShadow": true,
             "receiveShadow": true,
             "renderStatic": false,
             "visible": true
           },
           "type": "ModelComponent"
-        },
-        {
-          "id": 2,
-          "properties": {
-            "depth": 0.36,
-            "doubleSided": false,
-            "generateTangents": true,
-            "height": 0.5,
-            "kind": "Capsule",
-            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
-            "width": 0.36
-          },
-          "type": "ProceduralMeshComponent"
         },
         {
           "id": 3,
@@ -583,10 +567,17 @@
               "id": 4
             },
             "gatherRange": 7.0,
+            "height": 0.7,
             "player": {
               "$hikariRef": "SceneObject",
               "id": 2
-            }
+            },
+            "radius": 0.25,
+            "shoulderOffset": [
+              0.0,
+              0.2,
+              0.4
+            ]
           },
           "type": "TD2_2.Gourd"
         },
@@ -621,6 +612,60 @@
           0.6499999761581421,
           3401.39990234375,
           -14.149999618530273
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "41c06a51f19bc3f63d36ad679609c2db",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "autoPlay": true,
+            "clip": "Idle",
+            "clipModelAssetId": "41c06a51f19bc3f63d36ad679609c2db",
+            "finished": false,
+            "loop": true,
+            "playing": false,
+            "rootMotionEnabled": false,
+            "speed": 1.0,
+            "timeSec": 0.0
+          },
+          "type": "AnimatorComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 21,
+      "name": "PlayerBody",
+      "parent": 2,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          -0.85,
+          0.0
         ],
         "rotationEulerDeg": [
           0.0,

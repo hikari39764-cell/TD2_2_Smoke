@@ -2,26 +2,24 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
+#include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
-#include "HIKARI/Project/FluidView.h"
-#include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
-#include "GourdAbsorbField.h"
-#include "GourdAbsorbVisuals.h"
-#include "GourdRules.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Player/PlayerRules.h"
-#include "HIKARI/Extend/World.h"
+#include "GourdAbsorbField.h"
+#include "GourdAbsorbVisuals.h"
+#include "GourdPlayerLookup.h"
+#include "GourdRules.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-using ComponentLookup::ForEachOnObject;
+using GourdPlayerLookup::WithPlayer;
 
 using VectorMath::Difference;
 using VectorMath::Normalize;
@@ -29,8 +27,7 @@ using Vec3 = HIKARI::GameProjectFloat3;
 // 外形の基準は正式シーンのメッシュ契約。
 constexpr float kMeshHeight = 0.5f;
 constexpr float kMeshRadius = 0.18f;
-using VectorMath::kTau;
-// 吸えている速さをならす時間 (秒)。回読は 1〜3 フレーム遅れて塊で届くので、そのままでは演出がちらつく。
+// 吸えている速さをならす時間 (秒)。GPU の読み取りは 1〜3 フレーム遅れるので、そのままでは演出がちらつく。
 constexpr float kIntakeSmoothSeconds = 0.2f;
 
 using GameSession::IsPlaying;
@@ -53,36 +50,10 @@ bool CameraForward(HIKARI::WorldView& world, const Gourd& gourd, Vec3& out) {
     return false;
 }
 
-// 口の向きの元になる水平の向き：吸い込み（構え・後隙も）はプレイヤーの向き、ロック中は対象へ、ほかはカメラの正面。
-Vec3 Horizontal(Vec3 from, Vec3 facing, Vec3 camera, bool absorbPose, bool hasLock, Vec3 lockPosition) {
-    if (absorbPose)
-        return facing;
-    if (hasLock)
-        return PlayerRules::FlatNormalize(Difference(lockPosition, from), facing);
-    return camera;
-}
-
-template <class Callback>
-bool WithPlayer(const Gourd& gourd, Callback&& callback) {
-    const auto playerObject = HIKARI::Extend::ObjectOf(gourd.player);
-    if (!playerObject.IsValid())
-        return false;
-    bool found = false;
-    ForEachOnObject<Player>(playerObject, [&](HIKARI::ObjectView object, Player& player) {
-        found = true;
-        callback(object, player);
-    });
-    return found;
-}
-
-void EnterAbsorbPhase(Gourd& gourd, GourdAbsorbPhase phase) {
-    gourd.absorbPhase = phase;
-    gourd.absorbPhaseFrames = 0;
-}
-
 // 後隙が 0 F なら、吸い終わった F から動ける（後隙の段階を 1 F も挟まない）。
 void FinishAbsorb(Gourd& gourd) {
-    EnterAbsorbPhase(gourd, gourd.absorbRecoveryFrames > 0 ? GourdAbsorbPhase::Recovery : GourdAbsorbPhase::Idle);
+    GourdRules::EnterAbsorbPhase(gourd,
+                                 gourd.absorbRecoveryFrames > 0 ? GourdAbsorbPhase::Recovery : GourdAbsorbPhase::Idle);
 }
 
 // 固定 tick ごとに一度だけ進める。構え → 吸う → 後隙。どの段階も動作ロックは掛けず、歩きを遅くするだけにする
@@ -97,21 +68,21 @@ void StepAbsorb(Gourd& gourd) {
                             PlayerRules::GetState(player) == PlayerState::Normal &&
                             !PlayerRules::IsCinematicHeld(player);
         if (!usable)
-            EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
+            GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
         switch (gourd.absorbPhase) {
         case GourdAbsorbPhase::Idle:
             // 砲撃の後隙などの動作ロック中は始めない。先行入力が残っていれば、ロックが明けた F に始まる。
             if (usable && GourdRules::WantsAbsorb(gourd) && PlayerRules::CanStartAction(player)) {
                 gourd.absorbBuffer = 0;
-                EnterAbsorbPhase(gourd, gourd.absorbWindupFrames > 0 ? GourdAbsorbPhase::Windup
-                                                                      : GourdAbsorbPhase::Absorbing);
+                GourdRules::EnterAbsorbPhase(gourd, gourd.absorbWindupFrames > 0 ? GourdAbsorbPhase::Windup
+                                                                                 : GourdAbsorbPhase::Absorbing);
             }
             break;
         case GourdAbsorbPhase::Windup:
             // 軽く押しただけでも最低の長さは吸うので、離していても吸う段階へ進む。
             if (++gourd.absorbPhaseFrames >= gourd.absorbWindupFrames) {
                 if (gourd.absorbHeld || gourd.absorbMinFrames > 0)
-                    EnterAbsorbPhase(gourd, GourdAbsorbPhase::Absorbing);
+                    GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Absorbing);
                 else
                     FinishAbsorb(gourd);
             }
@@ -124,7 +95,7 @@ void StepAbsorb(Gourd& gourd) {
             break;
         case GourdAbsorbPhase::Recovery:
             if (++gourd.absorbPhaseFrames >= gourd.absorbRecoveryFrames)
-                EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
+                GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
             break;
         }
         if (gourd.absorbPhase != GourdAbsorbPhase::Idle) {
@@ -136,7 +107,7 @@ void StepAbsorb(Gourd& gourd) {
             PlayerRules::BlockHeal(player);
     });
     if (!gourd.playerValid)
-        EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
+        GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
     gourd.absorbing = gourd.absorbPhase == GourdAbsorbPhase::Absorbing;
     // 砲撃（実行順が前）も同じ tick に先行入力を見るので、使い終わってから減らす。
     gourd.absorbBuffer = std::max(0, gourd.absorbBuffer - 1);
@@ -170,10 +141,61 @@ void StepRecoil(Gourd& gourd, float dt) {
         --gourd.recoilFramesLeft;
         return;
     }
-    // 押し戻す区間は固定 F、回位は既存の追従速度を使った臨界減衰にする。
+    // 押し戻す区間は固定 F。反動から元の位置へ戻す時は、追従と同じ臨界減衰を使う。
     SpringAxis(gourd.recoilOffset.x, gourd.recoilVelocity.x, 0.0f, gourd.followFrequency, dt);
     SpringAxis(gourd.recoilOffset.y, gourd.recoilVelocity.y, 0.0f, gourd.followFrequency, dt);
     SpringAxis(gourd.recoilOffset.z, gourd.recoilVelocity.z, 0.0f, gourd.followFrequency, dt);
+}
+
+Vec3 ShoulderPosition(const Gourd& gourd, Vec3 playerPosition, Vec3 facing) {
+    const auto offset = gourd.shoulderOffset;
+    return VectorMath::Add(playerPosition, GourdSystem::FromCarryAxes({offset.x, offset.y, offset.z}, facing));
+}
+
+// 体が持つ所（背中・両手の間）。
+Vec3 CarryPosition(const Gourd& gourd, Vec3 playerPosition, Vec3 facing) {
+    return VectorMath::Add(playerPosition, GourdSystem::FromCarryAxes(gourd.carryOffset, facing));
+}
+
+// 描画のヒョウタンの姿を物体へ渡す（口の向きを Y にし、外形の大きさと膨らみを掛ける）。
+void ApplyDrawTransform(HIKARI::ObjectView object, Gourd& gourd) {
+    HIKARI::GameProjectTransform transform{};
+    transform.position = gourd.drawPosition;
+    transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
+    transform.scale = {gourd.radius / kMeshRadius * gourd.drawPulse, gourd.height / kMeshHeight,
+                       gourd.radius / kMeshRadius * gourd.drawPulse};
+    gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
+}
+
+// 背中に負っている間は、口を体の持つ向きへ向ける（狙いへは向けない）。
+void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
+    if (!gourd.carryValid || !gourd.carryOnBack)
+        return;
+    gourd.drawAimDirection = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    gourd.drawMouthPosition =
+        VectorMath::Add(gourd.drawPosition, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
+}
+
+// 吸い込みはプレイヤーの向き、通常時はロック先かカメラの正面へ向ける。
+// 描画時だけ、砲撃の向きの指定を通常時の照準より優先する。
+void MouthPose(HIKARI::WorldView& world, const Gourd& gourd, const Player& player, Vec3 playerPosition, Vec3 position,
+               Vec3 facing, Vec3 camera, const Vec3* aimOverride, Vec3& sink, Vec3& aim, Vec3& mouth) {
+    const auto lockTarget = world.FindObject(PlayerRules::GetLockTarget(player));
+    HIKARI::GameProjectTransform target{};
+    const bool hasLock = lockTarget.IsValid() && lockTarget.GetWorldTransform(target);
+    const bool absorbPose = gourd.absorbPhase != GourdAbsorbPhase::Idle;
+    const Vec3 horizontal = absorbPose ? facing
+                            : hasLock  ? PlayerRules::FlatNormalize(Difference(target.position, position), facing)
+                                       : camera;
+    sink = {position.x + horizontal.x * gourd.absorbForwardDistance, playerPosition.y + gourd.absorbHeightOffset,
+            position.z + horizontal.z * gourd.absorbForwardDistance};
+    aim = gourd.absorbing ? Normalize(Difference(sink, position), horizontal)
+          : absorbPose    ? horizontal
+          : aimOverride   ? *aimOverride
+          : hasLock       ? Normalize(Difference(target.position, position), horizontal)
+                          : horizontal;
+    mouth = {position.x + aim.x * gourd.height * 0.5f, position.y + aim.y * gourd.height * 0.5f,
+             position.z + aim.z * gourd.height * 0.5f};
 }
 
 void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, float dt, float alpha) {
@@ -184,14 +206,13 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         // 体が描かれる位置（tick の間の補間）を追う（tick ごとの段の位置を追うと、速く動く時にひょうたんががくつく）。
         playerTransform.position = PlayerRules::PresentedPosition(player, playerTransform.position, alpha);
         const auto facing = PlayerRules::GetFacing(player);
-        const Vec3 right{facing.z, 0.0f, -facing.x};
-        const auto offset = gourd.shoulderOffset;
-        const Vec3 desired{playerTransform.position.x + right.x * offset.x + facing.x * offset.z,
-                           playerTransform.position.y + offset.y,
-                           playerTransform.position.z + right.z * offset.x + facing.z * offset.z};
+        // 体が持っている間（背中・両手の間）は、その所へばねなしで置く。
+        const Vec3 desired = gourd.carryValid ? CarryPosition(gourd, playerTransform.position, facing)
+                                              : ShoulderPosition(gourd, playerTransform.position, facing);
         const auto error = Difference(desired, gourd.followPosition);
         const float distanceSquared = error.x * error.x + error.y * error.y + error.z * error.z;
-        if (!gourd.poseInitialized || distanceSquared > gourd.teleportDistance * gourd.teleportDistance) {
+        if (gourd.carryValid || !gourd.poseInitialized ||
+            distanceSquared > gourd.teleportDistance * gourd.teleportDistance) {
             gourd.followPosition = desired;
             gourd.followVelocity = {};
             gourd.poseInitialized = true;
@@ -207,81 +228,26 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         Vec3 camera = facing;
         if (!CameraForward(world, gourd, camera))
             camera = facing;
-        const auto lockTarget = world.FindObject(PlayerRules::GetLockTarget(player));
-        HIKARI::GameProjectTransform targetTransform{};
-        const bool hasLock = lockTarget.IsValid() && lockTarget.GetWorldTransform(targetTransform);
-        // 吸い込み（構え・後隙も）の口は、カメラやロック対象ではなくプレイヤーの向きへ向ける。
-        const bool absorbPose = gourd.absorbPhase != GourdAbsorbPhase::Idle;
-        const Vec3 horizontal =
-            Horizontal(gourd.drawPosition, facing, camera, absorbPose, hasLock, targetTransform.position);
-        gourd.drawSinkPosition = {gourd.drawPosition.x + horizontal.x * gourd.absorbForwardDistance,
-                                  playerTransform.position.y + gourd.absorbHeightOffset,
-                                  gourd.drawPosition.z + horizontal.z * gourd.absorbForwardDistance};
-        gourd.drawAimDirection =
-            gourd.absorbing            ? Normalize(Difference(gourd.drawSinkPosition, gourd.drawPosition), horizontal)
-            : absorbPose               ? horizontal
-            : gourd.aimOverridePending ? gourd.aimOverrideDirection
-            : hasLock                  ? Normalize(Difference(targetTransform.position, gourd.drawPosition), horizontal)
-                                       : horizontal;
-        gourd.drawMouthPosition = {gourd.drawPosition.x + gourd.drawAimDirection.x * gourd.height * 0.5f,
-                                   gourd.drawPosition.y + gourd.drawAimDirection.y * gourd.height * 0.5f,
-                                   gourd.drawPosition.z + gourd.drawAimDirection.z * gourd.height * 0.5f};
-        HIKARI::GameProjectTransform transform{};
-        transform.position = gourd.drawPosition;
-        transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
-        // ボスの斬撃を吸い取った時は、飲み込んだように一度大きく膨らんで戻る（止めの間は時間が遅いので、膨らんだまま見える）。
-        if (gourd.catchPulseObserved != gourd.catchCount) {
-            gourd.catchPulseObserved = gourd.catchCount;
-            gourd.catchPulseLeft = gourd.catchPulseSeconds;
-        }
-        gourd.catchPulseLeft = std::max(0.0f, gourd.catchPulseLeft - dt);
-        const float gulp = gourd.catchPulseSeconds > 0.0f ? gourd.catchPulseLeft / gourd.catchPulseSeconds : 0.0f;
-        // 膨らんで、弾んで戻る（c-e0a9c3）：始めが最大。catchPulseBounce の割合だけ、戻りながら逆へ縮んでから落ち着く。
-        const float bounce = std::clamp(gourd.catchPulseBounce, 0.0f, 1.0f);
-        const float swell = (1.0f - bounce) * gulp * gulp +
-                            bounce * std::exp(-4.0f * (1.0f - gulp)) * std::cos(1.25f * kTau * (1.0f - gulp)) * gulp;
-        // 吸い込み中は脈を打つように膨らむ（見た目だけ。口の位置と吸い込みの規則は変えない）。
-        const float pulse =
-            (1.0f + gourd.absorbPulseScale * gourd.absorbBlend *
-                        (0.5f + 0.5f * std::sin(kTau * gourd.absorbPulseFrequency * gourd.absorbSeconds))) *
-            (1.0f + gourd.catchPulseScale * (gourd.catchSmall ? gourd.catchSmallScale : 1.0f) * swell);
-        transform.scale = {gourd.radius / kMeshRadius * pulse, gourd.height / kMeshHeight,
-                           gourd.radius / kMeshRadius * pulse};
-        gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
+        const Vec3* aimOverride = gourd.aimOverridePending ? &gourd.aimOverrideDirection : nullptr;
+        MouthPose(world, gourd, player, playerTransform.position, gourd.drawPosition, facing, camera, aimOverride,
+                  gourd.drawSinkPosition, gourd.drawAimDirection, gourd.drawMouthPosition);
+        ApplyCarryAxis(gourd, facing);
+        gourd.drawPulse = GourdAbsorbVisuals::ScalePulse(gourd, dt);
+        ApplyDrawTransform(object, gourd);
     });
 }
 
-// 規則のヒョウタンの置き場所（c-164cab）：固定 tick の終わりに、プレイヤーのその tick の位置・向き、吸い込みの段階、
-// ロック対象と、Update で覚えたカメラの正面から決める。ばね・補間は使わない（描画のヒョウタンは Follow が別に持つ）。
+// 規則の口は固定 tick の確定位置を使う。描画の補間とばねの遅れは入れない。
 void StepRulePose(HIKARI::WorldView& world, Gourd& gourd) {
     WithPlayer(gourd, [&](HIKARI::ObjectView playerObject, Player& player) {
         HIKARI::GameProjectTransform playerTransform{};
         if (!playerObject.GetWorldTransform(playerTransform))
             return;
         const auto facing = PlayerRules::GetFacing(player);
-        const Vec3 right{facing.z, 0.0f, -facing.x};
-        const auto offset = gourd.shoulderOffset;
-        gourd.position = {playerTransform.position.x + right.x * offset.x + facing.x * offset.z + gourd.recoilOffset.x,
-                          playerTransform.position.y + offset.y + gourd.recoilOffset.y,
-                          playerTransform.position.z + right.z * offset.x + facing.z * offset.z + gourd.recoilOffset.z};
-        const auto lockTarget = world.FindObject(PlayerRules::GetLockTarget(player));
-        HIKARI::GameProjectTransform targetTransform{};
-        const bool hasLock = lockTarget.IsValid() && lockTarget.GetWorldTransform(targetTransform);
-        const bool absorbPose = gourd.absorbPhase != GourdAbsorbPhase::Idle;
+        gourd.position = VectorMath::Add(ShoulderPosition(gourd, playerTransform.position, facing), gourd.recoilOffset);
         const Vec3 camera = gourd.inputCameraForwardValid ? gourd.inputCameraForward : facing;
-        const Vec3 horizontal =
-            Horizontal(gourd.position, facing, camera, absorbPose, hasLock, targetTransform.position);
-        gourd.sinkPosition = {gourd.position.x + horizontal.x * gourd.absorbForwardDistance,
-                              playerTransform.position.y + gourd.absorbHeightOffset,
-                              gourd.position.z + horizontal.z * gourd.absorbForwardDistance};
-        gourd.aimDirection = gourd.absorbing ? Normalize(Difference(gourd.sinkPosition, gourd.position), horizontal)
-                             : absorbPose    ? horizontal
-                             : hasLock ? Normalize(Difference(targetTransform.position, gourd.position), horizontal)
-                                       : horizontal;
-        gourd.mouthPosition = {gourd.position.x + gourd.aimDirection.x * gourd.height * 0.5f,
-                               gourd.position.y + gourd.aimDirection.y * gourd.height * 0.5f,
-                               gourd.position.z + gourd.aimDirection.z * gourd.height * 0.5f};
-        gourd.rulePoseReady = true;
+        MouthPose(world, gourd, player, playerTransform.position, gourd.position, facing, camera, nullptr,
+                  gourd.sinkPosition, gourd.aimDirection, gourd.mouthPosition);
     });
 }
 
@@ -291,9 +257,8 @@ void Trace(HIKARI::ObjectView object, const Gourd& gourd) {
     const float varCapacity = HIKARI::Params::GetFloat(kGourdCapacityVariable, -1.0f);
     const float varFireShot = HIKARI::Params::GetFloat(kGourdFireShotVariable, -1.0f);
     const bool varsRead = varSmoke >= 0.0f && varCapacity >= 0.0f && varFireShot >= 0.0f;
-    char message[1024]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::Info(
+        "Gourd",
         "Trace tick=%llu frame=%llu object=%llu smoke=%.6f capacity=%.3f "
         "removedTotal=%.9f delta=%.9f "
         "absorbing=%d playerValid=%d position=(%.6f,%.6f,%.6f) "
@@ -319,13 +284,12 @@ void Trace(HIKARI::ObjectView object, const Gourd& gourd) {
         static_cast<double>(varSmoke), static_cast<double>(varCapacity),
         static_cast<double>(GourdRules::GetFireShotSeconds(gourd)), static_cast<double>(varFireShot),
         static_cast<int>(GourdRules::IsBlocked(gourd)), static_cast<double>(gourd.blockedSeconds));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Gourd", message);
 }
 
 } // namespace
 
 void GourdSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     HIKARI::GameProjectInputActionState input{};
     const bool valid = world.GetInput().GetAction("Gameplay.Absorb", input);
@@ -335,13 +299,13 @@ void GourdSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& f
         gourd.absorbHeld = valid && input.down;
         if (valid && input.pressed)
             gourd.absorbBuffer = std::max(0, gourd.absorbBufferFrames) + 1;
-        // カメラの正面は入力の基準：ここで覚え、固定 tick が使う（c-164cab）。
+        // カメラの正面は入力の基準：ここで覚え、固定 tick が使う。
         gourd.inputCameraForwardValid = CameraForward(world, gourd, gourd.inputCameraForward);
     });
 }
 
-void GourdSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+void GourdSystem::PreFixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
         gourd.processedTick = frame.fixedTickIndex;
@@ -358,7 +322,7 @@ void GourdSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCo
 }
 
 void GourdSystem::PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     // この tick の終わりのプレイヤー（移動の後）に合わせて、規則のヒョウタンの置き場所を決める（次の tick の砲撃の口・
     // 同じ tick の後で動くボスの捕まえる口が読む）。
@@ -369,7 +333,7 @@ void GourdSystem::PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
 }
 
 void GourdSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
         if (gourd.enabled && gourd.playerValid)
@@ -380,13 +344,13 @@ void GourdSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContex
 }
 
 void GourdSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
         // 口元の吸入・口の上の回収・扇の中で消した霧を足して、煙に数える（どれも累計値）。
         double total = 0.0;
         gourd.readAccepted = GourdAbsorbField::ReadRemoved(world, object, gourd, total);
-        // 松開後の遅れた回読も回収する。容量超過時も累計の基準は必ず更新する。
+        // 入力を放した後に届く煙の増分も回収する。容量を超えても次に読む累計の基準は更新する。
         if (gourd.readAccepted)
             GourdRules::ReceiveRemovedSmoke(gourd, total);
         else
@@ -408,6 +372,33 @@ void GourdSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext
         if (TraceInterval::Due(gourd.traceEveryFrames, gourd.renderFrameCount))
             Trace(object, gourd);
     });
+}
+
+HIKARI::GameProjectFloat3 GourdSystem::ToCarryAxes(HIKARI::GameProjectFloat3 delta, HIKARI::GameProjectFloat3 facing) {
+    const Vec3 right = VectorMath::FlatLeft(facing);
+    return {delta.x * right.x + delta.z * right.z, delta.y, delta.x * facing.x + delta.z * facing.z};
+}
+
+HIKARI::GameProjectFloat3 GourdSystem::FromCarryAxes(HIKARI::GameProjectFloat3 local,
+                                                     HIKARI::GameProjectFloat3 facing) {
+    const Vec3 right = VectorMath::FlatLeft(facing);
+    return {right.x * local.x + facing.x * local.z, local.y, right.z * local.x + facing.z * local.z};
+}
+
+void GourdSystem::PlaceCarried(HIKARI::ObjectView object, Gourd& gourd, HIKARI::GameProjectFloat3 playerPosition,
+                               HIKARI::GameProjectFloat3 facing) {
+    if (!gourd.carryValid || !gourd.poseInitialized)
+        return;
+    const Vec3 at = VectorMath::Add(CarryPosition(gourd, playerPosition, facing), gourd.recoilOffset);
+    // 吸い込みの落とし所は、置き直した分だけ水平に動かす（高さは床からの値なので変えない）。
+    const Vec3 moved = Difference(at, gourd.drawPosition);
+    gourd.drawSinkPosition = {gourd.drawSinkPosition.x + moved.x, gourd.drawSinkPosition.y,
+                              gourd.drawSinkPosition.z + moved.z};
+    gourd.drawPosition = at;
+    gourd.followPosition = Difference(at, gourd.recoilOffset);
+    gourd.drawMouthPosition = VectorMath::Add(at, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
+    ApplyCarryAxis(gourd, facing);
+    ApplyDrawTransform(object, gourd);
 }
 
 void GourdSystem::OnWorldDetached(HIKARI::WorldView& world) {

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "FluidChannels.h"
 #include "HIKARI/Project/FluidView.h"
+#include "FluidChannels.h"
 
 namespace Project_TD2_2::FireObstacle {
 

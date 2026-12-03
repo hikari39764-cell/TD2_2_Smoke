@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "HIKARI/Project/ValueTypes.h"
+#include "../Common/FixedTick.h"
 
 namespace Project_TD2_2 {
 
@@ -18,7 +19,8 @@ inline constexpr size_t kBossPunishRows = 64;
 // ボスから見たローリングの向き。左右はボスがプレイヤーへ向いた時のボスの左右（プレイヤーから見ると逆）。
 enum class BossRollDirection { Away, Toward, Left, Right };
 
-// ボスが毎 tick 見ているプレイヤーの様子（行動ツリーの条件の節が読む）。時刻は boss.clockSeconds の秒、tick は boss.tick。
+// ボスが毎 tick 見ているプレイヤーの様子（行動ツリーの条件の節が読む）。時刻は boss.clockSeconds の秒、tick は
+// boss.tick。
 // 書くのは BossObserver だけ。戦いを読み直す（シーンを開き直す）と、部品ごと作り直されて空になる。
 struct BossPlayerWatch {
     bool present = false;
@@ -66,7 +68,7 @@ struct BossPlayerWatch {
     size_t stanceCount = 0;
     size_t stanceNext = 0;
     // 1 固定 tick の秒（節が秒を tick の数へ直す）。
-    float tickSeconds = 1.0f / 60.0f;
+    float tickSeconds = FixedTick::Seconds(1);
     float angle = 0.0f;
     float distance = 0.0f;
 
@@ -74,15 +76,14 @@ struct BossPlayerWatch {
     // 残りの回復の数。
     float gourdPercent = -1.0f;
     bool gourdFull = false;
-    // 煙弾 1 発に要る煙 (容量に対する %。c-14392d。砲撃が無ければ 0)。
-    float shotCostPercent = 0.0f;
     float staminaPercent = 100.0f;
     float healthPercent = 100.0f;
     int healCharges = 0;
     // SeeRemain のログを、満杯・回復の数・HP（1 % 刻み）が変わった時だけ出すための前の値。
     int loggedRemain = -1;
 
-    // 咎められた記録：技（表の行）ごとに、その技の後隙の間に当てられた回数（戦いの間ずっと数える。表を読み直すと消す）。
+    // 咎められた記録：技（表の行）ごとに、その技の後隙の間に当てられた回数（戦いの間ずっと数える。
+    // 表を読み直すと消す）。
     std::array<uint16_t, kBossPunishRows> punished{};
 };
 

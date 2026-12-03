@@ -29,10 +29,10 @@ Vec3 DirectionOf(Angles a) {
 }
 
 // 角度で書いた構え：肩の付け根から、その向きへ剣を出す。
-BossSwordPose FromAngles(const Boss& boss, Angles a) {
+BossSwordPose Rest(const Boss& boss) {
     BossSwordPose pose;
     pose.grip = ToGP(boss.swordShoulder);
-    pose.direction = DirectionOf(a);
+    pose.direction = DirectionOf(kRest);
     return pose;
 }
 
@@ -57,6 +57,10 @@ int SegmentLength(const Boss& boss, const BossMove& move, size_t index) {
 
 } // namespace
 
+int BossPose::SwingLength(const Boss& boss, int segmentLength) {
+    return std::max(1, std::min(segmentLength, boss.swingInFrames + boss.swingFrames));
+}
+
 BossSegmentProgress BossPose::Progress(const Boss& boss, const BossMove& move) {
     BossSegmentProgress result;
     int accumulated = 0, hitIndex = 0;
@@ -68,9 +72,7 @@ BossSegmentProgress BossPose::Progress(const Boss& boss, const BossMove& move) {
             result.hitIndex = hitIndex;
             result.tIn = boss.stateFrame - accumulated;
             // クリップの刀で当てる技は、当たりの窓（区間の表）の長さ全部が振り（クリップの刀が窓の間ずっと動く）。
-            result.swingLength = BossAnimBody::ClipMove(boss, move)
-                                     ? std::max(1, length)
-                                     : std::max(1, std::min(length, boss.swingInFrames + boss.swingFrames));
+            result.swingLength = BossAnimBody::ClipMove(boss, move) ? std::max(1, length) : SwingLength(boss, length);
             result.hit = segment.hit;
             result.progress = segment.hit ? static_cast<float>(result.tIn) / static_cast<float>(result.swingLength)
                                           : static_cast<float>(result.tIn) / static_cast<float>(length);
@@ -86,12 +88,10 @@ BossSegmentProgress BossPose::Progress(const Boss& boss, const BossMove& move) {
     return result;
 }
 
-BossSwordPose BossPose::Rest(const Boss& boss) { return FromAngles(boss, kRest); }
-
 BossSwordPose BossPose::Target(const Boss& boss) {
-    // 規則の剣の構え（c-b4e76a・c-164cab）：クリップの刀で当たる技はクリップの刀（当たり・斬撃の面・刀の煙）、ほかの
+    // 規則の剣の構え：クリップの刀で当たる技はクリップの刀（当たり・斬撃の面・刀の煙）、ほかの
     // 間は待機のクリップの始めの刀。どちらも固定 tick の中で読んだクリップから決める（描画のフレームの骨は読まない）。
-    // 待機のクリップを読めていない間だけ休めの構え。技の型ごとの程序化の姿勢は持たない。
+    // 待機のクリップを読めていない間だけ休めの構え。技の型ごとの手続きで作る姿勢は持たない。
     if (BossSwordPose clip; BossAnimBody::ClipSwordPose(boss, clip))
         return clip;
     if (BossSwordPose idle; BossAnimBody::IdleSwordPose(boss, idle))
@@ -100,6 +100,14 @@ BossSwordPose BossPose::Target(const Boss& boss) {
 }
 
 float BossPose::RootHeight(const Boss& boss) { return boss.height + boss.floatHeight; }
+
+int BossPose::MoveFrame(const Boss& boss, const BossMove& move) {
+    switch (boss.phase) {
+    case BossActPhase::Pre: return boss.stateFrame;
+    case BossActPhase::Act: return move.pre + boss.stateFrame;
+    default: return move.pre + move.act + boss.stateFrame;
+    }
+}
 
 BossSwordLine BossPose::SwordLine(const Boss& boss, const BossSwordPose& pose) {
     const Vec3 root{boss.ground.x, boss.ground.y + RootHeight(boss), boss.ground.z};

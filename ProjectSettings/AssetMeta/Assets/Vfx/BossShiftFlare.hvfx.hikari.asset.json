@@ -1,0 +1,14 @@
+{
+  "displayName": "BossShiftFlare",
+  "guid": "c88f4265bf5a6c1b1584559dd06e9dad",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossShiftFlare.hvfx",
+  "type": "VfxEffect"
+}

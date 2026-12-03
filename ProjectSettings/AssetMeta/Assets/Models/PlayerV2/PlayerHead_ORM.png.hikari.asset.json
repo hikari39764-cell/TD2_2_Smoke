@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerHead_ORM",
+  "guid": "fb3d614f171eb90bdb2c1154a3c5507b",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerHead_ORM.png",
+  "type": "Texture"
+}

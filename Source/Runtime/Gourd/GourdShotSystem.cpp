@@ -2,28 +2,28 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
+#include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
-#include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Project/VfxView.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
-#include "GourdShotFogReturn.h"
-#include "GourdShotRules.h"
-#include "GourdShotVisuals.h"
-#include "GourdRules.h"
-#include "../Common/ComponentLookup.h"
-#include "../Common/GameSession.h"
 #include "../Combat/Damageable.h"
+#include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
+#include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Player/PlayerRules.h"
-#include "HIKARI/Extend/World.h"
+#include "GourdPlayerLookup.h"
+#include "GourdRules.h"
+#include "GourdShotFogReturn.h"
+#include "GourdShotGround.h"
+#include "GourdShotRules.h"
+#include "GourdShotVisuals.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using ComponentLookup::ForEachOnObject;
+using GourdPlayerLookup::WithPlayer;
 
 using VectorMath::Add;
 using VectorMath::Difference;
@@ -34,17 +34,14 @@ using VectorMath::kPi;
 
 using GameSession::IsPlaying;
 
+// shotObject に付いたヒョウタンと、それが追うプレイヤーに callback(gourd, プレイヤーの物体, player) を呼ぶ。
 template <class Callback>
 bool WithShooter(HIKARI::ObjectView shotObject, Callback&& callback) {
     bool found = false;
     ForEachOnObject<Gourd>(shotObject, [&](HIKARI::ObjectView, Gourd& gourd) {
-        const auto playerObject = HIKARI::Extend::ObjectOf(gourd.player);
-        if (!playerObject.IsValid())
-            return;
-        ForEachOnObject<Player>(playerObject, [&](HIKARI::ObjectView object, Player& player) {
-            found = true;
-            callback(gourd, object, player);
-        });
+        const bool called =
+            WithPlayer(gourd, [&](HIKARI::ObjectView object, Player& player) { callback(gourd, object, player); });
+        found = found || called;
     });
     return found;
 }
@@ -56,7 +53,8 @@ float SmokePerVolume(HIKARI::ObjectView shotObject) {
     return value;
 }
 
-// ロック中のカメラと同じ点（胸のあたり。霧へ沈んだボスなど、対象の原点からずらした点も同じ規則：PlayerRules::LockAimPoint）。
+// ロック中のカメラと同じ点（胸のあたり。霧へ沈んだボスなど、対象の原点からずらした点も同じ規則）。
+// 規則は PlayerRules::LockAimPoint が持つ。
 Vec3 LockPoint(const HIKARI::GameProjectTransform& target, const Player& player) {
     return PlayerRules::LockAimPoint(player, target.position);
 }
@@ -115,77 +113,69 @@ Vec3 Aim(HIKARI::WorldView& world, const GourdShot& shot, const Gourd& gourd, co
     return Normalize(forward, fallback);
 }
 
-void Log(const GourdShot& shot, const char* message) {
-    if (shot.traceEveryFrames > 0)
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "GourdShot", message);
-}
+bool IsTracing(const GourdShot& shot) { return shot.traceEveryFrames > 0; }
 
 void LogPhase(const GourdShot& shot, const char* event) {
-    char message[384]{};
-    std::snprintf(
-        message, sizeof(message),
-        "%s tick=%llu phase=%d beginTick=%llu nextFireTick=%llu lastShotTick=%llu recoveryEnd=%llu shots=%llu", event,
-        static_cast<unsigned long long>(shot.processedTick), static_cast<int>(shot.phase),
+    if (!IsTracing(shot))
+        return;
+    GameLog::InfoBounded<384>(
+        "GourdShot",
+        "%s tick=%llu phase=%d beginTick=%llu nextFireTick=%llu lastShotTick=%llu recoveryEnd=%llu "
+        "shots=%llu",
+        event, static_cast<unsigned long long>(shot.processedTick), static_cast<int>(shot.phase),
         static_cast<unsigned long long>(shot.beginTick), static_cast<unsigned long long>(shot.nextFireTick),
         static_cast<unsigned long long>(shot.lastShotTick), static_cast<unsigned long long>(shot.recoveryEndTick),
         static_cast<unsigned long long>(shot.shotsFired));
-    Log(shot, message);
 }
 
-int BlockedReason(const GourdShot& shot, const Gourd& gourd, const Player& player) {
+bool IsProjectileSlotFree(const GourdProjectile& projectile) {
+    return !projectile.active && !projectile.waitingForVisualUpdate;
+}
+
+GourdShotBlock BlockedReason(const GourdShot& shot, const Gourd& gourd, const Player& player) {
     if (shot.staminaCost > 0.0f && PlayerRules::GetStamina(player) <= 0.0f)
-        return 1;
+        return GourdShotBlock::NoStamina;
     if (shot.smokeCost > 0.0f && GourdRules::GetSmoke(gourd) < shot.smokeCost)
-        return 2;
-    const auto free =
-        std::count_if(shot.projectiles.begin(), shot.projectiles.end(), [](const GourdProjectile& projectile) {
-            return !projectile.active && !projectile.finishTrailPending && !projectile.trail.IsValid();
-        });
-    return free < std::clamp(shot.pelletsPerShot, 1, static_cast<int>(kGourdProjectileCapacity)) ? 3 : 0;
+        return GourdShotBlock::NoSmoke;
+    const bool hasFreeSlot = std::any_of(shot.projectiles.begin(), shot.projectiles.end(), IsProjectileSlotFree);
+    return hasFreeSlot ? GourdShotBlock::None : GourdShotBlock::NoProjectileSlot;
 }
 
 bool CanPay(GourdShot& shot, const Gourd& gourd, const Player& player) {
-    const int reason = BlockedReason(shot, gourd, player);
-    if (reason != 0 && reason != shot.blockedReason) {
-        char message[256]{};
-        std::snprintf(message, sizeof(message), "Blocked tick=%llu reason=%d stamina=%.3f smoke=%.6f",
-                      static_cast<unsigned long long>(shot.processedTick), reason,
-                      static_cast<double>(PlayerRules::GetStamina(player)),
-                      static_cast<double>(GourdRules::GetSmoke(gourd)));
-        Log(shot, message);
+    const GourdShotBlock reason = BlockedReason(shot, gourd, player);
+    if (reason != GourdShotBlock::None && reason != shot.blockedReason && IsTracing(shot)) {
+        GameLog::InfoBounded<256>("GourdShot", "Blocked tick=%llu reason=%d stamina=%.3f smoke=%.6f",
+                                  static_cast<unsigned long long>(shot.processedTick), static_cast<int>(reason),
+                                  static_cast<double>(PlayerRules::GetStamina(player)),
+                                  static_cast<double>(GourdRules::GetSmoke(gourd)));
     }
     shot.blockedReason = reason;
-    return reason == 0;
+    return reason == GourdShotBlock::None;
 }
 
-void SpawnPellets(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Vec3 origin, Vec3 direction,
-                  float groundClearance, bool fire) {
-    const int count = std::clamp(shot.pelletsPerShot, 1, static_cast<int>(kGourdProjectileCapacity));
-    int pellet = 0;
-    for (auto& projectile : shot.projectiles) {
-        if (projectile.active || projectile.finishTrailPending || projectile.trail.IsValid() || pellet >= count)
-            continue;
-        const float fraction = count > 1 ? static_cast<float>(pellet) / static_cast<float>(count - 1) - 0.5f : 0.0f;
-        const float angle = fraction * shot.spreadDegrees * kPi / 180.0f;
-        const float cosine = std::cos(angle), sine = std::sin(angle);
-        // 冷却中の炎の域が残っていても発射間隔は延ばさない。古い域は表現側が次の更新で止める。
-        const auto staleShell = projectile.shell.IsValid() ? projectile.shell : projectile.staleShell;
-        projectile = {};
-        projectile.staleShell = staleShell;
-        projectile.active = true;
-        projectile.id = shot.nextProjectileId++;
-        projectile.spawnedTick = shot.processedTick;
-        projectile.origin = origin;
-        projectile.position = origin;
-        projectile.direction = {direction.x * cosine + direction.z * sine, direction.y,
-                                direction.z * cosine - direction.x * sine};
-        projectile.ignoredPlayer = player;
-        projectile.speed = shot.initialSpeed;
-        projectile.radius = shot.projectileRadius;
-        projectile.groundClearance = groundClearance;
-        projectile.fire = fire;
-        ++pellet;
-    }
+// 空いている弾の枠に、1 発を出す。
+void SpawnProjectile(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Vec3 origin, Vec3 direction,
+                     float groundClearance, bool fire) {
+    const auto slot = std::find_if(shot.projectiles.begin(), shot.projectiles.end(), IsProjectileSlotFree);
+    if (slot == shot.projectiles.end())
+        return;
+    GourdProjectile& projectile = *slot;
+    // 冷却中の炎の域が残っていても発射間隔は延ばさない。古い域は表現側が次の更新で止める。
+    const auto staleShell = projectile.shell.IsValid() ? projectile.shell : projectile.staleShell;
+    projectile = {};
+    projectile.staleShell = staleShell;
+    projectile.active = true;
+    projectile.id = shot.nextProjectileId++;
+    projectile.spawnedTick = shot.processedTick;
+    projectile.position = origin;
+    // 水平回転の角度が 0 のときの計算順を保つ。
+    projectile.direction = {direction.x * 1.0f + direction.z * 0.0f, direction.y,
+                            direction.z * 1.0f - direction.x * 0.0f};
+    projectile.ignoredPlayer = player;
+    projectile.speed = shot.initialSpeed;
+    projectile.radius = shot.projectileRadius;
+    projectile.groundClearance = groundClearance;
+    projectile.fire = fire;
 }
 
 bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::ObjectView playerObject, Player& player) {
@@ -208,8 +198,8 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     const Vec3 origin = Add(gourd.position, Scale(direction, gourd.height * 0.5f));
     Vec3 ground{};
     const bool grounded =
-        GourdShotFogReturn::FindGround(world, origin, shot.impactGroundReach, playerObject.GetHandle().value, ground);
-    SpawnPellets(shot, playerObject.GetHandle(), origin, direction, grounded ? origin.y - ground.y : -1.0f, fire);
+        GourdShotGround::Find(world, origin, shot.impactGroundReach, playerObject.GetHandle().value, ground);
+    SpawnProjectile(shot, playerObject.GetHandle(), origin, direction, grounded ? origin.y - ground.y : -1.0f, fire);
     GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, fire, origin, direction, 1.0f);
     GourdShotFogReturn::MarkFire(shot, origin, shot.muzzleFireFrames);
     PlayerRules::LockActions(player, shot.recoveryFrames);
@@ -229,21 +219,22 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     shot.muzzlePending = true;
     shot.muzzlePosition = origin;
     shot.muzzleDirection = direction;
-    char message[512]{};
-    std::snprintf(
-        message, sizeof(message),
-        "Shot tick=%llu ordinal=%llu chain=%d pellets=%d staminaBefore=%.3f stamina=%.3f smokeBefore=%.6f smoke=%.6f "
-        "nextFireTick=%llu recoveryEnd=%llu position=(%.6f,%.6f,%.6f) direction=(%.6f,%.6f,%.6f) fire=%d "
-        "fireSeconds=%.3f",
-        static_cast<unsigned long long>(shot.processedTick), static_cast<unsigned long long>(shot.shotsFired),
-        shot.chainShots, shot.pelletsPerShot, static_cast<double>(staminaBefore),
-        static_cast<double>(PlayerRules::GetStamina(player)), static_cast<double>(smokeBefore),
-        static_cast<double>(GourdRules::GetSmoke(gourd)), static_cast<unsigned long long>(shot.nextFireTick),
-        static_cast<unsigned long long>(shot.recoveryEndTick), static_cast<double>(origin.x),
-        static_cast<double>(origin.y), static_cast<double>(origin.z), static_cast<double>(direction.x),
-        static_cast<double>(direction.y), static_cast<double>(direction.z), static_cast<int>(fire),
-        static_cast<double>(GourdRules::GetFireShotSeconds(gourd)));
-    Log(shot, message);
+    if (IsTracing(shot)) {
+        // pellets は一度に出す弾の数。1 発に 1 つで、ログの形を保つために出す。
+        GameLog::InfoBounded<512>(
+            "GourdShot",
+            "Shot tick=%llu ordinal=%llu chain=%d pellets=%d staminaBefore=%.3f stamina=%.3f smokeBefore=%.6f "
+            "smoke=%.6f nextFireTick=%llu recoveryEnd=%llu position=(%.6f,%.6f,%.6f) direction=(%.6f,%.6f,%.6f) "
+            "fire=%d fireSeconds=%.3f",
+            static_cast<unsigned long long>(shot.processedTick), static_cast<unsigned long long>(shot.shotsFired),
+            shot.chainShots, 1, static_cast<double>(staminaBefore),
+            static_cast<double>(PlayerRules::GetStamina(player)), static_cast<double>(smokeBefore),
+            static_cast<double>(GourdRules::GetSmoke(gourd)), static_cast<unsigned long long>(shot.nextFireTick),
+            static_cast<unsigned long long>(shot.recoveryEndTick), static_cast<double>(origin.x),
+            static_cast<double>(origin.y), static_cast<double>(origin.z), static_cast<double>(direction.x),
+            static_cast<double>(direction.y), static_cast<double>(direction.z), static_cast<int>(fire),
+            static_cast<double>(GourdRules::GetFireShotSeconds(gourd)));
+    }
     return true;
 }
 
@@ -268,9 +259,8 @@ void RequestPlayerAllowances(const GourdShot& shot, Player& player) {
 
 // 後隙が明けていれば終える。ただし押し続けている（先行入力を含む）間は、次の発射まで連射を続ける
 // （連射の間隔は 24 F からで後隙より長いことがあり、ここで止めると連射の表がずれる）。連射を待っているなら true。
-bool EndRecovery(GourdShot& shot, Player& player, bool wantsAttack) {
-    const bool chaining =
-        shot.phase == GourdShotPhase::Recovery && wantsAttack && shot.processedTick <= shot.nextFireTick;
+bool EndRecovery(GourdShot& shot, Player& player) {
+    const bool chaining = GourdShotRules::IsChaining(shot);
     if (shot.phase == GourdShotPhase::Recovery && shot.processedTick >= shot.recoveryEndTick && !chaining) {
         shot.phase = GourdShotPhase::Idle;
         // 連射を待つ間に延ばしたロックを、離した所で解く。
@@ -280,12 +270,68 @@ bool EndRecovery(GourdShot& shot, Player& player, bool wantsAttack) {
     return chaining;
 }
 
+// 押したのに撃てない時（煙・スタミナ不足）は、無反応にせず空撃ちの手応えを返す。
+void StepDryFire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, Player& player) {
+    if (shot.phase != GourdShotPhase::Idle || !shot.attackPressed || !PlayerRules::CanStartAction(player) ||
+        GourdRules::IsAbsorbCommitted(gourd) || BlockedReason(shot, gourd, player) == GourdShotBlock::None)
+        return;
+    ++shot.dryFires;
+    GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.feedback.dryFireKickDistance,
+                          shot.feedback.dryFireKickFrames);
+}
+
+// 押し続け・先行入力があって撃てるなら、構えに入る。
+void BeginWindup(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, Player& player) {
+    if (shot.phase != GourdShotPhase::Idle || !(shot.attackHeld || shot.attackBuffer > 0) ||
+        !PlayerRules::CanStartAction(player) || GourdRules::IsAbsorbCommitted(gourd) || !CanPay(shot, gourd, player))
+        return;
+    // 吸い込みの後隙からは撃てる。後で走る GourdSystem が後隙を続けないように、ここで打ち切る。
+    GourdRules::CancelAbsorbRecovery(gourd);
+    shot.phase = GourdShotPhase::Windup;
+    shot.beginTick = shot.processedTick;
+    shot.nextFireTick = shot.beginTick + static_cast<uint64_t>(shot.windupFrames);
+    shot.attackBuffer = 0;
+    // 発射 tick の PlayerSystem（実行順が前）が先に走るため、その境界までロックをつなぐ。
+    // 発射時刻は増やさず、同じ tick の Fire が後隙のロックに置き換える。
+    PlayerRules::LockActions(player, shot.windupFrames + 1);
+    // 押した瞬間から構えが見えるように、発射までヒョウタンを後ろへ引く。発射の反動がそこから続く。
+    GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.gourdWindupPull,
+                          shot.windupFrames);
+    LogPhase(shot, "Begin");
+}
+
+// 構えが明けた tick と、連射の次の発射の tick に撃つ。
+void FireWhenDue(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::ObjectView playerObject,
+                 Player& player) {
+    if (shot.phase == GourdShotPhase::Windup && shot.processedTick >= shot.nextFireTick) {
+        if (!Fire(world, shot, gourd, playerObject, player))
+            shot.phase = GourdShotPhase::Idle;
+    } else if (shot.phase == GourdShotPhase::Recovery && shot.processedTick >= shot.nextFireTick &&
+               (shot.attackHeld || shot.attackBuffer > 0)) {
+        Fire(world, shot, gourd, playerObject, player);
+    }
+}
+
+// 構えの間と押し続けている間は撃つ向きへ振り向く。離した後の後隙は、歩き出せるまで向きを変えない
+// （歩き出せたら、歩く向き・ロック対象へ普段どおり振り向く）。
+void TurnToAim(HIKARI::WorldView& world, GourdShot& shot, const Gourd& gourd, Player& player) {
+    const bool walkable =
+        shot.processedTick - shot.lastShotTick >= static_cast<uint64_t>(std::max(0, shot.moveCancelFrames));
+    if (shot.phase == GourdShotPhase::Windup || (shot.phase == GourdShotPhase::Recovery && shot.attackHeld)) {
+        // 狙いを残す：ボスが「撃とうとしている」かを読む（GourdShotRules::GetAimDirection）。
+        shot.aimOrigin = gourd.position;
+        shot.aimDirection = Aim(world, shot, gourd, player);
+        PlayerRules::SetAimTurn(player, shot.aimDirection, shot.aimTurnSpeed);
+    } else if (shot.phase == GourdShotPhase::Recovery && !walkable)
+        PlayerRules::SetAimTurn(player, PlayerRules::GetFacing(player), 0.0f);
+}
+
 void StepPhase(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::ObjectView playerObject,
                Player& player) {
     const bool wantsAttack = shot.attackHeld || shot.attackBuffer > 0;
     // ローリングの移動が終わった後なら、攻撃（押し続け・先行入力）でローリングの残りを打ち切って構えへ移る。
     if (shot.phase == GourdShotPhase::Idle && shot.enabled && gourd.enabled && wantsAttack &&
-        BlockedReason(shot, gourd, player) == 0)
+        BlockedReason(shot, gourd, player) == GourdShotBlock::None)
         PlayerRules::TryEndRollForAction(player);
     // 自分の動作ロック中は CanStartAction が false になるので、継続は通常状態と生存を確認する。
     // 演出の間（ボスの登場）は撃てない。
@@ -296,7 +342,7 @@ void StepPhase(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::
         shot.phase = GourdShotPhase::Idle;
         return;
     }
-    const bool chaining = EndRecovery(shot, player, wantsAttack);
+    const bool chaining = EndRecovery(shot, player);
     if (!shot.attackHeld)
         shot.chainHeld = false;
     // 後隙の途中でも、攻撃を離して吸い込みを押していれば（先行入力を含む）、反動の後から吸い込みの構えへ移れる。
@@ -313,69 +359,25 @@ void StepPhase(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::
     // その境界までロックを延ばす。
     if (chaining)
         PlayerRules::LockActions(player, static_cast<int>(shot.nextFireTick - shot.processedTick) + 1);
-    // 押したのに撃てない時（煙・スタミナ不足）は、無反応にせず空撃ちの手応えを返す。
-    if (shot.phase == GourdShotPhase::Idle && shot.attackPressed && PlayerRules::CanStartAction(player) &&
-        !GourdRules::IsAbsorbCommitted(gourd) && BlockedReason(shot, gourd, player) != 0) {
-        ++shot.dryFires;
-        GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.feedback.dryFireKickDistance,
-                              shot.feedback.dryFireKickFrames);
-    }
-    if (shot.phase == GourdShotPhase::Idle && (shot.attackHeld || shot.attackBuffer > 0) &&
-        PlayerRules::CanStartAction(player) && !GourdRules::IsAbsorbCommitted(gourd) && CanPay(shot, gourd, player)) {
-        // 吸い込みの後隙からは撃てる。後で走る GourdSystem が後隙を続けないように、ここで打ち切る。
-        GourdRules::CancelAbsorbRecovery(gourd);
-        shot.phase = GourdShotPhase::Windup;
-        shot.beginTick = shot.processedTick;
-        shot.nextFireTick = shot.beginTick + static_cast<uint64_t>(shot.windupFrames);
-        shot.attackBuffer = 0;
-        // 発射 tick の Player::PreFixedUpdate が先に走るため、その境界までロックをつなぐ。
-        // 発射時刻は増やさず、同じ tick の Fire が後隙のロックに置き換える。
-        PlayerRules::LockActions(player, shot.windupFrames + 1);
-        // 押した瞬間から構えが見えるように、発射までヒョウタンを後ろへ引く。発射の反動がそこから続く。
-        GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.gourdWindupPull,
-                              shot.windupFrames);
-        LogPhase(shot, "Begin");
-    }
-    if (shot.phase == GourdShotPhase::Windup && shot.processedTick >= shot.nextFireTick) {
-        if (!Fire(world, shot, gourd, playerObject, player))
-            shot.phase = GourdShotPhase::Idle;
-    } else if (shot.phase == GourdShotPhase::Recovery && shot.processedTick >= shot.nextFireTick &&
-               (shot.attackHeld || shot.attackBuffer > 0)) {
-        Fire(world, shot, gourd, playerObject, player);
-    }
-    // 構えの間と押し続けている間は撃つ向きへ振り向く。離した後の後隙は、歩き出せるまで向きを変えない
-    // （歩き出せたら、歩く向き・ロック対象へ普段どおり振り向く）。
-    const bool walkable =
-        shot.processedTick - shot.lastShotTick >= static_cast<uint64_t>(std::max(0, shot.moveCancelFrames));
-    if (shot.phase == GourdShotPhase::Windup || (shot.phase == GourdShotPhase::Recovery && shot.attackHeld)) {
-        // 狙いを残す：ボスが「撃とうとしている」かを読む（GourdShotRules::GetAimDirection）。
-        shot.aimOrigin = gourd.position;
-        shot.aimDirection = Aim(world, shot, gourd, player);
-        PlayerRules::SetAimTurn(player, shot.aimDirection, shot.aimTurnSpeed);
-    } else if (shot.phase == GourdShotPhase::Recovery && !walkable)
-        PlayerRules::SetAimTurn(player, PlayerRules::GetFacing(player), 0.0f);
+    StepDryFire(world, shot, gourd, player);
+    BeginWindup(world, shot, gourd, player);
+    FireWhenDue(world, shot, gourd, playerObject, player);
+    TurnToAim(world, shot, gourd, player);
     RequestPlayerAllowances(shot, player);
 }
 
-void AddResidue(HIKARI::WorldView& world, GourdShot& shot, Vec3 position, uint64_t ignoredObject) {
-    auto& residue = shot.residues[shot.residueCursor % kGourdResidueCapacity];
-    ++shot.residueCursor;
-    if (residue.smoke.IsValid() && world.GetVfx().IsActive(residue.smoke))
-        shot.vfxAccepted = world.GetVfx().Stop(residue.smoke) && shot.vfxAccepted;
-    residue.smoke = {};
-    residue.active = true;
-    // 霧を押す力は重なる流体の域すべてに効く。爆ぜた点で押すと炎の域の中身まで壁へ吹き飛ぶので、
-    // 真下の地面を探して、足元の霧だけを押す（高い所ほど弱く、届かなければ押さない）。
+// 爆ぜた点の足元で霧を押し広げる予約を積む。霧を押す力は重なる流体の域すべてに効く。爆ぜた点で押すと炎の域の中身まで
+// 壁へ吹き飛ぶので、真下の地面を探して足元の霧だけを押す（高い所ほど弱く、届かなければ押さない）。
+void AddGroundPush(HIKARI::WorldView& world, GourdShot& shot, Vec3 position, uint64_t ignoredObject) {
+    auto& push = shot.groundPushes[shot.groundPushCursor % kGourdGroundPushCapacity];
+    ++shot.groundPushCursor;
     Vec3 ground{};
-    const bool grounded =
-        GourdShotFogReturn::FindGround(world, position, shot.impactGroundReach, ignoredObject, ground);
-    residue.burstPending = grounded;
-    residue.burstScale =
-        grounded ? std::clamp(1.0f - (position.y - ground.y) / shot.impactGroundReach, 0.0f, 1.0f) : 0.0f;
+    const bool grounded = GourdShotGround::Find(world, position, shot.impactGroundReach, ignoredObject, ground);
+    push.pending = grounded;
+    push.scale = grounded ? VectorMath::Clamp01(1.0f - (position.y - ground.y) / shot.impactGroundReach) : 0.0f;
     if (grounded)
         position = {ground.x, ground.y + shot.impactGroundOffset, ground.z};
-    residue.framesLeft = std::max(0, shot.residueFrames);
-    residue.position = position;
+    push.position = position;
 }
 
 bool ApplyHit(HIKARI::WorldView& world, const GourdShot& shot, const GourdProjectile& projectile, uint64_t target,
@@ -399,9 +401,10 @@ bool ApplyHit(HIKARI::WorldView& world, const GourdShot& shot, const GourdProjec
 
 void LogProjectile(const GourdShot& shot, const GourdProjectile& projectile, const char* event, uint64_t hitObject = 0,
                    bool damageAccepted = false, float health = 0.0f) {
-    char message[512]{};
-    std::snprintf(
-        message, sizeof(message),
+    if (!IsTracing(shot))
+        return;
+    GameLog::InfoBounded<512>(
+        "GourdShot",
         "%s tick=%llu id=%llu distance=%.6f speed=%.6f radius=%.6f density=%.6f damage=%.6f fire=%d "
         "hitObject=%llu damageAccepted=%d health=%.6f position=(%.6f,%.6f,%.6f)",
         event, static_cast<unsigned long long>(shot.processedTick), static_cast<unsigned long long>(projectile.id),
@@ -411,13 +414,12 @@ void LogProjectile(const GourdShot& shot, const GourdProjectile& projectile, con
         static_cast<unsigned long long>(hitObject), static_cast<int>(damageAccepted), static_cast<double>(health),
         static_cast<double>(projectile.position.x), static_cast<double>(projectile.position.y),
         static_cast<double>(projectile.position.z));
-    Log(shot, message);
 }
 
 void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdShot& shot, GourdProjectile& projectile,
                     float dt) {
     if (projectile.spawnedTick == shot.processedTick) {
-        // 同じ描画フレームで砲口に源を作り、次の移動から最初の区間も掃掠する。
+        // 同じ描画フレームで砲口に源を作り、次の移動から最初の区間もスイープで調べる。
         LogProjectile(shot, projectile, "ProjectileSpawn");
         return;
     }
@@ -446,7 +448,7 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
         const bool accepted = ApplyHit(world, shot, projectile, hit.objectHandle, health);
         LogProjectile(shot, projectile, "ProjectileHit", hit.objectHandle, accepted, health);
         projectile.active = false;
-        projectile.finishTrailPending = true;
+        projectile.waitingForVisualUpdate = true;
         // 遠くで当たるほど威力が落ちる規則に合わせ、命中の派手さも射程端へ向けて抑える。
         const float farBlend = GourdShotRules::GetFalloffFraction(shot, projectile.distance);
         // 体に重なる所で爆ぜると隠れて小さく暗く見えるので、飛んで来た距離を超えない範囲で手前へ戻す。
@@ -457,14 +459,14 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
         GourdShotFogReturn::MarkFire(shot, burst, shot.impactFireFrames);
         projectile.flashFramesLeft = shot.shellFlashFrames;
         projectile.fadeFramesLeft = std::max(shot.shellFadeFrames, shot.shellFlashFrames);
-        AddResidue(world, shot, projectile.position, hit.objectHandle);
+        AddGroundPush(world, shot, projectile.position, hit.objectHandle);
         GourdShotFogReturn::Queue(world, shot, projectile, hit.objectHandle);
     } else if (projectile.distance >= shot.range) {
         LogProjectile(shot, projectile, "Dissipate");
         projectile.active = false;
-        projectile.finishTrailPending = true;
+        projectile.waitingForVisualUpdate = true;
         projectile.fadeFramesLeft = shot.shellFadeFrames;
-        AddResidue(world, shot, projectile.position, 0);
+        AddGroundPush(world, shot, projectile.position, 0);
         GourdShotFogReturn::Queue(world, shot, projectile, 0);
     } else if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick)) {
         LogProjectile(shot, projectile, "ProjectileStep");
@@ -474,7 +476,7 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
 } // namespace
 
 void GourdShotSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     HIKARI::GameProjectInputActionState action{};
     const bool valid = world.GetInput().GetAction("Gameplay.Attack", action);
@@ -488,14 +490,13 @@ void GourdShotSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContex
 }
 
 void GourdShotSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView object, GourdShot& shot) {
         shot.processedTick = frame.fixedTickIndex;
-        const bool found =
-            WithShooter(object, [&](Gourd& gourd, HIKARI::ObjectView playerObject, Player& player) {
-                StepPhase(world, shot, gourd, playerObject, player);
-            });
+        const bool found = WithShooter(object, [&](Gourd& gourd, HIKARI::ObjectView playerObject, Player& player) {
+            StepPhase(world, shot, gourd, playerObject, player);
+        });
         if (!found)
             shot.phase = GourdShotPhase::Idle;
         shot.attackPressed = false;
@@ -504,17 +505,10 @@ void GourdShotSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::Fra
 }
 
 void GourdShotSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView object, GourdShot& shot) {
         GourdShotFogReturn::Step(shot);
-        for (auto& residue : shot.residues) {
-            if (residue.active) {
-                residue.framesLeft = std::max(0, residue.framesLeft - 1);
-                if (residue.framesLeft <= 0 && !residue.burstPending)
-                    residue.active = false;
-            }
-        }
         for (auto& projectile : shot.projectiles) {
             projectile.flashFramesLeft = std::max(0, projectile.flashFramesLeft - 1);
             projectile.fadeFramesLeft = std::max(0, projectile.fadeFramesLeft - 1);
@@ -525,21 +519,20 @@ void GourdShotSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
 }
 
 void GourdShotSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
-    uint32_t trails = 0;
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView object, GourdShot& shot) {
         if (GourdShotRules::IsFiring(shot)) {
             WithShooter(object, [&](Gourd& gourd, HIKARI::ObjectView, Player& player) {
                 GourdRules::SetAimOverride(gourd, Aim(world, shot, gourd, player));
             });
         }
-        GourdShotVisuals::Update(world, object, shot, trails);
+        GourdShotVisuals::Update(world, object, shot);
     });
 }
 
 void GourdShotSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     uint32_t submitted = 0;
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView object, GourdShot& shot) {

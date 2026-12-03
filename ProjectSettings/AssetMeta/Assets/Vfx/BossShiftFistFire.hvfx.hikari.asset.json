@@ -1,0 +1,14 @@
+{
+  "displayName": "BossShiftFistFire",
+  "guid": "edcf8748c7bd8c058b9560adf1af1f9a",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossShiftFistFire.hvfx",
+  "type": "VfxEffect"
+}

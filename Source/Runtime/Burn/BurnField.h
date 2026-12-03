@@ -5,9 +5,7 @@
 
 namespace Project_TD2_2 {
 
-// ほかの機能（ボスの技）が燃える地面に触る入口。場面の最初の有効な BurnField を探して使うので、WorldView を取る
-// （部品だけを相手にする規則は BurnFieldRules）。シーンに無ければ何もしない（燃えない・燃えていない・0 を返す）。
-// 点と線分は世界座標で、高さは見ない。
+// 他の機能から燃える地面を操作する入口。点と線分の高さは判定に使わない。
 class BurnFieldAccess final {
 public:
     static void PaintSegment(HIKARI::WorldView& world, HIKARI::GameProjectFloat3 a, HIKARI::GameProjectFloat3 b,
@@ -18,6 +16,14 @@ public:
     static bool IsBurning(HIKARI::WorldView& world, HIKARI::GameProjectFloat3 point);
     // 燃えている面積 ÷ 闘技場の円の面積（π × arenaRadius²）。
     static float GetBurningFraction(HIKARI::WorldView& world);
+    // 燃えている地面を一辺 clusterSize m の升目で団にまとめ、out へ capacity まで入れる（多ければ大きい団から。
+    // BurnMap::GatherClusters）。見つかった団の数を返す。燃える地面が無ければ 0。
+    static size_t GatherClusters(HIKARI::WorldView& world, HIKARI::GameProjectFloat3 origin, float clusterSize,
+                                 BurnCluster* out, size_t capacity);
+    // 団の升目の中の火を消す。消した面積 (m²) を返す。
+    static float ClearCluster(HIKARI::WorldView& world, const BurnCluster& cluster);
+    // いま燃えている面積 (m²。記録用)。
+    static float GetBurningArea(HIKARI::WorldView& world);
     // 見た目だけの塊を、場の火の域へ 1 つ出す（当たった所の火球・煙の塊）。火の格子や当たりは変えない。
     // 待ちがいっぱいなら捨てる。
     static void AddBlast(HIKARI::WorldView& world, HIKARI::GameProjectFloat3 position, float radius,

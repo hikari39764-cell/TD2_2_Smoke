@@ -6,7 +6,7 @@
 
 namespace Project_TD2_2 {
 
-// ほかの機能（行動ツリー c-44ba9d・HUD など）からボスを使う入口。参照はクエリの中だけで使う。
+// ほかの機能（行動ツリー・HUD など）からボスを使う入口。参照はクエリの中だけで使う。
 class BossRules final {
 public:
     // 表の index 行の技を出すよう頼む。待機中なら次の固定 tick から始める。
@@ -28,11 +28,11 @@ public:
     static float GetShownMaxHealth(const Boss& boss);
     static int GetCurrentMove(const Boss& boss);
     static int GetChain(const Boss& boss);
-    // フェーズ 2 への変わり目の間（1 本目が空になった tick から phaseShiftFrames F。無敵で技を出さない）。
+    // フェーズ 2 への変わり目の間（無敵で、技を出さない）。
     static bool IsPhaseShifting(const Boss& boss);
     // いま気絶するのに要る気絶値。気絶するたびに stunMax の stunMaxGrowth 倍ずつ増える（崩れた気絶も数える）。
     static float GetStunThreshold(const Boss& boss);
-    // 剣が燃えているか：火を残す技の間は前隙の最初から、フェーズ 2 では待機中も技の間もいつも。気絶・隠れている間は消える。
+    // 剣が燃えているか：火を残す技の間は前隙の最初から、フェーズ 2 では待機中も技の間もいつも。気絶中は消える。
     // 剣先の光のエフェクトと、刀に付くエフェクト（燃える刀身）が同じ判断を使う。
     static bool IsBladeLit(const Boss& boss);
 };

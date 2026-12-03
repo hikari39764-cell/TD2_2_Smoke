@@ -1,0 +1,14 @@
+{
+  "displayName": "BossDetonateFlashLite",
+  "guid": "b7c9aa6af4bf2f3681c0b59e998c8817",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossDetonateFlashLite.hvfx",
+  "type": "VfxEffect"
+}

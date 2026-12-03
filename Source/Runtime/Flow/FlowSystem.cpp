@@ -1,12 +1,9 @@
 #include "FlowSystem.h"
 
 #include <cmath>
-#include <cstdio>
 
 #include "HIKARI/Project/GameFlowViews.h"
 #include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
-
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameSession.h"
 #include "../Boss/BossRules.h"
@@ -17,6 +14,7 @@
 #include "FlowComponent.h"
 #include "FlowHud.h"
 #include "FlowRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -44,7 +42,7 @@ struct Actors {
     float fireShotDuration = 0.0f;
 };
 
-Actors FindActors(HIKARI::WorldView&) {
+Actors FindActors() {
     Actors actors;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player&) {
         if (actors.player.value == 0)
@@ -72,7 +70,7 @@ bool GetPosition(const HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle
     return true;
 }
 
-// 勝ち負けは固定 tick の中で、プレイヤーとボスの規則の値（Rules）から読む（c-164cab。部品が描画のフレームごとに出す
+// 勝ち負けは固定 tick の中で、プレイヤーとボスの規則の値（Rules）から読む（部品が描画のフレームごとに出す
 // ゲーム全体の値は HUD だけが読む）。
 FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
     FlowObservation observation;
@@ -90,10 +88,10 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
     HIKARI::GameProjectFloat3 bossPosition{};
     if (GetPosition(world, actors.boss, bossPosition)) {
         ComponentLookup::ForEachOnObject<Boss>(world.FindObject(actors.boss), [&](HIKARI::ObjectView, Boss& boss) {
-                observation.bossPresent = true;
-                observation.bossHealth = BossRules::GetShownHealth(boss);
-                observation.bossMaxHealth = BossRules::GetShownMaxHealth(boss);
-            });
+            observation.bossPresent = true;
+            observation.bossHealth = BossRules::GetShownHealth(boss);
+            observation.bossMaxHealth = BossRules::GetShownMaxHealth(boss);
+        });
         if (observation.playerPresent)
             observation.distanceToBoss =
                 std::hypot(playerPosition.x - bossPosition.x, playerPosition.z - bossPosition.z);
@@ -105,18 +103,16 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
 void PublishPhase(Flow& flow) { HIKARI::Params::Set(kFightStateVariable, static_cast<int>(flow.phase)); }
 
 // 戦いが始まるまで、ボスの行動を止める。
-void HoldBoss(HIKARI::WorldView&, bool hold) {
+void HoldBoss(bool hold) {
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView, Boss& boss) { BossRules::SetHeld(boss, hold); });
 }
 
 void LogChange(const Flow& flow, FlowPhase from, const char* reason, const FlowObservation& observation) {
-    char message[256]{};
-    std::snprintf(message, sizeof(message),
-                  "Phase tick=%llu from=%s to=%s reason=%s distance=%.2f playerHeight=%.2f bossHealth=%.1f",
-                  static_cast<unsigned long long>(flow.tick), PhaseName(from), PhaseName(flow.phase), reason,
-                  static_cast<double>(observation.distanceToBoss), static_cast<double>(observation.playerHeight),
-                  static_cast<double>(observation.bossHealth));
-    Log(HIKARI::GameProjectLogLevel::Info, message);
+    GameLog::InfoBounded<256>(
+        "Flow", "Phase tick=%llu from=%s to=%s reason=%s distance=%.2f playerHeight=%.2f bossHealth=%.1f",
+        static_cast<unsigned long long>(flow.tick), PhaseName(from), PhaseName(flow.phase), reason,
+        static_cast<double>(observation.distanceToBoss), static_cast<double>(observation.playerHeight),
+        static_cast<double>(observation.bossHealth));
 }
 
 // いまのシーンを読み直す（シーンの切り替えの正式の手段）。受け付けられるまで毎 tick 頼む。
@@ -127,10 +123,8 @@ void RequestRestart(HIKARI::WorldView& world, Flow& flow) {
     if (sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length) &&
         sceneFlow.RequestScene({guid, length}, {}, {}, 0, 0)) {
         flow.restartRequested = true;
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "Restart tick=%llu scene=%s",
-                      static_cast<unsigned long long>(flow.tick), guid);
-        Log(HIKARI::GameProjectLogLevel::Info, message);
+        GameLog::InfoBounded<128>("Flow", "Restart tick=%llu scene=%s", static_cast<unsigned long long>(flow.tick),
+                                  guid);
         return;
     }
     if (flow.restartRejectedLogged)
@@ -139,7 +133,7 @@ void RequestRestart(HIKARI::WorldView& world, Flow& flow) {
     Log(HIKARI::GameProjectLogLevel::Warning, "シーンの読み直しが受け付けられません。受け付けられるまで頼み直します");
 }
 
-FlowHudValues ReadHudValues(const HIKARI::WorldView&, const Actors& actors) {
+FlowHudValues ReadHudValues(const Actors& actors) {
     FlowHudValues values;
     // プレイヤー・ヒョウタン・ボスの値は、それぞれの部品がゲーム全体の値（Params）へ書く。
     values.playerHealth = HIKARI::Params::GetFloat(kPlayerHealthVariable, values.playerHealth);
@@ -161,7 +155,7 @@ FlowHudValues ReadHudValues(const HIKARI::WorldView&, const Actors& actors) {
 }
 
 void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
-    const Actors actors = FindActors(world);
+    const Actors actors = FindActors();
     // プレイヤーとボスの両方がいる場面だけで流れを進める。
     if (actors.player.value == 0 || actors.boss.value == 0)
         return;
@@ -172,16 +166,16 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         LogChange(flow, before, reason, observation);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
-    HoldBoss(world, flow.phase == FlowPhase::Waiting);
+    HoldBoss(flow.phase == FlowPhase::Waiting);
     if (!flow.restartRequested && FlowRules::IsRestartDue(flow, frame.fixedDt))
         RequestRestart(world, flow);
 }
 
 void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
-    const Actors actors = FindActors(world);
+    const Actors actors = FindActors();
     if (actors.player.value == 0 || actors.boss.value == 0)
         return;
-    const FlowHudValues values = ReadHudValues(world, actors);
+    const FlowHudValues values = ReadHudValues(actors);
     const HIKARI::UiView ui = world.GetUi();
     // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）は、プレイヤーの条を出さない（画面を演出だけにする）。
     float cinematic = 0.0f;
@@ -204,7 +198,7 @@ void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
 namespace FlowSystem {
 
 void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& fallback) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     bool placed = false;
     ComponentLookup::ForEachGame<Flow>([&](HIKARI::ObjectView, Flow& flow) {
@@ -216,7 +210,7 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Fl
 }
 
 void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& fallback) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     bool placed = false;
     ComponentLookup::ForEachGame<Flow>([&](HIKARI::ObjectView, Flow& flow) {

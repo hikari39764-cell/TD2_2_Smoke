@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerBody_ORM",
+  "guid": "6a9c26bbbe7eab9bc2be243b3d25dffb",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerBody_ORM.png",
+  "type": "Texture"
+}

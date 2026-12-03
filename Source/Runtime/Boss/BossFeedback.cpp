@@ -1,7 +1,6 @@
 #include "BossFeedback.h"
 
 #include <algorithm>
-#include <cstdio>
 
 #include "HIKARI/Project/ComponentViews.h"
 #include "BossFrame.h"
@@ -11,6 +10,7 @@
 #include "../Player/Feedback.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -43,7 +43,7 @@ void Trigger(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss) {
     shake.frames = boss.breakCameraFrames;
     shake.amplitude = boss.breakCameraAmplitude;
     shake.frequency = boss.breakCameraFrequency;
-    Feedback::StartCameraShake(boss.breakShake, shake);
+    Feedback::StartCameraShake(boss.feedback.breakShake, shake);
     const bool rumble = Feedback::Rumble(world, boss.breakRumbleLow, boss.breakRumbleHigh, boss.breakRumbleFrames);
     KickBlur(boss.breakBlurShutter, boss.breakBlurPixels, boss.breakBlurFrames);
     RequestBodyFlash(object, boss.breakFlashFrames);
@@ -59,42 +59,40 @@ void Trigger(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss) {
                                    .position = transform.position});
         blastAdded = true;
     }
-    char message[192]{};
-    std::snprintf(message, sizeof(message),
-                  "BreakFeedback tick=%llu stopFrames=%d stopToken=%llu shake=%d rumble=%d flashFrames=%d blast=%d",
-                  static_cast<unsigned long long>(boss.tick), boss.breakHitStopFrames,
-                  static_cast<unsigned long long>(stopToken), static_cast<int>(boss.breakShake.active),
-                  static_cast<int>(rumble), boss.breakFlashFrames, static_cast<int>(blastAdded));
-    BossLog::Write(message);
+    GameLog::InfoBounded<192>(
+        "Boss", "BreakFeedback tick=%llu stopFrames=%d stopToken=%llu shake=%d rumble=%d flashFrames=%d blast=%d",
+        static_cast<unsigned long long>(boss.tick), boss.breakHitStopFrames, static_cast<unsigned long long>(stopToken),
+        static_cast<int>(boss.feedback.breakShake.active), static_cast<int>(rumble), boss.breakFlashFrames,
+        static_cast<int>(blastAdded));
 }
 
 } // namespace
 
 void BossFeedback::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
                           const HIKARI::FrameContext& frame) {
-    if (boss.breakFeedbackPending) {
-        boss.breakFeedbackPending = false;
+    if (boss.feedback.breakPending) {
+        boss.feedback.breakPending = false;
         Trigger(world, object, boss);
     }
-    if (boss.burstFeedbackPending) {
-        // 範囲爆発の叩きつけ（c-3c908c）：爆発の瞬間にカメラを揺らし、パッドを振るわせる。時間は止めない。
-        boss.burstFeedbackPending = false;
+    if (boss.feedback.burstPending) {
+        // 範囲爆発の叩きつけ：爆発の瞬間にカメラを揺らし、パッドを振るわせる。時間は止めない。
+        boss.feedback.burstPending = false;
         Feedback::CameraShakeParams shake{};
         shake.sourceId = kBurstCameraSource ^ object.GetHandle().value;
         shake.priority = Feedback::kBreakPriority;
         shake.frames = boss.burstCameraFrames;
-        const float scale = std::clamp(boss.burstFeedbackScale, 0.0f, 1.0f);
+        const float scale = std::clamp(boss.feedback.burstScale, 0.0f, 1.0f);
         shake.amplitude = boss.burstCameraAmplitude * scale;
         shake.frequency = boss.burstCameraFrequency;
-        Feedback::StartCameraShake(boss.burstShake, shake);
+        Feedback::StartCameraShake(boss.feedback.burstShake, shake);
         Feedback::Rumble(world, boss.burstRumbleLow * scale, boss.burstRumbleHigh * scale, boss.burstRumbleFrames);
         KickBlur(boss.burstBlurShutter * scale, boss.burstBlurPixels * scale, boss.burstBlurFrames);
     }
-    Feedback::SubmitCameraShake(world, boss.burstShake, {}, frame.unscaledDt);
-    if (boss.releaseFeedbackPending > 0.0f) {
-        // 斬撃・霧の弾を放った瞬間（c-e0a9c3 の続き）：カメラを小さく打ち込む。時間は止めない。
-        const float scale = std::clamp(boss.releaseFeedbackPending, 0.0f, 1.0f);
-        boss.releaseFeedbackPending = 0.0f;
+    Feedback::SubmitCameraShake(world, boss.feedback.burstShake, {}, frame.unscaledDt);
+    if (boss.feedback.releasePending > 0.0f) {
+        // 斬撃・霧の弾を放った瞬間：カメラを小さく打ち込む。時間は止めない。
+        const float scale = std::clamp(boss.feedback.releasePending, 0.0f, 1.0f);
+        boss.feedback.releasePending = 0.0f;
         Feedback::CameraShakeParams punch{};
         punch.sourceId = kReleaseCameraSource ^ object.GetHandle().value;
         punch.priority = kReleasePriority;
@@ -102,19 +100,17 @@ void BossFeedback::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, B
         punch.amplitude = boss.releaseCameraAmplitude * scale;
         punch.frequency = boss.releaseCameraFrequency;
         punch.fovDegrees = boss.releaseCameraFov * scale;
-        Feedback::StartCameraShake(boss.releaseShake, punch);
+        Feedback::StartCameraShake(boss.feedback.releaseShake, punch);
         Feedback::Rumble(world, boss.releaseRumble * scale, boss.releaseRumble * scale, boss.releaseRumbleFrames);
     }
-    Feedback::SubmitCameraShake(world, boss.releaseShake, {}, frame.unscaledDt);
+    Feedback::SubmitCameraShake(world, boss.feedback.releaseShake, {}, frame.unscaledDt);
     HIKARI::GameProjectFloat3 offset{};
-    const bool wasActive = boss.breakShake.active;
-    const bool accepted = Feedback::SubmitCameraShake(world, boss.breakShake, {}, frame.unscaledDt, &offset);
+    const bool wasActive = boss.feedback.breakShake.active;
+    const bool accepted = Feedback::SubmitCameraShake(world, boss.feedback.breakShake, {}, frame.unscaledDt, &offset);
     if (wasActive) {
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "BreakShake tick=%llu offset=(%.6f,%.6f) accepted=%d",
-                      static_cast<unsigned long long>(boss.tick), static_cast<double>(offset.x),
-                      static_cast<double>(offset.y), static_cast<int>(accepted));
-        BossLog::Write(message);
+        GameLog::InfoBounded<128>("Boss", "BreakShake tick=%llu offset=(%.6f,%.6f) accepted=%d",
+                                  static_cast<unsigned long long>(boss.tick), static_cast<double>(offset.x),
+                                  static_cast<double>(offset.y), static_cast<int>(accepted));
     }
 }
 

@@ -1,40 +1,26 @@
 #include "PlayerDebugSystem.h"
 
-#include <cstdio>
-
-#include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
-
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "PlayerDebugComponent.h"
 #include "PlayerRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-
 const char* StateName(PlayerState state) {
     switch (state) {
-    case PlayerState::Normal:
-        return "Normal";
-    case PlayerState::Roll:
-        return "Roll";
-    case PlayerState::Heal:
-        return "Heal";
-    case PlayerState::Stagger:
-        return "Stagger";
-    case PlayerState::Knockback:
-        return "Knockback";
-    case PlayerState::Down:
-        return "Down";
-    case PlayerState::GetUp:
-        return "GetUp";
-    case PlayerState::Dead:
-        return "Dead";
-    case PlayerState::Ride:
-        return "Ride";
+    case PlayerState::Normal: return "Normal";
+    case PlayerState::Roll: return "Roll";
+    case PlayerState::Heal: return "Heal";
+    case PlayerState::Stagger: return "Stagger";
+    case PlayerState::Knockback: return "Knockback";
+    case PlayerState::Down: return "Down";
+    case PlayerState::GetUp: return "GetUp";
+    case PlayerState::Dead: return "Dead";
+    case PlayerState::Ride: return "Ride";
     }
     return "Unknown";
 }
@@ -58,25 +44,23 @@ bool IsDamageScheduled(const PlayerDebug& debug) {
 
 void ApplyScheduledActions(Player& player, PlayerDebug& debug) {
     PlayerRules::Initialize(player);
-    char message[256]{};
     if (IsDamageScheduled(debug)) {
-        const bool hit = PlayerRules::ApplyDamage(player, debug.damageAmount, ToFloat3(debug.damageDirection),
-                                                  debug.damageKind, PlayerDamageType::Slash);
+        const bool hit =
+            PlayerRules::ApplyDamage(player, debug.damageAmount, ToFloat3(debug.damageDirection), debug.damageKind);
         ++debug.damageAttempts;
-        std::snprintf(message, sizeof(message), "Damage tick=%llu amount=%.3f kind=%s accepted=%d health=%.3f",
-                      static_cast<unsigned long long>(debug.elapsedTicks), static_cast<double>(debug.damageAmount),
-                      debug.damageKind == PlayerDamageKind::Stagger ? "Stagger" : "Knockback", static_cast<int>(hit),
-                      static_cast<double>(player.health));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerDebug", message);
+        GameLog::InfoBounded<256>("PlayerDebug", "Damage tick=%llu amount=%.3f kind=%s accepted=%d health=%.3f",
+                                  static_cast<unsigned long long>(debug.elapsedTicks),
+                                  static_cast<double>(debug.damageAmount),
+                                  debug.damageKind == PlayerDamageKind::Stagger ? "Stagger" : "Knockback",
+                                  static_cast<int>(hit), static_cast<double>(player.health));
     }
     if (AtTick(debug.elapsedTicks, debug.consumeStaminaAtTick)) {
         const bool accepted =
             PlayerRules::TryConsumeStamina(player, debug.consumeStaminaAmount, debug.consumeAllowInsufficient);
-        std::snprintf(message, sizeof(message), "ConsumeStamina tick=%llu amount=%.3f accepted=%d stamina=%.3f",
-                      static_cast<unsigned long long>(debug.elapsedTicks),
-                      static_cast<double>(debug.consumeStaminaAmount), static_cast<int>(accepted),
-                      static_cast<double>(player.stamina));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerDebug", message);
+        GameLog::InfoBounded<256>("PlayerDebug", "ConsumeStamina tick=%llu amount=%.3f accepted=%d stamina=%.3f",
+                                  static_cast<unsigned long long>(debug.elapsedTicks),
+                                  static_cast<double>(debug.consumeStaminaAmount), static_cast<int>(accepted),
+                                  static_cast<double>(player.stamina));
     }
     if (AtTick(debug.elapsedTicks, debug.lockAtTick)) {
         PlayerRules::LockActions(player, debug.lockFrames);
@@ -95,9 +79,8 @@ void TracePlayer(HIKARI::ObjectView object, const Player& player, const PlayerDe
     const int varHealCharges = HIKARI::Params::GetInt(kPlayerHealChargesVariable, -1);
     const int varState = HIKARI::Params::GetInt(kPlayerStateVariable, -1);
     const bool varsRead = varHealth >= 0.0f && varStamina >= 0.0f && varHealCharges >= 0 && varState >= 0;
-    char message[1024]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::InfoBounded<1024>(
+        "PlayerDebug",
         "Trace tick=%llu object=%llu state=%s stateFrame=%d health=%.3f stamina=%.3f healCharges=%d invulnerable=%d "
         "positionValid=%d position=(%.6f,%.6f,%.6f) motionAccepted=%d cameraAccepted=%d "
         "fluidAccepted=%d hitStopAccepted=%d actionLockFrames=%d recoilFramesLeft=%d facing=(%.4f,%.4f) "
@@ -112,13 +95,12 @@ void TracePlayer(HIKARI::ObjectView object, const Player& player, const PlayerDe
         static_cast<int>(player.hitStopAccepted), player.actionLockFrames, player.recoilFramesLeft,
         static_cast<double>(player.facing.x), static_cast<double>(player.facing.z), static_cast<int>(varsRead),
         static_cast<double>(varHealth), static_cast<double>(varStamina), varHealCharges, varState);
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerDebug", message);
 }
 
 } // namespace
 
-void PlayerDebugSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!GameSession::IsPlaying(world, frame)) {
+void PlayerDebugSystem::FixedUpdate(const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlaying(frame)) {
         return;
     }
     ComponentLookup::ForEachGame<PlayerDebug>([&](HIKARI::ObjectView owner, PlayerDebug& debug) {
@@ -132,8 +114,8 @@ void PlayerDebugSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::Fram
     });
 }
 
-void PlayerDebugSystem::PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!GameSession::IsPlaying(world, frame)) {
+void PlayerDebugSystem::PostFixedUpdate(const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlaying(frame)) {
         return;
     }
     ComponentLookup::ForEachGame<PlayerDebug>([&](HIKARI::ObjectView owner, PlayerDebug& debug) {

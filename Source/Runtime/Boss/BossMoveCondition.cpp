@@ -11,7 +11,6 @@ namespace {
 
 using BossCsv::Contains;
 using BossCsv::StartsWith;
-bool IsDigit(char ch) { return ch >= '0' && ch <= '9'; }
 
 // 半角の空白・タブと全角の空白を飛ばす。
 void SkipSpaces(std::string_view& text) {
@@ -32,16 +31,9 @@ std::optional<double> NumberBetween(std::string_view text, std::string_view keyw
     for (size_t at = text.find(keyword); at != std::string_view::npos; at = text.find(keyword, at + 1)) {
         std::string_view rest = text.substr(at + keyword.size());
         SkipSpaces(rest);
-        size_t end = 0;
-        while (end < rest.size() && IsDigit(rest[end]))
-            ++end;
+        const size_t end = BossCsv::DecimalLength(rest);
         if (end == 0)
             continue;
-        if (end + 1 < rest.size() && rest[end] == '.' && IsDigit(rest[end + 1])) {
-            ++end;
-            while (end < rest.size() && IsDigit(rest[end]))
-                ++end;
-        }
         const double value = std::strtod(std::string(rest.substr(0, end)).c_str(), nullptr);
         rest.remove_prefix(end);
         SkipSpaces(rest);
