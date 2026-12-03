@@ -12,6 +12,7 @@
 #include "BossReactionNodes.h"
 #include "BossRules.h"
 #include "BossSelection.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -44,10 +45,8 @@ void StartWait(INodeContext& context, void* state, void* user) noexcept {
     const float high = std::max(low, static_cast<float>(context.ParamInt(kWaitMaxFrames)));
     wait.frames = static_cast<int32_t>(std::floor(low + (high - low) * context.Random() + 0.5f));
     if (const BossThought* thought = ThoughtOf(user)) {
-        char message[96]{};
-        std::snprintf(message, sizeof(message), "Wait tick=%llu frames=%d",
-                      static_cast<unsigned long long>(thought->boss.tick), wait.frames);
-        BossLog::Write(message);
+        GameLog::InfoBounded<96>("Boss", "Wait tick=%llu frames=%d",
+                                 static_cast<unsigned long long>(thought->boss.tick), wait.frames);
     }
 }
 
@@ -162,11 +161,9 @@ int RowOf(Boss& boss, std::string_view name) {
         memory.unknownCount >= memory.unknownNames.size())
         return row;
     memory.unknownNames[memory.unknownCount++] = key;
-    char message[256]{};
-    std::snprintf(message, sizeof(message),
-                  "行動ツリーの節が技「%.*s」を出そうとしましたが、技の表にその名前の行がありません",
-                  static_cast<int>(name.size()), name.data());
-    BossLog::Warn(message);
+    GameLog::WarnBounded<256>("Boss",
+                              "行動ツリーの節が技「%.*s」を出そうとしましたが、技の表にその名前の行がありません",
+                              static_cast<int>(name.size()), name.data());
     return row;
 }
 
@@ -181,10 +178,8 @@ void WarnUncovered(BossThought& thought) {
         if (move->use != BossMoveUse::Start || ((boss.brain.scoredRows >> row) & 1u) != 0u ||
             !BossSelection::CanPerform(boss, row, thought.situation))
             continue;
-        char message[256]{};
-        std::snprintf(message, sizeof(message),
-                      "技「%s」は表では始動技ですが、行動ツリーの技選びに節が無いので選ばれません", move->name.c_str());
-        BossLog::Warn(message);
+        GameLog::WarnBounded<256>("Boss", "技「%s」は表では始動技ですが、行動ツリーの技選びに節が無いので選ばれません",
+                                  move->name.c_str());
     }
 }
 
@@ -234,19 +229,17 @@ Status RequestFirst(INodeContext& context, MoveState& run, BossThought& thought)
     if (reaction)
         std::snprintf(branch, sizeof(branch), " branch=%s", thought.reactionLabel);
     BossReactionNodes::NoteStarted(thought);
-    char message[384]{};
-    std::snprintf(message, sizeof(message),
-                  "Pick tick=%llu move=%.*s why=%s from=%s continues=%d dist=%.3f weight=%.5f last=%d moveHits=%d "
-                  "phase=%d%s",
-                  static_cast<unsigned long long>(boss.tick), static_cast<int>(name.size()), name.data(),
-                  reaction ? "reaction" : ModeName(mode),
-                  thought.moment == BossBrainMoment::Recovery  ? "recovery"
-                  : thought.moment == BossBrainMoment::Walking ? "walk"
-                                                               : "idle",
-                  static_cast<int>(continues), static_cast<double>(thought.situation.distance),
-                  static_cast<double>(weight), boss.brain.lastStarted, boss.brain.moveHits, thought.situation.phase,
-                  branch);
-    BossLog::Write(message);
+    GameLog::InfoBounded<384>(
+        "Boss",
+        "Pick tick=%llu move=%.*s why=%s from=%s continues=%d dist=%.3f weight=%.5f last=%d moveHits=%d "
+        "phase=%d%s",
+        static_cast<unsigned long long>(boss.tick), static_cast<int>(name.size()), name.data(),
+        reaction ? "reaction" : ModeName(mode),
+        thought.moment == BossBrainMoment::Recovery  ? "recovery"
+        : thought.moment == BossBrainMoment::Walking ? "walk"
+                                                     : "idle",
+        static_cast<int>(continues), static_cast<double>(thought.situation.distance), static_cast<double>(weight),
+        boss.brain.lastStarted, boss.brain.moveHits, thought.situation.phase, branch);
     return Status::Running;
 }
 
@@ -269,11 +262,9 @@ Status TickMove(INodeContext& context, void* state, void* user) noexcept {
             ++run.chain;
             run.fraction = static_cast<float>(run.chain + 1) / static_cast<float>(std::max(1, boss.comboMaxChain));
             BossBehaviorNodes::CopyText(run.label, sizeof(run.label), move->name);
-            char message[224]{};
-            std::snprintf(message, sizeof(message), "Combo tick=%llu to=%s chain=%d roll=%.3f",
-                          static_cast<unsigned long long>(boss.tick), move->name.c_str(), run.chain,
-                          static_cast<double>(roll));
-            BossLog::Write(message);
+            GameLog::InfoBounded<224>("Boss", "Combo tick=%llu to=%s chain=%d roll=%.3f",
+                                      static_cast<unsigned long long>(boss.tick), move->name.c_str(), run.chain,
+                                      static_cast<double>(roll));
         }
         return Status::Running;
     }

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "BossBodyMath.h"
+#include "BossCinematicShared.h"
 #include "../Player/PlayerRules.h"
 
 namespace Project_TD2_2 {
@@ -17,8 +18,7 @@ void BossPhaseShiftCamera::Update(const BossPhaseShift& shift, Player& player) {
     const bool show = state.beat == BossShiftBeat::Show;
     if ((!show && state.beat != BossShiftBeat::Settle) || !state.filmValid || state.skipped)
         return;
-    const float u =
-        show ? 0.0f : std::clamp(state.settleClock / std::max(0.01f, shift.shiftSettleSeconds), 0.0f, 1.0f);
+    const float u = show ? 0.0f : BossCinematicShared::SettleBySeconds(state.settleClock, shift.shiftSettleSeconds);
     PlayerCinematicRequest request;
     request.eye = state.filmEye;
     request.target = state.filmTarget;

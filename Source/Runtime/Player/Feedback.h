@@ -4,19 +4,19 @@
 
 #include "HIKARI/Project/ActionTypes.h"
 #include "HIKARI/Extend/World.h"
+#include "../Common/FixedTick.h"
 
 namespace Project_TD2_2 {
 
 // 手応え（ヒットストップ・カメラの揺れ・手柄の振動）を出す共通の小さな関数。どのモジュールからも使う。
-// 揺らすのはプレイヤーのカメラ、振るわせるのはプレイヤーの手柄なので、それを持つプレイヤーのモジュールに置く
-// （c-c1b799。前は Combat にあり、カメラを探すのにプレイヤーを読んで Player と Combat が輪になっていた）。
+// プレイヤーのカメラと手柄を探す処理も、このモジュールに置く。
 // 数値は呼び出し側のコンポーネントの項目から渡す。ここには調整値を持たない。
 namespace Feedback {
 
-constexpr float kFramesPerSecond = 60.0f;
+constexpr float kFramesPerSecond = FixedTick::kPerSecond;
 
 // 時間倍率・カメラの競合の優先度。大きいほど勝つ。プレイヤー 300 < 吸い込みの寄り 305 < 発射 310
-// < 吸い取り 315 < 命中 320 < 崩し・気絶 330。
+// < 吸い取り 315 < 崩し・気絶 330。
 constexpr int kCatchPriority = 315;
 constexpr int kBreakPriority = 330;
 
@@ -49,6 +49,9 @@ struct CameraShake {
 // 揺れの始まり。動きが何も無い（揺れ幅・押し・視野角がすべて 0）か frames が 0 なら始めない。
 void StartCameraShake(CameraShake& shake, const CameraShakeParams& params);
 
+// 位相を周期内に戻し、減衰を割り戻して揺れ幅を保つ。
+void SustainCameraShake(CameraShake& shake, float period, float amplitude, float frequency, float minimumFalloff);
+
 // 揺れが続いている間、このフレームの分をカメラへ出して時間を進める。
 // 出した変化量（ローカルの位置のずれ）を offsetOut へ返す（検証の記録用。null 可）。出せたら true。
 bool SubmitCameraShake(HIKARI::WorldView& world, CameraShake& shake, HIKARI::Entity preferredCamera, float unscaledDt,
@@ -60,7 +63,7 @@ struct BlurPulseParams {
     float maxPixels = 0.0f;
 };
 
-// 一瞬の動きのぼかし（瞬間の反動を、画の流れで伝える。c-e0a9c3）。出した瞬間から frames F の間、実時間で二乗に弱まる。
+// 一瞬の動きのぼかし（瞬間の反動を、画の流れで伝える）。出した瞬間から frames F の間、実時間で二乗に弱まる。
 struct BlurPulse {
     bool active = false;
     float ageSeconds = 0.0f;
@@ -76,7 +79,7 @@ void StartBlurPulse(BlurPulse& pulse, const BlurPulseParams& params);
 // （エンジンは、同じカメラへ出た要求のうち、優先度の一番高い 1 つだけを使う）。シャッター角 (度) と、ぼかしの長さの上限
 // (1080p の画素) は範囲へ収める。出せたら true。
 bool SubmitMotionBlur(HIKARI::WorldView& world, uint64_t sourceId, int priority, float weight, float shutterDegrees,
-                      float maxPixels);
+                      float maxPixels, uint64_t cameraHandle = 0);
 
 // ふだんの動きのぼかし（rest：シャッター角 (度) と長さの上限 (1080p の画素)。どちらかが 0 なら無し）に、一瞬のぼかしを
 // 重ねて、このフレームの分を、いま画を出しているカメラへ出して時間を進める。エンジンは優先度の一番高い 1 つだけを使い、

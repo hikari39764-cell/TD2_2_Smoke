@@ -8,6 +8,7 @@
 
 #include "HIKARI/Project/ProjectDataView.h"
 #include "BossFrame.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -56,7 +57,8 @@ void LogMoves(const Boss& boss) {
         std::string extras;
         for (const int extra : move.windupExtras)
             extras += (extras.empty() ? "" : "/") + std::to_string(extra);
-        // 残す火：形[:一撃]〔@フェーズ〕/幅/秒 を , で並べる（1 つで一撃・フェーズの限りが無ければ以前と同じ line/1.50/25.00）。
+        // 残す火：形[:一撃]〔@フェーズ〕/幅/秒 を , で並べる（1 つで一撃・フェーズの限りが無ければ
+        // line/1.50/25.00 の形）。
         std::string burns;
         for (int k = 0; k < move.burnMarkCount; ++k) {
             const BossBurnMark& mark = move.burnMarks[static_cast<size_t>(k)];
@@ -67,17 +69,16 @@ void LogMoves(const Boss& boss) {
                      (mark.strike > 0 ? ":" + std::to_string(mark.strike) : "") +
                      (mark.minPhase > 1 ? "@" + std::to_string(mark.minPhase) : "") + values;
         }
-        char message[1024]{};
-        std::snprintf(message, sizeof(message),
-                      "Move index=%zu name=%s type=%s executable=%d pre=%d act=%d post=%d segments=%s damage=%d "
-                      "auto=%d size=%.2f speed=%.2f homing=%.1f step=%.2f burn=%s trackStop=%d windup=%s "
-                      "breakHits=%d strikes=%s",
-                      i, move.name.c_str(), BossMoveTable::TypeKey(move.type), static_cast<int>(move.executable),
-                      move.pre, move.act, move.post, segments.c_str(), move.damage, static_cast<int>(move.damageAuto),
-                      static_cast<double>(move.size), static_cast<double>(move.speed), static_cast<double>(move.homing),
-                      static_cast<double>(move.step), burns.empty() ? "none" : burns.c_str(), move.trackStopFrames,
-                      extras.empty() ? "-" : extras.c_str(), move.breakHits, strikes.c_str());
-        BossLog::Write(message);
+        GameLog::InfoBounded<1024>(
+            "Boss",
+            "Move index=%zu name=%s type=%s executable=%d pre=%d act=%d post=%d segments=%s damage=%d "
+            "auto=%d size=%.2f speed=%.2f homing=%.1f step=%.2f burn=%s trackStop=%d windup=%s "
+            "breakHits=%d strikes=%s",
+            i, move.name.c_str(), BossMoveTable::TypeKey(move.type), static_cast<int>(move.executable), move.pre,
+            move.act, move.post, segments.c_str(), move.damage, static_cast<int>(move.damageAuto),
+            static_cast<double>(move.size), static_cast<double>(move.speed), static_cast<double>(move.homing),
+            static_cast<double>(move.step), burns.empty() ? "none" : burns.c_str(), move.trackStopFrames,
+            extras.empty() ? "-" : extras.c_str(), move.breakHits, strikes.c_str());
     }
 }
 
@@ -91,8 +92,8 @@ void WarnAimOverLimit(const Boss& boss, const BossMoveTable& table, std::vector<
             if (widest > boss.aimTwistMax) {
                 char text[64]{};
                 std::snprintf(text, sizeof(text), "%.0f 度", static_cast<double>(widest));
-                warnings.push_back("狙いのずれ：技「" + move.name + "」の " + std::to_string(k + 1) + " 刀目は " + text +
-                                   " ねじる所があり、上限（aimTwistMax）を超える距離ではねじりません");
+                warnings.push_back("狙いのずれ：技「" + move.name + "」の " + std::to_string(k + 1) + " 刀目は " +
+                                   text + " ねじる所があり、上限（aimTwistMax）を超える距離ではねじりません");
             }
         }
     }
@@ -101,7 +102,7 @@ void WarnAimOverLimit(const Boss& boss, const BossMoveTable& table, std::vector<
 } // namespace
 
 void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
-    TextSink types, moves, clips, segments, aim;
+    TextSink types, moves, clips, segments, aim, rootMotion;
     world.GetProjectData().ReadText(boss.typesPath, types);
     world.GetProjectData().ReadText(boss.movesPath, moves);
     if (!boss.clipsPath.empty())
@@ -110,37 +111,40 @@ void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
         world.GetProjectData().ReadText(boss.segmentsPath, segments);
     if (!boss.aimOffsetsPath.empty())
         world.GetProjectData().ReadText(boss.aimOffsetsPath, aim);
+    if (!boss.rootMotionPath.empty())
+        world.GetProjectData().ReadText(boss.rootMotionPath, rootMotion);
     if (!types.ok || !moves.ok) {
         if (!boss.tableLoaded) {
-            char message[256]{};
-            std::snprintf(message, sizeof(message), "技の表が読めません（Data/%s、Data/%s）", boss.movesPath.c_str(),
-                          boss.typesPath.c_str());
-            BossLog::Warn(message);
+            GameLog::WarnBounded<256>("Boss", "技の表が読めません（Data/%s、Data/%s）", boss.movesPath.c_str(),
+                                      boss.typesPath.c_str());
             boss.tableLoaded = true;
         }
         return;
     }
-    if (types.text == boss.loadedTypesText && moves.text == boss.loadedMovesText &&
-        (!clips.ok || clips.text == boss.loadedClipsText) &&
-        (!segments.ok || segments.text == boss.loadedSegmentsText) && (!aim.ok || aim.text == boss.loadedAimText))
+    if (types.text == boss.loaded.types && moves.text == boss.loaded.moves &&
+        (!clips.ok || clips.text == boss.loaded.clips) && (!segments.ok || segments.text == boss.loaded.segments) &&
+        (!aim.ok || aim.text == boss.loaded.aim) && (!rootMotion.ok || rootMotion.text == boss.loaded.rootMotion))
         return;
     std::vector<std::string> warnings;
     BossMoveTable table;
     table.LoadTypes(types.text, warnings);
     table.LoadMoves(moves.text, TimingOf(boss), warnings);
-    // モーションの技の区切り（c-7b1a08）：アニメーションの列がある技の長さを、クリップの長さと区間の表で決め直す。
+    // モーションの技の区切り：アニメーションの列がある技の長さを、クリップの長さと区間の表で決め直す。
     table.ApplyClips(clips.ok ? std::string_view(clips.text) : std::string_view{},
                      segments.ok ? std::string_view(segments.text) : std::string_view{}, warnings);
-    // 狙いのずれ（c-884095）：区間の表で決め直した一撃に、斬り × 距離の角度を入れる。
+    // 狙いのずれ：区間の表で決め直した一撃に、斬り × 距離の角度を入れる。
     if (aim.ok)
         table.ApplyAim(aim.text, warnings);
+    // クリップの水平の動き：貫通の型が、駆ける速さの曲線と向きに使う。
+    table.ApplyRootMotion(rootMotion.ok ? std::string_view(rootMotion.text) : std::string_view{}, warnings);
     WarnAimOverLimit(boss, table, warnings);
     boss.table = std::move(table);
-    boss.loadedTypesText = types.text;
-    boss.loadedMovesText = moves.text;
-    boss.loadedClipsText = clips.ok ? clips.text : std::string{};
-    boss.loadedSegmentsText = segments.ok ? segments.text : std::string{};
-    boss.loadedAimText = aim.ok ? aim.text : std::string{};
+    boss.loaded.types = types.text;
+    boss.loaded.moves = moves.text;
+    boss.loaded.clips = clips.ok ? clips.text : std::string{};
+    boss.loaded.segments = segments.ok ? segments.text : std::string{};
+    boss.loaded.aim = aim.ok ? aim.text : std::string{};
+    boss.loaded.rootMotion = rootMotion.ok ? rootMotion.text : std::string{};
     // 刀の動きの指紋は、クリップの刀を読んだ後に表と比べ直す（BossAnimBody::CheckAimFingerprints）。
     boss.clipSwords.aimChecked = false;
     boss.tableLoaded = true;
@@ -152,10 +156,9 @@ void BossTableLoader::Load(HIKARI::WorldView& world, Boss& boss) {
     boss.watch.punished = {};
     for (const auto& warning : warnings)
         BossLog::Warn(warning.c_str());
-    char message[160]{};
-    std::snprintf(message, sizeof(message), "TableLoaded tick=%llu moves=%zu warnings=%zu",
-                  static_cast<unsigned long long>(boss.tick), boss.table.GetMoves().size(), warnings.size());
-    BossLog::Write(message);
+    GameLog::InfoBounded<160>("Boss", "TableLoaded tick=%llu moves=%zu warnings=%zu",
+                              static_cast<unsigned long long>(boss.tick), boss.table.GetMoves().size(),
+                              warnings.size());
     LogMoves(boss);
 }
 

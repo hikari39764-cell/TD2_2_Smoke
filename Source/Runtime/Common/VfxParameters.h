@@ -7,8 +7,7 @@
 // エフェクト資産の入力（input.xxx）へ渡す値を組み立てる。入力の名前は資産側の契約。
 namespace Project_TD2_2::VfxParameters {
 
-inline HIKARI::GameProjectBindingValue& Add(HIKARI::GameProjectVfxParameterOverrides& parameters,
-                                            const char* inputId) {
+inline HIKARI::GameProjectBindingValue& Add(HIKARI::GameProjectVfxParameterOverrides& parameters, const char* inputId) {
     // 上限を超える呼び出しはコードの誤り。範囲外へ書かず、最後の枠を使い回す。
     const uint32_t last = HIKARI::kGameProjectVfxMaximumParameterOverrides - 1u;
     const uint32_t index = parameters.count <= last ? parameters.count++ : last;

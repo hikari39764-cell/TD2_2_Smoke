@@ -4,11 +4,11 @@
 #include <cmath>
 
 #include "HIKARI/Project/ValueTypes.h"
+#include "../Common/FixedTick.h"
 #include "../Common/VectorMath.h"
 
-// ボスの計算に使う小さなベクトル演算。向き（yaw）は +Z が 0、+X が 90 度（試作と同じ。右は −X）。
+// ボスの計算に使う小さなベクトル演算。向き（yaw）は +Z が 0、+X が 90 度（右は −X）。
 // 共通の演算（足す・内積・回転など）は Common/VectorMath.h のものを使い、ここにはボスだけが使うものを置く。
-// Sub・Mul・Smooth はボスのコードで使っている名前のまま、VectorMath の Difference・Scale・Smoothstep へ渡す。
 namespace Project_TD2_2::BossMath {
 
 using Vec3 = HIKARI::GameProjectFloat3;
@@ -18,7 +18,7 @@ using VectorMath::kPi;
 using VectorMath::kRadiansPerDegree;
 using VectorMath::kTau;
 // 規則の固定 tick の数（1 秒あたり。F は 1/60 秒）。
-inline constexpr float kFramesPerSecond = 60.0f;
+inline constexpr float kFramesPerSecond = FixedTick::kPerSecond;
 
 using VectorMath::Add;
 using VectorMath::Clamp01;

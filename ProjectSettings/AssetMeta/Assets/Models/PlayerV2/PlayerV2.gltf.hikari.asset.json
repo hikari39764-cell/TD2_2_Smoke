@@ -1,0 +1,24 @@
+{
+  "displayName": "PlayerV2",
+  "guid": "41c06a51f19bc3f63d36ad679609c2db",
+  "importSettings": {
+    "clusterGeometry": {
+      "enabled": true,
+      "maxLodCount": 5,
+      "profile": "Scene"
+    },
+    "lightmapUv": {
+      "mode": "GenerateIfMissingOrInvalid",
+      "padding": 8,
+      "resolution": 64
+    },
+    "meshFormat": "HCMESH",
+    "outputFormat": "HMODEL",
+    "sourceFormat": ".gltf"
+  },
+  "importerId": "ModelImporter",
+  "importerVersion": 59,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerV2.gltf",
+  "type": "Model"
+}

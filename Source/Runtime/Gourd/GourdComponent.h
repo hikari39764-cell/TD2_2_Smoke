@@ -41,7 +41,6 @@ struct Gourd : HIKARI::Component {
     FIELD(float, absorption, 60.0f, "口元で煙を消す率 (/s)", HIKARI::Range(0.0f, 1000.0f))
     FIELD(float, gatherRange, 7.5f, "霧を吸い寄せる前方の距離 (m)", HIKARI::Range(0.5f, 20.0f))
     FIELD(float, gatherFanDegrees, 60.0f, "霧を集める扇の片側の角度 (度)", HIKARI::Range(0.0f, 80.0f))
-    FIELD(float, gatherNearRadius, 0.0f, "足元の全周から霧を寄せる半径 (m、0 は無効)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, gatherRadius, 1.8f, "霧を口へ運ぶ流れ 1 本の半径 (m)", HIKARI::Range(0.01f, 10.0f))
     FIELD(float, gatherStrength, 12.0f, "霧を口へ運ぶ加速度 (m/s2・0 は停止)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, gatherFarScale, 1.0f, "いちばん奥の流れの強さの倍率（手前は 1）", HIKARI::Range(0.0f, 2.0f))
@@ -60,27 +59,14 @@ struct Gourd : HIKARI::Component {
     FIELD(float, absorbHeightOffset, -0.45f, "霧を集める中心の高さ（プレイヤー原点から m）",
           HIKARI::Range(-10.0f, 10.0f),
           HIKARI::Tip("近くの霧は口元の吸入が引き寄せます（流れが口で終わるので行き過ぎない）。"
-                      "扇の流れは 3 m より奥の霧を軽く押すだけにします。"
-                      "扇の流れ・持ち上げ・足元の全周の力を強くすると、霧がプレイヤーを通り過ぎて空へ噴き上がります。"))
+                      "扇の力が強すぎると霧が口を通り過ぎるため、持ち上げる力と合わせて調整します。"))
     FIELD(float, absorbCatchRadius, 1.1f, "口の上へ抜けた霧を回収する半径 (m、0 は無効)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, absorbCatchHeight, 0.7f, "回収する中心の、口からの高さ (m)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, absorbCatchRate, 30.0f, "口の上で霧を消す率 (/s)", HIKARI::Range(0.0f, 1000.0f),
           HIKARI::Tip("持ち上げた霧が口を通り過ぎて空へ噴き上がらないように、口の少し上で消して煙に数えます。"
                       "霧が口の上まで噴き上がる時は、この半径か率を上げるか、持ち上げる力の倍率を下げます。"))
-    // 満杯の間は吸えない（霧・火・斬撃・ナイフのどれも。c-d07c33）。入にすると、満杯でも吸える前の扱いに戻る。
-    FIELD(bool, absorbWhenFull, false, "満杯でも吸える（既定は切：満杯の間は霧・火・斬撃・ナイフのどれも吸えない）",
-          HIKARI::Tip("切（既定）：満杯の間は、吸い込みを構えても場の霧・場の火を消さず、"
-                      "ボスの斬撃・ナイフは当たります（火弾にもなりません）。空きが少しでもあれば吸え、"
-                      "入りきらない煙は捨てます。斬撃・ナイフは、口へ引き込み中の分の煙も先に数えるので、"
-                      "1 本で満杯になる時は、続けて来た次の 1 本が当たります（引き込み中の分は最後まで入ります）。"
-                      "入にすると、満杯でも吸えて煙だけが増えない前の扱いに戻ります。"
-                      "砲撃の煙のコスト（GourdShot.smokeCost）が 0 のシーンでは、"
-                      "切だとずっと満杯で何も吸えません。口元の吸入が周り全体の霧を口へ引き寄せ、"
-                      "前方の扇の流れが遠くの霧を渦を巻かせて運びます。吸入速度と半径を上げると吸う速さ（煙／秒）"
-                      "も上がります。既定は濃い霧の中で約 60／秒です。プレイヤーの向きの前方の扇から、"
-                      "場の霧を輪から輪へ口の前まで運び、口元だけで回収します。運ぶ力だけでは煙量は増えません。"
-                      "奥の輪は扇の両端まで 5 本、いちばん手前の輪は 3 本の流れです。"))
-    // 吸ってすぐ次の行動へ移れるように、構えと後隙は短く、その間も歩ける（c-28900b。元の値は調整ガイド）。
+    FIELD(bool, absorbWhenFull, false, "満杯でも吸える",
+          HIKARI::Tip("オンにすると、満杯でも霧・火・斬撃・ナイフを吸えます。容量を超えた煙は捨てます。"))
     FIELD(int, absorbWindupFrames, 5, "構えの前隙 (F。吸う力はまだ出ない)", HIKARI::Range(0, 600),
           HIKARI::Group("吸い込みの操作"))
     FIELD(int, absorbMinFrames, 10, "1 回押したら少なくとも吸う長さ (F。構えの後から。0 は離した所で止める)",
@@ -88,9 +74,7 @@ struct Gourd : HIKARI::Component {
     FIELD(int, absorbRecoveryFrames, 8, "吸い終わった後の後隙 (F)", HIKARI::Range(0, 600))
     FIELD(int, absorbBufferFrames, 12, "先行入力を覚えておく長さ (押した F の後の F 数。0 は無し)",
           HIKARI::Range(0, 120))
-    // 歩きを 5.2 → 3.8 m/秒に下げた時に、吸いながらの速さ（約 2.6 m/秒）を保つよう 0.5 → 0.7 にした（c-ff3e98）。
-    FIELD(float, absorbMoveScale, 0.7f, "構え・吸い込み・後隙の間の歩行倍率（歩く速さに掛ける。0.7 で約 2.7 m/秒）",
-          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, absorbMoveScale, 0.7f, "構え・吸い込み・後隙の間の歩行倍率", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, absorbTurnSpeed, 720.0f, "構え・吸い込み・後隙の間に向きを変えられる速さ (度/秒)",
           HIKARI::Range(0.0f, 3600.0f),
           HIKARI::Tip("構え・吸い込み・後隙の間は歩けて、入力した方向へ向きを変えられます（ロックオン中でも）。"
@@ -101,13 +85,9 @@ struct Gourd : HIKARI::Component {
                       "最低の長さは吸います。"))
     FIELD(float, capacity, 100.0f, "煙の容量", HIKARI::Range(0.0f, 100000.0f), HIKARI::Group("煙の残量"))
     FIELD(float, initialSmoke, 100.0f, "開始時の煙量", HIKARI::Range(0.0f, 100000.0f))
-    FIELD(
-        float, smokePerVolume, 4.0f, "吸った密度・体積から煙量への倍率（小さいほど満杯までに多くの霧を使う）",
-        HIKARI::Range(0.0f, 100000.0f),
-        HIKARI::Tip(
-            "回読は 1〜3 フレーム遅れます。満杯の間は霧を消しません（「満杯でも吸える」を入れると、吸い込みは続き、超過分は捨てます）。"))
-    // 火弾：場の火・火の刃を吸うと、しばらく撃つ弾が火弾になる（c-ad360d。威力は GourdShot.fireShotDamageScale）。
-    // 吸い込みで消した場の火の面積が fireShotTriggerArea に届くたびと、火の刃を吸い取るたびに、残りを fireShotDuration へ戻す。
+    FIELD(float, smokePerVolume, 4.0f, "吸った密度・体積から煙量への倍率（小さいほど満杯までに多くの霧を使う）",
+          HIKARI::Range(0.0f, 100000.0f),
+          HIKARI::Tip("GPU から吸った霧の量を読み取るため、煙の増加は 1〜3 フレーム遅れます。"))
     FIELD(float, fireShotDuration, 8.0f, "火弾の長さ (秒。火を吸うたびに残りをこの長さへ戻す。0 は火弾にしない)",
           HIKARI::Range(0.0f, 600.0f), HIKARI::Group("火弾（火を吸った後）"))
     FIELD(float, fireShotTriggerArea, 0.5f, "場の火をこれだけ吸うたびに火弾の残りを戻す (m²)",
@@ -115,9 +95,7 @@ struct Gourd : HIKARI::Component {
           HIKARI::Tip("吸い込みで場の火を消すか、ボスの火の刃（火を残す斬撃・ナイフ）を吸い取ると、"
                       "しばらく撃つ弾が火弾になります（威力の倍率は砲撃の「火弾の威力の倍率」）。"
                       "霞の刃では火弾になりません。吸い続けている間は残りが長さへ戻り続け、長さを超えては積まれません。"
-                      "満杯の間は火も火の刃も吸えないので、火弾になりません（「満杯でも吸える」が入っている時だけ、"
-                      "満杯でも火を吸えて火弾になります）。残りは固定 tick で減り、"
-                      "ヒットストップの間は減りません。"))
+                      "残り時間はヒットストップ中に減りません。"))
     FIELD(HIKARI::VfxAsset, absorbEffect, (HIKARI::VfxAsset{"5f8903664eb0a5691bcc566b125bc81e"}),
           "口の流体エフェクト（吸い込みの霧の筋）", HIKARI::Group("吸い込みの演出と手応え"))
     FIELD(float, absorbEffectScale, 1.0f, "口のエフェクトの源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
@@ -144,12 +122,9 @@ struct Gourd : HIKARI::Component {
     FIELD(float, absorbRumble, 0.16f, "吸い込み中の振動の強さ (0〜1、0 は無効)", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, fullRumbleFrames, 8, "満杯になった時の振動時間 (F、0 は無効)", HIKARI::Range(0, 120))
     FIELD(float, fullRumble, 0.7f, "満杯になった時の振動の強さ (0〜1)", HIKARI::Range(0.0f, 1.0f))
-    // 満杯で吸えない時の「入らない」合図（c-d07c33）：吸い込みを始めた時か、吸っている間に満杯になった時に 1 回、
-    // ヒョウタンが口の向きと逆へ小さく跳ね、口の前の霧を押し戻す短い噴きを出す（振動は fullRumble）。
     FIELD(float, blockedKickDistance, 0.06f, "満杯で吸えない時、ヒョウタンが口と逆へ跳ねる距離 (m、0 は無効)",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(int, blockedKickFrames, 3, "…跳ねる時間 (F)", HIKARI::Range(1, 60))
-    // 噴きは口の域の霧の筋を blockedPuffEffect まで濃くして、その霧と口の前の場の霧を押し出す（短く・0.3 秒以内）。
     FIELD(int, blockedPuffFrames, 16, "…口の前の霧を押し戻す噴きの長さ (F、0 は無効)", HIKARI::Range(0, 120))
     FIELD(float, blockedPuffStrength, 300.0f, "…噴きの強さ (m/s²。始めの強さで、長さの間に 0 へ弱まる)",
           HIKARI::Range(0.0f, 2000.0f))
@@ -158,23 +133,17 @@ struct Gourd : HIKARI::Component {
     FIELD(float, blockedPuffEffect, 1.0f, "…噴きの間の口のエフェクトの濃さ（input.on。噴きの残りに比例して戻る）",
           HIKARI::Range(0.0f, 4.0f),
           HIKARI::Tip(
-              "エフェクト資産の +X は口の向く先。入力 input.on "
-              "は吸い込みの強さ（0〜1）で、実際に吸えている"
-              "速さに合わせて上がります。霧の無い所で吸うと弱く、満杯で吸"
-              "えない間は「満杯で吸えない時の口の演出の強さ」です。使っていない間は"
-              "域を消して、同時に描ける流体の域の枠を空けます。"
+              "資産の +X は口の向く先です。入力 input.on は実際に吸う速さ（0〜1）に合わせて上がります。"
+              "使っていない間は流体の域の枠を空けます。"
               "満杯で吸えない時（吸い込みを始めた時か、吸っている間に満杯になった時）は 1 回、ヒョウタンが跳ね、"
               "口のエフェクトの霧が濃くなって、口の前の霧（場の霧と口のエフェクトの域）と一緒に口から押し戻され、"
               "満杯の振動が出ます。満杯で吸えない間は、吸い込みの視野角の寄り・カメラの震え・ヒョウタンの脈・"
               "吸い込みの振動は出しません。HUD の煙の条は、"
               "ゲーム全体の値 Gourd.Blocked（吸えないまま吸い込んでいる秒数）を読んで短く光ります（Flow の項目）。"
               "地面や画面に予告は出しません。"))
-    // ボスの斬撃・ナイフを吸い取った瞬間の手応え（c-d330c0）。止め・手柄の振動・視野角の引き。
     FIELD(int, catchHitStopFrames, 7, "ボスの斬撃を吸い取った時の止め (F、0 は無効)", HIKARI::Range(0, 30),
           HIKARI::Group("吸い取りの手応え"))
     FIELD(float, catchHitStopScale, 0.03f, "…止め中の時間倍率", HIKARI::Range(0.0f, 1.0f))
-    // 続けて吸い取った時（X 字の 2 本・ナイフの扇が順に入る）、止めを重ねない間隔。この間の吸い取りは、止め以外の
-    // 手応え（エフェクト・振動・画角・膨らみ）だけ出す。
     FIELD(int, catchHitStopCooldownFrames, 20, "…続けて吸い取った時に、止めを重ねない間隔 (F)", HIKARI::Range(0, 240))
     FIELD(float, catchRumbleLow, 0.9f, "…振動：重いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, catchRumbleHigh, 0.6f, "…振動：軽いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
@@ -184,13 +153,11 @@ struct Gourd : HIKARI::Component {
     FIELD(float, catchKickDistance, 0.11f, "…カメラが口の向きと逆へ押される距離 (m、0 は無効)",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, catchShakeAmplitude, 0.022f, "…カメラの揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 0.2f))
-    // 呑み込んだ瞬間の動きのぼかしの一瞬（カメラの押しと揺れが、画の流れになって見える。カメラの元の設定へ戻る）。
     FIELD(float, catchBlurShutter, 300.0f, "…動きのぼかしの一瞬：シャッター角 (度、0 は無効)",
           HIKARI::Range(0.0f, 360.0f))
     FIELD(float, catchBlurPixels, 40.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
     FIELD(int, catchBlurFrames, 12, "…ぼかしが戻るまで (F)", HIKARI::Range(0, 120))
-    // 吸い取った瞬間に口の位置で一度だけ出すエフェクト（内へ絞る輪 → 閃き → 外へ弾ける輪と火花 → 口元の余韻。色は
-    // 入力 input.color：霞の刃・ナイフは catchMistColor、火の刃は catchFireColor）。空なら何も出さない。
+    // 資産の入力 input.color には、吸い取った刃に応じて霞か火の色を渡す。
     FIELD(HIKARI::VfxAsset, catchEffect, (HIKARI::VfxAsset{"b1f5a11c3053118f0c418f38f3a29ec0"}),
           "吸い取った瞬間に口で出すエフェクト（空なら出さない）")
     FIELD(HIKARI::Color, catchMistColor, (HIKARI::Color{0.62f, 0.86f, 1.0f, 1.0f}), "…霞の刃・ナイフを吸い取った時の色")
@@ -198,25 +165,21 @@ struct Gourd : HIKARI::Component {
     FIELD(float, catchEffectGlow, 2.2f, "…エフェクトの明るさ（色に掛ける倍率）", HIKARI::Range(0.0f, 16.0f))
     FIELD(float, catchSmallScale, 0.5f, "…ナイフを吸い取った時の、口のエフェクトと膨らみの大きさ（斬撃を 1 として）",
           HIKARI::Range(0.05f, 2.0f))
-    // 吸い取った時、飲み込んだようにヒョウタンが一度膨らんで戻る（膨らむ割合と、戻るまでの秒）。
     FIELD(float, catchPulseScale, 0.7f, "吸い取った時にヒョウタンが膨らむ割合（0 は無効）", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, catchPulseSeconds, 0.36f, "…膨らみが戻るまで (秒)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, catchPulseBounce, 0.35f, "…戻る時の弾み（0 は弾まずに戻る。1 に近いほど、逆へ縮んでから落ち着く）",
           HIKARI::Range(0.0f, 1.0f))
-    // 噛む（c-e0a9c3）：斬撃・ナイフが吸い込みに捕まった瞬間。短い止め・鋭い振動・口から捕まえた所へ走る火花の線。
-    // 続けて捕まった分は、止めを重ねない（catchHitStopCooldownFrames と同じ間隔）。
+    // 捕まえた時に止めを重ねない間隔は、呑み込む時と同じ値を使う。
     FIELD(int, biteHitStopFrames, 4, "捕まえた瞬間（噛む）の止め (F、0 は無効)", HIKARI::Range(0, 30))
     FIELD(float, biteHitStopScale, 0.04f, "…止め中の時間倍率", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, biteRumbleLow, 0.35f, "…振動：重いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, biteRumbleHigh, 1.0f, "…振動：軽いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, biteRumbleFrames, 5, "…振動時間 (F、0 は無効)", HIKARI::Range(0, 120))
-    // カメラの打ち込み：一瞬だけ視野角を狭め（負で狭まる）、小さく揺らす。
     FIELD(float, biteFovDegrees, -1.6f, "…視野角の打ち込み (度。負で狭まり、0 は無効)", HIKARI::Range(-10.0f, 10.0f))
     FIELD(float, biteShakeAmplitude, 0.009f, "…カメラの揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 0.2f))
     FIELD(int, biteCameraFrames, 6, "…カメラが戻るまで (F)", HIKARI::Range(0, 120))
     FIELD(HIKARI::VfxAsset, biteEffect, (HIKARI::VfxAsset{"03934a60d81b537ce65c61d1e3d5c3a7"}),
           "…口から捕まえた所へ走る線のエフェクト（+X が捕まえた所の向き。空なら出さない）")
-    // 引き込む（c-e0a9c3）：捕まえた斬撃が口へ入るまで、視野角をさらに狭め、震えと振動を強めていく（入り切る直前が最大）。
     FIELD(float, pullFovDegrees, 2.5f, "引き込みの間に、さらに狭める視野角 (度、0 は無効)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, pullShakeAmplitude, 0.01f, "…カメラの細かい震え (m、0 は無効)", HIKARI::Range(0.0f, 0.2f))
     FIELD(
@@ -226,24 +189,20 @@ struct Gourd : HIKARI::Component {
                     "引き込む：口へ入るまで、刃の通った所に光の尾が残り（ボスの項目 absorbTrailEffect）、"
                     "視野角が狭まり、震えと振動が強まります。呑み込む：入り切った瞬間に、止め・重い振動・"
                     "カメラの押し・口のエフェクト・ヒョウタンの膨らみと弾みが出ます。"))
-    // 捕まえた斬撃を飲み込む口の力（c-3341a7）：斬撃のエフェクトの域（Channel3）だけに届き、口へ寄せて消す。
-    // 消した霧は煙に数えない（斬撃の煙は、ボスの項目 waveAbsorbSmoke の決まった量で入る）。
-    // 口元の吸い口：半径の面から swallowStrength m/s で吸い込む（外の霧は、距離の 2 乗に反比例する速さで口へ流れる。
-    // 半径 1.5 m・80 m/s なら、5 m 先の霧が約 0.2 秒で届く）。半径の中の霧は swallowAbsorption で消える。
+    // 斬撃の域（Channel3）にだけ届く。斬撃を飲み込んだ煙の量は、ボスの waveAbsorbSmoke で数える。
     FIELD(float, swallowRadius, 1.5f, "斬撃を飲み込む口の吸い口の半径 (m)", HIKARI::Range(0.1f, 10.0f))
     FIELD(float, swallowStrength, 80.0f, "…吸い込む速さ (m/s。半径の面を通る速さ。外の霧は距離の 2 乗で遅くなる)",
           HIKARI::Range(0.0f, 2000.0f))
     FIELD(float, swallowAbsorption, 40.0f, "…半径の中の霧を消す率 (/s)", HIKARI::Range(0.0f, 400.0f))
-    // 最後の斬撃が入りきった後も、口が飲み込み続ける長さ (F。残った霧を消し、口の見た目を保つ)。
     FIELD(int, swallowTailFrames, 24, "…最後の斬撃が入った後も飲み込み続ける長さ (F)", HIKARI::Range(0, 240),
           HIKARI::Tip("捕まえたボスの斬撃は、口へ引き込まれて入りきった瞬間に、"
-                      "止め・振動・画角・膨らみ・エフェクトが出ます（引き込みの速さと動きはボスの項目 absorbPu"
-                      "ll…）。飲み込む口の力は、斬撃の霧だけに届き、場の霧には触りません。消した霧は煙に数えません。"))
+                      "止め・振動・画角・膨らみ・エフェクトが出ます。引き込みの速さと動きはボス側で調整します。"
+                      "飲み込む力は斬撃の霧だけに届き、消した霧は煙に数えません。"))
     FIELD(int, traceEveryFrames, 0, "状態ログ間隔（0 は無効）", HIKARI::Range(0, 7200), HIKARI::Group("検証"))
 
     void Update(float dt) override;
 
-    // 累積回読値と所持量は別々に持ち、消費や容量超過を次の回読で戻さない。
+    // 累計値と所持量を分け、消費や容量超過を次の読み取りで取り消さない。
     bool initialized = false;
     bool poseInitialized = false;
     bool absorbHeld = false;
@@ -259,21 +218,20 @@ struct Gourd : HIKARI::Component {
     bool readAccepted = true;
     uint32_t fluidSubmissions = 0;
     float storedSmoke = 0.0f;
-    // 描画のフレームで読み戻した霧の増え（煙の量。c-164cab）。次の固定 tick の始めに storedSmoke へ入れる（規則の量を
+    // 描画のフレームで読み戻した霧の増え（煙の量）。次の固定 tick の始めに storedSmoke へ入れる（規則の量を
     // 描画のフレームで変えない）。
     double pendingSmoke = 0.0;
     double lastRemovedTotal = 0.0;
     double removedDelta = 0.0;
     uint64_t processedTick = 0;
     uint64_t renderFrameCount = 0;
-    // 規則のヒョウタンの置き場所（c-164cab）：固定 tick の終わり（PostFixedUpdate）に、プレイヤーのその tick の位置・
+    // 規則のヒョウタンの置き場所。固定 tick の終わり（PostFixedUpdate）に、プレイヤーのその tick の位置・
     // 向き・吸い込みの段階・ロック対象と、Update で覚えたカメラの正面から決める。砲撃の口・ボスの斬撃を捕まえる口・
     // 満杯で跳ねる向きはこれを読む（描画のフレームの値に頼らない）。
     HIKARI::GameProjectFloat3 position{};
     HIKARI::GameProjectFloat3 aimDirection{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 mouthPosition{};
     HIKARI::GameProjectFloat3 sinkPosition{};
-    bool rulePoseReady = false;
     // Update で覚えたカメラの正面（水平。プレイヤーの入力の基準）と、覚えられたか。
     HIKARI::GameProjectFloat3 inputCameraForward{0.0f, 0.0f, 1.0f};
     bool inputCameraForwardValid = false;
@@ -290,12 +248,20 @@ struct Gourd : HIKARI::Component {
     HIKARI::GameProjectFloat3 recoilVelocity{};
     HIKARI::GameProjectFloat3 recoilPerFrame{};
     int recoilFramesLeft = 0;
+    // 体が持つ所（プレイヤーの見た目 PlayerLook が描画のフレームごとに書く。見た目だけ）。carryValid の間は、肩の位置の
+    // 代わりに、描画のプレイヤーの位置から carryOffset（ShoulderPosition と同じ軸：右・上・前 m）の所へ、ばねなしで置く。
+    // carryOnBack の間（背中）は、口の向きも carryAxis（同じ軸）にする。
+    bool carryValid = false;
+    bool carryOnBack = false;
+    HIKARI::GameProjectFloat3 carryOffset{};
+    HIKARI::GameProjectFloat3 carryAxis{0.0f, 1.0f, 0.0f};
+    // 描画のヒョウタンの膨らみ（LateUpdate が進める。持つ所を置き直す時はこの値を使う）。
+    float drawPulse = 1.0f;
     // 撃っている間の描画のヒョウタンの向き（砲撃が LateUpdate で渡す。見た目だけ）。
     bool aimOverridePending = false;
     HIKARI::GameProjectFloat3 aimOverrideDirection{0.0f, 0.0f, 1.0f};
     // 見た目と手応えだけの状態。吸い込み・残量の規則はここを読まない。
     HIKARI::GameProjectVfxPlaybackHandle absorbVfx{};
-    bool vfxAccepted = true;
     bool wasFull = false;
     // 吸い取った数の累計（ボスの規則が増やす）と、手応えを出し終えた分。差が出たら次の描画フレームで見せる。
     uint64_t catchCount = 0;
@@ -331,8 +297,7 @@ struct Gourd : HIKARI::Component {
     // 力ごとに差を取るので、力の数が変わっても（輪の数を実行中に変えた時など）古い累計を二重に数えない。
     std::array<double, 24> removedByForce{};
     double removedSum = 0.0;
-    // 火弾の残り秒数（0 より大きい間が火弾の状態。固定 tick で減る）と、まだ fireShotTriggerArea に届いていない、
-    // 吸い込みで消した場の火の面積 (m²)。
+    // 火弾の残り秒数と、次に残りを延ばすまでに貯めた火の面積 (m²)。
     float fireShotSeconds = 0.0f;
     float fireAreaPending = 0.0f;
     // 満杯で吸えないまま吸い込みを続けている秒数（固定 tick で進む。吸えている・吸っていない間は 0）と、

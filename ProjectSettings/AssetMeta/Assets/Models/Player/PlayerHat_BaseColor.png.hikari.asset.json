@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerHat_BaseColor",
+  "guid": "20e9eeb948505007a591ec6e89089707",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Srgb",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "BaseColor"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Player/PlayerHat_BaseColor.png",
+  "type": "Texture"
+}

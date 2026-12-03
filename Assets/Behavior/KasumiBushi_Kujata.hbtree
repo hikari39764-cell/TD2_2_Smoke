@@ -73,7 +73,8 @@
         19,
         21,
         23,
-        95
+        95,
+        103
       ]
     },
     {
@@ -292,7 +293,10 @@
         42,
         44,
         46,
-        48
+        48,
+        97,
+        105,
+        114
       ]
     },
     {
@@ -552,7 +556,9 @@
         69,
         71,
         73,
-        75
+        75,
+        99,
+        116
       ]
     },
     {
@@ -824,7 +830,8 @@
         80,
         82,
         84,
-        86
+        86,
+        101
       ]
     },
     {
@@ -929,12 +936,12 @@
       "id": 90,
       "type": "Sequence",
       "name": "撃てばかわして返す",
-      "note": "撃とうとしたら弾の線から横へ跳び、着地で受けの払い（横の剣気）を返す（c-44fdc5 の散歩の枝。c-40f6c1 で SmokeArena に戻した）。",
+      "note": "撃とうとしたら、弾の線から離れる側へ滑りながら斬って返す（c-76df9e。前は 霞歩でかわす → 受けの払い）。フェーズ 1 は 避けながら攻撃1 だけ。フェーズ 2 から 速い版 5・溜める版 3・霞歩から回転連撃へ 2 の重みで選ぶ（節 107 の下の Score の値で変えられる）。元：c-44fdc5 の散歩の枝、c-40f6c1 で SmokeArena に戻した。",
       "children": [
         91,
         92,
         93,
-        94
+        107
       ]
     },
     {
@@ -968,15 +975,6 @@
       }
     },
     {
-      "id": 94,
-      "type": "Project_TD2_2.BossMove",
-      "name": "霞歩でかわす",
-      "params": {
-        "move": "霞歩でかわす",
-        "pick": "always"
-      }
-    },
-    {
       "id": 95,
       "type": "Score",
       "name": "避けながら攻撃2（3）",
@@ -993,6 +991,220 @@
       "name": "避けながら攻撃2",
       "params": {
         "move": "避けながら攻撃2",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 97,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        98
+      ]
+    },
+    {
+      "id": 98,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 99,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        100
+      ]
+    },
+    {
+      "id": 100,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 101,
+      "type": "Score",
+      "name": "貫通攻撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        102
+      ]
+    },
+    {
+      "id": 102,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 103,
+      "type": "Score",
+      "name": "回転連撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        104
+      ]
+    },
+    {
+      "id": 104,
+      "type": "Project_TD2_2.BossMove",
+      "name": "回転連撃",
+      "params": {
+        "move": "回転連撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 105,
+      "type": "Score",
+      "name": "回転連撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        106
+      ]
+    },
+    {
+      "id": 106,
+      "type": "Project_TD2_2.BossMove",
+      "name": "回転連撃",
+      "params": {
+        "move": "回転連撃",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 107,
+      "type": "Selector",
+      "name": "かわし返しの技（重みで選ぶ）",
+      "note": "Score の値が重み。フェーズ 2 以上の行（溜める版・回転連撃へ）は、フェーズ 1 では出せないので次へ回る（c-76df9e）。",
+      "params": {
+        "order": "random"
+      },
+      "children": [
+        108,
+        110,
+        112
+      ]
+    },
+    {
+      "id": 108,
+      "type": "Score",
+      "name": "避けながら攻撃1（5）",
+      "params": {
+        "score": 5
+      },
+      "children": [
+        109
+      ]
+    },
+    {
+      "id": 109,
+      "type": "Project_TD2_2.BossMove",
+      "name": "避けながら攻撃1",
+      "params": {
+        "move": "避けながら攻撃1",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 110,
+      "type": "Score",
+      "name": "避けながら攻撃2（かわし返し）（3）",
+      "params": {
+        "score": 3
+      },
+      "children": [
+        111
+      ]
+    },
+    {
+      "id": 111,
+      "type": "Project_TD2_2.BossMove",
+      "name": "避けながら攻撃2（かわし返し）",
+      "params": {
+        "move": "避けながら攻撃2（かわし返し）",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 112,
+      "type": "Score",
+      "name": "霞歩から回転連撃（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        113
+      ]
+    },
+    {
+      "id": 113,
+      "type": "Project_TD2_2.BossMove",
+      "name": "霞歩でかわす（回転連撃へ）",
+      "params": {
+        "move": "霞歩でかわす（回転連撃へ）",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 114,
+      "type": "Score",
+      "name": "炎爆（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        115
+      ]
+    },
+    {
+      "id": 115,
+      "type": "Project_TD2_2.BossMove",
+      "name": "炎爆",
+      "params": {
+        "move": "炎爆",
+        "pick": "always"
+      }
+    },
+    {
+      "id": 116,
+      "type": "Score",
+      "name": "炎爆（2）",
+      "params": {
+        "score": 2
+      },
+      "children": [
+        117
+      ]
+    },
+    {
+      "id": 117,
+      "type": "Project_TD2_2.BossMove",
+      "name": "炎爆",
+      "params": {
+        "move": "炎爆",
         "pick": "always"
       }
     }

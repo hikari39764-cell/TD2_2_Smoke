@@ -7,8 +7,8 @@
   "engineInterfaceVersion": 3,
   "engineInterfaceHash": "7082edc805606b1a36f367855cb1465cb11c8729fe94937cb376807ab19ca138",
   "rootLayoutId": "HIKARI.PostQuad.Root",
-  "rootLayoutVersion": 3,
-  "rootLayoutHash": "293c005f5adefecd38ef51a4ac9ecb2463c573970cd8f4b09632f7593de0d1ad",
+  "rootLayoutVersion": 4,
+  "rootLayoutHash": "63634b66c74cb681283e2ff84e2e1ec497d398a84a179e7b4d1b79ba3d8e0756",
   "requiredCaps": {
     "minimumShaderModel": 60,
     "minimumRootSignatureVersion": 10,

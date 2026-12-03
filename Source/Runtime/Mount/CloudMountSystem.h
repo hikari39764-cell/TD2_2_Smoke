@@ -6,10 +6,7 @@
 namespace Project_TD2_2::CloudMountSystem {
 
 // 筋斗雲：入力を読み、乗る・降りるを切り替え、騎乗中の運動を運動学の移動として出す（規則は CloudMountRules）。
-// プレイヤー（100）の後に動く：PreFixedUpdate で乗る・降りるを決め、同じ tick の PlayerSystem の移動を止める／戻す。
-// 旧い段（PreFixedUpdate・FixedUpdate…）ごとの中身。段の名前は旧いまま。HIKARI_SYSTEM（GameLoop.cpp のシステム）が、旧い実行順
-// （Flow 80・PlayerDebug 90・Player 100・CloudMount 102・GourdShot 105・Gourd 110・GourdFeedback 115・物理 120・Boss 125・
-// BurnField 130）と同じ並びで呼ぶ。
+// プレイヤーの後に動く：PreFixedUpdate で乗る・降りるを決め、同じ tick の PlayerSystem の移動を止める／戻す。
 void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 void PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);

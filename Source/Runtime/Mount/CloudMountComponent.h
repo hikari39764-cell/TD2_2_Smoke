@@ -9,6 +9,11 @@
 
 namespace Project_TD2_2 {
 
+namespace CloudMountLimits {
+// 速さ・加速で割る時の下限（巡航・ブーストの速さを同じ・0 にした時に割らない）。
+inline constexpr float kMinimumSpan = 0.01f;
+} // namespace CloudMountLimits
+
 // 筋斗雲の段階。Gameplay.Mount を押すたびに、乗る（Summoning → Riding）と降りる（Dismissing → None）を切り替える。
 enum class CloudMountState { None, Summoning, Riding, Dismissing };
 
@@ -24,7 +29,7 @@ struct CloudMountInput {
     bool boost = false;
 };
 
-// 飛行の手応えの値。カメラ（④ c-db5975）と見た目（⑤〜⑧）が読むために毎 tick 書く。読む側は書き換えない。保存しない。
+// 飛行の手応えの値。カメラと見た目が読むために毎 tick 書く。読む側は書き換えない。保存しない。
 struct CloudMountFlightReadout {
     // いまの速さ (m/s)。騎乗していなければ 0。
     float speed = 0.0f;
@@ -82,7 +87,8 @@ struct CloudMountArrivalState {
 };
 
 // プレイヤーの筋斗雲。Player と同じ物体に付ける。状態と飛行の運動の規則は CloudMountRules、入力を読んで運動を出すのは
-// CloudMountSystem。見た目（CloudMountVisuals）とカメラの要求（CloudMountCamera）は別の所に置く。ここは調整値と実行時の状態だけ。
+// CloudMountSystem。見た目（CloudMountVisuals）とカメラの要求（CloudMountCamera）は別の所に置く。ここは調整値と
+// 実行時の状態だけ。
 struct CloudMount : HIKARI::Component {
     HIKARI_COMPONENT(CloudMount, "筋斗雲")
 
@@ -92,13 +98,10 @@ struct CloudMount : HIKARI::Component {
         HIKARI::Tip(
             "Gameplay.Mount（F／LB）を押すたびに、乗る・降りるを切り替えます。地上でも落下中でも呼べます（通常の状態で、砲撃などの動作の最中でない時）。"))
     FIELD(float, rideHeight, 1.2f, "浮き上がる高さ（足元から地面まで m）", HIKARI::Range(0.0f, 20.0f))
-    // 持ち上げの出だしの速さ（1 は等速、大きいほど初め速くあとゆっくり）。
     FIELD(float, summonEasePower, 2.0f, "浮き上がりの出だしの速さ（1 は等速、大きいほど初め速くあとゆっくり）",
           HIKARI::Range(1.0f, 5.0f))
-    // 召喚の時に足元の地面を探す距離 (m)。これより下に地面が無ければ、その場の高さで乗る（落下中の召喚）。
     FIELD(float, summonGroundReach, 4.0f, "足元の地面を探す距離 (m。これより高い所ではその場で乗る)",
           HIKARI::Range(0.0f, 100.0f))
-    // 解除：dismissFrames F その場で止まってから、いつもの重力で落ちる。
     FIELD(int, dismissFrames, 12, "降りる時にその場で止まる長さ (F。その後はいつもの重力で落ちる)",
           HIKARI::Range(0, 600))
     // 飛行：入力が無ければその場に浮く。前後はカメラの見ている向き、左右は水平の横、上昇・下降は真上・真下。
@@ -109,23 +112,14 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, verticalSpeed, 10.0f, "上昇・下降の速さ (m/s)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, accelSeconds, 0.35f, "最高速になるまで (秒、0 で一瞬)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, brakeSeconds, 0.5f, "入力を離して止まるまで (秒、0 で一瞬)", HIKARI::Range(0.0f, 5.0f))
-    // 体を水平の進む向きへ回す速さ（度/秒）。
     FIELD(float, turnSpeed, 540.0f, "体を進む向きへ回す速さ (度/s)", HIKARI::Range(1.0f, 5000.0f))
-    // このカメラの見下ろし角度（度）を水平の飛行とみなす。0 でカメラの向きのまま（始めのカメラは 16 度見下ろす）。
     FIELD(
         float, levelPitch, 16.0f, "水平に飛ぶカメラの見下ろし角度 (度。0 でカメラの向きのまま)",
         HIKARI::Range(-45.0f, 45.0f),
         HIKARI::Tip(
             "前を押した時の上り下りの角度＝カメラの見下ろし角度 − この値。始めのカメラ（16 度見下ろす）で水平に飛ぶよう 16 にしています。"))
-    // どの状態でも超えない速さ (m/s)。⑤ の雲の流体の域は 1 フレームに 60 m/s を超える動きを瞬間移動と見なす。
-    FIELD(
-        float, maxFlightSpeed, 45.0f, "どの状態でも超えない速さ (m/s)", HIKARI::Range(1.0f, 100.0f),
-        HIKARI::Tip("雲の流体（⑤）は 1 フレームに 60 m/s を超える動きを瞬間移動と見なすので、60 未満にしてください。"))
-    // 地面すれすれの持ち上げ：騎乗中に地面に触れ、水平の速さが groundSkimMinSpeed 以上なら、その tick の縦の速さの
-    // 下向きを捨てて groundSkimSpeed (m/s) 上へ出す。地面に触れたまま速く進むと運動学ソルバーが平らに近い所で止まる
-    // 件（エンジンへの要望 e-dca15c）を避け、起伏を滑るように越える。groundSkimSpeed 0 で切る。
-    // 持ち上げた後 groundSkimHoldSeconds の間は下へ向かわない（地面へ向けて飛び続けても、持ち上げと下降を毎 tick
-    // 繰り返して震えず、地面に沿って滑る）。
+    FIELD(float, maxFlightSpeed, 45.0f, "どの状態でも超えない速さ (m/s)", HIKARI::Range(1.0f, 100.0f),
+          HIKARI::Tip("雲の流体は 1 フレームに 60 m/s を超える動きを瞬間移動と見なすので、60 未満にしてください。"))
     FIELD(float, groundSkimSpeed, 3.0f, "地面に触れたまま速く進む時に上へ出す速さ (m/s、0 で切る)",
           HIKARI::Range(0.0f, 20.0f))
     FIELD(float, groundSkimMinSpeed, 6.0f, "上へ出し始める水平の速さ (m/s)", HIKARI::Range(0.0f, 100.0f))
@@ -133,7 +127,6 @@ struct CloudMount : HIKARI::Component {
         float, groundSkimHoldSeconds, 0.2f, "上へ出した後、下へ向かわない長さ (秒)", HIKARI::Range(0.0f, 2.0f),
         HIKARI::Tip(
             "地面に触れたまま速く進むと、平らに近い所でも止まってしまう（エンジンの件）ので、騎乗中に地面に触れたら下向きの速さを捨てて少し上へ出し、起伏を滑るように越えます。"))
-    // ブースト：Gameplay.Sprint を押している間の最高速。押した瞬間は boostKickSeconds で boostKickSpeed まで弾き出す。
     FIELD(float, boostSpeed, 32.0f, "ブーストの速さ (m/s)", HIKARI::Range(0.0f, 100.0f), HIKARI::Group("ブースト"),
           HIKARI::Tip("Gameplay.Sprint（Shift／L3）を押している間、"
                       "前後左右の入力があればブーストします。押した瞬間に弾き出し、その後はブーストの速さで安定します。"
@@ -141,11 +134,10 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, boostKickSpeed, 28.0f, "弾き出しの速さ (m/s。押した瞬間にここまで一気に上げる)",
           HIKARI::Range(0.0f, 100.0f))
     FIELD(float, boostKickSeconds, 0.15f, "弾き出しの長さ (秒、0 で一瞬)", HIKARI::Range(0.0f, 2.0f))
-    // ブースト中に使う精力（/秒）。尽きたら入力を離すまでブーストしない。0 で使い放題。
     FIELD(float, boostStaminaPerSecond, 12.0f, "使う精力 (/秒、0 で使い放題)", HIKARI::Range(0.0f, 200.0f))
     // 急降下：下向きに進んでいる間、下向きの度合いに応じて速さが伸びる（度合い 1 で diveAccel、上限 diveMaxSpeed）。
     // 度合いは下向きの角度が diveStartDegrees で 0、diveFullDegrees で 1。浅い下りでは伸びない（速さが溜まり続け
-    // ないように）。前で飛べる一番急な下りは「騎乗中のカメラの見下ろす限度 − levelPitch」（既定 75 − 16 = 59 度）。
+    // ないように）。
     FIELD(float, diveAccel, 12.0f, "度合い 1 の時の伸び (m/s²)", HIKARI::Range(0.0f, 100.0f), HIKARI::Group("急降下"),
           HIKARI::Tip("前後左右の入力で下向きに進んでいる間、下向きの度合いに応じて速さが伸びます。引き起こした後は、"
                       "巡航（ブースト中はブースト）より速い分がゆっくり戻るので、速いまま上へ抜けられます。"
@@ -159,8 +151,6 @@ struct CloudMount : HIKARI::Component {
             "前で飛べる一番急な下りは、騎乗中のカメラの見下ろす限度 − levelPitch（既定 75 − 16 = 59 度）。Descend を足すともっと急になります。"))
     // 巡航・ブーストより速い分は、急降下をやめてからこの秒数で戻る（その間は速いまま上へ抜けられる）。
     FIELD(float, overspeedDecaySeconds, 1.5f, "速い分が戻るまで (秒、0 で一瞬)", HIKARI::Range(0.0f, 10.0f))
-    // 旋回：速度の向きを入力の向きへ回す速さ（度/秒）。巡航の速さ以下で turnRateCruise、ブーストの速さ以上で
-    // turnRateBoost、間は速さで補間する。旋回の半径＝速さ ÷ 回る速さ（ラジアン/秒）なので速いほど大回りになる。
     FIELD(float, turnRateCruise, 180.0f, "巡航の回る速さ (度/s)", HIKARI::Range(1.0f, 2000.0f), HIKARI::Group("旋回"),
           HIKARI::Tip("進む向きを入力の向きへ、毎秒この角度まで回します。巡航の速さ以下は巡航の値、"
                       "ブーストの速さ以上はブーストの値、間は速さで補間します。"
@@ -177,14 +167,11 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, catchBrakeSeconds, 0.4f, "受け止めた後、落ちる勢いを止めるまで (秒、0 で一瞬)",
           HIKARI::Range(0.0f, 5.0f))
     FIELD(bool, catchAfterDismiss, false, "自分で降りた後の落下も受け止める")
-    // 飛べる範囲：場の原点から水平の半径 boundsRadius、高さ boundsMinY〜boundsMaxY（世界の Y）。境界の手前
-    // boundsSoftMeters から外向きの速さを弱め、境界の上で 0 にする（壁に当たったようには止めない）。
-    // 高さの既定は NimbusSky の島の床（Y 3400）から −150〜+300 m。
     FIELD(float, boundsRadius, 400.0f, "場の原点からの水平の半径 (m)", HIKARI::Range(1.0f, 100000.0f),
           HIKARI::Group("範囲"),
           HIKARI::Tip("騎乗中に飛べる範囲です。境界の手前から外向きの速さを弱め、境界の上で 0 にします。"
-                      "境界に沿う向きの速さはそのまま残ります。高さは世界の Y（NimbusSky の島の床は 340"
-                      "0）。下の限度は雲海の上端より上に置いてください。"))
+                      "境界に沿う向きの速さはそのまま残ります。高さはワールド座標の Y で指定します。"
+                      "下の限度は雲海の上端より上に置いてください。"))
     FIELD(float, boundsMinY, 3250.0f, "下の限度 (世界の Y)", HIKARI::Range(-100000.0f, 100000.0f))
     FIELD(float, boundsMaxY, 3700.0f, "上の限度 (世界の Y)", HIKARI::Range(-100000.0f, 100000.0f))
     FIELD(float, boundsSoftMeters, 30.0f, "外向きの速さを弱め始める距離 (m)", HIKARI::Range(1.0f, 1000.0f))
@@ -209,8 +196,6 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, cameraBoostFovKick, 6.0f, "ブーストの出だしに行き過ぎる画角 (度、0 で無し)",
           HIKARI::Range(0.0f, 30.0f))
     FIELD(float, cameraBoostFovKickSeconds, 0.25f, "出だしの画角が戻るまで (秒)", HIKARI::Range(0.0f, 2.0f))
-    // 傾き：旋回の強さ（−1〜1）× 上限（度）。上限は巡航の速さで cameraRollCruise、ブーストで cameraRollBoost、
-    // 巡航より遅い時は速さに比例して小さくする。cameraRollSeconds でならす。
     FIELD(bool, cameraRollEnabled, true, "旋回で画面を傾ける")
     FIELD(float, cameraRollCruise, 12.0f, "傾きの上限：巡航 (度、0 で傾けない)", HIKARI::Range(0.0f, 45.0f))
     FIELD(float, cameraRollBoost, 20.0f, "傾きの上限：ブースト (度、0 で傾けない)", HIKARI::Range(0.0f, 45.0f))
@@ -230,14 +215,12 @@ struct CloudMount : HIKARI::Component {
                       "ブーストの弾き出しは約 80 m/s²、止まった所から巡航へは約 46 m/s²、"
                       "急降下は 12 m/s²）。"))
     // 騎乗中のカメラ（PlayerCamera への要求。姿勢を作るのは PlayerCamera だけ）。上下の追い方と見上げの限度は
-    // Player の「カメラ」の値の代わりに使う。cameraVerticalSeconds は止まっている時の上下のならしで、水平の速さが巡航へ
-    // 近づくほど水平のならし（加速の遅れを含む）へ寄せる（体が飛ぶ向きのまま画面の奥へ離れ、上下へ外れない）。
+    // Player の「カメラ」の値の代わりに使う。cameraVerticalSeconds は止まっている時の上下のならし。
     FIELD(float, cameraVerticalSeconds, 0.08f, "上下に追うならし：止まっている時 (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(
         float, cameraVerticalDeadZone, 0.0f, "上下を追わない幅 (m)", HIKARI::Range(0.0f, 10.0f),
         HIKARI::Tip(
             "上下のならしは、水平の速さが巡航へ近づくほど水平のならしに寄せます（遅れが飛ぶ向きに沿い、体が画面の上下へずれずに奥へ離れます）。"))
-    // 急降下の度合い 1 で足す、見せるだけの見下ろし（度。進む向きは変えない）。
     FIELD(float, diveLookDegrees, 6.0f, "急降下で足す見下ろし (度。見せるだけで進む向きは変えない)",
           HIKARI::Range(0.0f, 30.0f))
     FIELD(float, cameraMinPitch, -70.0f, "見上げる限度 (度、負で見上げ)", HIKARI::Range(-89.0f, 89.0f))
@@ -245,20 +228,16 @@ struct CloudMount : HIKARI::Component {
     // 見上げた時に、視点が軸からどこまで下がってよいか (m)。Player の値（1.5）のままだと、見上げて上る時に距離が
     // 縮んで引きが効かない。
     FIELD(float, cameraEyeFloor, 4.0f, "見上げた時に視点が軸から下がれる限度 (m)", HIKARI::Range(0.0f, 50.0f))
-    // 動きのぼかし：ブースト中と急降下の度合いに合わせて強める（TAA／DLAA／DLSS の時だけ効く）。強さは cameraBlurSeconds
-    // でならす。シャッター角 0 で切る。
     FIELD(float, cameraBlurShutterDegrees, 90.0f, "動きのぼかしのシャッター角 (度、0 で切る)",
           HIKARI::Range(0.0f, 360.0f))
     FIELD(float, cameraBlurMaxPixels, 8.0f, "ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
     FIELD(
         float, cameraBlurSeconds, 0.2f, "ぼかしの強まり・弱まりのならし (秒)", HIKARI::Range(0.0f, 3.0f),
         HIKARI::Tip(
-            "ぼかしはブースト中と急降下の度合いに合わせて強めます。TAA／DLAA／DLSS の時だけ効きます。全画面の流れ（⑦）と重なるので控えめから。"))
-    // ブースト中だけの細かい震え：揺れ幅 (m)・速さ (Hz)。離すと cameraBoostShakeFadeSeconds で消える。0 で切る。
+            "ぼかしはブースト中と急降下の度合いに合わせて強めます。TAA／DLAA／DLSS の時だけ効きます。全画面の流れ（速度感）と重なるので控えめから。"))
     FIELD(float, cameraBoostShake, 0.015f, "ブースト中の震えの揺れ幅 (m、0 で切る)", HIKARI::Range(0.0f, 0.1f))
     FIELD(float, cameraBoostShakeFrequency, 26.0f, "震えの速さ (Hz)", HIKARI::Range(1.0f, 60.0f))
     FIELD(float, cameraBoostShakeFadeSeconds, 0.15f, "離した後に震えが消えるまで (秒)", HIKARI::Range(0.0f, 1.0f))
-    // 降りた後、距離・画角・傾きと、騎乗中だけ許した見上げ・見下ろしを普段の値へ戻すならし（秒）。
     FIELD(
         float, cameraReleaseSeconds, 0.4f, "降りた後に普段のカメラへ戻すならし (秒)", HIKARI::Range(0.0f, 3.0f),
         HIKARI::Tip(
@@ -270,13 +249,11 @@ struct CloudMount : HIKARI::Component {
         "雲のエフェクト（足元に付く流体。空なら出さない）", HIKARI::Group("雲の見た目"),
         HIKARI::Tip(
             "足元に付いて動く流体の雲です。色・明るさ・形・尾の伸び方（相対風と消散）はエフェクト資産（NimbusCloud）で、量と尾の量・揺れ・傾きはここで変えます。"))
-    // エフェクトの原点（資産の足元）を、体の足元からどれだけ下げるか (m)。
     FIELD(float, cloudBelowFeet, 0.0f, "エフェクトの原点を足元から下げる量 (m)", HIKARI::Range(-2.0f, 2.0f))
-    // 体の雲の量（倍率）。出す・消すは cloudAppearSeconds・cloudVanishSeconds で 0〜1 をならす（⑥ の演出の口）。
+    // 体の雲の量（倍率）。出す・消すは cloudAppearSeconds・cloudVanishSeconds で 0〜1 をならす。
     FIELD(float, cloudAmount, 1.0f, "体の雲の量（倍率）", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, cloudAppearSeconds, 0.3f, "雲が湧き出るまで (秒、0 で一瞬)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, cloudVanishSeconds, 0.25f, "降りて雲の湧きが止まるまで (秒、0 で一瞬)", HIKARI::Range(0.0f, 5.0f))
-    // 尾の量：速さ ÷ cloudTailFullSpeed（上限 cloudTailLimit）× cloudTailAmount。尾の長さは資産の相対風と消散で決まる。
     FIELD(float, cloudTailAmount, 1.0f, "尾の量（倍率。速さが下の値の時）", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, cloudTailFullSpeed, 32.0f, "尾の量が倍率どおりになる速さ (m/s)", HIKARI::Range(1.0f, 100.0f))
     FIELD(
@@ -289,35 +266,26 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, cloudBoostKickAmount, 1.0f, "弾き出しの間に足す強さ", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, cloudDiveAmount, 0.6f, "急降下の度合い 1 で足す強さ", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, cloudBoostSeconds, 0.12f, "強さのならし (秒)", HIKARI::Range(0.0f, 2.0f))
-    // 止まっている時の上下の揺れ（雲だけ。体は動かさない）：揺れ幅 (m) と 1 往復の秒。水平の速さ cloudIdleSpeed で 0 になる。
+    // 止まっている時の上下の揺れ（雲だけ。体は動かさない）：揺れ幅 (m) と 1 往復の秒。水平の速さ cloudIdleSpeed で
+    // 0 になる。
     FIELD(float, cloudBobHeight, 0.08f, "止まっている時の上下の揺れ幅 (m。雲だけ)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, cloudBobSeconds, 2.4f, "揺れの 1 往復 (秒)", HIKARI::Range(0.1f, 20.0f))
     FIELD(float, cloudIdleSpeed, 6.0f, "揺れが無くなり、上り下りの傾きを全部掛ける水平の速さ (m/s)",
           HIKARI::Range(0.1f, 100.0f))
-    // 旋回で雲を内側へ傾ける角度（旋回の強さ ±1 で、度）と、そのならし（秒）。
     FIELD(float, cloudBankDegrees, 18.0f, "旋回で雲を内側へ傾ける角度 (度。体は傾けない)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, cloudBankSeconds, 0.2f, "旋回の傾きのならし (秒)", HIKARI::Range(0.0f, 2.0f))
-    // 上り下りで雲の前を進む向きへ傾ける割合（0〜1）と上限（度）、ならし（秒）。水平の速さが cloudIdleSpeed 以上で全部掛け、
-    // 真上・真下だけの上昇・下降では傾けない。急降下で相対風が雲を体の上へ吹き上げず、尾が進む向きの後ろへ流れる。
     FIELD(float, cloudPitchFollow, 0.8f, "上り下りで雲の前を進む向きへ傾ける割合 (0〜1)", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, cloudPitchMaxDegrees, 45.0f, "上り下りの傾きの上限 (度)", HIKARI::Range(0.0f, 89.0f))
     FIELD(
         float, cloudPitchSeconds, 0.25f, "上り下りの傾きのならし (秒)", HIKARI::Range(0.0f, 2.0f),
         HIKARI::Tip(
             "急降下では、傾けないと相対風が雲を体の上へ吹き上げます。傾けると雲は進む向きに沿い、尾は後ろへ流れます。真上・真下だけの上昇・下降では傾けません。"))
-    // 乗っていない間もエフェクトを出したままにする（中は空で域は眠る。召喚のたびに出し直す詰まりを避ける）。false なら
-    // 雲が消えてから cloudLingerSeconds 後に止める。
     FIELD(bool, cloudKeepAlive, true, "乗っていない間もエフェクトを出したままにする")
     FIELD(
         float, cloudLingerSeconds, 1.5f, "出したままにしない時、雲が消えてから止めるまで (秒)",
         HIKARI::Range(0.0f, 10.0f),
         HIKARI::Tip(
             "出したままにすると、乗っていない間は中が空で域が眠り、ほぼ重さが無くなります。止めると、召喚のたびにエフェクトを出し直す 1 フレームの詰まりが出ます。"))
-    // 召喚の演出（CloudMountArrival・CloudMountVisuals）：雲（本体のエフェクトの根）が、体の向きの斜め後ろ上（後ろへ
-    // summonFromDistance・上へ summonFromHeight、真後ろから横へ summonFromSideDegrees）から尾を引いて足元へ飛んで来る。
-    // 着くのは召喚の summonArriveFraction（summonFrames の割合）の時。落下中の受け止めでは足元の下へ summonCatchDip 回り
-    // 込んで下から受け止める。飛ぶ速さが summonFlySpeedLimit を超える時は飛び始めを近くする（流体は 1 フレームに 60 m/s を
-    // 超える動きを瞬間移動と見なし、尾が引けない）。
     FIELD(float, summonFromDistance, 25.0f, "飛び始め：後ろへの水平の距離 (m)", HIKARI::Range(0.0f, 200.0f),
           HIKARI::Group("召喚の演出"),
           HIKARI::Tip("乗る時（落下の受け止めも）、雲が体の向きの斜め後ろ上から尾を引いて足元へ飛んで来ます。"
@@ -339,7 +307,6 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, summonApproachHeight, 1.0f, "地上：足元へ入る手前の道の高さ (m。0 で水平に滑り込む)",
           HIKARI::Range(-10.0f, 10.0f))
     FIELD(float, summonCatchDip, 1.5f, "落下中：足元の下へ回り込む深さ (m)", HIKARI::Range(0.0f, 20.0f))
-    // 飛んで来る間の雲の量・尾の量（倍率）と、軌跡の帯の明るさ。帯は着いてから summonTrailFadeSeconds で消す。
     FIELD(float, summonFlyAmount, 0.7f, "飛んで来る間の雲の量（倍率）", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, summonFlyTail, 0.4f, "飛んで来る間の尾の量（倍率）", HIKARI::Range(0.0f, 5.0f))
     // 飛んで来る間の渦の強さ（域の乱流の倍率）。相対風でなめらかに伸びる煙を巻いて、綿の縁を保つ。着いた後は膨らみと
@@ -348,16 +315,12 @@ struct CloudMount : HIKARI::Component {
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, summonTrailAmount, 1.0f, "軌跡の帯の明るさ（0 で出さない）", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, summonTrailFadeSeconds, 0.15f, "着いてから帯が消えるまで (秒)", HIKARI::Range(0.0f, 2.0f))
-    // 着いた時：雲だけが沈んで戻る（体は動かさない。地上 summonSinkMeters、受け止め summonCatchSinkMeters を
-    // summonSinkSeconds で）、雲の量を一度 summonPuffAmount 足して膨らませる（summonPuffSeconds で戻る）、向きを飛ぶ向きから
-    // 体の向きへ summonSettleSeconds で戻す。
     FIELD(float, summonSinkMeters, 0.15f, "地上で着いた時に雲が沈む深さ (m。体は動かさない)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, summonCatchSinkMeters, 0.4f, "落下を受け止めた時に雲が沈む深さ (m)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, summonSinkSeconds, 0.3f, "沈んで戻るまで (秒)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, summonPuffAmount, 1.0f, "着いた瞬間に足す雲の量（膨らみ）", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, summonPuffSeconds, 0.3f, "膨らみが戻るまで (秒)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, summonSettleSeconds, 0.2f, "飛んで来た向きから体の向きへ戻すまで (秒)", HIKARI::Range(0.0f, 2.0f))
-    // 着いた瞬間の飾り（空気のゆがみの輪・光・粒。流体の域は持たない）と、輪の強さ・大きさの倍率。
     FIELD(HIKARI::VfxAsset, arriveEffect, (HIKARI::VfxAsset{"5c1e7a3f2b8d4e60a9f4d2c7b1e08a36"}),
           "着いた瞬間の飾り（空気のゆがみの輪・光の粒。空なら出さない）")
     FIELD(float, arriveRingStrength, 1.0f, "ゆがみの輪の強さ（倍率）", HIKARI::Range(0.0f, 3.0f))
@@ -367,7 +330,6 @@ struct CloudMount : HIKARI::Component {
           HIKARI::Tip("ゆがみの輪は太く柔らかい輪をカメラへ向けて広げます（細い輪はぎざぎざに見えます）。"
                       "強すぎると像が崩れて段が見えるので、倍率は 1.3 くらいまで。"
                       "背景が空だけの時はほとんど見えません。"))
-    // 着いた瞬間のカメラの手応え：下へ summonCameraDip (m) 沈んで summonCameraDipSeconds で戻る。0 で切る。
     FIELD(float, summonCameraDip, 0.05f, "着いた瞬間にカメラを下へ沈める量 (m、0 で切る)", HIKARI::Range(0.0f, 0.5f))
     FIELD(float, summonCameraDipSeconds, 0.25f, "カメラが戻るまで (秒)", HIKARI::Range(0.0f, 2.0f))
     // 解除の演出：雲はその場に残り（体と一緒に落ちない）、disperseSeconds の間だけ外へ押し広げながら吸って散る。
@@ -380,7 +342,6 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, disperseSeconds, 0.5f, "散らす長さ (秒。外へ押し広げて吸う)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, disperseHoldSeconds, 1.0f, "雲を降りた所に留める長さ (秒。この後は体の足元へ戻る)",
           HIKARI::Range(0.0f, 5.0f))
-    // 散らす間の渦の強さ（域の乱流の倍率）。煙を筋にちぎって散らす。
     FIELD(float, disperseSwirl, 3.0f, "散らす間の渦の強さ（乱流の倍率。煙を筋にちぎる）", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, speedFxLimit, 1.0f, "強さの上限 (0〜1。0 で出さない：酔いやすい人向け)", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Group("速度感"),
@@ -397,8 +358,6 @@ struct CloudMount : HIKARI::Component {
             "強さ＝速さの曲線（掛かり始める速さまで 0 → 巡航 → ブーストの速さ → 急降下の上限の速さ）と、ブースト中・急降下の度合いの大きい方。"))
     FIELD(float, speedFxRiseSeconds, 0.25f, "強まる時のならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, speedFxFallSeconds, 0.5f, "弱まる時のならし (秒)", HIKARI::Range(0.0f, 3.0f))
-    // 流れの中心（進む向きを画面へ写した点）のならし（秒）と、画面の中心からの限度（画面の端が 1）。横へ飛ぶ時は
-    // 限度の所に置き、流れはほぼ平行になる。
     FIELD(float, speedFxCenterSeconds, 0.1f, "流れの中心（進む向き）のならし (秒)", HIKARI::Range(0.0f, 2.0f))
     FIELD(
         float, speedFxCenterLimit, 1.4f, "流れの中心を置ける、画面の中心からの限度（画面の端が 1）",
@@ -411,11 +370,8 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, speedFxGuardDrop, 0.35f, "その球の中心を体の中心から下げる量 (m。雲を含める)",
           HIKARI::Range(-5.0f, 5.0f),
           HIKARI::Tip("動きのぼかし（節：カメラ）と重なります。流れを強める時は両方を見て決めてください。"))
-    // 速度感（全画面の効果 FlightSpeed：進む向きを中心に、縁が放射状に流れる・ぼかし・わずかな色ずれ・縁の減光）。
-    // 強さは速さの曲線（speedFxStartSpeed まで 0 → 巡航 speedFxCruise → ブーストの速さ speedFxBoost → 急降下の上限の速さ
-    // speedFxDive）と、ブースト中 speedFxBoost・急降下の度合い × speedFxDive の大きい方。強まる時 speedFxRiseSeconds、
-    // 弱まる時 speedFxFallSeconds でならし、speedFxLimit で抑える（0 で出さない。酔いやすい人向け）。強さ 0 の間は
-    // 効果を一切出さない。見た目（ぼかしの長さ・筋・色ずれ・減光・中心の澄んだ広さ）は効果資産の値。
+    // 速度感の強さの決め方は CloudMountSpeedFx。強さ 0 の間は効果を一切出さない。見た目（ぼかしの長さ・筋・色ずれ・
+    // 減光・中心の澄んだ広さ）は効果資産の値。
     FIELD(HIKARI::PostProfile, speedFxProfile, (HIKARI::PostProfile{"0b62bd7baa7d48e4a65dc8867fd3d990"}),
           "効果のプロファイル（FlightSpeed。空なら出さない）")
     // 飛行の飾り（シェーダーの層だけ。流体の域は使わない）。trimEffect（NimbusTrail）を雲の根と同じ変換で出し続け、
@@ -444,7 +400,8 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, trimRiseSeconds, 0.15f, "飾りが強まる時のならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, trimFallSeconds, 0.35f, "飾りが弱まる時のならし (秒)", HIKARI::Range(0.0f, 3.0f))
     // ブーストの衝撃の輪：ブーストを押した瞬間（騎乗中）に、体の中心へ boostRingEffect（NimbusBoost）を一度だけ出す。
-    // 世界に置くので、前へ飛ぶ体から見て後ろへ抜ける。強さ（倍率。資産の 0.28 に掛かる。0.35 を超えると段が出る）と大きさ。
+    // 世界に置くので、前へ飛ぶ体から見て後ろへ抜ける。強さ（倍率。資産の 0.28 に掛かる。0.35 を超えると段が出る）と
+    // 大きさ。
     FIELD(HIKARI::VfxAsset, boostRingEffect, (HIKARI::VfxAsset{"c72f05a1e94b4d3a8e6b1f0d2a7c9e53"}),
           "ブーストを押した瞬間の衝撃の輪（NimbusBoost。空なら出さない）")
     FIELD(float, boostRingStrength, 1.0f, "衝撃の輪のゆがみの強さ（倍率。1.25 くらいまで。上げすぎると段が出る）",
@@ -463,7 +420,7 @@ struct CloudMount : HIKARI::Component {
     CloudMountInput input{};
     // 飛行の速度（世界 m/s）。縦はこの値をソルバーの重力の差し替えで出す。
     HIKARI::GameProjectFloat3 velocity{};
-    // 外へ知らせる飛行の値（④〜⑧が読む）。
+    // 外へ知らせる飛行の値（カメラと見た目が読む）。
     CloudMountFlightReadout flight{};
     // ブーストが尽きた（入力を離すまでブーストしない）。
     bool boostExhausted = false;
@@ -475,7 +432,8 @@ struct CloudMount : HIKARI::Component {
     HIKARI::GameProjectFloat3 lastPosition{};
     bool hasLastPosition = false;
     float achievedSpeed = 0.0f;
-    // 落下の受け止め：足場を離れてからの一番高い体の中心の高さ。受け止める落下か（自分で降りた後は catchAfterDismiss）。
+    // 落下の受け止め：足場を離れてからの一番高い体の中心の高さ。受け止める落下か（自分で降りた後は
+    // catchAfterDismiss）。
     float fallPeakY = 0.0f;
     bool catchArmed = true;
     // 一番高い所を一度でも測ったか（測る前は受け止めない：場面の始めの 1 tick に、高さ 0 から落ちたと見なさない）。
@@ -505,8 +463,8 @@ struct CloudMount : HIKARI::Component {
     float submittedVertical = 0.0f;
     float submittedGravity = 0.0f;
     bool motionAccepted = true;
-    // 雲の見た目（CloudMountVisuals が描画フレームごとに進める）：再生、出し入れ（0〜1）、吹き出しの強さ、旋回の傾きと上り下りの傾き（度）、
-    // 揺れの時間、雲が消えてからの秒、送った入力が受け付けられたか。
+    // 雲の見た目（CloudMountVisuals が描画フレームごとに進める）：再生、出し入れ（0〜1）、吹き出しの強さ、旋回の傾きと
+    // 上り下りの傾き（度）、揺れの時間、雲が消えてからの秒、送った入力が受け付けられたか。
     HIKARI::GameProjectVfxPlaybackHandle cloudVfx{};
     float cloudAppear = 0.0f;
     float cloudBoost = 0.0f;

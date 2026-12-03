@@ -2,27 +2,24 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
-#include "HIKARI/Project/FluidView.h"
-#include "HIKARI/Project/ProjectLog.h"
 #include "HIKARI/Project/VfxView.h"
-#include "GourdShotRules.h"
+#include "../Common/FluidSubmit.h"
+#include "../Common/GameLog.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/VfxPlayback.h"
+#include "GourdShotRules.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using Vec3 = HIKARI::GameProjectFloat3;
 // SDK の上限から地面霧と他のゲーム表現の枠を引いた、安全上の予算。
-constexpr uint32_t kSourceBudget = 8;
 constexpr uint32_t kFluidBudget = 24;
-// GourdShotTrail の入力契約。資産の基準注入率・半径と組にする。
-constexpr float kSmokeSourceRate = 24.0f;
-constexpr float kSmokeSourceRadius = 0.25f;
+constexpr uint64_t kMuzzleImpulseId = 100;
+constexpr uint64_t kGroundPushInstanceBase = 300;
 // 足元の霧を外へ押す向きの数。向きのある押しを輪に並べる（向きの無い膨張は、上にある炎の域まで持ち上げて潰す）。
 constexpr int kGroundPushCount = 6;
 using VectorMath::kTau;
@@ -43,53 +40,59 @@ bool IsLive(HIKARI::WorldView& world, const HIKARI::GameProjectVfxPlaybackHandle
     return handle.IsValid() && world.GetVfx().IsActive(handle);
 }
 
-// 砲撃の域の数を枠の中へ収める（incoming はこれから出す数）。命中の爆発（古い方）→ 冷却中の弾 → 砲口の順に止める。
-// 飛んでいる弾の域は止めない。枠は、他の表現（ボスの斬撃）が使う数だけ減る。
+size_t CountLiveDomains(HIKARI::WorldView& world, const GourdShot& shot) {
+    size_t live = 0;
+    for (const auto& handle : shot.muzzleLive)
+        live += IsLive(world, handle) ? 1 : 0;
+    for (const auto& handle : shot.impactLive)
+        live += IsLive(world, handle) ? 1 : 0;
+    for (const auto& projectile : shot.projectiles)
+        live += (IsLive(world, projectile.shell) ? 1 : 0) + (IsLive(world, projectile.staleShell) ? 1 : 0);
+    return live;
+}
+
+// 確認の順は古い爆発、再利用済みの域、冷却中の弾、砲口。飛んでいる弾の域は止めない。
+bool StopOldest(HIKARI::WorldView& world, GourdShot& shot) {
+    bool stoppedImpact = false;
+    for (size_t k = 0; k < shot.impactLive.size(); ++k) {
+        auto& handle = shot.impactLive[(shot.impactLiveCursor + k) % shot.impactLive.size()];
+        if (IsLive(world, handle)) {
+            StopHandle(world, shot, handle);
+            stoppedImpact = true;
+            break;
+        }
+    }
+    // 古い爆発を止めた回でも、再利用済みの域があれば同時に止める。
+    GourdProjectile* oldest = nullptr;
+    for (auto& projectile : shot.projectiles) {
+        if (IsLive(world, projectile.staleShell)) {
+            StopHandle(world, shot, projectile.staleShell);
+            return true;
+        }
+        if (!projectile.active && IsLive(world, projectile.shell) && (oldest == nullptr || projectile.id < oldest->id))
+            oldest = &projectile;
+    }
+    if (stoppedImpact)
+        return true;
+    if (oldest != nullptr) {
+        oldest->fadeFramesLeft = 0;
+        oldest->flashFramesLeft = 0;
+        StopHandle(world, shot, oldest->shell);
+        return true;
+    }
+    for (auto& handle : shot.muzzleLive) {
+        if (IsLive(world, handle)) {
+            StopHandle(world, shot, handle);
+            return true;
+        }
+    }
+    return false;
+}
+
 void MakeRoom(HIKARI::WorldView& world, GourdShot& shot, size_t incoming) {
     const size_t budget = kGourdShotDomainBudget - std::min(shot.reservedDomains, kGourdShotDomainBudget - 1);
-    for (;;) {
-        size_t live = 0;
-        for (const auto& handle : shot.muzzleLive)
-            live += IsLive(world, handle) ? 1 : 0;
-        for (const auto& handle : shot.impactLive)
-            live += IsLive(world, handle) ? 1 : 0;
-        for (const auto& projectile : shot.projectiles)
-            live += (IsLive(world, projectile.shell) ? 1 : 0) + (IsLive(world, projectile.staleShell) ? 1 : 0);
-        if (live + incoming <= budget)
-            return;
-        // impactLiveCursor が次に使う枠＝いちばん古い爆発。
-        bool stopped = false;
-        for (size_t k = 0; k < shot.impactLive.size() && !stopped; ++k) {
-            auto& handle = shot.impactLive[(shot.impactLiveCursor + k) % shot.impactLive.size()];
-            if (IsLive(world, handle)) {
-                StopHandle(world, shot, handle);
-                stopped = true;
-            }
-        }
-        GourdProjectile* oldest = nullptr;
-        for (auto& projectile : shot.projectiles) {
-            if (IsLive(world, projectile.staleShell)) {
-                StopHandle(world, shot, projectile.staleShell);
-                stopped = true;
-                break;
-            }
-            if (!projectile.active && IsLive(world, projectile.shell) &&
-                (oldest == nullptr || projectile.id < oldest->id))
-                oldest = &projectile;
-        }
-        if (!stopped && oldest != nullptr) {
-            oldest->fadeFramesLeft = 0;
-            oldest->flashFramesLeft = 0;
-            StopHandle(world, shot, oldest->shell);
-            stopped = true;
-        }
-        for (auto& handle : shot.muzzleLive) {
-            if (!stopped && IsLive(world, handle)) {
-                StopHandle(world, shot, handle);
-                stopped = true;
-            }
-        }
-        if (!stopped)
+    while (CountLiveDomains(world, shot) + incoming > budget) {
+        if (!StopOldest(world, shot))
             return;
     }
 }
@@ -117,13 +120,6 @@ EffectChoice ChooseBurst(const GourdShot& shot, const GourdShotBurst& burst) {
     case GourdBurstKind::FireStart: break;
     }
     return {&shot.fireStartEffect, shot.fireStartScale};
-}
-
-Vec3 Rgb(HIKARI::Color color) { return {color.r, color.g, color.b}; }
-
-void SmokeParameters(HIKARI::GameProjectVfxParameterOverrides& parameters, float amount, Vec3 color) {
-    VfxParameters::SetFloat(parameters, "input.amount", amount);
-    VfxParameters::SetColor(parameters, "input.color", color);
 }
 
 void UpdateEffect(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot,
@@ -156,27 +152,6 @@ void UpdateEffect(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
     }
 }
 
-void UpdateTrail(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, GourdProjectile& projectile,
-                 uint32_t& sourceCount) {
-    if ((!projectile.active && !projectile.finishTrailPending) || !shot.trailEffect.IsSet() ||
-        shot.trailSmokeScale <= 0.0f || sourceCount >= kSourceBudget) {
-        StopHandle(world, shot, projectile.trail);
-        projectile.finishTrailPending = false;
-        return;
-    }
-    ++sourceCount;
-    const float scale = projectile.radius / std::max(shot.projectileRadius, 0.01f);
-    HIKARI::GameProjectTransform transform{};
-    transform.position = projectile.position;
-    transform.scale = {scale, scale, scale};
-    HIKARI::GameProjectVfxParameterOverrides parameters{};
-    SmokeParameters(parameters, projectile.densityScale * shot.trailSmokeScale, Rgb(shot.smokeColor));
-    UpdateEffect(world, object, shot, projectile.trail, shot.trailEffect, transform, parameters);
-    // 終点の区間を VFX 更新へ渡した次のフレームで停止する。
-    if (!projectile.active)
-        projectile.finishTrailPending = false;
-}
-
 void UpdateShell(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, GourdProjectile& projectile) {
     StopHandle(world, shot, projectile.staleShell);
     const bool lingering = !projectile.active && projectile.fadeFramesLeft > 0;
@@ -187,7 +162,7 @@ void UpdateShell(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot&
         StopHandle(world, shot, projectile.shell);
         return;
     }
-    // 射程の後半で弾が大きく薄くなる規則（MasterData）を、そのまま炎の源の大きさと燃料の量へ渡す。
+    // 弾と炎が同じ速さで大きく薄くなるよう、弾の半径と濃さを炎に渡す。
     const float scale = effect.scale * projectile.radius / std::max(shot.projectileRadius, 0.01f);
     HIKARI::GameProjectTransform transform{};
     transform.position = projectile.position;
@@ -229,24 +204,6 @@ void PlayBurst(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& s
     ++shot.burstsPlayed;
 }
 
-void UpdateResidue(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, GourdShotResidue& residue,
-                   uint32_t& sourceCount) {
-    if (!residue.active || residue.framesLeft <= 0 || shot.residueSmokeRate <= 0.0f || !shot.trailEffect.IsSet() ||
-        sourceCount >= kSourceBudget) {
-        StopHandle(world, shot, residue.smoke);
-        return;
-    }
-    ++sourceCount;
-    HIKARI::GameProjectTransform transform{};
-    transform.position = residue.position;
-    const float scale = shot.residueRadius / kSmokeSourceRadius;
-    transform.scale = {scale, scale, scale};
-    HIKARI::GameProjectVfxParameterOverrides parameters{};
-    const float fade = static_cast<float>(residue.framesLeft) / static_cast<float>(std::max(1, shot.residueFrames));
-    SmokeParameters(parameters, shot.residueSmokeRate / kSmokeSourceRate * fade, Rgb(shot.smokeColor));
-    UpdateEffect(world, object, shot, residue.smoke, shot.trailEffect, transform, parameters);
-}
-
 void SubmitFluid(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, uint32_t& total, uint64_t id,
                  HIKARI::GameProjectFluidInteractionKind kind, Vec3 position, float radius, float strength,
                  Vec3 direction = {}) {
@@ -256,13 +213,8 @@ void SubmitFluid(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot&
         ++shot.droppedVisuals;
         return;
     }
-    HIKARI::GameProjectFluidInteraction interaction{};
-    interaction.kind = kind;
-    interaction.position = position;
-    interaction.extents = {radius, 0.0f, 0.0f};
-    interaction.strength = strength;
-    interaction.direction = direction;
-    shot.fluidAccepted = world.GetFluid().Submit(object.GetHandle(), id, interaction).Accepted() && shot.fluidAccepted;
+    const auto interaction = FluidSubmit::Push(kind, position, radius, direction, strength);
+    FluidSubmit::Send(world, object.GetHandle(), id, interaction, shot.fluidAccepted);
     ++total;
     ++shot.fluidSubmissions;
 }
@@ -284,17 +236,14 @@ void GourdShotVisuals::QueueBurst(GourdShot& shot, GourdBurstKind kind, bool fir
     burst.scale = scale;
 }
 
-void GourdShotVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot,
-                              uint32_t& sourceCount) {
+void GourdShotVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot) {
     // 他の表現が流体域を使い始めたら、新しく撃たなくても枠の中へ収める。予約は毎フレーム入れ直してもらう。
     if (shot.reservedDomains > 0)
         MakeRoom(world, shot, 0);
     for (auto& projectile : shot.projectiles) {
-        UpdateTrail(world, object, shot, projectile, sourceCount);
+        projectile.waitingForVisualUpdate = false;
         UpdateShell(world, object, shot, projectile);
     }
-    for (auto& residue : shot.residues)
-        UpdateResidue(world, object, shot, residue, sourceCount);
     for (auto& burst : shot.bursts) {
         if (!burst.pending)
             continue;
@@ -303,11 +252,10 @@ void GourdShotVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView objec
     }
     shot.reservedDomains = 0;
     if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick)) {
-        char message[192]{};
-        std::snprintf(message, sizeof(message), "Effects tick=%llu sourceCount=%u bursts=%llu vfxAccepted=%d",
-                      static_cast<unsigned long long>(shot.processedTick), sourceCount,
-                      static_cast<unsigned long long>(shot.burstsPlayed), static_cast<int>(shot.vfxAccepted));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "GourdShot", message);
+        GameLog::InfoBounded<192>("GourdShot", "Effects tick=%llu sourceCount=%u bursts=%llu vfxAccepted=%d",
+                                  static_cast<unsigned long long>(shot.processedTick), 0u,
+                                  static_cast<unsigned long long>(shot.burstsPlayed),
+                                  static_cast<int>(shot.vfxAccepted));
     }
 }
 
@@ -315,10 +263,8 @@ void GourdShotVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
     using Kind = HIKARI::GameProjectFluidInteractionKind;
     shot.fluidSubmissions = 0;
     if (shot.muzzlePending) {
-        SubmitFluid(world, object, shot, total, 100, Kind::Impulse, shot.muzzlePosition, shot.muzzleRadius,
+        SubmitFluid(world, object, shot, total, kMuzzleImpulseId, Kind::Impulse, shot.muzzlePosition, shot.muzzleRadius,
                     shot.muzzleStrength, shot.muzzleDirection);
-        SubmitFluid(world, object, shot, total, 101, Kind::Emit, shot.muzzlePosition, shot.muzzleRadius,
-                    shot.muzzleSmokeRate);
         shot.muzzlePending = false;
     }
     for (size_t i = 0; i < shot.projectiles.size(); ++i) {
@@ -327,7 +273,7 @@ void GourdShotVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
         if (projectile.active && projectile.groundClearance >= 0.0f && shot.shellWakeStrength > 0.0f) {
             const Vec3 forward =
                 VectorMath::Normalize({projectile.direction.x, 0.0f, projectile.direction.z}, {0.0f, 0.0f, 1.0f});
-            const Vec3 right{forward.z, 0.0f, -forward.x};
+            const Vec3 right = VectorMath::FlatLeft(forward);
             const Vec3 ground{projectile.position.x,
                               projectile.position.y - projectile.groundClearance + shot.impactGroundOffset,
                               projectile.position.z};
@@ -340,53 +286,39 @@ void GourdShotVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
                                 VectorMath::Add(outward, VectorMath::Scale(forward, kWakeForwardShare)), outward));
             }
         }
-        if (projectile.active && !projectile.trail.IsValid() && shot.trailSmokeScale > 0.0f)
-            SubmitFluid(world, object, shot, total, 200 + i, Kind::Emit, projectile.position, projectile.radius,
-                        shot.fallbackTrailRate * projectile.densityScale * shot.trailSmokeScale);
     }
-    for (size_t i = 0; i < shot.residues.size(); ++i) {
-        auto& residue = shot.residues[i];
-        if (!residue.active)
+    for (size_t i = 0; i < shot.groundPushes.size(); ++i) {
+        auto& push = shot.groundPushes[i];
+        if (!push.pending)
             continue;
-        if (residue.burstPending) {
-            // 爆ぜた点の真下から、地面に沿って六方へ押す。半径の半分ずつで輪を作り、全体で impactRadius まで届く。
-            const float reach = shot.impactRadius * 0.5f;
-            for (int k = 0; k < kGroundPushCount; ++k) {
-                const float angle = kTau * static_cast<float>(k) / static_cast<float>(kGroundPushCount);
-                const Vec3 outward{std::cos(angle), 0.0f, std::sin(angle)};
-                SubmitFluid(world, object, shot, total, 300 + i * kGroundPushCount + static_cast<uint64_t>(k),
-                            Kind::Impulse, VectorMath::Add(residue.position, VectorMath::Scale(outward, reach)),
-                            reach, shot.impactStrength * residue.burstScale, outward);
-            }
-            residue.burstPending = false;
+        // 爆ぜた点の真下から六方へ押し、足元に広がる輪を作る。
+        const float reach = shot.impactRadius * 0.5f;
+        for (int k = 0; k < kGroundPushCount; ++k) {
+            const float angle = kTau * static_cast<float>(k) / static_cast<float>(kGroundPushCount);
+            const Vec3 outward{std::cos(angle), 0.0f, std::sin(angle)};
+            SubmitFluid(world, object, shot, total,
+                        kGroundPushInstanceBase + i * kGroundPushCount + static_cast<uint64_t>(k), Kind::Impulse,
+                        VectorMath::Add(push.position, VectorMath::Scale(outward, reach)), reach,
+                        shot.impactStrength * push.scale, outward);
         }
-        if (residue.framesLeft > 0 && !residue.smoke.IsValid()) {
-            const float fade =
-                static_cast<float>(residue.framesLeft) / static_cast<float>(std::max(1, shot.residueFrames));
-            SubmitFluid(world, object, shot, total, 500 + i, Kind::Emit, residue.position, shot.residueRadius,
-                        shot.residueSmokeRate * fade);
-        }
+        push.pending = false;
     }
     if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick)) {
-        char message[256]{};
-        std::snprintf(message, sizeof(message),
-                      "Visual tick=%llu active=%u fluidSubmissions=%u totalShotFluid=%u dropped=%u vfxAccepted=%d "
-                      "fluidAccepted=%d",
-                      static_cast<unsigned long long>(shot.processedTick),
-                      GourdShotRules::GetActiveProjectileCount(shot), shot.fluidSubmissions, total, shot.droppedVisuals,
-                      static_cast<int>(shot.vfxAccepted), static_cast<int>(shot.fluidAccepted));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "GourdShot", message);
+        GameLog::InfoBounded<256>(
+            "GourdShot",
+            "Visual tick=%llu active=%u fluidSubmissions=%u totalShotFluid=%u dropped=%u vfxAccepted=%d "
+            "fluidAccepted=%d",
+            static_cast<unsigned long long>(shot.processedTick), GourdShotRules::GetActiveProjectileCount(shot),
+            shot.fluidSubmissions, total, shot.droppedVisuals, static_cast<int>(shot.vfxAccepted),
+            static_cast<int>(shot.fluidAccepted));
     }
 }
 
 void GourdShotVisuals::Stop(HIKARI::WorldView& world, GourdShot& shot) {
     for (auto& projectile : shot.projectiles) {
-        StopHandle(world, shot, projectile.trail);
         StopHandle(world, shot, projectile.shell);
         StopHandle(world, shot, projectile.staleShell);
     }
-    for (auto& residue : shot.residues)
-        StopHandle(world, shot, residue.smoke);
     for (auto& burst : shot.bursts)
         burst.pending = false;
     for (auto& handle : shot.muzzleLive)

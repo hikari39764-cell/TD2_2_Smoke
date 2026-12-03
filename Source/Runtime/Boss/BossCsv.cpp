@@ -72,23 +72,41 @@ std::vector<Row> ParseCsv(std::string_view text) {
     return rows;
 }
 
+size_t DecimalLength(std::string_view text) {
+    const auto digit = [](char ch) { return ch >= '0' && ch <= '9'; };
+    size_t end = 0;
+    while (end < text.size() && digit(text[end]))
+        ++end;
+    if (end != 0 && end + 1 < text.size() && text[end] == '.' && digit(text[end + 1])) {
+        ++end;
+        while (end < text.size() && digit(text[end]))
+            ++end;
+    }
+    return end;
+}
+
 std::optional<double> NumberOf(std::string_view text) {
     for (size_t i = 0; i < text.size(); ++i) {
         const bool digit = text[i] >= '0' && text[i] <= '9';
         const bool sign = text[i] == '-' && i + 1 < text.size() && text[i + 1] >= '0' && text[i + 1] <= '9';
         if (!digit && !sign)
             continue;
-        size_t end = i + (sign ? 1 : 0);
-        while (end < text.size() && text[end] >= '0' && text[end] <= '9')
-            ++end;
-        if (end + 1 < text.size() && text[end] == '.' && text[end + 1] >= '0' && text[end + 1] <= '9') {
-            ++end;
-            while (end < text.size() && text[end] >= '0' && text[end] <= '9')
-                ++end;
-        }
-        return std::strtod(std::string(text.substr(i, end - i)).c_str(), nullptr);
+        const size_t signLength = sign ? 1 : 0;
+        const size_t length = signLength + DecimalLength(text.substr(i + signLength));
+        return std::strtod(std::string(text.substr(i, length)).c_str(), nullptr);
     }
     return std::nullopt;
+}
+
+size_t FindSeparator(std::string_view text, char narrow, std::string_view wide, size_t& length, bool last) {
+    const size_t a = last ? text.rfind(narrow) : text.find(narrow);
+    const size_t b = last ? text.rfind(wide) : text.find(wide);
+    if (b != std::string_view::npos && (a == std::string_view::npos || (last ? b > a : b < a))) {
+        length = wide.size();
+        return b;
+    }
+    length = 1;
+    return a;
 }
 
 std::vector<std::string> Split(std::string_view text, bool spaces, bool dots) {

@@ -8,6 +8,8 @@
 #include "HIKARI/Project/FluidView.h"
 #include "BossAnimBody.h"
 #include "BossBodyAccents.h"
+#include "BossBodyFluid.h"
+#include "BossBodyFluidIds.h"
 #include "BossBodyMath.h"
 #include "BossBodyRig.h"
 #include "BossCinematicFx.h"
@@ -33,10 +35,9 @@ constexpr const char* kSmokeBurnInput = "input.burn";
 // 胴の煙の入力：立ち姿の肩の横に固定の「両の袖口」の源の量。骨格の体が出ている間は 0（腕に付かず、空中に煙を置くので。
 // 腕の煙は、骨に付いて行く煙が受け持つ）。
 constexpr const char* kSmokeArmsInput = "input.arms";
-// 火の舌の注入の番号（ボスの物体ごと）：襟の右 2 本・左 2 本、右・左の袖口、腰の周りの 3 本（+6..8）。
-constexpr uint64_t kFireTongueBase = 1600;
-// 骨に付いて行く煙（背骨 3・両腕 4 ずつ）の提出 ID（1620〜1630）、温度、背骨の煙が昇る速さ (m/秒)、骨の上の置き場所の割合。
-constexpr uint64_t kBoneSmokeBase = 1620;
+using BossBodyFluidIds::kBoneSmokeBase;
+using BossBodyFluidIds::kFireTongueBase;
+// 骨に付いて行く煙（背骨 3・両腕 4 ずつ）の温度、背骨の煙が昇る速さ (m/秒)、骨の上の置き場所の割合。
 constexpr float kBoneSmokeHeat = 0.3f;
 constexpr float kSpineRise = 0.3f;
 constexpr std::array<float, 3> kSpineShares{0.2f, 0.55f, 0.9f};
@@ -57,11 +58,11 @@ constexpr float kTurnCalm = 0.035f;
 constexpr float kTurnBusy = 0.16f;
 constexpr float kPivotFollowScale = 2.0f;
 
-// 戦いの間、胴の煙の域の軸（腰）と向き（背骨）を、体（根）がこのフレームに動いた分だけ先に運ぶ（胴の煙を置く前に呼ぶ）。
+// 戦いの間、胴の煙の域の軸（腰）と向き（背骨）を、体（根）がこのフレームに動いた分だけ先に運ぶ（胴の煙を置く前に
+// 呼ぶ）。
 // 踏み込み・かわし・向き変えで、軸が体から遅れない：なめらかに追うのは、体の中での腰と背骨の動きだけになる。変わり目の
 // 演出で体を据えている間は運ばない（前のまま、世界の中でなめらかに追う）。body は、胴の煙を付ける体の置き場所。
-void CarrySmokeTilt(BossBody& look, const BossPhaseShift* phaseShift,
-                    const HIKARI::GameProjectTransform& body) {
+void CarrySmokeTilt(BossBody& look, const BossPhaseShift* phaseShift, const HIKARI::GameProjectTransform& body) {
     BossAnimBodyState& anim = look.anim;
     if (anim.smokePivotValid && anim.smokeBodyValid && !BossPhaseShiftRules::Pinned(phaseShift)) {
         const HIKARI::GameProjectQuaternion turn =
@@ -85,8 +86,7 @@ void StepSmokeTilt(BossBody& look, const BossPhaseShift* phaseShift, bool animat
     const bool pinned = BossPhaseShiftRules::Pinned(phaseShift);
     const float step = dt * kTiltWeightRate;
     const float target = !seen ? 0.0f : pinned ? 1.0f : std::clamp(s.bodySmokeTiltCombat, 0.0f, 1.0f);
-    anim.smokeTiltWeight = anim.smokeTiltWeight < target ? std::min(target, anim.smokeTiltWeight + step)
-                                                         : std::max(target, anim.smokeTiltWeight - step);
+    anim.smokeTiltWeight = BossBodyMath::MoveToward(anim.smokeTiltWeight, target, step);
     if (!seen) {
         anim.smokePivotValid = false;
         return;
@@ -162,23 +162,20 @@ void TiltSmoke(const BossBody& look, HIKARI::GameProjectTransform& feet) {
 
 // フェーズ 2 の燃える胴の強さ（0〜1）を進める：フェーズ 2 で付き、撃破で消える。気絶の間は弱める。一定の速さで寄せる
 // （火の大きさが急に跳ばない）。
-void StepFire(const Boss& boss, BossBody& look, const BossPhaseShift* phaseShift,
-              float seconds) {
+void StepFire(const Boss& boss, BossBody& look, const BossPhaseShift* phaseShift, float seconds) {
     const BossBody& s = look;
     float target = 0.0f;
     if (BossBodyMath::PhaseTwoLook(boss) && boss.state != BossState::Dead)
         target = boss.state == BossState::Stunned ? std::clamp(s.bodyFireStunnedShare, 0.0f, 1.0f) : 1.0f;
-    // 変わり目の演出（c-8dd296）：閃光より前から、内から火が回る。
+    // 変わり目の演出：閃光より前から、内から火が回る。
     target = std::max(target, BossPhaseShiftVisuals::FireFloor(phaseShift));
     float& fire = look.state.fire;
-    const float step = s.bodyFireRiseSeconds > 0.0f ? std::max(0.0f, seconds) / s.bodyFireRiseSeconds : 1.0f;
-    fire = fire < target ? std::min(target, fire + step) : std::max(target, fire - step);
+    fire = BossBodyMath::MoveToward(fire, target, BossBodyMath::StepOver(seconds, s.bodyFireRiseSeconds));
 }
 
 // 胴の煙：体の足元に付けて出し続ける。量と熱さは、気絶・フェーズで変える。
-void UpdateSmoke(HIKARI::WorldView& world, Boss& boss, BossBody& look,
-                 const BossIntro* intro, const BossPhaseShift* phaseShift,
-                 const HIKARI::GameProjectTransform& body) {
+void UpdateSmoke(HIKARI::WorldView& world, Boss& boss, BossBody& look, const BossIntro* intro,
+                 const BossPhaseShift* phaseShift, const HIKARI::GameProjectTransform& body) {
     using namespace BossVfx;
     const BossBody& s = look;
     if (!s.bodySmokeEffect.IsSet())
@@ -197,7 +194,7 @@ void UpdateSmoke(HIKARI::WorldView& world, Boss& boss, BossBody& look,
     const float rise = BossIntroVisuals::SmokeScale(intro);
     if (rise <= 0.0f && !look.state.smokeVfx.IsValid())
         return;
-    // フェーズ 2 の燃える胴（c-857ae3）：火の強さに合わせて、熱さを smokeHeatPhaseTwo へ寄せ、量を変え、火の粉と
+    // フェーズ 2 の燃える胴：火の強さに合わせて、熱さを smokeHeatPhaseTwo へ寄せ、量を変え、火の粉と
     // 熱のゆがみを出す。フェーズ 1 は火の強さが 0 なので、いままでと同じ値を送る。
     const float fire = look.state.fire;
     const float amount = s.bodySmokeAmount * rise * (stunned ? s.bodySmokeAmountStunned : accents.smokeAmount) *
@@ -210,39 +207,32 @@ void UpdateSmoke(HIKARI::WorldView& world, Boss& boss, BossBody& look,
                             BossMath::Lerp(stunned ? 1.0f : accents.smokeHeat, s.bodySmokeHeatPhaseTwo, fire));
     VfxParameters::SetFloat(parameters, kSmokeBurnInput,
                             s.bodyFireBurn * fire * BossPhaseShiftVisuals::BurnBoost(phaseShift));
-    StartOrSend(world, boss, look.state.smokeVfx, VfxPlayback::Reference(s.bodySmokeEffect), transform, parameters);
+    StartOrSend(world, look.state.smokeVfx, VfxPlayback::Reference(s.bodySmokeEffect), transform, parameters);
 }
 
 // 火の舌を 1 つ入れる：胴の煙の域だけに届く燃料（燃え始める温度より熱くして入れるので、すぐ燃える）。燃料は昇りながら
 // 燃えて熱と煤になり、熱い煤が光る（燃焼の値は胴の煙の資産の域）。冷めた煤は薄い黒い煙になって昇る。
-void EmitTongue(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& look,
-                uint64_t id, HIKARI::GameProjectFloat3 at, float share, float radiusScale = 1.0f) {
+void EmitTongue(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& look, uint64_t id,
+                HIKARI::GameProjectFloat3 at, float share, float radiusScale = 1.0f) {
     const BossBody& s = look;
     const float strength = s.bodyFireTongueDensity * share * look.state.fire;
     if (strength <= 0.0f)
         return;
-    HIKARI::GameProjectFluidInteraction emit{};
-    emit.kind = HIKARI::GameProjectFluidInteractionKind::Fuel;
-    emit.position = at;
-    // extents.x は半径、extents.y は温度。
-    emit.extents = {std::max(0.02f, s.bodyFireTongueRadius * s.bodyScale * radiusScale), s.bodyFireTongueHeat, 0.0f};
-    emit.direction = {0.0f, s.bodyFireTongueRise, 0.0f};
-    emit.strength = std::min(10000.0f, strength);
-    emit.channels = FluidChannels::kBodyFire;
-    boss.fluidAccepted = world.GetFluid().Submit(object.GetHandle(), id, emit).Accepted() && boss.fluidAccepted;
+    BossBodyFluid::Submit(world, object, boss, id, HIKARI::GameProjectFluidInteractionKind::Fuel, at,
+                          {0.0f, s.bodyFireTongueRise, 0.0f}, strength,
+                          s.bodyFireTongueRadius * s.bodyScale * radiusScale, s.bodyFireTongueHeat);
 }
 
 // 籠手の筒の口（手首 0 〜 肘の側 1 の割合 along）。筒は手首から局所 -Z へ伸びる。
 HIKARI::GameProjectFloat3 CuffMouth(const BossBody& s, const BossBodyPlacement& cuff, float along) {
-    const float length = s.bodyCuffModelLength * cuff.scale * cuff.lengthScale * along;
+    const float length = s.bodyCuffModelLength * cuff.scale * along;
     return BossMath::Add(cuff.position, BossMath::Rotate(cuff.rotation, {0.0f, 0.0f, -length}));
 }
 
 // フェーズ 2 の火の舌：襟の両脇と両の袖口から、燃料を上へ吹き出す（見える鎧の口に付けて動かす）。霧へ沈んでいる間は
 // 入れない（地面の下で燃えない）。
-void UpdateFireTongues(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                       const BossBody& look, const BossPhaseShift* phaseShift,
-                       const BossBodyPose& pose) {
+void UpdateFireTongues(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& look,
+                       const BossPhaseShift* phaseShift, const BossBodyPose& pose) {
     const BossBody& s = look;
     const BossBodyState& state = look.state;
     // 変わり目の演出を飛ばしたフレームも入れない（籠手が一度に移るので、移った線に沿って火を引かない）。
@@ -254,8 +244,8 @@ void UpdateFireTongues(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
     for (uint64_t k = 0; k < 4u; ++k) {
         const float side = k < 2u ? 1.0f : -1.0f;
         const float along = (k % 2u) == 0u ? spread : -spread;
-        const HIKARI::GameProjectFloat3 local =
-            BossMath::Mul({s.bodyFireCollar.x * side, s.bodyFireCollar.y, s.bodyFireCollar.z + along}, pose.torso.scale);
+        const HIKARI::GameProjectFloat3 local = BossMath::Mul(
+            {s.bodyFireCollar.x * side, s.bodyFireCollar.y, s.bodyFireCollar.z + along}, pose.torso.scale);
         EmitTongue(world, object, boss, look, kFireTongueBase + k,
                    BossMath::Add(pose.torso.position, BossMath::Rotate(pose.torso.rotation, local)), 1.0f);
     }
@@ -272,8 +262,9 @@ void UpdateFireTongues(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
                 : BossMath::Add(pose.torso.position, {0.0f, -0.9f * pose.torso.scale, 0.0f});
         const HIKARI::GameProjectFloat3 around[3] = {{0.75f, 0.0f, 0.65f}, {-0.75f, 0.0f, 0.65f}, {0.0f, 0.0f, -1.0f}};
         for (uint64_t k = 0; k < 3u; ++k) {
-            const HIKARI::GameProjectFloat3 local = BossMath::Mul(
-                {around[k].x * s.bodyFireHemRing, -s.bodyFireHemDrop, around[k].z * s.bodyFireHemRing}, pose.torso.scale);
+            const HIKARI::GameProjectFloat3 local =
+                BossMath::Mul({around[k].x * s.bodyFireHemRing, -s.bodyFireHemDrop, around[k].z * s.bodyFireHemRing},
+                              pose.torso.scale);
             EmitTongue(world, object, boss, look, kFireTongueBase + 6u + k,
                        BossMath::Add(hips, BossMath::Rotate(pose.torso.rotation, local)), s.bodyFireHemShare,
                        s.bodyFireHemRadius);
@@ -281,27 +272,17 @@ void UpdateFireTongues(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
     }
 }
 
-// 骨に付いて行く煙（c-271cba）：骨格の体が出ている間、背骨（腰 → 胸）と両腕（肩 → 肘 → 袖口）に沿う点から、胴の煙の域へ
+// 骨に付いて行く煙：骨格の体が出ている間、背骨（腰 → 胸）と両腕（肩 → 肘 → 袖口）に沿う点から、胴の煙の域へ
 // 煙を入れる。同じ ID の注入は、前のフレームの所から今の所まで掃いて入るので、腕を振っても煙が帯になって付いて行く。
 // amount は胴の煙と同じ倍率（登場・気絶・変わり目の演出）。
 void EmitBoneSmoke(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, uint64_t id,
                    HIKARI::GameProjectFloat3 at, HIKARI::GameProjectFloat3 velocity, float strength, float radius) {
-    if (!(strength > 0.0f))
-        return;
-    HIKARI::GameProjectFluidInteraction emit{};
-    emit.kind = HIKARI::GameProjectFluidInteractionKind::Emit;
-    emit.position = at;
-    // extents.x は半径、extents.y は温度（少しだけ温かい：ゆっくり昇る）。
-    emit.extents = {std::max(0.02f, radius), kBoneSmokeHeat, 0.0f};
-    emit.direction = velocity;
-    emit.strength = std::min(10000.0f, strength);
-    emit.channels = FluidChannels::kBodyFire;
-    boss.fluidAccepted = world.GetFluid().Submit(object.GetHandle(), id, emit).Accepted() && boss.fluidAccepted;
+    BossBodyFluid::Inject(world, object, boss, id, HIKARI::GameProjectFluidInteractionKind::Emit, at, velocity,
+                          strength, radius, kBoneSmokeHeat);
 }
 
-void UpdateBoneSmoke(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                     const BossBody& look, const BossPhaseShift* phaseShift,
-                     const BossBodyPose& pose) {
+void UpdateBoneSmoke(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& look,
+                     const BossPhaseShift* phaseShift, const BossBodyPose& pose) {
     const BossBody& s = look;
     if (!look.anim.active || !look.anim.hipsSeen || !s.bodySmokeEffect.IsSet())
         return;
@@ -319,8 +300,8 @@ void UpdateBoneSmoke(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& 
     const float spineRadius = s.bodySpineSmokeRadius * s.bodyScale;
     uint64_t id = kBoneSmokeBase;
     for (float u : kSpineShares)
-        EmitBoneSmoke(world, object, boss, id++, Lerp(hips, chest, u), {0.0f, kSpineRise, 0.0f}, s.bodySpineSmoke * amount,
-                      spineRadius);
+        EmitBoneSmoke(world, object, boss, id++, Lerp(hips, chest, u), {0.0f, kSpineRise, 0.0f},
+                      s.bodySpineSmoke * amount, spineRadius);
     // 両腕：肩 → 肘 → 袖口。肘は、袖口（前腕 → 手の 3/4）と手から戻す。
     const float armRadius = s.bodyArmSmokeRadius * s.bodyScale;
     const auto arm = [&](const BossBodyPlacement& shoulder, const BossBodyPlacement& cuff,
@@ -354,9 +335,8 @@ void BossBodyVisuals::NoteTick(Boss& boss, HIKARI::GameProjectFloat3 position) {
     boss.ticksSeen = std::min(boss.ticksSeen + 1, 2);
 }
 
-void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                             BossBody* look, BossIntro* intro, BossPhaseShift* phaseShift,
-                             float seconds, float alpha) {
+void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, BossBody* look,
+                             BossIntro* intro, BossPhaseShift* phaseShift, float seconds, float alpha) {
     // 体の見た目の部品が無い間と、撃破の後に体が縮んで消える間は、体も体に付く効果も出さない。
     const bool vanishing = boss.state == BossState::Dead && boss.stateFrame > boss.deadVanishDelayFrames;
     HIKARI::GameProjectTransform body{};
@@ -372,17 +352,17 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
     body.position = BossMath::Add(body.position, shift);
     if (intro != nullptr)
         BossIntroVisuals::Advance(world, *look, *intro, seconds);
-    // 体に付く効果（胴の煙・気配・衝撃の輪）は見た目の体に付ける（登場の間は演技の体の根と向き。c-e0c500。変わり目の演出の
-    // 間は骨格の体の腰の真上。c-271cba）。
+    // 体に付く効果（胴の煙・気配・衝撃の輪）は見た目の体に付ける（登場の間は演技の体の根と向き。変わり目の演出の
+    // 間は骨格の体の腰の真上）。
     const HIKARI::GameProjectTransform shown =
         BossPhaseShiftVisuals::SmokeBody(phaseShift, *look, BossIntroVisuals::BodyTransform(boss, intro, body));
-    BossPhaseShiftVisuals::Advance(world, boss, *look, phaseShift, seconds);
+    BossPhaseShiftVisuals::Advance(world, *look, phaseShift, seconds);
     BossBodyAccents::StepSmoke(boss, *look, seconds);
     StepFire(boss, *look, phaseShift, seconds);
     CarrySmokeTilt(*look, phaseShift, shown);
     UpdateSmoke(world, boss, *look, intro, phaseShift, shown);
     StepLeftGesture(boss, *look);
-    // 体は骨格の体（戦いの間）か登場の役者が描く。ここは体に付く効果の置き場所を、その骨から受け取る（c-db1a15）。
+    // 体は骨格の体（戦いの間）か登場の役者が描く。ここは体に付く効果の置き場所を、その骨から受け取る。
     BossBodyPose pose = BossBodyRig::Base(boss, *look, body);
     // 演出の効果の毎フレームの頼みを 0 に戻してから、登場と変わり目の演出が、このフレームの分を書く。
     BossCinematicFx::BeginFrame(boss);
@@ -397,7 +377,7 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
     if (animated)
         BossAnimBody::ApplyPose(world, boss, *look, alpha, seconds, pose);
     if (BossIntroVisuals::Showing(intro))
-        BossAnimBody::Stop(world, boss, *look);
+        BossAnimBody::Hold(world, boss, *look);
     BossPhaseShiftVisuals::Render(world, object, boss, *look, phaseShift, pose, seconds);
     StepSmokeTilt(*look, phaseShift, animated, seconds);
     if (animated)
@@ -409,24 +389,19 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
 void BossBodyVisuals::UpdatePreviews(HIKARI::WorldView& world) {
     // 演出ワークスペースがボスの登場の資産を流している間だけ、役者をその時刻の姿にする（流していない時は、触った
     // ものを元へ戻す＝ふだんの編集の見た目）。胴の煙・効果は出さない。
-    ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
-            ComponentLookup::WithFirstOnObject<BossIntro>(object, [&](BossIntro* intro) {
-                    if (intro == nullptr)
-                        return;
-                    ComponentLookup::WithFirstOnObject<BossBody>(object, [&](const BossBody* look) {
-                            BossIntroVisuals::Preview(world, BossBodySettingsOf(look), *intro);
-                        });
-                });
-            // 変わり目の演出の資産のプレビュー（c-271cba）：骨格の体をその時刻の姿にする。
-            ComponentLookup::WithFirstOnObject<BossPhaseShift>(object, [&](BossPhaseShift* shift) {
-                    if (shift != nullptr)
-                        BossPhaseShiftVisuals::Preview(world, boss, *shift);
-                });
+    ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss&) {
+        ComponentLookup::WithFirstOnObject<BossIntro>(object, [&](BossIntro* intro) {
+            if (intro == nullptr)
+                return;
+            ComponentLookup::WithFirstOnObject<BossBody>(object, [&](const BossBody* look) {
+                BossIntroVisuals::Preview(world, BossBodySettingsOf(look), *intro);
+            });
         });
+        // 変わり目の演出の骨格の体の姿は、演出の資産の動画の軌道（エンジン）がプレビューでも付ける。
+    });
 }
 
-void BossBodyVisuals::Stop(HIKARI::WorldView& world, Boss& boss, BossBody* look,
-                           BossPhaseShift* phaseShift) {
+void BossBodyVisuals::Stop(HIKARI::WorldView& world, Boss& boss, BossBody* look, BossPhaseShift* phaseShift) {
     BossPhaseShiftVisuals::Stop(world, phaseShift);
     if (look == nullptr)
         return;

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "BossBodyMath.h"
+#include "BossCinematicShared.h"
 #include "../Boss/BossIntro.h"
 #include "../Player/PlayerRules.h"
 
@@ -19,8 +20,7 @@ void BossIntroCamera::Update(const BossIntro& intro, Player& player) {
     const bool show = state.phase == BossIntroPhase::Show;
     if ((!show && state.phase != BossIntroPhase::Settle) || !state.filmValid || state.skipped)
         return;
-    const float u =
-        show ? 0.0f : static_cast<float>(state.frame) / std::max(1.0f, intro.introSettleSeconds * 60.0f);
+    const float u = show ? 0.0f : BossCinematicShared::SettleByTicks(state.frame, intro.introSettleSeconds);
     PlayerCinematicRequest request;
     request.eye = state.filmEye;
     request.target = state.filmTarget;

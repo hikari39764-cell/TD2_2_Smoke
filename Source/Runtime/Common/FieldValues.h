@@ -2,7 +2,6 @@
 
 #include "HIKARI/Game.h"
 #include "HIKARI/Project/ValueTypes.h"
-
 #include "VfxPlayback.h"
 
 // 部品の項目（新しいゲーム層の型）を、下の層の型へ写す。項目を全体で読む所に付ける（x・y・z だけ読む所は要らない）。

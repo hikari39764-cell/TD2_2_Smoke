@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <cstdio>
 #include <iterator>
 #include <string_view>
 
@@ -13,30 +12,32 @@
 #include "HIKARI/Project/UiView.h"
 #include "BossBodyMath.h"
 #include "BossCinematicFx.h"
+#include "BossCinematicShared.h"
 #include "BossIntroActor.h"
 #include "BossIntroSmoke.h"
 #include "../Boss/BossFrame.h"
+#include "../Common/GameLog.h"
 #include "../Boss/BossIntro.h"
 #include "../Boss/BossVfx.h"
 #include "../Common/VfxParameters.h"
 #include "../Player/Feedback.h"
 #include "../Common/FieldValues.h"
+#include "../Common/UiLayout.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using namespace BossBodyMath;
 
-// 演出の動きのぼかしの出し元の番号（c-bc5908）と優先度（演出の効果の手応えと同じ。崩しの手応えより下）。
+// 演出の動きのぼかしの出し元の番号と優先度（演出の効果の手応えと同じ。崩しの手応えより下）。
 constexpr uint64_t kMotionBlurSource = 0x5444324A16ull;
 constexpr int kMotionBlurPriority = Project_TD2_2::Feedback::kBreakPriority - 10;
-// 演出の被写界深度の出し元の番号（c-280b71。優先度は動きのぼかしと同じ）。
+// 演出の被写界深度の出し元の番号（優先度は動きのぼかしと同じ）。
 constexpr uint64_t kFocusSource = 0x5444324A17ull;
 // 上下の黒帯（UI の矩形 2 枚）の出し元の番号と重ね順（HUD の条より上、勝ち負けの画面の色より下）。
 constexpr uint64_t kBarTopId = 0x5444324A18ull;
 constexpr uint64_t kBarBottomId = 0x5444324A19ull;
 constexpr int kBarOrder = 90;
-constexpr const char* kSolidTexture = "generated://solid/ffffffff";
 // 「続く」ピントの段を、前の段の終わりと見なす始めのずれ (秒)。
 constexpr float kFocusLinkSlack = 0.05f;
 // 漂う塵の入力（資産側の約束）。
@@ -70,9 +71,9 @@ void ReadValues(std::string_view text, float& a, float& b) {
     (void)std::from_chars(second.data(), second.data() + second.size(), b);
 }
 
-// 事件段の名前から、効果の拍の種類へ（演出の資産の側の約束）。数の付く名前（Focus・Blur）は、数も読む。
+// イベント区間の名前から、効果の拍の種類へ（演出の資産の側の約束）。数の付く名前（Focus・Blur）は、数も読む。
 BossIntroCueKind KindOf(BossIntroCue& cue) {
-    const char(&name)[HIKARI::kGameProjectSequenceEventNameCapacity] = cue.clip.name;
+    const char (&name)[HIKARI::kGameProjectSequenceEventNameCapacity] = cue.clip.name;
     // 終端が無くても、入れ物の外は読まない。
     const std::string_view text{name, static_cast<size_t>(std::find(name, std::end(name), '\0') - name)};
     if (text.rfind("Focus:", 0) == 0 || text.rfind("Focus>", 0) == 0) {
@@ -128,7 +129,11 @@ BossIntroCueKind KindOf(BossIntroCue& cue) {
     return BossIntroCueKind::Other;
 }
 
-// 効果の拍を、演技の時計 t (秒) まで進める。時計が段より前へ戻った時（プレビューで巻き戻した時）は、黙って入る前に戻す。
+void OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue);
+void OnCue(Boss& boss, BossIntro& intro, const BossIntroCue& cue, float localSeconds, float durationSeconds);
+
+// 効果の拍を、演技の時計 t (秒) まで進める。時計が段より前へ戻った時（プレビューで巻き戻した時）は、
+// 黙って入る前に戻す。
 void StepCues(Boss& boss, BossIntro& intro, float t) {
     BossIntroState& state = intro.state;
     for (int k = 0; k < state.cueCount; ++k) {
@@ -145,22 +150,19 @@ void StepCues(Boss& boss, BossIntro& intro, float t) {
         }
         if (!cue.entered) {
             cue.entered = true;
-            BossIntroEffects::OnCueStart(boss, intro, cue);
+            OnCueStart(boss, intro, cue);
         }
         if (cue.left)
             continue;
         if (t >= start + duration) {
             cue.left = true;
-            BossIntroEffects::OnCueEnd(boss, intro, cue);
         } else {
-            BossIntroEffects::OnCue(boss, intro, cue, t - start, duration);
+            OnCue(boss, intro, cue, t - start, duration);
         }
     }
 }
 
-} // namespace
-
-void BossIntroEffects::OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue) {
+void OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue) {
     const BossIntro& s = intro;
     switch (cue.kind) {
     case BossIntroCueKind::HandRight:
@@ -179,7 +181,8 @@ void BossIntroEffects::OnCueStart(Boss& boss, BossIntro& intro, const BossIntroC
     // 煙が鎧に届いて引き起こす瞬間：足元から砂ぼこりが立つ。
     case BossIntroCueKind::SmokeRise: intro.state.dustPending = true; break;
     case BossIntroCueKind::SwordOut: {
-        // 刀が地から抜けた瞬間：白黒の閃き・根元の衝撃の輪・強い揺れ・停止・刀身の光・黒い煙の噴き上げ（BossIntroSmoke）。
+        // 刀が地から抜けた瞬間：白黒の閃き・根元の衝撃の輪・強い揺れ・停止・刀身の光・黒い煙の噴き上げ
+        // （BossIntroSmoke）。
         const HIKARI::GameProjectFloat3 entry = BossIntroSmoke::SwordEntryWorld(intro);
         BossCinematicFx::MonoFlash(boss);
         BossCinematicFx::Shock(boss, 0, entry, s.introDrawShock);
@@ -212,8 +215,7 @@ void BossIntroEffects::OnCueStart(Boss& boss, BossIntro& intro, const BossIntroC
     }
 }
 
-void BossIntroEffects::OnCue(Boss& boss, BossIntro& intro, const BossIntroCue& cue,
-                             float localSeconds, float durationSeconds) {
+void OnCue(Boss& boss, BossIntro& intro, const BossIntroCue& cue, float localSeconds, float durationSeconds) {
     const BossIntro& s = intro;
     BossCinematicFxState& fx = boss.cinematicFxState;
     const float u = std::clamp(localSeconds / std::max(kTiny, durationSeconds), 0.0f, 1.0f);
@@ -249,8 +251,8 @@ void BossIntroEffects::OnCue(Boss& boss, BossIntro& intro, const BossIntroCue& c
         intro.state.helmGlint = std::max(intro.state.helmGlint, u < kGlintRise ? u / kGlintRise : fall * fall);
         break;
     }
-    // 抜けた後、刀光を引いて上がり、気配が引いていく。
-    // ピント：この段の値から、すぐ後に続く段（Focus>）の値へ、段の間に線形に寄る（続く段が無ければ、この段の値のまま）。
+    // ピント：この段の値から、すぐ後に続く段（Focus>）の値へ、段の間に線形に寄る（続く段が無ければ、
+    // この段の値のまま）。
     case BossIntroCueKind::Focus:
     case BossIntroCueKind::FocusLink: {
         float distance = cue.valueA;
@@ -285,16 +287,14 @@ void BossIntroEffects::OnCue(Boss& boss, BossIntro& intro, const BossIntroCue& c
     }
 }
 
-void BossIntroEffects::OnCueEnd(Boss& /*boss*/, BossIntro& /*intro*/, const BossIntroCue& /*cue*/) {
-    // 段の終わりで止める効果は、ここに足す（いまは無い）。
-}
-
-void BossIntroEffects::OnSkip(BossIntro& intro) {
+void OnSkip(BossIntro& intro) {
     // 残りの拍は鳴らさない（飛ばした後の構えに、演技の途中の効果を出さない）。
     BossIntroState& state = intro.state;
     for (int k = 0; k < state.cueCount; ++k)
         state.cues[static_cast<size_t>(k)].entered = state.cues[static_cast<size_t>(k)].left = true;
 }
+
+} // namespace
 
 void BossIntroEffects::Update(Boss& boss, BossIntro& intro, float showSeconds, float seconds) {
     BossIntroState& state = intro.state;
@@ -305,8 +305,9 @@ void BossIntroEffects::Update(Boss& boss, BossIntro& intro, float showSeconds, f
     state.focusSeen = false;
     state.blurWantShutter = state.blurWantPixels = -1.0f;
     // 目が灯った後、演技の間は普段より明るく灯す（昼の空を背にしても、兜の隙間の光が読める）。
-    fx.eyeGlow =
-        state.eyesLit && (state.phase == BossIntroPhase::Show || BossIntroRules::ActorLingers(&intro)) ? kShowEyeGlow : 0.0f;
+    fx.eyeGlow = state.eyesLit && (state.phase == BossIntroPhase::Show || BossIntroRules::ActorLingers(&intro))
+                     ? kShowEyeGlow
+                     : 0.0f;
     // 遅れて出る衝撃の輪の時計（登場の後は、変わり目の演出が進める）。
     if (state.phase != BossIntroPhase::Done)
         for (BossCinematicFxState::Shock& shock : fx.shocks)
@@ -319,15 +320,14 @@ void BossIntroEffects::Update(Boss& boss, BossIntro& intro, float showSeconds, f
         StepCues(boss, intro, showSeconds);
 }
 
-void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                              const BossBody& body, BossIntro& intro, float seconds) {
+void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& body,
+                              BossIntro& intro, float seconds) {
     // 登場の黒い煙（流体への注入・押し・吸収）。胴の煙は BossBodyVisuals が出す。
     BossIntroSmoke::Render(world, object, boss, body, intro, seconds);
     // 落ちている兜の隙間の瞬き（序幕）。色は、目の光と同じ色合い。
     const Vec3 tint = ToGP(body.bodyEyesMistColor);
-    BossIntroActor::SetHelmPartGlint(world, intro, Mul(tint, 1.0f / std::max({tint.x, tint.y, tint.z, kTiny})),
-                                     intro.introHelmGlint * intro.state.helmGlint);
-    // 一度きりの特効（c-280b71）：拍が立てた頼みを、ここで出す。飛ばした後は出さない。
+    BossIntroActor::SetHelmPartGlint(world, intro, TintOf(tint), intro.introHelmGlint * intro.state.helmGlint);
+    // 一度きりの特効：拍が立てた頼みを、ここで出す。飛ばした後は出さない。
     const BossIntro& s = intro;
     BossIntroState& state = intro.state;
     const auto burst = [&](bool& pending, const HIKARI::GameProjectVfxAssetReference& asset, Vec3 at, float scale) {
@@ -336,15 +336,12 @@ void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
         pending = false;
         if (asset.IsEmpty() || state.skipped)
             return;
-        HIKARI::GameProjectVfxPlayRequest play{};
-        play.asset = asset;
-        play.transform.position = at;
-        play.transform.scale = {scale, scale, scale};
-        play.loopMode = HIKARI::GameProjectVfxLoopMode::OneShot;
-        BossVfx::Start(world, boss, play);
+        (void)VfxPlayback::PlayOneShot(world, asset, at, scale);
     };
-    burst(state.dustPending, VfxPlayback::Reference(s.introDustEffect), BossIntroSmoke::FeetWorld(intro), s.introDustScale);
-    burst(state.debrisPending, VfxPlayback::Reference(s.introDebrisEffect), BossIntroSmoke::SwordEntryWorld(intro), s.introDebrisScale);
+    burst(state.dustPending, VfxPlayback::Reference(s.introDustEffect), BossIntroSmoke::FeetWorld(intro),
+          s.introDustScale);
+    burst(state.debrisPending, VfxPlayback::Reference(s.introDebrisEffect), BossIntroSmoke::SwordEntryWorld(intro),
+          s.introDebrisScale);
     BossBodyPose pose{};
     const bool posed = BossIntroActor::Pose(intro, pose);
     burst(state.hazePending, VfxPlayback::Reference(s.introHazeEffect),
@@ -356,7 +353,7 @@ void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
         stage.position = BossIntroSmoke::FeetWorld(intro);
         HIKARI::GameProjectVfxParameterOverrides parameters{};
         VfxParameters::SetFloat(parameters, kMotesAmountInput, s.introMotesAmount);
-        BossVfx::StartOrSend(world, boss, state.motesHandle, VfxPlayback::Reference(s.introMotesEffect), stage, parameters);
+        BossVfx::StartOrSend(world, state.motesHandle, VfxPlayback::Reference(s.introMotesEffect), stage, parameters);
     } else {
         BossVfx::StopHandle(world, state.motesHandle);
     }
@@ -364,12 +361,12 @@ void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
 
 namespace {
 
-// 演出の動きのぼかし（c-bc5908）：演技の間は設定のまま、一息の段ではゲームのカメラへ渡すのに合わせて弱める
-// （BossIntroCamera の渡しと同じ進み）。飛ばした時は掛けない。頼みは 1 フレームだけ効くので、描画のフレームごとに出す。
+// 演出の動きのぼかし：演技の間は設定のまま、一息の段ではゲームのカメラへ渡すのに合わせて弱める
+// （ぼかしの重みは Smoothstep で弱める）。頼みは描画フレームごとに出す。
 void SubmitMotionBlur(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner, float unscaledSeconds) {
     const BossIntro& s = intro;
     BossIntroState& state = intro.state;
-    // 強い所（事件段 Blur）の値へ、実時間で寄せる。拍が無い間は設定の値へ戻る。
+    // 強い所（イベント区間 Blur）の値へ、実時間で寄せる。拍が無い間は設定の値へ戻る。
     const float wantShutter = state.blurWantShutter >= 0.0f ? state.blurWantShutter : s.introMotionBlurShutter;
     const float wantPixels = state.blurWantPixels >= 0.0f ? state.blurWantPixels : s.introMotionBlurMaxPixels;
     if (state.blurShutter < 0.0f || !(s.introMotionBlurBlendSeconds > 0.0f)) {
@@ -385,9 +382,8 @@ void SubmitMotionBlur(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner
         if (state.phase == BossIntroPhase::Show) {
             weight = 1.0f;
         } else if (state.phase == BossIntroPhase::Settle) {
-            const float u =
-                std::clamp(static_cast<float>(state.frame) / std::max(1.0f, s.introSettleSeconds * 60.0f), 0.0f, 1.0f);
-            weight = 1.0f - u * u * (3.0f - 2.0f * u);
+            const float u = BossCinematicShared::SettleByTicks(state.frame, s.introSettleSeconds);
+            weight = 1.0f - VectorMath::Smoothstep(u);
         }
     }
     bool accepted = false;
@@ -397,15 +393,14 @@ void SubmitMotionBlur(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner
                                                              weight, state.blurShutter, state.blurPixels);
     if (accepted != state.motionBlurAccepted) {
         state.motionBlurAccepted = accepted;
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "IntroMotionBlur accepted=%d weight=%.3f shutter=%.1f pixels=%.1f",
-                      static_cast<int>(accepted), static_cast<double>(weight),
-                      static_cast<double>(s.introMotionBlurShutter), static_cast<double>(s.introMotionBlurMaxPixels));
-        BossLog::Write(message);
+        GameLog::InfoBounded<128>("Boss", "IntroMotionBlur accepted=%d weight=%.3f shutter=%.1f pixels=%.1f",
+                                  static_cast<int>(accepted), static_cast<double>(weight),
+                                  static_cast<double>(s.introMotionBlurShutter),
+                                  static_cast<double>(s.introMotionBlurMaxPixels));
     }
 }
 
-// 演出の被写界深度（c-280b71）：拍（Focus）が入れた距離と強さで、描画のフレームごとに頼む。拍が無い間・一息の段・
+// 演出の被写界深度：拍（Focus）が入れた距離と強さで、描画のフレームごとに頼む。拍が無い間・一息の段・
 // 飛ばした後は、focusFadeSeconds で外す（外れ切ったら頼まない＝カメラの元の設定）。
 void SubmitFocus(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner, float unscaledSeconds) {
     const BossIntro& s = intro;
@@ -416,8 +411,7 @@ void SubmitFocus(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner, flo
         state.focusDistance = state.focusWantDistance;
         state.focusStrength = state.focusWantStrength;
     }
-    const float step = s.introFocusFadeSeconds > 0.0f ? std::max(0.0f, unscaledSeconds) / s.introFocusFadeSeconds : 1.0f;
-    state.focusWeight = wanted ? std::min(1.0f, state.focusWeight + step) : std::max(0.0f, state.focusWeight - step);
+    state.focusWeight = BlendWeight(state.focusWeight, wanted, unscaledSeconds, s.introFocusFadeSeconds);
     bool accepted = false;
     if (state.focusWeight > 0.0f && state.focusDistance > 0.0f) {
         const float distance = state.focusDistance;
@@ -433,27 +427,25 @@ void SubmitFocus(HIKARI::WorldView& world, BossIntro& intro, uint64_t owner, flo
         request.settings.farTransition = std::max(0.05f, distance * s.introFocusFarShare);
         request.settings.nearBlurRadius1080pPixels =
             std::clamp(s.introFocusNearBlurPixels * state.focusStrength, 0.0f, 64.0f);
-        request.settings.farBlurRadius1080pPixels = std::clamp(s.introFocusFarBlurPixels * state.focusStrength, 0.0f, 64.0f);
+        request.settings.farBlurRadius1080pPixels =
+            std::clamp(s.introFocusFarBlurPixels * state.focusStrength, 0.0f, 64.0f);
         accepted = world.GetCamera().SubmitDepthOfField(request);
     }
     if (accepted != state.focusAccepted) {
         state.focusAccepted = accepted;
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "IntroFocus accepted=%d weight=%.2f distance=%.2f strength=%.2f",
-                      static_cast<int>(accepted), static_cast<double>(state.focusWeight),
-                      static_cast<double>(state.focusDistance), static_cast<double>(state.focusStrength));
-        BossLog::Write(message);
+        GameLog::InfoBounded<128>("Boss", "IntroFocus accepted=%d weight=%.2f distance=%.2f strength=%.2f",
+                                  static_cast<int>(accepted), static_cast<double>(state.focusWeight),
+                                  static_cast<double>(state.focusDistance), static_cast<double>(state.focusStrength));
     }
 }
 
-// 上下の黒帯（c-280b71）：演技の間、画を barsAspect の横縦比に見せる。UI の黒い矩形 2 枚（ブルームの後に載る）。
+// 上下の黒帯：演技の間、画を barsAspect の横縦比に見せる。UI の黒い矩形 2 枚（ブルームの後に載る）。
 // 演技が済んだ・飛ばしたら、barsFadeSeconds で引っ込む。
 void SubmitBars(HIKARI::WorldView& world, BossIntro& intro, float unscaledSeconds) {
     const BossIntro& s = intro;
     BossIntroState& state = intro.state;
     const bool wanted = state.phase == BossIntroPhase::Show && !state.skipped && s.introBarsAspect > 0.0f;
-    const float step = s.introBarsFadeSeconds > 0.0f ? std::max(0.0f, unscaledSeconds) / s.introBarsFadeSeconds : 1.0f;
-    state.bars = wanted ? std::min(1.0f, state.bars + step) : std::max(0.0f, state.bars - step);
+    state.bars = BlendWeight(state.bars, wanted, unscaledSeconds, s.introBarsFadeSeconds);
     HIKARI::GameProjectUiSpriteRequest request{};
     // 帯 1 本の高さ（参照の画面 1920×1080 の画素）：画面の比より横長に見せる分だけ。
     const float full = 0.5f * (request.referenceHeight - request.referenceWidth / std::max(s.introBarsAspect, 0.1f));
@@ -467,21 +459,21 @@ void SubmitBars(HIKARI::WorldView& world, BossIntro& intro, float unscaledSecond
     request.tint = {0.0f, 0.0f, 0.0f, 1.0f};
     request.sourceId = kBarTopId;
     request.y = 0.0f;
-    (void)world.GetUi().SubmitSprite(kSolidTexture, request);
+    (void)world.GetUi().SubmitSprite(UiLayout::kSolidTexture, request);
     request.sourceId = kBarBottomId;
     request.y = request.referenceHeight - height;
-    (void)world.GetUi().SubmitSprite(kSolidTexture, request);
+    (void)world.GetUi().SubmitSprite(UiLayout::kSolidTexture, request);
 }
 
 } // namespace
 
-void BossIntroEffects::Feedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                                const BossBody& body, BossIntro& intro, float unscaledSeconds) {
+void BossIntroEffects::SubmitFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
+                                      const BossBody& body, BossIntro& intro, float unscaledSeconds) {
     const BossIntro& s = intro;
     BossIntroState& state = intro.state;
     BossCinematicFxState& fx = boss.cinematicFxState;
-    // 全画面の衝撃の輪（刀が抜けた瞬間から）：実時間で広がる（時間が止まっている間も画の上を走る）。このフレームの強さを
-    // 効果の口へ書く（出すのは BossCinematicFx::Feedback）。
+    // 全画面の衝撃の輪（刀が抜けた瞬間から）：実時間で広がる（時間が止まっている間も画の上を走る）。
+    // このフレームの強さを効果の口へ書く（出すのは BossCinematicFx::SubmitFeedback）。
     float shock = 0.0f;
     float radius = 0.0f;
     if (state.shockSeconds >= 0.0f) {
@@ -522,21 +514,7 @@ void BossIntroEffects::Feedback(HIKARI::WorldView& world, HIKARI::ObjectView obj
         fx.postStarPoint = Add(pose.sword.position,
                                Mul(Rotate(pose.sword.rotation, {0.0f, 0.0f, 1.0f}), VisibleBladeReach(boss, body)));
     }
-    // 演出の資産が流れている間、カメラの姿勢を控えておく（演技の後、BossIntroCamera がここからゲームのカメラへ渡す）。
-    // 控えるのは、資産が進んでいる間だけ：流れ終わった後の画は、もう資産のカメラとは限らない（そこを控えると、渡す元が
-    // ゲームのカメラ自身になって、渡しが効かずに切り替わって見える）。姿勢は、エンジンが直近に解決した描画のカメラから
-    // 取る（画面に出した画の写し TryGetViewSnapshot は、画を出さない実行では取れない）。
-    HIKARI::GameProjectCameraPose film{};
-    HIKARI::GameProjectSequencePlaybackSnapshot playback{};
-    if (state.phase == BossIntroPhase::Show && !state.skipped &&
-        world.GetSequence().GetSnapshot(state.sequence, playback) &&
-        playback.state == HIKARI::GameProjectSequencePlaybackState::Playing &&
-        world.GetCamera().GetRenderedPose(film) && film.verticalFovRadians > 0.0f) {
-        state.filmValid = true;
-        state.filmEye = film.eye;
-        state.filmTarget = film.target;
-        state.filmFov = film.verticalFovRadians;
-    }
+    BossCinematicShared::KeepFilmPose(world, state, state.phase == BossIntroPhase::Show && !state.skipped);
     SubmitMotionBlur(world, intro, object.GetHandle().value, unscaledSeconds);
     SubmitFocus(world, intro, object.GetHandle().value, unscaledSeconds);
     SubmitBars(world, intro, unscaledSeconds);

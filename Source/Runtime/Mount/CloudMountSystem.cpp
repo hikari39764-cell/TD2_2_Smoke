@@ -6,14 +6,15 @@
 
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/CameraViewSnapshot.h"
-#include "HIKARI/Project/ProjectLog.h"
-#include "HIKARI/Runtime/ComponentTypeId.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/FixedTick.h"
+#include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
-#include "../Player/Feedback.h"
-#include "../Player/FeedbackCamera.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Player/Feedback.h"
+#include "../Player/FeedbackCamera.h"
+#include "../Common/PlayerMotion.h"
 #include "../Player/PlayerRules.h"
 #include "CloudMountCamera.h"
 #include "CloudMountComponent.h"
@@ -37,9 +38,6 @@ constexpr int kMotionPriority = 310;
 constexpr uint64_t kShakeSource = 0x5444324D02ull;
 constexpr uint64_t kBlurSource = 0x5444324D03ull;
 constexpr int kCameraEffectPriority = 300;
-// 動きのぼかしの、エンジンが受け付ける範囲（シャッター角は度、ぼかしの長さは 1080p の画素）。
-constexpr float kMaximumShutterDegrees = 360.0f;
-constexpr float kMaximumBlurPixels = 64.0f;
 // 速度感の全画面の効果の送り手（Action Post の経路はこの送り手だけが使う。優先度は競う相手が無いので 0）。
 constexpr uint64_t kSpeedFxSource = 0x5444324D04ull;
 constexpr int kSpeedFxPriority = 0;
@@ -69,20 +67,17 @@ using GameSession::ReadAction;
 template <class Callback>
 void ForEachRider(Callback&& callback) {
     ComponentLookup::ForEachGame<CloudMount>([&](HIKARI::ObjectView object, CloudMount& mount) {
-        ForEachOnObject<Player>(object,
-                                [&](HIKARI::ObjectView, Player& player) { callback(object, mount, player); });
+        ForEachOnObject<Player>(object, [&](HIKARI::ObjectView, Player& player) { callback(object, mount, player); });
     });
 }
 
 void Log(HIKARI::ObjectView object, const CloudMount& mount, const char* event, uint64_t tick, const char* extra = "") {
     HIKARI::GameProjectTransform transform{};
     object.GetWorldTransform(transform);
-    char message[256]{};
-    std::snprintf(message, sizeof(message), "%s tick=%llu state=%s position=(%.3f,%.3f,%.3f) %s", event,
-                  static_cast<unsigned long long>(tick), CloudMountRules::StateName(mount.state),
-                  static_cast<double>(transform.position.x), static_cast<double>(transform.position.y),
-                  static_cast<double>(transform.position.z), extra);
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
+    GameLog::InfoBounded<256>("CloudMount", "%s tick=%llu state=%s position=(%.3f,%.3f,%.3f) %s", event,
+                              static_cast<unsigned long long>(tick), CloudMountRules::StateName(mount.state),
+                              static_cast<double>(transform.position.x), static_cast<double>(transform.position.y),
+                              static_cast<double>(transform.position.z), extra);
 }
 
 // 足元の地面を真下へ探し、見つかれば高さを返す。自分の体は除く。
@@ -196,9 +191,8 @@ void Trace(HIKARI::ObjectView object, const CloudMount& mount, const HIKARI::Gam
         return;
     HIKARI::GameProjectTransform transform{};
     object.GetWorldTransform(transform);
-    char message[512]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::InfoBounded<512>(
+        "CloudMount",
         "Trace tick=%llu state=%s frame=%d position=(%.4f,%.4f,%.4f) velocity=(%.4f,%.4f,%.4f) "
         "solverVelocityY=%.4f vertical=%.4f gravity=%.3f grounded=%d groundNormalY=%.3f hitWall=%d maxHits=%d "
         "accepted=%d speed=%.4f boost=%d kick=%.3f turn=%.4f dive=%.4f overspeed=%.4f achieved=%.4f exhausted=%d "
@@ -216,7 +210,6 @@ void Trace(HIKARI::ObjectView object, const CloudMount& mount, const HIKARI::Gam
         static_cast<double>(mount.flight.dive), static_cast<double>(mount.flight.overspeed),
         static_cast<double>(mount.achievedSpeed), static_cast<int>(mount.boostExhausted),
         static_cast<int>(mount.flight.groundSkim));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
 }
 
 // 乗っていない間：立った時の体の中心から足元までの高さを測る（召喚の高さと雲の位置に使う）。
@@ -282,10 +275,8 @@ void StepFlight(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount&
     move.priority = kMotionPriority;
     move.horizontalVelocity = {mount.velocity.x, 0.0f, mount.velocity.z};
     move.maximumFallSpeed = std::max(PlayerRules::GetMaximumFallSpeed(player), -vertical + kFallSpeedMargin);
-    const Vec3 facing = PlayerRules::GetFacing(player);
-    const float halfYaw = std::atan2(facing.x, facing.z) * 0.5f;
     move.hasDesiredRotation = 1;
-    move.desiredRotation = {0.0f, std::sin(halfYaw), 0.0f, std::cos(halfYaw)};
+    move.desiredRotation = PlayerMotion::YawRotation(PlayerRules::GetFacing(player));
     // 跳躍の間は、地面の上を歩く時の決まり（段差を上る・床へ吸い付く・縁から落ちない）が切れる。地面すれすれを
     // 飛んでも崖の縁で止められず、そのまま外へ飛び出せる。地形・物との当たりはそのまま。
     move.jumpRequested = 1;
@@ -314,15 +305,13 @@ float StepBoostShake(HIKARI::WorldView& world, CloudMount& mount, const Player& 
             Feedback::CameraShakeParams params{};
             params.sourceId = kShakeSource;
             params.priority = kCameraEffectPriority;
-            params.frames = std::max(1, static_cast<int>(std::ceil(fade * Feedback::kFramesPerSecond)));
+            params.frames = std::max(1, static_cast<int>(std::ceil(fade * FixedTick::kPerSecond)));
             params.amplitude = mount.cameraBoostShake;
             params.frequency = mount.cameraBoostShakeFrequency;
             Feedback::StartCameraShake(shake, params);
         }
-        shake.ageSeconds = std::fmod(shake.ageSeconds, period);
-        const float envelope = 1.0f - shake.ageSeconds / shake.durationSeconds;
-        shake.params.amplitude = mount.cameraBoostShake / std::max(envelope * envelope, kMinimumShakeEnvelope);
-        shake.params.frequency = mount.cameraBoostShakeFrequency;
+        Feedback::SustainCameraShake(shake, period, mount.cameraBoostShake, mount.cameraBoostShakeFrequency,
+                                     kMinimumShakeEnvelope);
     }
     HIKARI::GameProjectFloat3 offset{};
     if (!Feedback::SubmitCameraShake(world, shake, PlayerRules::GetCamera(player), dt, &offset))
@@ -337,25 +326,17 @@ void SubmitCameraEffects(HIKARI::WorldView& world, CloudMount& mount, const Play
     const float weight = CloudMountCamera::StepBlur(mount, dt);
     bool blurAccepted = false;
     if (weight > 0.0f && mount.cameraBlurShutterDegrees > 0.0f) {
-        HIKARI::GameProjectCameraMotionBlurRequest blur{};
-        blur.cameraObjectHandle = FeedbackCamera::Resolve(world, PlayerRules::GetCamera(player));
-        blur.sourceId = kBlurSource;
-        blur.priority = kCameraEffectPriority;
-        // 重みはカメラの元の設定（無効なら 0°）からのシャッター角と長さの補間。
-        blur.weight = weight;
-        blur.settings.enabled = 1;
-        blur.settings.shutterAngleDegrees = std::clamp(mount.cameraBlurShutterDegrees, 0.0f, kMaximumShutterDegrees);
-        blur.settings.maxBlur1080pPixels = std::clamp(mount.cameraBlurMaxPixels, 0.0f, kMaximumBlurPixels);
-        blurAccepted = blur.cameraObjectHandle != 0 && world.GetCamera().SubmitMotionBlur(blur);
+        const uint64_t camera = FeedbackCamera::Resolve(world, PlayerRules::GetCamera(player));
+        blurAccepted = camera != 0 &&
+                       Feedback::SubmitMotionBlur(world, kBlurSource, kCameraEffectPriority, weight,
+                                                  mount.cameraBlurShutterDegrees, mount.cameraBlurMaxPixels, camera);
     }
     const float shake = StepBoostShake(world, mount, player, dt);
     if (mount.traceEveryFrames <= 0 || (weight <= 0.0f && shake <= 0.0f))
         return;
-    char message[160]{};
-    std::snprintf(message, sizeof(message), "CameraFx frame=%llu blur=%.4f blurAccepted=%d shake=%.5f",
-                  static_cast<unsigned long long>(frame.frameIndex), static_cast<double>(weight),
-                  static_cast<int>(blurAccepted), static_cast<double>(shake));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
+    GameLog::InfoBounded<160>("CloudMount", "CameraFx frame=%llu blur=%.4f blurAccepted=%d shake=%.5f",
+                              static_cast<unsigned long long>(frame.frameIndex), static_cast<double>(weight),
+                              static_cast<int>(blurAccepted), static_cast<double>(shake));
 }
 
 // 直前に描いたフレームのカメラ（姿勢・画角・横縦比）。描いたことが無ければ false。
@@ -369,11 +350,8 @@ bool ReadSpeedFxView(HIKARI::WorldView& world, HIKARI::GameProjectCameraViewSnap
     const Vec3 up = pose.up;
     // 画面の右＝前 × 上、画面の上＝右 × 前（前が +Z の時、右は −X）。SDK の ProjectWorldToScreen と同じ点に写ることを
     // 確かめのログ（probeHeading・probeGuard）で確かめた。
-    const Vec3 right = VectorMath::Normalize(
-        {forward.y * up.z - forward.z * up.y, forward.z * up.x - forward.x * up.z, forward.x * up.y - forward.y * up.x},
-        zero);
-    const Vec3 screenUp{right.y * forward.z - right.z * forward.y, right.z * forward.x - right.x * forward.z,
-                        right.x * forward.y - right.y * forward.x};
+    const Vec3 right = VectorMath::Normalize(VectorMath::Cross(forward, up), zero);
+    const Vec3 screenUp = VectorMath::Cross(right, forward);
     const float fov = snapshot.lens.verticalFovRadians;
     if ((forward.x == 0.0f && forward.y == 0.0f && forward.z == 0.0f) ||
         (right.x == 0.0f && right.y == 0.0f && right.z == 0.0f) || !(fov > 0.0f) || !(snapshot.aspectRatio > 0.0f))
@@ -403,6 +381,38 @@ void ProbeOnScreen(const HIKARI::GameProjectCameraViewSnapshot& snapshot, Vec3 p
     v = (result.y - rect.top) / height;
 }
 
+// 体を守る楕円（画面の UV と、画面の高さを 1 とした半径）。
+struct SpeedFxGuard {
+    float u = 0.0f;
+    float v = 0.0f;
+    float radius = 0.0f;
+    bool enabled = false;
+};
+
+// 速度感の Action Post をこのフレームの分として送る。出していなかった所から出し始めたら数える（エンジンは効果の準備を
+// し直す。確かめ用）。
+void SendSpeedFx(HIKARI::WorldView& world, CloudMount& mount, float amount, const SpeedFxGuard& guard, bool wasAccepted,
+                 const HIKARI::FrameContext& frame) {
+    HIKARI::GameProjectActionPostFrameRequest request{};
+    request.sourceId = kSpeedFxSource;
+    request.priority = kSpeedFxPriority;
+    request.values[kSpeedFxFrameSlot] = {amount, mount.speedFxCenterU, mount.speedFxCenterV, 0.0f};
+    request.channelMasks[kSpeedFxFrameSlot] = kSpeedFxFrameMask;
+    request.values[kSpeedFxGuardSlot] = {guard.u, guard.v, guard.radius, guard.enabled ? 1.0f : 0.0f};
+    request.channelMasks[kSpeedFxGuardSlot] = kSpeedFxGuardMask;
+    mount.speedFxAccepted =
+        world.GetPresentationVfx().SubmitActionPostProfile(std::string_view(mount.speedFxProfile.guid), request);
+    if (mount.speedFxAccepted)
+        ++mount.speedFxSubmits;
+    if (!mount.speedFxAccepted || wasAccepted)
+        return;
+    ++mount.speedFxStarts;
+    if (mount.traceEveryFrames > 0)
+        GameLog::InfoBounded<96>("CloudMount", "SpeedFxStart frame=%llu starts=%llu",
+                                 static_cast<unsigned long long>(frame.frameIndex),
+                                 static_cast<unsigned long long>(mount.speedFxStarts));
+}
+
 // 速度感の全画面の効果：強さと流れの中心・体を守る楕円を決め、強さが 0 でなければこのフレームの Action Post として
 // 送る（送らないフレームは効果が無い）。降りた後も弱まり終えるまで送る。
 void SubmitSpeedFx(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& mount, const Player& player,
@@ -423,8 +433,7 @@ void SubmitSpeedFx(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMou
     const bool hasView = ReadSpeedFxView(world, snapshot, view);
     float headingU = -1.0f;
     float headingV = -1.0f;
-    const float speed = std::sqrt(mount.velocity.x * mount.velocity.x + mount.velocity.y * mount.velocity.y +
-                                  mount.velocity.z * mount.velocity.z);
+    const float speed = VectorMath::Length(mount.velocity);
     const Vec3 heading = speed > 0.0f ? VectorMath::Scale(mount.velocity, 1.0f / speed) : Vec3{};
     if (hasView && speed > kSpeedFxMinimumHeadingSpeed) {
         mount.speedFxFacing = CloudMountSpeedFx::HeadingOnScreen(mount, view, heading, headingU, headingV);
@@ -435,37 +444,14 @@ void SubmitSpeedFx(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMou
     object.GetWorldTransform(transform);
     transform.position = PlayerRules::PresentedPosition(player, transform.position, frame.fixedInterpolationAlpha);
     const Vec3 guardCenter{transform.position.x, transform.position.y - mount.speedFxGuardDrop, transform.position.z};
-    float guardU = 0.0f;
-    float guardV = 0.0f;
-    float guardRadius = 0.0f;
-    const bool guard = hasView && mount.speedFxGuardRadius > 0.0f &&
-                       CloudMountSpeedFx::SphereOnScreen(view, guardCenter, mount.speedFxGuardRadius, guardU, guardV,
-                                                         guardRadius);
+    SpeedFxGuard guard;
+    guard.enabled =
+        hasView && mount.speedFxGuardRadius > 0.0f &&
+        CloudMountSpeedFx::SphereOnScreen(view, guardCenter, mount.speedFxGuardRadius, guard.u, guard.v, guard.radius);
     const float facing = mount.speedFxFacing;
     const float amount = strength * facing;
-    if (amount > 0.0f && mount.speedFxHasCenter && mount.speedFxProfile.IsSet()) {
-        HIKARI::GameProjectActionPostFrameRequest request{};
-        request.sourceId = kSpeedFxSource;
-        request.priority = kSpeedFxPriority;
-        request.values[kSpeedFxFrameSlot] = {amount, mount.speedFxCenterU, mount.speedFxCenterV, 0.0f};
-        request.channelMasks[kSpeedFxFrameSlot] = kSpeedFxFrameMask;
-        request.values[kSpeedFxGuardSlot] = {guardU, guardV, guardRadius, guard ? 1.0f : 0.0f};
-        request.channelMasks[kSpeedFxGuardSlot] = kSpeedFxGuardMask;
-        mount.speedFxAccepted = world.GetPresentationVfx().SubmitActionPostProfile(std::string_view(mount.speedFxProfile.guid), request);
-        if (mount.speedFxAccepted)
-            ++mount.speedFxSubmits;
-        if (mount.speedFxAccepted && !wasAccepted) {
-            // 出していなかった所から出し始めた（エンジンは効果の準備をし直す。確かめ用に数える）。
-            ++mount.speedFxStarts;
-            if (mount.traceEveryFrames > 0) {
-                char start[96]{};
-                std::snprintf(start, sizeof(start), "SpeedFxStart frame=%llu starts=%llu",
-                              static_cast<unsigned long long>(frame.frameIndex),
-                              static_cast<unsigned long long>(mount.speedFxStarts));
-                HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", start);
-            }
-        }
-    }
+    if (amount > 0.0f && mount.speedFxHasCenter && mount.speedFxProfile.IsSet())
+        SendSpeedFx(world, mount, amount, guard, wasAccepted, frame);
     if (mount.traceEveryFrames <= 0 || (target <= 0.0f && strength <= 0.0f))
         return;
     float probeHeadingU = -1.0f;
@@ -477,28 +463,26 @@ void SubmitSpeedFx(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMou
                       probeHeadingU, probeHeadingV);
         ProbeOnScreen(snapshot, guardCenter, probeGuardU, probeGuardV);
     }
-    char message[512]{};
-    std::snprintf(message, sizeof(message),
-                  "SpeedFx frame=%llu speed=%.3f boost=%d dive=%.3f target=%.4f strength=%.4f facing=%.3f "
-                  "amount=%.4f heading=(%.4f,%.4f) center=(%.4f,%.4f) guard=(%.4f,%.4f,%.4f,%d) "
-                  "probeHeading=(%.4f,%.4f) probeGuard=(%.4f,%.4f) view=%d accepted=%d submits=%llu rawDtMs=%.2f",
-                  static_cast<unsigned long long>(frame.frameIndex), static_cast<double>(mount.flight.speed),
-                  static_cast<int>(mount.flight.boosting), static_cast<double>(mount.flight.dive),
-                  static_cast<double>(target), static_cast<double>(strength), static_cast<double>(facing),
-                  static_cast<double>(amount), static_cast<double>(headingU), static_cast<double>(headingV),
-                  static_cast<double>(mount.speedFxCenterU), static_cast<double>(mount.speedFxCenterV),
-                  static_cast<double>(guardU), static_cast<double>(guardV), static_cast<double>(guardRadius),
-                  static_cast<int>(guard), static_cast<double>(probeHeadingU), static_cast<double>(probeHeadingV),
-                  static_cast<double>(probeGuardU), static_cast<double>(probeGuardV), static_cast<int>(hasView),
-                  static_cast<int>(mount.speedFxAccepted), static_cast<unsigned long long>(mount.speedFxSubmits),
-                  static_cast<double>(frame.rawDt * 1000.0f));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "CloudMount", message);
+    GameLog::InfoBounded<512>(
+        "CloudMount",
+        "SpeedFx frame=%llu speed=%.3f boost=%d dive=%.3f target=%.4f strength=%.4f facing=%.3f "
+        "amount=%.4f heading=(%.4f,%.4f) center=(%.4f,%.4f) guard=(%.4f,%.4f,%.4f,%d) "
+        "probeHeading=(%.4f,%.4f) probeGuard=(%.4f,%.4f) view=%d accepted=%d submits=%llu rawDtMs=%.2f",
+        static_cast<unsigned long long>(frame.frameIndex), static_cast<double>(mount.flight.speed),
+        static_cast<int>(mount.flight.boosting), static_cast<double>(mount.flight.dive), static_cast<double>(target),
+        static_cast<double>(strength), static_cast<double>(facing), static_cast<double>(amount),
+        static_cast<double>(headingU), static_cast<double>(headingV), static_cast<double>(mount.speedFxCenterU),
+        static_cast<double>(mount.speedFxCenterV), static_cast<double>(guard.u), static_cast<double>(guard.v),
+        static_cast<double>(guard.radius), static_cast<int>(guard.enabled), static_cast<double>(probeHeadingU),
+        static_cast<double>(probeHeadingV), static_cast<double>(probeGuardU), static_cast<double>(probeGuardV),
+        static_cast<int>(hasView), static_cast<int>(mount.speedFxAccepted),
+        static_cast<unsigned long long>(mount.speedFxSubmits), static_cast<double>(frame.rawDt * 1000.0f));
 }
 
 } // namespace
 
 void CloudMountSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     const auto input = world.GetInput();
     ForEachRider([&](HIKARI::ObjectView, CloudMount& mount, Player& player) {
@@ -525,7 +509,7 @@ void CloudMountSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameConte
 }
 
 void CloudMountSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     ForEachRider([&](HIKARI::ObjectView object, CloudMount& mount, Player& player) {
         StepState(world, object, mount, player, frame.fixedTickIndex);
@@ -533,7 +517,7 @@ void CloudMountSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::Fr
 }
 
 void CloudMountSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     ForEachRider([&](HIKARI::ObjectView object, CloudMount& mount, Player& player) {
         StepFlight(world, object, mount, player, frame);
@@ -541,7 +525,7 @@ void CloudMountSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::Frame
 }
 
 void CloudMountSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ForEachRider([&](HIKARI::ObjectView object, CloudMount& mount, Player& player) {
         CloudMountVisuals::Update(world, object, mount, player, frame);

@@ -1,0 +1,14 @@
+{
+  "displayName": "BossOrbBurst",
+  "guid": "736acd71ef51f44936f43ebc0acd18e6",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossOrbBurst.hvfx",
+  "type": "VfxEffect"
+}

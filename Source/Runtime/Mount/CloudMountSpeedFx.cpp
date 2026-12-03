@@ -10,8 +10,6 @@ namespace {
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
-// 速さの割り算の下限（巡航・ブーストの速さを同じにした時に割らない）。
-constexpr float kMinimumSpan = 0.01f;
 // これより弱い強さは 0 にする（ならしの尾を切り、効果を出さない＝止まっている時は一切掛からない）。強さ 0.01 の
 // ぼかしは画面の隅でも 1 画素に届かない。
 constexpr float kOffStrength = 0.01f;
@@ -23,12 +21,11 @@ constexpr float kMinimumForward = 1.0e-3f;
 // 体を画面へ写す時の、カメラからの奥行きの下限 (m)。
 constexpr float kMinimumDepth = 0.05f;
 
+using CloudMountLimits::kMinimumSpan;
+using VectorMath::Approach;
 using VectorMath::Clamp01;
 using VectorMath::Dot;
 using VectorMath::Lerp;
-
-// 目標へ seconds の時定数で近づく（0 以下で一瞬）。
-using VectorMath::Approach;
 
 } // namespace
 
@@ -46,9 +43,11 @@ float CloudMountSpeedFx::TargetStrength(const CloudMount& mount) {
     if (speed <= cruise)
         curve = mount.speedFxCruise * VectorMath::Smoothstep((speed - start) / std::max(cruise - start, kMinimumSpan));
     else if (speed <= boost)
-        curve = Lerp(mount.speedFxCruise, mount.speedFxBoost, (speed - cruise) / std::max(boost - cruise, kMinimumSpan));
+        curve =
+            Lerp(mount.speedFxCruise, mount.speedFxBoost, (speed - cruise) / std::max(boost - cruise, kMinimumSpan));
     else
-        curve = Lerp(mount.speedFxBoost, mount.speedFxDive, Clamp01((speed - boost) / std::max(diveMax - boost, kMinimumSpan)));
+        curve = Lerp(mount.speedFxBoost, mount.speedFxDive,
+                     Clamp01((speed - boost) / std::max(diveMax - boost, kMinimumSpan)));
     // ブースト中と急降下の度合いは、速さが巡航へ届く前から強める（止まって押しているだけの時は掛けない）。
     const float moving = Clamp01(speed / cruise);
     const float boosting = mount.flight.boosting ? mount.speedFxBoost * moving : 0.0f;
@@ -100,7 +99,7 @@ void CloudMountSpeedFx::StepCenter(CloudMount& mount, float u, float v, bool fir
 
 bool CloudMountSpeedFx::SphereOnScreen(const CloudMountSpeedFxView& view, Vec3 center, float radius, float& outU,
                                        float& outV, float& outRadius) {
-    const Vec3 relative{center.x - view.eye.x, center.y - view.eye.y, center.z - view.eye.z};
+    const Vec3 relative = VectorMath::Difference(center, view.eye);
     const float depth = Dot(relative, view.forward);
     if (depth < kMinimumDepth || view.tanHalfFov <= 0.0f || view.aspect <= 0.0f)
         return false;

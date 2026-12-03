@@ -1,7 +1,9 @@
 #include "BossVisuals.h"
 
 #include <algorithm>
+#include <array>
 
+#include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/FluidView.h"
 #include "HIKARI/Project/VfxView.h"
 #include "BossMath.h"
@@ -11,6 +13,7 @@
 #include "../BossBody/BossAnimBody.h"
 #include "../Burn/BurnField.h"
 #include "../Common/FluidChannels.h"
+#include "../Common/FluidSubmit.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/VfxPlayback.h"
 #include "../Common/FieldValues.h"
@@ -21,11 +24,8 @@ namespace {
 using namespace BossMath;
 using namespace BossVfx;
 
-// 剣に沿って場の火の域へ入れる燃料の番号（BossSmoke の注入・押しの番号と重ならない所）。
-
 // 剣先の霞・ナイフの尾の入力。lit は剣が燃えている間（霞を炎の色にする）。
-HIKARI::GameProjectVfxParameterOverrides Parameters(const Boss& boss, float amount, float ember,
-                                                    bool lit = false) {
+HIKARI::GameProjectVfxParameterOverrides Parameters(const Boss& boss, float amount, float ember, bool lit = false) {
     HIKARI::GameProjectVfxParameterOverrides parameters{};
     VfxParameters::SetFloat(parameters, kAmountInput, amount);
     VfxParameters::SetFloat(parameters, kEmberInput, lit ? ember : 0.0f);
@@ -64,24 +64,19 @@ void Squeeze(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, co
              size_t slot) {
     if (!(boss.absorbPullSqueeze > 0.0f) || !(boss.absorbPullSqueezeRadius > 0.0f) || !(effect.pullWidth > 0.0f))
         return;
-    const float t = std::clamp(effect.pullProgress, 0.0f, 1.0f);
-    const float ramp = t * t * (3.0f - 2.0f * t);
+    const float ramp = Smooth(effect.pullProgress);
     for (uint64_t wing = 0; wing < 2; ++wing) {
         const float sign = wing == 0 ? 1.0f : -1.0f;
-        HIKARI::GameProjectFluidInteraction force{};
-        force.kind = HIKARI::GameProjectFluidInteractionKind::Force;
-        force.position = Add(effect.position, Mul(effect.pullAcross, sign * effect.pullWidth * kSqueezeReachShare));
-        force.extents = {boss.absorbPullSqueezeRadius, 0.0f, 0.0f};
-        force.direction = Mul(effect.pullAcross, -sign);
-        force.strength = boss.absorbPullSqueeze * ramp;
-        force.channels = FluidChannels::kSlash;
-        boss.fluidAccepted =
-            world.GetFluid().Submit(object.GetHandle(), kSqueezeBase + slot * 2 + wing, force).Accepted() &&
-            boss.fluidAccepted;
+        const Vec3 position =
+            Add(effect.position, Mul(effect.pullAcross, sign * effect.pullWidth * kSqueezeReachShare));
+        const auto force =
+            FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force, position, boss.absorbPullSqueezeRadius,
+                              Mul(effect.pullAcross, -sign), boss.absorbPullSqueeze * ramp, FluidChannels::kSlash);
+        FluidSubmit::Send(world, object.GetHandle(), kSqueezeBase + slot * 2 + wing, force, boss.fluidAccepted);
     }
 }
 
-// 引き込みの尾（c-e0a9c3）：捕まった刃に付いて行き、刃の幅に沿って、通った所に光の粒を残す。amount は出す量（入り切ったら 0）。
+// 引き込みの尾：捕まった刃に付いて行き、刃の幅に沿って、通った所に光の粒を残す。amount は出す量（入り切ったら 0）。
 void UpdateTrail(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, float amount) {
     if (!boss.absorbTrailEffect.IsSet() || (!effect.trail.IsValid() && !(amount > 0.0f)))
         return;
@@ -89,18 +84,129 @@ void UpdateTrail(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, 
     VfxParameters::SetColor(parameters, kColorInput,
                             effect.trailFire ? ToGP(boss.absorbTrailFireColor) : ToGP(boss.absorbTrailMistColor));
     VfxParameters::SetFloat(parameters, kAmountInput, amount);
-    // 資産は幅 1 m の刃で作ってある（粒は局所 Y＝刃の幅に沿って生まれる）：刃の向きに合わせ、根の拡大を、いまの刃の幅 (m)
-    // にする（一様に。一様でない拡大は、粒の板まで伸ばして針にする）。細りながら口へ寄る刃の跡が、口へすぼまる光の面になる。
+    // 資産は幅 1 m の刃で作ってある（粒は局所 Y＝刃の幅に沿って生まれる）：刃の向きに合わせ、根の拡大を、
+    // いまの刃の幅(m) にする（一様に。一様でない拡大は、粒の板まで伸ばして針にする）。細りながら口へ寄る刃の跡が、
+    // 口へすぼまる光の面になる。
     const HIKARI::GameProjectTransform transform =
         Placed(effect.position, std::max(0.05f, effect.scale * boss.slashEffectWidth), effect.rotation);
-    StartOrSend(world, boss, effect.trail, VfxPlayback::Reference(boss.absorbTrailEffect), transform, parameters);
+    StartOrSend(world, effect.trail, VfxPlayback::Reference(boss.absorbTrailEffect), transform, parameters);
 }
 
 // 飛ぶ斬撃の本体：斬撃 1 つにつき、自前の流体域を持つ三日月の霧のエフェクトを 1 つ飛ばす。
-void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, float seconds,
-                   float alpha) {
+// そのフレームは止めた流体域も枠を占めるので、空きがなければ次のフレームに再生する。
+template <class Effect, size_t Count>
+Effect* FindEmptyOrStop(HIKARI::WorldView& world, std::array<Effect, Count>& effects) {
+    Effect* oldest = nullptr;
+    for (Effect& effect : effects) {
+        if (!effect.handle.IsValid())
+            return &effect;
+        if (oldest == nullptr || effect.flying < oldest->flying ||
+            (effect.flying == oldest->flying && effect.travelled > oldest->travelled))
+            oldest = &effect;
+    }
+    StopHandle(world, oldest->handle);
+    *oldest = {};
+    return nullptr;
+}
+
+void FollowWave(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, const BossWave& wave, float alpha) {
+    effect.position = wave.position;
+    effect.scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
+    effect.travelled = wave.travelled;
+    if (wave.captured) {
+        // 吸い込みに捕まった：規則が口へ引き込む位置・向き・幅へ、根ごと付いて行く（域も一緒に動く）。刃の霧は
+        // 弱めて出し続け（すぐ止めると何も見えなくなる）、幅のほかの向きを細くして、筋になって入るように見せる。
+        // 入りきった後は、口の所で短く消える（元の速さで後ろへ飛んで行かない）。
+        const float progress = Share(wave.pullFrame, wave.pullFrames);
+        // 噛まれた瞬間：刃の光の層を一度膨らませる。
+        if (!effect.captured)
+            effect.bite = boss.absorbBiteGlow;
+        effect.captured = true;
+        effect.pullProgress = progress;
+        effect.pullAcross = wave.pullAcross;
+        effect.pullWidth = wave.pullWidth;
+        effect.velocity = {};
+        effect.position = Lerp(wave.previousPosition, wave.position, std::clamp(alpha, 0.0f, 1.0f));
+        effect.rotation = BasisRotation(wave.direction, wave.across);
+        // 霧の源は、入りきる時に 0 になるように絞っていく（終わりまで出し続けると、端の霧が口へ届く前に補われる）。
+        effect.fly = boss.absorbPullFly * (1.0f - progress);
+        effect.pinch = Lerp(1.0f, boss.absorbPullPinch, progress);
+        effect.trailFire = wave.fire;
+        UpdateTrail(world, boss, effect, 1.0f);
+    }
+    if (wave.struck && !effect.struck) {
+        // 刃がプレイヤーの後ろのカメラを覆わないよう、当たった所で勢いを落として散らす。
+        effect.struck = true;
+        Shatter(boss, effect, boss.slashHitFadeSeconds);
+    }
+}
+
+bool FadeOut(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, float seconds) {
+    // 斬撃が消えた：刃を出すのをやめ、残った霧が消えるまで同じ速さで飛ばしてから止める（域ごと急に消さない）。
+    if (effect.flying) {
+        effect.flying = false;
+        effect.fadeSeconds = effect.captured ? boss.absorbPullFadeSeconds : boss.slashFadeSeconds;
+        effect.pullProgress = 1.0f;
+    }
+    effect.fadeSeconds -= seconds;
+    if (effect.fadeSeconds <= 0.0f) {
+        StopHandle(world, effect.handle);
+        StopHandle(world, effect.trail);
+        effect = {};
+        return false;
+    }
+    effect.position = Add(effect.position, Mul(effect.velocity, seconds));
+    // 入り切った後の尾：出すのをやめ、残った粒が消えるのを待つ。
+    UpdateTrail(world, boss, effect, 0.0f);
+    return true;
+}
+
+// 刃の芯の線と、面に貼った平らな層の明るさ：芯の線（Blade Core・Edge Hard）は飛ぶ向き（資産の局所 +X）を軸に
+// カメラへ向く帯なので、その軸を正面から見ると 1 本の線に潰れ、加算で白い筋になって画面を貫く。描画のカメラから
+// 刃の中心への視線と飛ぶ向きの間の角度が slashEdgeOnHideDegrees 以下で 0、slashEdgeOnFullDegrees 以上で 1。
+// カメラが読めない時は 1。
+float SlashFace(HIKARI::WorldView& world, const Boss& boss, const BossSlashEffect& effect) {
+    HIKARI::GameProjectCameraPose camera{};
+    if (!world.GetCamera().GetRenderedPose(camera))
+        return 1.0f;
+    const Vec3 view = Sub(effect.position, camera.eye);
+    if (Length(view) < 0.001f)
+        return 1.0f;
+    const Vec3 axis = Rotate(effect.rotation, {1.0f, 0.0f, 0.0f});
+    const float angle = std::atan2(Length(Cross(view, axis)), std::fabs(Dot(view, axis))) / kRadiansPerDegree;
+    const float hide = boss.slashEdgeOnHideDegrees;
+    const float full = std::max(hide + 0.01f, boss.slashEdgeOnFullDegrees);
+    return VectorMath::Smoothstep((angle - hide) / (full - hide));
+}
+
+void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
+    if (!boss.slashEffect.IsSet())
+        return;
+    for (size_t i = 0; i < boss.waves.size(); ++i) {
+        const BossWave& wave = boss.waves[i];
+        // waveVfxId は「この斬撃にはもうエフェクトを出した」の印（1 つの斬撃に出すのは 1 回だけ）。
+        // 霞の輪（回し蹴り）は斬撃のエフェクトを使わない（UpdateRing が見せる）。
+        if (!wave.active || wave.knife || wave.ring || boss.fx.waveVfxId[i] == wave.id)
+            continue;
+        BossSlashEffect* slot = FindEmptyOrStop(world, boss.fx.slashEffects);
+        if (slot == nullptr)
+            break;
+        boss.fx.waveVfxId[i] = wave.id;
+        *slot = {};
+        slot->waveId = wave.id;
+        slot->flying = true;
+        slot->position = wave.position;
+        slot->velocity = Mul(wave.direction, wave.speed);
+        slot->rotation = BasisRotation(wave.direction, wave.across);
+        slot->scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
+        slot->face = SlashFace(world, boss, *slot);
+        StartSlash(world, *slot, SlashAsset(boss, wave.fire), static_cast<uint32_t>(wave.id));
+    }
+}
+
+void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, float seconds, float alpha) {
     const auto vfx = world.GetVfx();
-    for (auto& effect : boss.slashEffects) {
+    for (auto& effect : boss.fx.slashEffects) {
         if (!effect.handle.IsValid())
             continue;
         if (!vfx.IsActive(effect.handle)) {
@@ -109,159 +215,88 @@ void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& bo
             continue;
         }
         const BossWave* wave = effect.flying ? FindWave(boss, effect.waveId) : nullptr;
-        if (wave != nullptr) {
-            effect.position = wave->position;
-            effect.scale = wave->width / std::max(0.01f, boss.slashEffectWidth);
-            effect.travelled = wave->travelled;
-            if (wave->captured) {
-                // 吸い込みに捕まった：規則が口へ引き込む位置・向き・幅へ、根ごと付いて行く（域も一緒に動く）。刃の霧は
-                // 弱めて出し続け（すぐ止めると何も見えなくなる）、幅のほかの向きを細くして、筋になって入るように見せる。
-                // 入りきった後は、口の所で短く消える（元の速さで後ろへ飛んで行かない）。
-                const float progress =
-                    static_cast<float>(wave->pullFrame) / static_cast<float>(std::max(1, wave->pullFrames));
-                // 噛まれた瞬間（c-e0a9c3）：刃の光の層を一度膨らませる。
-                if (!effect.captured)
-                    effect.bite = boss.absorbBiteGlow;
-                effect.captured = true;
-                effect.pullProgress = progress;
-                effect.pullAcross = wave->pullAcross;
-                effect.pullWidth = wave->pullWidth;
-                effect.velocity = {};
-                effect.position = Lerp(wave->previousPosition, wave->position, std::clamp(alpha, 0.0f, 1.0f));
-                effect.rotation = BasisRotation(wave->direction, wave->across);
-                // 霧の源は、入りきる時に 0 になるように絞っていく（終わりまで出し続けると、端の霧が口へ届く前に補われる）。
-                effect.fly = boss.absorbPullFly * (1.0f - std::clamp(progress, 0.0f, 1.0f));
-                effect.pinch = Lerp(1.0f, boss.absorbPullPinch, std::clamp(progress, 0.0f, 1.0f));
-                effect.trailFire = wave->fire;
-                UpdateTrail(world, boss, effect, 1.0f);
-            }
-            if (wave->struck && !effect.struck) {
-                // プレイヤーに当たった：刃を出すのをやめて砕けさせ、勢いを落としてその場で散らす
-                // （そのままの刃がプレイヤーの後ろのカメラを通り抜けて、画面を白く覆わないように）。
-                effect.struck = true;
-                effect.flying = false;
-                effect.impactSeconds = boss.slashImpactSeconds;
-                effect.fadeSeconds = boss.slashHitFadeSeconds;
-                effect.velocity = Mul(effect.velocity, boss.slashHitSpeedScale);
-            }
-        } else {
-            // 斬撃が消えた：刃を出すのをやめ、残った霧が消えるまで同じ速さで飛ばしてから止める（域ごと急に消さない）。
-            if (effect.flying) {
-                effect.flying = false;
-                effect.fadeSeconds = effect.captured ? boss.absorbPullFadeSeconds : boss.slashFadeSeconds;
-                effect.pullProgress = 1.0f;
-            }
-            effect.fadeSeconds -= seconds;
-            if (effect.fadeSeconds <= 0.0f) {
-                StopHandle(world, effect.handle);
-                StopHandle(world, effect.trail);
-                effect = {};
-                continue;
-            }
-            effect.position = Add(effect.position, Mul(effect.velocity, seconds));
-            // 入り切った後の尾：出すのをやめ、残った粒が消えるのを待つ。
-            UpdateTrail(world, boss, effect, 0.0f);
-        }
+        if (wave != nullptr)
+            FollowWave(world, boss, effect, *wave, alpha);
+        else if (!FadeOut(world, boss, effect, seconds))
+            continue;
         if (!effect.flying)
             effect.glow = std::max(0.0f, effect.glow - seconds / std::max(0.001f, boss.slashGlowFadeSeconds));
         effect.bite =
             std::max(0.0f, effect.bite - boss.absorbBiteGlow * seconds / std::max(0.001f, boss.absorbBiteGlowSeconds));
         effect.impactSeconds = std::max(0.0f, effect.impactSeconds - seconds);
-        SendSlash(world, boss, effect);
+        effect.face = SlashFace(world, boss, effect);
+        SendSlash(world, effect);
         if (effect.captured)
-            Squeeze(world, object, boss, effect, static_cast<size_t>(&effect - boss.slashEffects.data()));
+            Squeeze(world, object, boss, effect, static_cast<size_t>(&effect - boss.fx.slashEffects.data()));
     }
-    if (!boss.slashEffect.IsSet())
-        return;
-    for (size_t i = 0; i < boss.waves.size(); ++i) {
-        const BossWave& wave = boss.waves[i];
-        // waveVfxId は「この斬撃にはもうエフェクトを出した」の印（1 つの斬撃に出すのは 1 回だけ）。
-        // 霞の輪（回し蹴り）は斬撃のエフェクトを使わない（UpdateRing が見せる）。
-        if (!wave.active || wave.knife || wave.ring || boss.waveVfxId[i] == wave.id)
-            continue;
-        BossSlashEffect* slot = nullptr;
-        BossSlashEffect* oldest = nullptr;
-        for (auto& effect : boss.slashEffects) {
-            if (!effect.handle.IsValid()) {
-                slot = &effect;
-                break;
-            }
-            if (oldest == nullptr || effect.flying < oldest->flying ||
-                (effect.flying == oldest->flying && effect.travelled > oldest->travelled))
-                oldest = &effect;
-        }
-        if (slot == nullptr) {
-            // 枠が無い：消えかけ（無ければ一番遠くまで飛んだもの）を止め、次のフレームで出す。
-            // 止めた域もそのフレームの間は流体域の数に入るので、同じフレームには出さない。
-            StopHandle(world, oldest->handle);
-            *oldest = {};
-            break;
-        }
-        boss.waveVfxId[i] = wave.id;
-        *slot = {};
-        slot->waveId = wave.id;
-        slot->flying = true;
-        slot->position = wave.position;
-        slot->velocity = Mul(wave.direction, wave.speed);
-        slot->rotation = BasisRotation(wave.direction, wave.across);
-        slot->scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
-        StartSlash(world, boss, *slot, SlashAsset(boss, wave.fire), static_cast<uint32_t>(wave.id));
-    }
+    SpawnSlashEffects(world, boss);
 }
 
 // 回し蹴りの霞の輪：広がる炎の輪のエフェクトを 1 つ出し、輪の半径に合わせて根の大きさを変える。
 // 輪が消えたら燃料を止め、炎が消えるまで待ってから止める（域ごと急に消さない）。
 void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
-    if (boss.ringVfx.IsValid() && !world.GetVfx().IsActive(boss.ringVfx))
-        boss.ringVfx = {};
+    if (boss.fx.ringVfx.IsValid() && !world.GetVfx().IsActive(boss.fx.ringVfx))
+        boss.fx.ringVfx = {};
     const BossWave* ring = nullptr;
     for (const auto& wave : boss.waves) {
         if (wave.active && wave.ring)
             ring = &wave;
     }
-    if (ring != nullptr && ring->id != boss.ringVfxId && !!boss.ringEffect.IsSet()) {
+    if (ring != nullptr && ring->id != boss.fx.ringVfxId && !!boss.ringEffect.IsSet()) {
         // 前の輪が残っていたら止め、次のフレームで出す（止めた域もそのフレームの間は流体域の数に入る）。
-        if (boss.ringVfx.IsValid()) {
-            StopHandle(world, boss.ringVfx);
+        if (boss.fx.ringVfx.IsValid()) {
+            StopHandle(world, boss.fx.ringVfx);
             return;
         }
-        boss.ringVfxId = ring->id;
-        boss.ringFade = -1.0f;
-        boss.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
-        boss.ringCenter = {ring->position.x, boss.ground.y + boss.ringHeight, ring->position.z};
+        boss.fx.ringVfxId = ring->id;
+        boss.fx.ringFade = -1.0f;
+        boss.fx.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
+        boss.fx.ringCenter = {ring->position.x, boss.ground.y + boss.ringHeight, ring->position.z};
         HIKARI::GameProjectVfxPlayRequest play{};
-        // 火を残す輪（フェーズ 2）は炎の輪、ほかは霞の輪（c-3c908c）。
-        play.asset = ring->fire && !!boss.ringFireEffect.IsSet() ? VfxPlayback::Reference(boss.ringFireEffect) : VfxPlayback::Reference(boss.ringEffect);
-        play.transform = Placed(boss.ringCenter, boss.ringScale);
+        // 火を残す輪（フェーズ 2）は炎の輪、ほかは霞の輪。炎爆の着弾の輪は、流体を持たない軽い版。
+        const bool orbRing = ring->id == boss.fireOrb.ringId && !!boss.fireOrbRingEffect.IsSet();
+        play.asset = orbRing                                       ? VfxPlayback::Reference(boss.fireOrbRingEffect)
+                     : ring->fire && !!boss.ringFireEffect.IsSet() ? VfxPlayback::Reference(boss.ringFireEffect)
+                                                                   : VfxPlayback::Reference(boss.ringEffect);
+        play.transform = Placed(boss.fx.ringCenter, boss.fx.ringScale);
         play.randomSeed = static_cast<uint32_t>(ring->id);
         play.parameters = RingParameters(true, 1.0f);
-        boss.ringVfx = Start(world, boss, play);
+        boss.fx.ringVfx = Start(world, play);
+        boss.fx.ringFluid = !orbRing;
         return;
     }
-    if (!boss.ringVfx.IsValid())
+    if (!boss.fx.ringVfx.IsValid())
         return;
-    const bool flying = ring != nullptr && ring->id == boss.ringVfxId;
+    const bool flying = ring != nullptr && ring->id == boss.fx.ringVfxId;
+    const float linger = std::max(boss.ringFadeSeconds, boss.ringSmokeSeconds);
     if (flying) {
-        boss.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
+        boss.fx.ringScale = ring->radius / std::max(0.01f, boss.ringEffectRadius);
     } else {
-        if (boss.ringFade < 0.0f)
-            boss.ringFade = boss.ringFadeSeconds;
-        boss.ringFade -= seconds;
-        if (boss.ringFade <= 0.0f) {
-            StopHandle(world, boss.ringVfx);
+        if (boss.fx.ringFade < 0.0f)
+            boss.fx.ringFade = linger;
+        boss.fx.ringFade -= seconds;
+        if (boss.fx.ringFade <= 0.0f) {
+            StopHandle(world, boss.fx.ringVfx);
             return;
         }
     }
-    // シェーダーの輪は、輪が消えたら明るさを 0 へ下げる（流体の炎は自分で燃え尽きる）。
-    const float glow = flying ? 1.0f : std::clamp(boss.ringFade / std::max(0.001f, boss.ringFadeSeconds), 0.0f, 1.0f);
-    Send(world, boss, boss.ringVfx, Placed(boss.ringCenter, boss.ringScale), RingParameters(flying, glow));
+    // シェーダーの輪は、輪が消えたら ringFadeSeconds で明るさを 0 へ下げる。流体の霞・炎は自分で薄れるので、薄れ切るまで
+    // （ringSmokeSeconds）エフェクトを残す：止めると域が中の煙ごと消え、残っている霞が 1 フレームで無くなる。
+    const float glow =
+        flying
+            ? 1.0f
+            : std::clamp((boss.fx.ringFade - (linger - boss.ringFadeSeconds)) / std::max(0.001f, boss.ringFadeSeconds),
+                         0.0f, 1.0f);
+    Send(world, boss.fx.ringVfx, Placed(boss.fx.ringCenter, boss.fx.ringScale), RingParameters(flying, glow));
 }
 
-// 叩きつけの爆発（c-3c908c）：範囲爆発の叩きつけは、見えている左手の真下の地面から出す（骨格の体が出ていなければ足元）。
+// 叩きつけの爆発：範囲爆発の叩きつけは、見えている左手の真下の地面から出す（骨格の体が出ていなければ足元）。
 // 火の剣気が狙った所で爆ぜる時は、その真下の地面から小さく出す。剣が燃えている技は火、ほかは霞。再生は覚えておき、域が
 // 消えるまで流体域の枠に数える（GetFluidDomainDemand）。
 void PlayBurst(HIKARI::WorldView& world, Boss& boss, const BossBody* look, const BossBlast& blast) {
-    const auto& asset = blast.fire || !boss.burstMistEffect.IsSet() ? VfxPlayback::Reference(boss.burstEffect) : VfxPlayback::Reference(boss.burstMistEffect);
+    const auto asset = blast.orb && !!boss.fireOrbBurstEffect.IsSet() ? VfxPlayback::Reference(boss.fireOrbBurstEffect)
+                       : blast.fire || !boss.burstMistEffect.IsSet()  ? VfxPlayback::Reference(boss.burstEffect)
+                                                                      : VfxPlayback::Reference(boss.burstMistEffect);
     if (asset.IsEmpty())
         return;
     Vec3 at{blast.position.x, boss.ground.y, blast.position.z};
@@ -271,12 +306,12 @@ void PlayBurst(HIKARI::WorldView& world, Boss& boss, const BossBody* look, const
     play.asset = asset;
     play.transform = Placed(at, blast.burstScale);
     play.loopMode = HIKARI::GameProjectVfxLoopMode::OneShot;
-    boss.burstVfx[boss.burstCursor++ % boss.burstVfx.size()] = Start(world, boss, play);
+    boss.fx.burstVfx[boss.fx.burstCursor++ % boss.fx.burstVfx.size()] = Start(world, play);
 }
 
 // 当たった所の爆発の光（一度きりのエフェクト。入力は無い）。
 void PlayBlasts(HIKARI::WorldView& world, Boss& boss, const BossBody* look) {
-    for (auto& handle : boss.burstVfx) {
+    for (auto& handle : boss.fx.burstVfx) {
         if (handle.IsValid() && !world.GetVfx().IsActive(handle))
             handle = {};
     }
@@ -288,6 +323,18 @@ void PlayBlasts(HIKARI::WorldView& world, Boss& boss, const BossBody* look) {
             PlayBurst(world, boss, look, blast);
             continue;
         }
+        if (blast.detonate) {
+            // 引爆：芯の火球（場の火の域）と、地面から立つ引爆の爆発のエフェクト。
+            if (blast.scale > 0.0f)
+                BurnFieldAccess::AddBlast(world, blast.position, boss.hitBlastRadius * blast.scale, BurnBlastKind::Hit);
+            const auto asset = blast.detonateLite && !!boss.detonateEffectLite.IsSet()
+                                   ? VfxPlayback::Reference(boss.detonateEffectLite)
+                                   : VfxPlayback::Reference(boss.detonateEffect);
+            if (!asset.IsEmpty() && blast.effectScale > 0.0f)
+                (void)VfxPlayback::PlayOneShot(world, asset, {blast.position.x, boss.ground.y, blast.position.z},
+                                               blast.effectScale);
+            continue;
+        }
         if (blast.playerHit && blast.fire) {
             // 火がプレイヤーに当たった：火球と光の輪は出さない。攻撃の向きへ体を突き抜ける炎（場の火の域の流体）と、
             // 同じ向きへ飛ぶ火花を出す。
@@ -297,16 +344,17 @@ void PlayBlasts(HIKARI::WorldView& world, Boss& boss, const BossBody* look) {
             sparks.transform = Placed(blast.position, blast.scale,
                                       BasisRotation(blast.direction, Cross({0.0f, 1.0f, 0.0f}, blast.direction)));
             sparks.loopMode = HIKARI::GameProjectVfxLoopMode::OneShot;
-            Start(world, boss, sparks);
+            Start(world, sparks);
             continue;
         }
         // 塊そのものは流体で出す：剣が燃えている技で当てた所は場の火の域の火球、ほかは場の霧へ弾ける霞の塊。
         BurnFieldAccess::AddBlast(world, blast.position, boss.hitBlastRadius * blast.scale,
-                            blast.fire ? BurnBlastKind::Hit : BurnBlastKind::Smoke);
+                                  blast.fire ? BurnBlastKind::Hit : BurnBlastKind::Smoke);
         // その上に重ねるエフェクト（当たった所は光・衝撃の輪・火花）。
-        const auto& asset = !blast.fire && !!boss.mistBlastEffect.IsSet() ? VfxPlayback::Reference(boss.mistBlastEffect) : VfxPlayback::Reference(boss.blastEffect);
+        const auto asset = !blast.fire && !!boss.mistBlastEffect.IsSet() ? VfxPlayback::Reference(boss.mistBlastEffect)
+                                                                         : VfxPlayback::Reference(boss.blastEffect);
         if (!asset.IsEmpty())
-            boss.vfxAccepted = VfxPlayback::PlayOneShot(world, asset, blast.position, blast.scale) && boss.vfxAccepted;
+            (void)VfxPlayback::PlayOneShot(world, asset, blast.position, blast.scale);
     }
 }
 
@@ -317,25 +365,12 @@ HIKARI::GameProjectVfxParameterOverrides MistShotParameters(const BossMistShotEf
     return parameters;
 }
 
-// 霧の弾の本体を 1 発ぶん出す（c-e0a9c3 の続き）。出せたら true。枠が無い時は、消えかけ（無ければ一番遠くまで飛んだもの）を
+// 霧の弾の本体を 1 発ぶん出す。出せたら true。枠が無い時は、消えかけ（無ければ一番遠くまで飛んだもの）を
 // 止めて false（止めた域もそのフレームの間は流体域の数に入るので、次のフレームにもう一度試す）。
 bool StartMistShot(HIKARI::WorldView& world, Boss& boss, const BossWave& wave) {
-    BossMistShotEffect* slot = nullptr;
-    BossMistShotEffect* oldest = nullptr;
-    for (auto& shot : boss.mistShots) {
-        if (!shot.handle.IsValid()) {
-            slot = &shot;
-            break;
-        }
-        if (oldest == nullptr || shot.flying < oldest->flying ||
-            (shot.flying == oldest->flying && shot.travelled > oldest->travelled))
-            oldest = &shot;
-    }
-    if (slot == nullptr) {
-        StopHandle(world, oldest->handle);
-        *oldest = {};
+    BossMistShotEffect* slot = FindEmptyOrStop(world, boss.fx.mistShots);
+    if (slot == nullptr)
         return false;
-    }
     *slot = {};
     slot->waveId = wave.id;
     slot->flying = true;
@@ -346,15 +381,15 @@ bool StartMistShot(HIKARI::WorldView& world, Boss& boss, const BossWave& wave) {
     play.transform = Placed(slot->position, boss.mistShotScale, slot->rotation);
     play.randomSeed = static_cast<uint32_t>(wave.id);
     play.parameters = MistShotParameters(*slot);
-    slot->handle = StartMoving(world, boss, play, Mul(wave.direction, wave.speed));
+    slot->handle = StartMoving(world, play, Mul(wave.direction, wave.speed));
     return true;
 }
 
-// 出ている霧の弾の本体を進める。飛んでいる間はエフェクト側の速度に任せ（何も送らない）、捕まったら規則の位置へ毎フレーム
-// 置いて細らせ、弾が消えたら煙を出すのをやめ、その場で尾が消えるのを待ってから止める。
+// 出ている霧の弾の本体を進める。飛んでいる間はエフェクト側の速度に任せ（何も送らない）、捕まったら規則の位置へ
+// 毎フレーム置いて細らせ、弾が消えたら煙を出すのをやめ、その場で尾が消えるのを待ってから止める。
 void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float alpha) {
     const auto vfx = world.GetVfx();
-    for (auto& shot : boss.mistShots) {
+    for (auto& shot : boss.fx.mistShots) {
         if (!shot.handle.IsValid())
             continue;
         if (!vfx.IsActive(shot.handle)) {
@@ -369,13 +404,13 @@ void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float 
         }
         if (wave != nullptr) {
             // 吸い込みに捕まった：細くしながら口へ引き込む。煙は、入りきる時に 0 になるように絞る。
-            const float progress = std::clamp(
-                static_cast<float>(wave->pullFrame) / static_cast<float>(std::max(1, wave->pullFrames)), 0.0f, 1.0f);
+            const float progress = Share(wave->pullFrame, wave->pullFrames);
             if (!shot.captured)
-                boss.vfxAccepted = vfx.SetVelocity(shot.handle, {}) && boss.vfxAccepted;
+                (void)vfx.SetVelocity(shot.handle, {});
             shot.captured = true;
-            // 向きは放った時のまま（口へ向けて回さない）：尾の煙は域の格子の中に残っているので、域を回すと、尾が棒のように
-            // 振り回されて見える。位置だけ口へ寄せ、細らせる（域ごと縮むので、尾が口へ吸い寄せられて見える）。
+            // 向きは放った時のまま（口へ向けて回さない）：尾の煙は域の格子の中に残っているので、域を回すと、
+            // 尾が棒のように振り回されて見える。位置だけ口へ寄せ、細らせる（域ごと縮むので、尾が口へ吸い寄せられて
+            // 見える）。
             shot.position = Lerp(wave->previousPosition, wave->position, std::clamp(alpha, 0.0f, 1.0f));
             shot.scale = Lerp(1.0f, std::clamp(boss.absorbPullEndScale, 0.01f, 1.0f), progress);
             shot.fly = 1.0f - progress;
@@ -384,7 +419,7 @@ void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float 
                 shot.flying = false;
                 shot.fly = 0.0f;
                 shot.fadeSeconds = shot.captured ? boss.absorbPullFadeSeconds : boss.mistShotFadeSeconds;
-                boss.vfxAccepted = vfx.SetVelocity(shot.handle, {}) && boss.vfxAccepted;
+                (void)vfx.SetVelocity(shot.handle, {});
             }
             shot.fadeSeconds -= seconds;
             if (shot.fadeSeconds <= 0.0f) {
@@ -394,163 +429,301 @@ void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float 
             }
             shot.glow = std::max(0.0f, shot.glow - seconds / std::max(0.001f, boss.mistShotGlowFadeSeconds));
         }
-        Send(world, boss, shot.handle, Placed(shot.position, boss.mistShotScale * shot.scale, shot.rotation),
+        Send(world, shot.handle, Placed(shot.position, boss.mistShotScale * shot.scale, shot.rotation),
              MistShotParameters(shot));
     }
 }
 
 // ナイフ：刃と光点のエフェクトを飛ばし、尾は場の霧へ霞を入れるエフェクトで出す。どちらもエフェクト側の速度で進める。
-// 霧の弾（knifeMistBullet）で、本体のエフェクト（mistShotEffect）がある時は、それを 1 発に 1 つ飛ばす（上の 2 つは出さない）。
+// 霧の弾（knifeMistBullet）で、本体のエフェクト（mistShotEffect）がある時は、それを 1 発に 1 つ飛ばす（上の 2
+// つは出さない）。
 void UpdateKnives(HIKARI::WorldView& world, Boss& boss, float alpha) {
     for (size_t i = 0; i < boss.waves.size(); ++i) {
         const BossWave& wave = boss.waves[i];
-        auto& handle = boss.waveVfx[i];
-        auto& knife = boss.knifeVfx[i];
+        auto& tailHandle = boss.fx.waveVfx[i];
+        auto& knife = boss.fx.knifeVfx[i];
         // 枠がナイフでなくなった（描画の間に斬撃が同じ枠を取り、waveVfxId を先に書き換えた時も）なら止める。
-        if (!wave.active || !wave.knife || boss.waveVfxId[i] != wave.id) {
-            StopHandle(world, handle);
+        if (!wave.active || !wave.knife || boss.fx.waveVfxId[i] != wave.id) {
+            StopHandle(world, tailHandle);
             StopHandle(world, knife);
         }
-        if (wave.active && wave.knife && wave.captured && boss.waveVfxId[i] == wave.id) {
-            // 吸い込みに捕まった：尾の霞を止め、刃を口へ向けて曲げ、細くしながら引き込む（規則の位置へ毎フレーム置く）。
-            StopHandle(world, handle);
+        if (wave.active && wave.knife && wave.captured && boss.fx.waveVfxId[i] == wave.id) {
+            // 吸い込みに捕まった：尾の霞を止め、刃を口へ向けて曲げ、細くしながら引き込む（規則の位置へ
+            // 毎フレーム置く）。
+            StopHandle(world, tailHandle);
             if (knife.IsValid()) {
-                const float progress =
-                    static_cast<float>(wave.pullFrame) / static_cast<float>(std::max(1, wave.pullFrames));
-                const float scale =
-                    Lerp(1.0f, std::clamp(boss.absorbPullEndScale, 0.01f, 1.0f), std::clamp(progress, 0.0f, 1.0f));
+                const float progress = Share(wave.pullFrame, wave.pullFrames);
+                const float scale = Lerp(1.0f, std::clamp(boss.absorbPullEndScale, 0.01f, 1.0f), progress);
                 const auto vfx = world.GetVfx();
                 HIKARI::GameProjectVfxUpdateRequest update{};
                 update.updateTransform = 1u;
                 update.transform = Placed(Lerp(wave.previousPosition, wave.position, std::clamp(alpha, 0.0f, 1.0f)),
                                           scale, BasisRotation(wave.direction, wave.across));
-                boss.vfxAccepted = vfx.SetVelocity(knife, {}) && vfx.Update(knife, update) && boss.vfxAccepted;
+                if (vfx.SetVelocity(knife, {}))
+                    (void)vfx.Update(knife, update);
             }
             continue;
         }
-        if (!wave.active || !wave.knife || boss.waveVfxId[i] == wave.id)
+        if (!wave.active || !wave.knife || boss.fx.waveVfxId[i] == wave.id)
             continue;
-        // 霧の弾（knifeMistBullet）：刃と尾を出さず、本体のエフェクトを 1 発に 1 つ飛ばす（枠が空かなければ次のフレームに）。
+        // 霧の弾（knifeMistBullet）：刃と尾を出さず、本体のエフェクトを 1 発に 1 つ飛ばす（枠が空かなければ次の
+        // フレームに）。
         if (boss.knifeMistBullet) {
             if (!boss.mistShotEffect.IsSet() || StartMistShot(world, boss, wave))
-                boss.waveVfxId[i] = wave.id;
+                boss.fx.waveVfxId[i] = wave.id;
             continue;
         }
-        boss.waveVfxId[i] = wave.id;
+        boss.fx.waveVfxId[i] = wave.id;
         const Vec3 velocity = Mul(wave.direction, wave.speed);
         HIKARI::GameProjectVfxPlayRequest tail{};
         tail.asset = VfxPlayback::Reference(boss.swordEffect);
         tail.transform = Placed(wave.position, 1.0f);
         tail.parameters = Parameters(boss, boss.knifeEffectAmount, 0.0f);
-        handle = StartMoving(world, boss, tail, velocity);
+        tailHandle = StartMoving(world, tail, velocity);
         // 刃のエフェクトには入力が無い（霞の尾の入力を渡すと、知らない入力として再生を断られる）。
         HIKARI::GameProjectVfxPlayRequest blade{};
         blade.asset = VfxPlayback::Reference(boss.knifeEffect);
         blade.transform = Placed(wave.position, 1.0f, BasisRotation(wave.direction, wave.across));
-        knife = StartMoving(world, boss, blade, velocity);
+        knife = StartMoving(world, blade, velocity);
     }
 }
 
-// 剣に火が付いた瞬間に、剣先へ小さな火球を出す。剣に沿って燃料を入れ続けることはしない：ふだんの剣は模型が無く
-// 見えないので、剣の炎は、ボスのそばの空中に斜めに浮いた火に見え、振った後も淡い煙の弧が空に残る
-// （剣が燃えていることは、剣先の橙の光で見せる。斬撃の炎は、斬撃のエフェクトが出す）。
+// 刀が燃え始めた拍だけ、小さな火球を剣先に置く。
 void UpdateIgniteFlash(HIKARI::WorldView& world, Boss& boss, BossPhaseShift* phaseShift, bool lit) {
-    // フェーズの変わり目の演出で刀が初めて灯る時（閃光・飛ばした時）は火球を出さない：刀身の火は演出が灯し、飛ばした時は
-    // 規則の剣先（構え直す前の所）に火球が残って燃えて見える。
+    // フェーズの変わり目の演出で刀が初めて灯る時（閃光・飛ばした時）は火球を出さない：刀身の火は演出が灯し、
+    // 飛ばした時は規則の剣先（構え直す前の所）に火球が残って燃えて見える。
     const bool byShift = lit && phaseShift != nullptr && phaseShift->state.beat != BossShiftBeat::None &&
                          !boss.phaseTwoLookPending && !phaseShift->state.bladeLitSeen;
     if (byShift)
         phaseShift->state.bladeLitSeen = true;
-    if (lit && !boss.bladeWasLit && boss.igniteFlashRadius > 0.0f && !byShift) {
-        const BossSwordPoints sword = boss.swordSmoke
-                                          ? BossSwordPoints{boss.swordInner, boss.swordInner, boss.swordOuter}
+    if (lit && !boss.fx.bladeWasLit && boss.igniteFlashRadius > 0.0f && !byShift) {
+        const BossSwordPoints sword = boss.fx.swordSmoke
+                                          ? BossSwordPoints{boss.fx.swordInner, boss.fx.swordInner, boss.fx.swordOuter}
                                           : BossPose::SwordPoints(boss, boss.swordPose);
         BurnFieldAccess::AddBlast(world, sword.outer, boss.igniteFlashRadius, BurnBlastKind::Hit);
     }
-    boss.bladeWasLit = lit;
+    boss.fx.bladeWasLit = lit;
 }
 
 // 剣先の霞：構えでは剣先に集まり、振っている間は剣先が弧を描く（動く注入は通った線に沿って広がる）。
-void UpdateSwordHaze(HIKARI::WorldView& world, Boss& boss, const BossBody* look,
-                     BossPhaseShift* phaseShift) {
-    const bool swinging = boss.swordSmoke;
+void UpdateSwordHaze(HIKARI::WorldView& world, Boss& boss, const BossBody* look, BossPhaseShift* phaseShift) {
+    const bool swinging = boss.fx.swordSmoke;
     const bool kamae = boss.glintFrames > 0 && boss.state == BossState::Act;
     // 火を残す技の間は、前隙の最初から剣が燃えている（技を出す前の 1 枚の画面で見分けられる）。
     const bool lit = BossRules::IsBladeLit(boss);
     UpdateIgniteFlash(world, boss, phaseShift, lit);
     // 骨格の体が出ている間は、剣先の霞と光（光の玉）は出さない：刀身の全長に付く刀光・燃える刀身・輪郭の光
-    // （BossBodyAccents）が刀を見せるので、剣先だけが光ると不自然（c-b34a2f）。
+    // （BossBodyAccents）が刀を見せるので、剣先だけが光ると不自然。
     if (BossAnimBody::Showing(look) || (!swinging && !kamae && !lit)) {
-        StopHandle(world, boss.swordVfx);
+        StopHandle(world, boss.fx.swordVfx);
         return;
     }
     const auto sword = BossPose::SwordPoints(boss, boss.swordPose);
-    const Vec3 position = swinging ? boss.swordOuter : sword.outer;
+    const Vec3 position = swinging ? boss.fx.swordOuter : sword.outer;
     float amount = swinging ? boss.swordEffectAmount : boss.kamaeEffectAmount;
     float ember = lit        ? std::max(boss.bladeLitEmber, boss.swordEmberScale)
                   : swinging ? boss.swordEmberScale
                              : boss.kamaeEmberScale;
-    // 剣が燃えている間は、霞（煙）を出さずに光だけにする：ふだんの剣は模型が無く見えないので、火の色の霞は、構えでは
-    // ボスの上の空中に浮いた塊に、振った後は空に残る弧に見える（斬撃の炎は、斬撃のエフェクトが出す）。
+    // 規則の剣先に炎色の煙を足すと、何もない空中に塊や弧が浮くため、光だけにする。
     if (lit)
         amount = 0.0f;
-    StartOrSend(world, boss, boss.swordVfx, VfxPlayback::Reference(boss.swordEffect), Placed(position, 1.0f),
+    StartOrSend(world, boss.fx.swordVfx, VfxPlayback::Reference(boss.swordEffect), Placed(position, 1.0f),
                 Parameters(boss, amount, ember, lit));
+}
+
+// 初めて出す時に資産を読み込むので、その描画フレームが 100 ms 以上止まる（無頭で炎爆の着弾の輪の軽い版が 2 フレーム）。
+// 場のシーンが参照していない（項目の既定値だけで決まる）流体なしのエフェクトを、最初の描画フレームに場の下で小さく
+// 出してすぐ止め、読み込みを開始の時に済ませる。流体を持つものは域を作るので入れない。
+void WarmUp(HIKARI::WorldView& world, Boss& boss) {
+    if (boss.fx.warmed)
+        return;
+    boss.fx.warmed = true;
+    const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect,      &boss.fireOrbRingEffect,  &boss.detonateEffect,
+                                        &boss.detonateEffectLite, &boss.detonateFuseEffect, &boss.spinPillarEffect};
+    const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
+    for (const HIKARI::VfxAsset* asset : assets) {
+        if (!asset->IsSet())
+            continue;
+        HIKARI::GameProjectVfxPlayRequest play{};
+        play.asset = VfxPlayback::Reference(*asset);
+        play.transform = Placed(under, 0.001f);
+        auto handle = Start(world, play);
+        StopHandle(world, handle);
+    }
+}
+
+// 回転連撃の突き立て：刺した回数が増えた描画フレームに、刺した所の地面から火柱を 1 回出す（引爆の爆発の前触れ）。
+void UpdateSpinPillar(HIKARI::WorldView& world, Boss& boss) {
+    const BossSpinComboState& spin = boss.spinCombo;
+    if (spin.plantCount == boss.fx.plantSeen)
+        return;
+    boss.fx.plantSeen = spin.plantCount;
+    if (boss.spinPillarEffect.IsSet() && boss.spinPillarScale > 0.0f)
+        (void)VfxPlayback::PlayOneShot(world, boss.spinPillarEffect, spin.plantPoint, boss.spinPillarScale);
+}
+
+// 導火の光が団に着いた後、残った光の筋が消えるのを待つ時間 (秒。筋の粒の寿命より長く)。
+constexpr float kFuseLingerSeconds = 0.7f;
+
+HIKARI::GameProjectVfxParameterOverrides FuseParameters(float amount) {
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, kAmountInput, amount);
+    return parameters;
+}
+
+// 新しい引爆が始まった：刺した所から遠い団から順に、向きが detonateFuseSpread 以上離れたものを選んで、導火の光を
+// 割り当てる（引爆は刺した所からの距離の順に爆ぜるので、遠い団へ走る光は、途中の団が爆ぜる所を通って行く）。
+void AssignFuses(HIKARI::WorldView& world, Boss& boss) {
+    const BossDetonationState& det = boss.detonation;
+    for (auto& fuse : boss.fx.fuses) {
+        StopHandle(world, fuse.handle);
+        fuse = {};
+    }
+    const int want = boss.detonateFuseEffect.IsSet() && boss.detonateFuseScale > 0.0f
+                         ? std::clamp(boss.detonateFuseCount, 0, static_cast<int>(kBossFuseCapacity))
+                         : 0;
+    const int count = std::clamp(det.count, 0, static_cast<int>(kBossDetonationCapacity));
+    std::array<int, kBossDetonationCapacity> order{};
+    for (int i = 0; i < count; ++i)
+        order[static_cast<size_t>(i)] = i;
+    const auto reach = [&](int i) { return FlatLength(Sub(det.blasts[static_cast<size_t>(i)].center, det.origin)); };
+    std::sort(order.begin(), order.begin() + count, [&](int a, int b) { return reach(a) > reach(b); });
+    const float minCos = std::cos(std::clamp(boss.detonateFuseSpread, 0.0f, 180.0f) * kTau / 360.0f);
+    std::array<Vec3, kBossFuseCapacity> picked{};
+    int used = 0;
+    for (int n = 0; n < count && used < want; ++n) {
+        const int i = order[static_cast<size_t>(n)];
+        const BossDetonationBlast& blast = det.blasts[static_cast<size_t>(i)];
+        if (blast.plant || blast.done || reach(i) < boss.detonateFuseMinReach)
+            continue;
+        const Vec3 direction = FlatNormalize(Sub(blast.center, det.origin));
+        bool apart = true;
+        for (int k = 0; k < used && apart; ++k)
+            apart = Dot(direction, picked[static_cast<size_t>(k)]) < minCos;
+        if (!apart)
+            continue;
+        picked[static_cast<size_t>(used)] = direction;
+        boss.fx.fuses[static_cast<size_t>(used)].blast = i;
+        ++used;
+    }
+}
+
+// 導火の光：割り当てた団へ、刺した所から地面の上を、爆ぜる tick に着く速さで走らせる（描画フレームの間も tick の
+// 進みで補う）。爆ぜたら出すのをやめ、残った筋が消えてから止める。
+void UpdateFuses(HIKARI::WorldView& world, Boss& boss, float seconds, float alpha) {
+    const BossDetonationState& det = boss.detonation;
+    if (det.running && det.startTick != boss.fx.fuseStart) {
+        boss.fx.fuseStart = det.startTick;
+        AssignFuses(world, boss);
+    }
+    const auto asset = VfxPlayback::Reference(boss.detonateFuseEffect);
+    const float elapsed =
+        (static_cast<float>(boss.tick - det.startTick) - 1.0f + std::clamp(alpha, 0.0f, 1.0f)) / kFramesPerSecond;
+    for (auto& fuse : boss.fx.fuses) {
+        if (fuse.blast >= 0) {
+            const BossDetonationBlast& blast = det.blasts[static_cast<size_t>(fuse.blast)];
+            if (!blast.done && boss.detonateFuseEffect.IsSet()) {
+                const float u = std::clamp(elapsed / std::max(0.01f, blast.delaySeconds), 0.0f, 1.0f);
+                fuse.position = Lerp(det.origin, blast.center, u);
+                fuse.position.y = boss.ground.y;
+                StartOrSend(world, fuse.handle, asset, Placed(fuse.position, boss.detonateFuseScale),
+                            FuseParameters(1.0f));
+                continue;
+            }
+            fuse.blast = -1;
+            fuse.linger = kFuseLingerSeconds;
+        }
+        if (!fuse.handle.IsValid())
+            continue;
+        fuse.linger -= seconds;
+        if (fuse.linger <= 0.0f)
+            StopHandle(world, fuse.handle);
+        else
+            Send(world, fuse.handle, Placed(fuse.position, boss.detonateFuseScale), FuseParameters(0.0f));
+    }
+}
+
+// 炎爆の火の玉：掲げている間は左手の上（規則の位置）、落ちている間は弧の上（描画フレームの間を規則と同じ弧で補う）に
+// 置き、大きさをいまの半径に合わせる。着弾したら止める（着弾の爆発が引き継ぐ）。
+void UpdateFireOrb(HIKARI::WorldView& world, Boss& boss, float alpha) {
+    const BossFireOrbState& orb = boss.fireOrb;
+    const bool out = orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying;
+    const float scale = orb.radius * boss.fireOrbEffectScale;
+    if (!out || !boss.fireOrbEffect.IsSet() || scale <= 0.0f) {
+        StopHandle(world, boss.fx.fireOrbVfx);
+        return;
+    }
+    Vec3 at = orb.position;
+    if (orb.stage == BossFireOrbStage::Flying) {
+        const float elapsed = static_cast<float>(boss.tick - orb.throwTick) - 1.0f + std::clamp(alpha, 0.0f, 1.0f);
+        const float u = std::clamp(elapsed / static_cast<float>(std::max(1, orb.flightFrames)), 0.0f, 1.0f);
+        at = Lerp(orb.from, orb.to, u);
+        at.y += boss.fireOrbArcHeight * 4.0f * u * (1.0f - u);
+    }
+    StartOrSend(world, boss.fx.fireOrbVfx, VfxPlayback::Reference(boss.fireOrbEffect), Placed(at, scale), {});
 }
 
 } // namespace
 
 size_t BossVisuals::GetFluidDomainDemand(const Boss& boss, const BossBody* look) {
-    size_t live = boss.ringVfx.IsValid() ? 1 : 0;
-    for (const auto& effect : boss.slashEffects)
+    size_t live = boss.fx.ringVfx.IsValid() && boss.fx.ringFluid ? 1 : 0;
+    for (const auto& effect : boss.fx.slashEffects)
         live += effect.handle.IsValid() ? 1 : 0;
     size_t bursts = 0;
-    for (const auto& handle : boss.burstVfx)
+    for (const auto& handle : boss.fx.burstVfx)
         bursts += handle.IsValid() ? 1 : 0;
     // 霧の弾の本体も、1 発が流体域を 1 つ使う（爆発と同じく、斬撃の枠の上限とは別に数える）。
-    for (const auto& shot : boss.mistShots)
+    for (const auto& shot : boss.fx.mistShots)
         bursts += shot.handle.IsValid() ? 1 : 0;
     // 剣を振っている間は、振り抜いた瞬間に出す斬撃の分を先に取っておく（出すフレームに枠が空いているように）。
     // 回し蹴りも、炎の輪を出す前（前隙・攻撃中）から先に取っておく。
     const BossMove* move = BossRules::GetMove(boss, boss.move);
-    const bool kicking =
-        boss.state == BossState::Act && move != nullptr && move->type == BossMoveType::Kick && !boss.ringVfx.IsValid();
+    const bool kicking = boss.state == BossState::Act && move != nullptr && move->type == BossMoveType::Kick &&
+                         !boss.fx.ringVfx.IsValid();
     // 胴の煙と、燃える刀身の流体の炎は、出し続ける域なので、斬撃の枠の上限とは別に数える。
-    return std::min(kBossSlashEffectCapacity + 1, live + (boss.swordSmoke ? 1 : 0) + (kicking ? 1 : 0)) + bursts +
+    return std::min(kBossSlashEffectCapacity + 1, live + (boss.fx.swordSmoke ? 1 : 0) + (kicking ? 1 : 0)) + bursts +
            (look != nullptr && look->state.smokeVfx.IsValid() ? 1 : 0) +
            (look != nullptr && look->state.accents.bladeFireVfx.IsValid() ? 1 : 0) +
            (look != nullptr && look->state.accents.gatherVfx.IsValid() ? 1 : 0);
 }
 
-void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss,
-                         const BossBody* look, BossPhaseShift* phaseShift, float seconds,
-                         float alpha) {
+void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody* look,
+                         BossPhaseShift* phaseShift, float seconds, float alpha) {
+    WarmUp(world, boss);
     UpdateSlashes(world, object, boss, seconds, alpha);
     UpdateRing(world, boss, seconds);
     PlayBlasts(world, boss, look);
     UpdateKnives(world, boss, alpha);
     UpdateMistShots(world, boss, seconds, alpha);
     UpdateSwordHaze(world, boss, look, phaseShift);
+    UpdateFireOrb(world, boss, alpha);
+    UpdateSpinPillar(world, boss);
+    UpdateFuses(world, boss, seconds, alpha);
 }
 
 void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
-    for (auto& handle : boss.waveVfx)
+    for (auto& handle : boss.fx.waveVfx)
         StopHandle(world, handle);
-    for (auto& handle : boss.knifeVfx)
+    for (auto& handle : boss.fx.knifeVfx)
         StopHandle(world, handle);
-    for (auto& shot : boss.mistShots) {
+    for (auto& shot : boss.fx.mistShots) {
         StopHandle(world, shot.handle);
         shot = {};
     }
-    StopHandle(world, boss.ringVfx);
-    boss.ringVfxId = 0;
-    for (auto& handle : boss.burstVfx)
+    StopHandle(world, boss.fx.ringVfx);
+    boss.fx.ringVfxId = 0;
+    for (auto& handle : boss.fx.burstVfx)
         StopHandle(world, handle);
-    for (auto& effect : boss.slashEffects) {
+    for (auto& effect : boss.fx.slashEffects) {
         StopHandle(world, effect.handle);
         effect = {};
     }
-    StopHandle(world, boss.swordVfx);
+    StopHandle(world, boss.fx.swordVfx);
+    StopHandle(world, boss.fx.fireOrbVfx);
+    for (auto& fuse : boss.fx.fuses) {
+        StopHandle(world, fuse.handle);
+        fuse = {};
+    }
 }
 
 } // namespace Project_TD2_2

@@ -2,18 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
+#include "HIKARI/Project/ActionViews.h"
+#include "HIKARI/Project/FluidView.h"
+#include "HIKARI/Extend/World.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/FireObstacle.h"
 #include "../Common/GameSession.h"
 #include "../Common/VectorMath.h"
-#include "HIKARI/Project/ActionViews.h"
-#include "HIKARI/Project/FluidView.h"
-#include "HIKARI/Project/ProjectLog.h"
 #include "PlayerCamera.h"
 #include "PlayerRules.h"
-#include "HIKARI/Extend/World.h"
+#include "../Common/PlayerMotion.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -32,10 +32,7 @@ constexpr uint64_t kRollFireInstance = 2;
 constexpr uint64_t kFireObstacleInstance = 3;
 constexpr uint64_t kKnockbackLandFogInstance = 4;
 constexpr int kPlayerPriority = 300;
-using VectorMath::kTau;
 using VectorMath::kRadiansPerDegree;
-// 向きを変える入力として扱う最小の倒し量。スティックの遊びで向きが震えないようにする。
-constexpr float kTurnInputDeadZone = 0.1f;
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
@@ -50,12 +47,13 @@ void ReadInput(HIKARI::WorldView& world, Player& player) {
         return;
     }
     const auto input = world.GetInput();
-    // 移動の基準は、カメラの水平の向き（PlayerCamera が毎フレーム入れる）。前を押すと画面の奥へ進む。
+    // 移動の基準は PlayerCamera が毎フレーム入れる「前」：ふだんはカメラの水平の向き（前を押すと画面の奥へ進む）、
+    // ロック中は対象への向き（前で対象へまっすぐ、横で相手の周りを回る）。
     // 揺れ・肩越しのずらしを含んだ「見えている向き」からは取らない（入力の向きが揺れたり、斜めにずれたりする）。
     const auto move = ReadAction(input, "Gameplay.Move");
-    const Vec3 right{-player.cameraForward.z, 0.0f, player.cameraForward.x};
-    player.moveInput = {right.x * move.x + player.cameraForward.x * move.y, 0.0f,
-                        right.z * move.x + player.cameraForward.z * move.y};
+    const Vec3 forward = player.moveForward;
+    const Vec3 right{-forward.z, 0.0f, forward.x};
+    player.moveInput = {right.x * move.x + forward.x * move.y, 0.0f, right.z * move.x + forward.z * move.y};
     const float magnitude = std::hypot(player.moveInput.x, player.moveInput.z);
     if (magnitude > 1.0f) {
         player.moveInput.x /= magnitude;
@@ -76,7 +74,7 @@ void ReadInput(HIKARI::WorldView& world, Player& player) {
         player.lockSwitchRequested = true;
 }
 
-// Update で覚えたロックオンの入れ切りを、固定 tick の始めに決める（c-164cab）。
+// Update で覚えたロックオンの入れ切りを、固定 tick の始めに決める。
 void ApplyLockToggle(Player& player) {
     if (!player.lockToggleRequested)
         return;
@@ -84,26 +82,24 @@ void ApplyLockToggle(Player& player) {
     if (!PlayerRules::IsAlive(player))
         return;
     const auto target = HIKARI::Extend::ObjectOf(player.lockTarget);
-    player.lockedOn = !player.lockedOn && target.IsValid();
+    const bool wasLocked = player.lockedOn;
+    player.lockedOn = !wasLocked && target.IsValid();
     player.lockTargetHandle = player.lockedOn ? target.GetHandle() : HIKARI::GameProjectObjectHandle{};
+    // ロックする相手が無いのにロックを押した時は、カメラを背中側へ戻す（押しても何も起きないと、壊れたように
+    // 見える。向きを直したい時の操作にもなる）。PlayerCamera が使ったら消す。
+    if (!wasLocked && !player.lockedOn)
+        player.cameraResetRequested = true;
 }
 
 int StateDuration(const Player& player) {
     switch (player.state) {
-    case PlayerState::Roll:
-        return player.rollFrames;
-    case PlayerState::Heal:
-        return player.healFrames;
-    case PlayerState::Stagger:
-        return player.staggerFrames;
-    case PlayerState::Knockback:
-        return player.knockbackFrames;
-    case PlayerState::Down:
-        return player.downFrames;
-    case PlayerState::GetUp:
-        return player.getUpFrames;
-    default:
-        return 0;
+    case PlayerState::Roll: return player.rollFrames;
+    case PlayerState::Heal: return player.healFrames;
+    case PlayerState::Stagger: return player.staggerFrames;
+    case PlayerState::Knockback: return player.knockbackFrames;
+    case PlayerState::Down: return player.downFrames;
+    case PlayerState::GetUp: return player.getUpFrames;
+    default: return 0;
     }
 }
 
@@ -122,10 +118,9 @@ void CompleteState(HIKARI::ObjectView object, Player& player, uint64_t tick) {
     }
     if (player.state == PlayerState::Knockback) {
         // 最後の tick の動きまで物体の位置へ反映された後なので、ここで測る距離が吹っ飛びの総距離になる。
-        char message[160]{};
-        std::snprintf(message, sizeof(message), "KnockbackEnd tick=%llu travelled=%.3f",
-                      static_cast<unsigned long long>(tick), static_cast<double>(KnockbackTravelled(object, player)));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+        GameLog::InfoBounded<160>("Player", "KnockbackEnd tick=%llu travelled=%.3f",
+                                  static_cast<unsigned long long>(tick),
+                                  static_cast<double>(KnockbackTravelled(object, player)));
     }
     const auto next = player.state == PlayerState::Knockback ? PlayerState::Down
                       : player.state == PlayerState::Down    ? PlayerState::GetUp
@@ -219,7 +214,7 @@ void StepSprint(Player& player, float dt, uint64_t tick) {
     const bool wasSprinting = player.sprinting;
     if (!player.sprintHeld)
         player.sprintExhausted = false;
-    const bool hasInput = std::hypot(player.moveInput.x, player.moveInput.z) > kTurnInputDeadZone;
+    const bool hasInput = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
     const bool plainWalk = player.state == PlayerState::Normal && player.actionLockFrames == 0 &&
                            !player.external.walkAllowed && player.external.moveScale >= 1.0f &&
                            player.external.turnSpeed <= 0.0f && !player.aimTurnPending;
@@ -232,11 +227,9 @@ void StepSprint(Player& player, float dt, uint64_t tick) {
             player.sprintExhausted = true;
     }
     if (player.sprinting != wasSprinting) {
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "%s tick=%llu stamina=%.3f exhausted=%d",
-                      player.sprinting ? "SprintStart" : "SprintEnd", static_cast<unsigned long long>(tick),
-                      static_cast<double>(player.stamina), static_cast<int>(player.sprintExhausted));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+        GameLog::InfoBounded<128>("Player", "%s tick=%llu stamina=%.3f exhausted=%d",
+                                  player.sprinting ? "SprintStart" : "SprintEnd", static_cast<unsigned long long>(tick),
+                                  static_cast<double>(player.stamina), static_cast<int>(player.sprintExhausted));
     }
 }
 
@@ -261,6 +254,12 @@ Vec3 WalkVelocity(Player& player, float speed, float dt) {
     return player.moveVelocity;
 }
 
+// 1 tick の移動量は、次の F と現在の F における累積割合の差で決まる。
+float EaseOutStep(int elapsed, int frames, float power) {
+    return PlayerRules::EaseOutFraction(elapsed + 1, frames, power) -
+           PlayerRules::EaseOutFraction(elapsed, frames, power);
+}
+
 Vec3 StateVelocity(Player& player, float dt) {
     if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed)) {
         const float speed = player.sprinting ? player.sprintSpeed : player.moveSpeed;
@@ -280,17 +279,13 @@ Vec3 StateVelocity(Player& player, float dt) {
         // 初め速くあとゆっくり。この tick に進む分 = 次の F までの距離 − いまの F までの距離。合計は rollDistance。
         const int moveFrames = std::max(1, std::min(player.rollMoveFrames, player.rollFrames));
         if (player.stateFrame < moveFrames)
-            distance = player.rollDistance *
-                       (PlayerRules::EaseOutFraction(player.stateFrame + 1, moveFrames, player.rollEasePower) -
-                        PlayerRules::EaseOutFraction(player.stateFrame, moveFrames, player.rollEasePower));
+            distance = player.rollDistance * EaseOutStep(player.stateFrame, moveFrames, player.rollEasePower);
     } else if (player.state == PlayerState::Stagger) {
         distance = StaggerStep(player);
     } else if (player.state == PlayerState::Knockback) {
         // 前が速く後ろが遅い（ローリングと同じ形）。合計はちょうど knockbackDistanceNow。
-        distance =
-            player.knockbackDistanceNow *
-            (PlayerRules::EaseOutFraction(player.stateFrame + 1, player.knockbackFrames, player.knockbackEasePower) -
-             PlayerRules::EaseOutFraction(player.stateFrame, player.knockbackFrames, player.knockbackEasePower));
+        distance = player.knockbackDistanceNow *
+                   EaseOutStep(player.stateFrame, player.knockbackFrames, player.knockbackEasePower);
     }
     const float speed = distance / dt;
     return {player.actionDirection.x * speed, 0.0f, player.actionDirection.z * speed};
@@ -298,11 +293,7 @@ Vec3 StateVelocity(Player& player, float dt) {
 
 // 向きを wanted（水平）へ、毎秒 degreesPerSecond までの速さで回す。
 void TurnToward(Player& player, Vec3 wanted, float degreesPerSecond, float dt) {
-    const float current = std::atan2(player.facing.x, player.facing.z);
-    const float target = std::atan2(wanted.x, wanted.z);
-    const float limit = degreesPerSecond * kRadiansPerDegree * dt;
-    const float yaw = current + std::clamp(std::remainder(target - current, kTau), -limit, limit);
-    player.facing = {std::sin(yaw), 0.0f, std::cos(yaw)};
+    player.facing = PlayerMotion::TurnFacing(player.facing, wanted, degreesPerSecond * kRadiansPerDegree * dt);
 }
 
 void UpdateFacing(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& player, float dt) {
@@ -316,7 +307,7 @@ void UpdateFacing(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& p
         player.lockedOn = false;
         player.lockTargetHandle = {};
     }
-    const bool hasInput = std::hypot(player.moveInput.x, player.moveInput.z) > kTurnInputDeadZone;
+    const bool hasInput = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
     if (player.external.turnSpeed > 0.0f) {
         // 外部の要求（吸い込み）：ロックオン中でも、入力した方向へ決まった速さで向きを変える。入力が無ければそのまま。
         if (hasInput)
@@ -413,24 +404,22 @@ bool StandingOnSlope(HIKARI::WorldView& world, HIKARI::ObjectView object, const 
 void StepKnockbackEvents(HIKARI::ObjectView object, Player& player, uint64_t tick) {
     if (player.state != PlayerState::Knockback)
         return;
-    char message[192]{};
     if (player.stateFrame == 0) {
         HIKARI::GameProjectTransform transform{};
         if (object.GetWorldTransform(transform))
             player.knockbackOrigin = transform.position;
-        std::snprintf(message, sizeof(message), "KnockbackStart tick=%llu distance=%.3f direction=(%.3f,%.3f)",
-                      static_cast<unsigned long long>(tick), static_cast<double>(player.knockbackDistanceNow),
-                      static_cast<double>(player.actionDirection.x), static_cast<double>(player.actionDirection.z));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+        GameLog::InfoBounded<192>(
+            "Player", "KnockbackStart tick=%llu distance=%.3f direction=(%.3f,%.3f)",
+            static_cast<unsigned long long>(tick), static_cast<double>(player.knockbackDistanceNow),
+            static_cast<double>(player.actionDirection.x), static_cast<double>(player.actionDirection.z));
     }
     if (player.knockbackHeight <= 0.0f || player.stateFrame != KnockbackLandTick(MakeKnockbackProfile(player)))
         return;
     player.pendingLandFeedback = true;
     player.pendingLandFog = true;
-    std::snprintf(message, sizeof(message), "KnockbackLand tick=%llu frame=%d travelled=%.3f",
-                  static_cast<unsigned long long>(tick), player.stateFrame,
-                  static_cast<double>(KnockbackTravelled(object, player)));
-    HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "Player", message);
+    GameLog::InfoBounded<192>("Player", "KnockbackLand tick=%llu frame=%d travelled=%.3f",
+                              static_cast<unsigned long long>(tick), player.stateFrame,
+                              static_cast<double>(KnockbackTravelled(object, player)));
 }
 
 void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& player,
@@ -442,13 +431,17 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
     move.priority = kPlayerPriority;
     move.horizontalVelocity = velocity;
     move.maximumFallSpeed = player.maximumFallSpeed;
-    const float halfYaw = std::atan2(player.facing.x, player.facing.z) * 0.5f;
     move.hasDesiredRotation = 1;
-    move.desiredRotation = {0.0f, std::sin(halfYaw), 0.0f, std::cos(halfYaw)};
+    move.desiredRotation = PlayerMotion::YawRotation(player.facing);
+    // 突き抜ける技の間は、その物体とぶつからない（押し返されずに体が重なって抜ける）。
+    HIKARI::GameProjectKinematicCollisionOptions collision{};
+    if (player.passThroughTicks > 0)
+        collision.ignoredObjectHandle = player.passThroughObject;
     if (StandingOnSlope(world, object, player, velocity)) {
         // 立っている間だけ、この tick の縦の重力を 0 にする（足は地面に着いたままで、坂へ沿って流れない）。
         // 押されて足場を失えば、次の tick は地面に着いていないので、いつもの重力で落ちる。
         HIKARI::GameProjectKinematicMoveOptions options{};
+        options.collision = collision;
         options.overrideVerticalGravity = 1;
         options.verticalGravityAcceleration = 0.0f;
         player.motionAccepted = world.GetMotion().SubmitKinematicMoveWithOptions(move, options);
@@ -457,7 +450,9 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
     // 着地の後は、いつもの重力で地面を滑る（着地の判定も、坂や縁の扱いも運動学ソルバーに任せる）。
     if (frozen || player.state != PlayerState::Knockback || player.knockbackHeight <= 0.0f ||
         player.stateFrame > KnockbackLandTick(MakeKnockbackProfile(player))) {
-        player.motionAccepted = world.GetMotion().SubmitKinematicMove(move);
+        player.motionAccepted = collision.ignoredObjectHandle != 0u
+                                    ? world.GetMotion().SubmitKinematicMoveWithCollisionOptions(move, collision)
+                                    : world.GetMotion().SubmitKinematicMove(move);
         return;
     }
     // 飛んでいる間だけ重力を差し替え、最初の F に跳ね上げて、上り・下りの放物線を描かせる。
@@ -469,6 +464,7 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
         move.allowJumpWithoutGroundContact = 1;
     }
     HIKARI::GameProjectKinematicMoveOptions options{};
+    options.collision = collision;
     options.overrideVerticalGravity = 1;
     options.verticalGravityAcceleration = gravity;
     player.motionAccepted = world.GetMotion().SubmitKinematicMoveWithOptions(move, options);
@@ -490,7 +486,8 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
         const float rumble = knockback ? player.hitRumbleKnockback : player.hitRumbleStagger;
         Feedback::Rumble(world, rumble, rumble, player.hitRumbleFrames);
         // 食らった瞬間の画の流れ（のけぞりは 7 割）。
-        const float blurScale = knockback ? 1.0f : 0.7f;
+        constexpr float kStaggerBlurShare = 0.7f;
+        const float blurScale = knockback ? 1.0f : kStaggerBlurShare;
         PlayerRules::KickBlur(player, player.hitBlurShutter * blurScale, player.hitBlurPixels * blurScale,
                               player.hitBlurFrames);
         if (knockback) {
@@ -537,12 +534,10 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
     const bool wasActive = player.hitShake.active;
     const bool accepted = Feedback::SubmitCameraShake(world, player.hitShake, player.camera, frame.unscaledDt, &offset);
     if (wasActive && player.cameraTrace) {
-        char message[192]{};
-        std::snprintf(message, sizeof(message), "HitShake tick=%llu offset=(%.6f,%.6f) length=%.6f accepted=%d",
-                      static_cast<unsigned long long>(frame.fixedTickIndex), static_cast<double>(offset.x),
-                      static_cast<double>(offset.y), static_cast<double>(std::hypot(offset.x, offset.y)),
-                      static_cast<int>(accepted));
-        HIKARI::WriteProjectLog(HIKARI::GameProjectLogLevel::Info, "PlayerFeedback", message);
+        GameLog::InfoBounded<192>("PlayerFeedback", "HitShake tick=%llu offset=(%.6f,%.6f) length=%.6f accepted=%d",
+                                  static_cast<unsigned long long>(frame.fixedTickIndex), static_cast<double>(offset.x),
+                                  static_cast<double>(offset.y), static_cast<double>(std::hypot(offset.x, offset.y)),
+                                  static_cast<int>(accepted));
     }
 }
 
@@ -554,9 +549,7 @@ void StepMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& p
     Vec3 velocity = StateVelocity(player, frame.fixedDt);
     if (PlayerRules::IsAlive(player) && player.recoilFramesLeft > 0) {
         const int elapsed = player.recoilFrames - player.recoilFramesLeft;
-        const float step = player.recoilDistance *
-                           (PlayerRules::EaseOutFraction(elapsed + 1, player.recoilFrames, player.recoilEasePower) -
-                            PlayerRules::EaseOutFraction(elapsed, player.recoilFrames, player.recoilEasePower));
+        const float step = player.recoilDistance * EaseOutStep(elapsed, player.recoilFrames, player.recoilEasePower);
         velocity.x += player.recoilDirection.x * step / frame.fixedDt;
         velocity.z += player.recoilDirection.z * step / frame.fixedDt;
         --player.recoilFramesLeft;
@@ -598,7 +591,7 @@ void StepPlayer(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& pla
 } // namespace
 
 void PlayerSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView, Player& player) {
         PlayerRules::Initialize(player);
@@ -607,13 +600,16 @@ void PlayerSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameContext& 
 }
 
 void PlayerSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
         PlayerRules::Initialize(player);
         // 演出の間の止め（演出の側が毎 tick 入れ直す）を 1 tick 進める。
         if (player.cinematicHold > 0)
             --player.cinematicHold;
+        // 通り抜け（突き抜ける技の側が毎 tick 入れ直す）も同じく 1 tick 進める。
+        if (player.passThroughTicks > 0)
+            --player.passThroughTicks;
         ApplyLockToggle(player);
         // この tick の始めの体の位置（描画のフレームの補間の起点）。
         HIKARI::GameProjectTransform start{};
@@ -636,14 +632,14 @@ void PlayerSystem::PreFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
 }
 
 void PlayerSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     ComponentLookup::ForEachGame<Player>(
         [&](HIKARI::ObjectView object, Player& player) { StepPlayer(world, object, player, frame); });
 }
 
-void PlayerSystem::PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame) || frame.fixedDt <= 0.0f)
+void PlayerSystem::PostFixedUpdate(const HIKARI::FrameContext& frame) {
+    if (!IsPlaying(frame) || frame.fixedDt <= 0.0f)
         return;
     // 炎上は、その tick の被弾（ボス）と燃える地面（BurnFieldSystem）が全部済んだ後に進める（点いた tick から減る）。
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView, Player& player) {
@@ -652,7 +648,7 @@ void PlayerSystem::PostFixedUpdate(HIKARI::WorldView& world, const HIKARI::Frame
 }
 
 void PlayerSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
         PlayerCamera::Update(world, object, player, std::max(0.0f, frame.unscaledDt), frame.fixedInterpolationAlpha);
@@ -661,7 +657,7 @@ void PlayerSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameConte
 }
 
 void PlayerSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(world, frame))
+    if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
         player.fluidAccepted = FireObstacle::Submit(world, object, kFireObstacleInstance, player.fireObstacleRadius,

@@ -1,0 +1,21 @@
+{
+  "displayName": "PlayerHead_Normal",
+  "guid": "8254a920640e868645212e3a536280f1",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/PlayerV2/PlayerHead_Normal.png",
+  "type": "Texture"
+}

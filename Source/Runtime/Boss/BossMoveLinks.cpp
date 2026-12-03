@@ -13,13 +13,8 @@ using namespace BossCsv;
 // 「名前:重み」を名前と重みに分ける（全角の「：」も可）。重みが読めない・0 以下なら、名前全体を名前とし重み 1。
 std::string SplitWeight(const std::string& part, float& weight, std::string& bad) {
     weight = 1.0f;
-    size_t at = part.rfind(':');
-    size_t width = 1;
-    const size_t wide = part.rfind("\xEF\xBC\x9A");
-    if (wide != std::string::npos && (at == std::string::npos || wide > at)) {
-        at = wide;
-        width = 3;
-    }
+    size_t width = 0;
+    const size_t at = FindSeparator(part, ':', "：", width, true);
     if (at == std::string::npos)
         return Trim(part);
     const std::string text = Trim(std::string_view(part).substr(at + width));

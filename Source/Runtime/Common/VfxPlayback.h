@@ -38,4 +38,32 @@ inline bool PlayOneShot(HIKARI::WorldView& world, const HIKARI::VfxAsset& asset,
     return PlayOneShot(world, Reference(asset), position, scale);
 }
 
+// 続くエフェクト（毎フレーム置き直し、入力を変えるもの）を、まだ出ていなければ出し、出ていれば置き場所と入力を
+// 更新する。受け付けられたら true。更新を断られてもハンドルは持ったまま（捨てて出し直すかは呼ぶ側が決める）。
+inline bool PlayOrUpdate(HIKARI::WorldView& world, HIKARI::GameProjectVfxHandle& handle,
+                         const HIKARI::GameProjectVfxAssetReference& asset,
+                         const HIKARI::GameProjectTransform& transform,
+                         const HIKARI::GameProjectVfxParameterOverrides& parameters) {
+    if (handle.IsValid()) {
+        HIKARI::GameProjectVfxUpdateRequest update{};
+        update.updateTransform = 1u;
+        update.updateParameters = 1u;
+        update.transform = transform;
+        update.parameters = parameters;
+        return world.GetVfx().Update(handle, update);
+    }
+    HIKARI::GameProjectVfxPlayRequest play{};
+    play.asset = asset;
+    play.transform = transform;
+    play.parameters = parameters;
+    handle = world.GetVfx().Play(play);
+    return handle.IsValid();
+}
+
+inline bool PlayOrUpdate(HIKARI::WorldView& world, HIKARI::GameProjectVfxHandle& handle, const HIKARI::VfxAsset& asset,
+                         const HIKARI::GameProjectTransform& transform,
+                         const HIKARI::GameProjectVfxParameterOverrides& parameters) {
+    return PlayOrUpdate(world, handle, Reference(asset), transform, parameters);
+}
+
 } // namespace Project_TD2_2::VfxPlayback

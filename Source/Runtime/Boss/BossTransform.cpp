@@ -22,9 +22,8 @@ constexpr float kBobRate = 2.1f;
 } // namespace
 
 // 体の物体の置き場所：足元の高さ（跳躍・浮遊）に浮遊のゆれを足し、向き（回し蹴りの体の回転を含む）だけで回す。
-// 体の姿勢（傾き・屈み）は骨格の体の動画が見せる（c-43f1a5。前は物体ごと傾けたので、骨格の体の足が滑った）。
-void BossTransform::Apply(HIKARI::ObjectView object, Boss& boss, const BossIntro* intro,
-                          const BossPhaseShift* shift) {
+// 足が滑らないよう、身をかがめる動きや傾きは骨格のクリップに任せる。
+void BossTransform::Apply(HIKARI::ObjectView object, Boss& boss, const BossIntro* intro, const BossPhaseShift* shift) {
     const float bob = std::sin(boss.floatClock * kBobRate) * boss.floatBob;
     HIKARI::GameProjectTransform transform{};
     transform.rotation = YawRotation(BossPose::BodyYaw(boss));
@@ -40,8 +39,7 @@ void BossTransform::Apply(HIKARI::ObjectView object, Boss& boss, const BossIntro
         vanish = std::max(kVanishMinScale, 1.0f - progress);
     }
     transform.scale = {vanish, vanish, vanish};
-    // 登場の演技の前と間は、体の物体を舞台に止める（演出の資産のカメラは物体に付く。浮遊のゆれ・傾きを入れない。
-    // c-e0c500）。上の傾き・構えの値は、いつも通り進めておく（演技の後の戦いの見た目を変えない）。
+    // 演出のカメラは物体に付くため、登場の前と間は浮遊の揺れを入れず、舞台に固定する。
     if (BossIntroRules::Pinned(intro))
         transform = BossIntroRules::StageTransform(boss, *intro);
     // フェーズの変わり目の演出の間も同じ（資産のカメラは骨格の体の物体に付き、骨格の体はこの物体の足元に置かれる）。

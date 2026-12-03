@@ -1,0 +1,14 @@
+{
+  "displayName": "BossBladeIgnite",
+  "guid": "d0db77d9624c63e2b6a64a65739ecf5d",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossBladeIgnite.hvfx",
+  "type": "VfxEffect"
+}

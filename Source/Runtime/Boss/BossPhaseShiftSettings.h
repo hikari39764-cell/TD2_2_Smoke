@@ -9,12 +9,14 @@
 
 namespace Project_TD2_2 {
 
-// フェーズの変わり目の演出（c-271cba で動捕の演出に作り直し）の段：演出の資産を流す → ゲームのカメラへ渡す → 済み。
-// 規則（BossPhaseShift）が固定 tick ごとに進め、見た目（BossPhaseShiftVisuals）が読む。
+// 設定ではなく、フェーズの変わり目の演出の段と実行時の状態を持つ（設定の項目は BossPhaseShiftComponent.h）。
+
+// 変わり目の演出の段：演出の資産を流す → ゲームのカメラへ渡す → 済み。規則（BossPhaseShiftRules）が固定 tick ごとに
+// 進め、見た目（BossPhaseShiftVisuals）が読む。
 enum class BossShiftBeat { None, Begin, Show, Settle, Done };
 
-// 演出の資産（Sequence）の事件段の名前で決まる拍。名前は「Shift.<拍>」（Anim だけは「Anim.<クリップ名>」）。
-// 演出の作業場で事件段を動かせば、効果の時刻が付いて来る。
+// 演出の資産（Sequence）のイベント区間の名前で決まる拍。名前は「Shift.<拍>」（Anim だけは「Anim.<クリップ名>」）。
+// 演出の作業場でイベント区間を動かせば、効果の時刻が付いて来る。
 enum class BossShiftCue {
     Anim,   // 骨格の体に流すクリップの置き場所（始め・長さ）
     Hit,    // 打ち退けられる：時間を一瞬止め、揺らす。胴の煙が体から弾け出る
@@ -29,14 +31,14 @@ enum class BossShiftCue {
     Fuse,   // 左手が刀身を拭い、手の所から火が刀に移る
     Wall,   // 左手を前へ払った後、ボスの正面に炎の壁が立ち上がる（一閃で爆ぜる）
     Charge, // 刀を頭上へ振りかぶる：刃口が光り、気配が張りつめる
-    Slash, // 一閃が地面に当たった所：閃光・火の輪・衝撃・時間の停止。ここでフェーズ 2 の見た目になり、HP の条が満ち始める
+    // 一閃が地面に当たった所：閃光・火の輪・衝撃・時間の停止。ここでフェーズ 2 の見た目になり、HP の条が満ち始める
+    Slash,
     Settle, // カメラをゲームのカメラへ渡し始める
     Count
 };
 inline constexpr size_t kBossShiftCueCount = static_cast<size_t>(BossShiftCue::Count);
 
-
-// 事件段の時刻（演出の資産の秒。無ければ start が負）。
+// イベント区間の時刻（演出の資産の秒。無ければ start が負）。
 struct BossShiftCueTime {
     float start = -1.0f;
     float length = 0.0f;
@@ -53,7 +55,7 @@ struct BossPhaseShiftState {
     float startYaw = 0.0f;
     // 空中で 1 本目が空になった時の、体の高さ (m。記録に書く)。
     float fallHeight = 0.0f;
-    // 演出の資産：流している手綱、事件段（拍ごと）、演技の長さの上限 (tick)。
+    // 演出の資産：流している手綱、イベント区間（拍ごと）、演技の長さの上限 (tick)。
     HIKARI::GameProjectSequencePlaybackHandle sequence{};
     std::array<BossShiftCueTime, kBossShiftCueCount> cues{};
     int showTicks = 0;
@@ -67,7 +69,7 @@ struct BossPhaseShiftState {
     bool slashed = false;
     bool placePending = false;
     HIKARI::GameProjectFloat3 placeAt{};
-    // 置いた次の tick に、足が地面より下に埋まっていないかを 1 度だけ見る頼み（c-7d3039）。
+    // 置いた次の tick に、足が地面より下に埋まっていないかを 1 度だけ見る頼み。
     bool placeCheckPending = false;
     // 舞台を決めた時の太陽の向き（太陽へ向かう。読めなければ sunValid が偽）。
     HIKARI::GameProjectFloat3 sunDirection{0.0f, 1.0f, 0.0f};
@@ -79,9 +81,7 @@ struct BossPhaseShiftState {
 
     // 見た目（BossPhaseShiftVisuals）：拍ごとに一度だけ出す効果を出したか。
     std::array<bool, kBossShiftCueCount> fired{};
-    // 掴んだ時の、太陽の所（拳の所。画面の星と吸い込む輪の中心）と、吸い込みの残り・暗さの残り (秒)。
-    HIKARI::GameProjectFloat3 sunPoint{};
-    bool sunPointValid = false;
+    // 太陽を掴んだ後の、吸い込みの残り・暗さの残り (秒)。
     float grabLeft = 0.0f;
     float dimLeft = 0.0f;
     // 目の熱さ（0〜1：ふだんの色 → フェーズ 2 の色）、胴の火の下限、場の色の下限（演出が決める）。
@@ -92,9 +92,17 @@ struct BossPhaseShiftState {
     float flareLeft = 0.0f;
     float embersLeft = 0.0f;
     bool flared = false;
-    // 刀身に灯った火の、根元から届いた所（握りから剣先へ m。灯っていなければ負）。灯り切った（刀の火を出す）。
+    // 燃え上がりのエフェクト（閃き・火花と、演出の終わりまで胸に付いて動く燃えている体の灯）。
+    HIKARI::GameProjectVfxPlaybackHandle flareVfx{};
+    // 刀身に灯った火の、届いた所（刃の根元から剣先への割合 0〜1。灯っていなければ負）。剣先まで届いた。
     float bladeLit = -1.0f;
     bool bladeDone = false;
+    // 拳に付いて動く細かい炎のエフェクトと、刀に触れて燃料を止めた後、域ごと止めるまでの残り (秒)。
+    HIKARI::GameProjectVfxPlaybackHandle fistVfx{};
+    float fistLeft = 0.0f;
+    // 火の先に付いて動くエフェクト（火花と光）と、剣先に届いた後も残す秒。
+    HIKARI::GameProjectVfxPlaybackHandle igniteVfx{};
+    float igniteLeft = 0.0f;
     // 渡し：演出の資産が最後に見せたカメラの姿勢と、混ぜ始めてからの秒。
     bool filmValid = false;
     HIKARI::GameProjectFloat3 filmEye{};
@@ -109,20 +117,20 @@ struct BossPhaseShiftState {
     float blastReach = 0.0f;
     // 火の壁が爆ぜる：落ちた所から壁に沿って走った距離 (m。負は走っていない)。
     float wallBurst = -1.0f;
+    // 火の壁が立ち上がる：真ん中から壁に沿って走った距離 (m。負は走っていない)。
+    float wallRise = -1.0f;
     // 火の輪のエフェクトと、出してからの秒。
     HIKARI::GameProjectVfxPlaybackHandle ringVfx{};
     float ringAge = 0.0f;
-    // 飛ばした時に吸い消す所（拳・腕・胴・刀身）と、吸い消す残りの秒。飛ばしたのを見たか・そのフレームか。
-    std::array<HIKARI::GameProjectFloat3, 10> quenchAt{};
+    // 飛ばした時に吸い消す所（拳・腕・胴）と、吸い消す残りの秒。飛ばしたのを見たか・そのフレームか。
+    std::array<HIKARI::GameProjectFloat3, 6> quenchAt{};
     int quenchCount = 0;
     float quenchLeft = 0.0f;
     bool skipSeen = false;
     bool skipFrame = false;
-    // 変わり目に入ってから、規則の刀の火（BossRules::IsBladeLit）が点いたのを見たか（最初に点く時は剣先の火球を出さない）。
+    // 変わり目に入ってから、規則の刀の火（BossRules::IsBladeLit）が点いたのを見たか（最初に点く時は剣先の火球を
+    // 出さない）。
     bool bladeLitSeen = false;
-    // 演出の作業場のプレビュー（編集中）：骨格の体を資産の時刻の姿にしているか、読んだプレビューの手綱。
-    bool previewing = false;
-    HIKARI::GameProjectSequencePlaybackHandle previewHandle{};
 };
 
 } // namespace Project_TD2_2

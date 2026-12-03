@@ -1,6 +1,7 @@
 #include "BossTreeBrain.h"
 
 #include "BossFrame.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 
@@ -40,12 +41,10 @@ void BossTreeBrain::Think(BossBrainContext& context, BossBrainMoment moment) {
     }
     char reason[256]{};
     nodes_->CopyLastError(reason, sizeof(reason));
-    char message[512]{};
-    std::snprintf(
-        message, sizeof(message),
+    GameLog::InfoBounded<512>(
+        "Boss",
         "BrainNotReady tick=%llu 行動ツリーを進められません（木が未設定・部品が止めてある・木に誤りがある）%s%s",
         static_cast<unsigned long long>(boss.tick), reason[0] != '\0' ? "：" : "", reason);
-    BossLog::Write(message);
 }
 
 } // namespace Project_TD2_2

@@ -4,14 +4,18 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 
 #include "BossCsv.h"
 #include "BossMath.h"
 #include "BossMoveExecutor.h"
+#include "BossRules.h"
 #include "BossWaves.h"
 #include "../Burn/BurnField.h"
 #include "../Common/FieldValues.h"
+#include "../Common/GameLog.h"
+#include "../Common/VectorMath.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -22,7 +26,7 @@ using namespace BossMath;
 constexpr float kShotCenterBand = 0.25f;
 // 燃えている地面を確かめる、行き先の周りの点の数（行き先そのものと道の真ん中も見る）。
 constexpr int kFireProbePoints = 4;
-// 確かめる行き先の数の上限（表の向き 8 ＋ 基本の 6 向き、弾の側は 4 通り）。
+// 確かめる行き先の数の上限。溢れた分は捨てる（表の向きは 8 まで、弾の側は 1 つで 4 通り、基本の 6 向きを後ろに足す）。
 constexpr size_t kCandidateCapacity = 24;
 
 constexpr std::array<const char*, 7> kDirectionKeys = {"left",     "right",     "leftForward", "rightForward",
@@ -32,10 +36,7 @@ constexpr std::array<BossStepDirection, 6> kBasicDirections = {
     BossStepDirection::RightForward, BossStepDirection::LeftBack, BossStepDirection::RightBack};
 
 void Log(const Boss& boss, const char* event, const char* extra) {
-    char message[448]{};
-    std::snprintf(message, sizeof(message), "%s tick=%llu %s", event, static_cast<unsigned long long>(boss.tick),
-                  extra);
-    BossLog::Write(message);
+    GameLog::InfoBounded<448>("Boss", "%s tick=%llu %s", event, static_cast<unsigned long long>(boss.tick), extra);
 }
 
 // プレイヤーへの向きと、その時のボスの左（右手系で前 f の左は (f.z, 0, −f.x)。体の局所 +X）。真横へ跳ぶ向きを
@@ -61,7 +62,7 @@ StepFrame FrameOf(const BossFrame& frame, float distance) {
         f.bendCos = std::cos(bend);
         f.bendSin = std::sin(bend);
     }
-    f.left = {f.forward.z, 0.0f, -f.forward.x};
+    f.left = VectorMath::FlatLeft(f.forward);
     return f;
 }
 
@@ -101,7 +102,7 @@ Vec3 DirectionOf(const Boss& boss, const StepFrame& f, BossStepDirection key) {
 void PushAwayFromShot(Boss& boss, const StepFrame& f, Candidates& out) {
     const BossPlayerWatch& watch = boss.watch;
     const Vec3 aim = watch.shotLineSeen ? FlatNormalize(watch.shotDirection, f.forward) : Mul(f.forward, -1.0f);
-    const Vec3 normal{aim.z, 0.0f, -aim.x};
+    const Vec3 normal = VectorMath::FlatLeft(aim);
     const float offset = watch.shotLineSeen ? Dot(Sub(boss.ground, watch.shotOrigin), normal) : 0.0f;
     const float side = std::abs(offset) > kShotCenterBand ? (offset > 0.0f ? 1.0f : -1.0f)
                        : BossRandom(boss) < 0.5f          ? 1.0f
@@ -116,16 +117,15 @@ void PushAwayFromShot(Boss& boss, const StepFrame& f, Candidates& out) {
 // 行き先へ降りられないわけ（降りられれば nullptr）：戦場の縁・プレイヤーの近く・燃えている地面。
 const char* Blocked(BossFrame& frame, Vec3 from, Vec3 to) {
     const Boss& boss = frame.boss;
-    const Boss& s = boss;
-    if (FlatLength(Sub(to, ToGP(boss.arenaCenter))) > std::max(0.0f, boss.arenaRadius - s.kasumiStepEdgeMargin))
+    if (FlatLength(Sub(to, ToGP(boss.arenaCenter))) > std::max(0.0f, boss.arenaRadius - boss.kasumiStepEdgeMargin))
         return "edge";
-    if (frame.player != nullptr && FlatLength(Sub(to, PlayerGround(frame))) < s.kasumiStepPlayerGap)
+    if (frame.player != nullptr && FlatLength(Sub(to, PlayerGround(frame))) < boss.kasumiStepPlayerGap)
         return "player";
     if (BurnFieldAccess::IsBurning(frame.world, to) || BurnFieldAccess::IsBurning(frame.world, Lerp(from, to, 0.5f)))
         return "fire";
-    for (int k = 0; k < kFireProbePoints && s.kasumiStepFireClearance > 0.0f; ++k) {
+    for (int k = 0; k < kFireProbePoints && boss.kasumiStepFireClearance > 0.0f; ++k) {
         const float angle = 2.0f * kPi * static_cast<float>(k) / static_cast<float>(kFireProbePoints);
-        if (BurnFieldAccess::IsBurning(frame.world, Add(to, Mul(Forward(angle), s.kasumiStepFireClearance))))
+        if (BurnFieldAccess::IsBurning(frame.world, Add(to, Mul(Forward(angle), boss.kasumiStepFireClearance))))
             return "fire";
     }
     return nullptr;
@@ -194,18 +194,17 @@ Choice Choose(BossFrame& frame, const BossMove& move, float distance) {
 
 // 続けてかわした回数を数え、使い切ったら、しばらくかわさない。
 void NoteDodge(Boss& boss) {
-    const Boss& s = boss;
     BossKasumiStepState& state = boss.kasumiStepState;
-    if (boss.clockSeconds - state.lastDodgeSeconds > s.kasumiStepDodgeChainSeconds)
+    if (boss.clockSeconds - state.lastDodgeSeconds > boss.kasumiStepDodgeChainSeconds)
         state.dodges = 0;
     ++state.dodges;
     state.lastDodgeSeconds = boss.clockSeconds;
-    if (state.dodges < std::max(1, s.kasumiStepDodgeMax))
+    if (state.dodges < std::max(1, boss.kasumiStepDodgeMax))
         return;
     state.dodges = 0;
-    state.lockedUntilSeconds = boss.clockSeconds + std::max(0.0f, s.kasumiStepDodgeLockSeconds);
+    state.lockedUntilSeconds = boss.clockSeconds + std::max(0.0f, boss.kasumiStepDodgeLockSeconds);
     char extra[96]{};
-    std::snprintf(extra, sizeof(extra), "seconds=%.2f until=%.2f", static_cast<double>(s.kasumiStepDodgeLockSeconds),
+    std::snprintf(extra, sizeof(extra), "seconds=%.2f until=%.2f", static_cast<double>(boss.kasumiStepDodgeLockSeconds),
                   static_cast<double>(state.lockedUntilSeconds));
     Log(boss, "DodgeSpent", extra);
 }
@@ -223,10 +222,35 @@ void Land(Boss& boss) {
     Log(boss, "KasumiLand", extra);
 }
 
-bool Stepping(const Boss& boss) {
-    const auto& moves = boss.table.GetMoves();
-    return boss.state == BossState::Act && boss.move >= 0 && static_cast<size_t>(boss.move) < moves.size() &&
-           moves[static_cast<size_t>(boss.move)].type == BossMoveType::KasumiStep;
+// 決めた先へ弧を描いて進む（progress は 0〜1）。霞歩の攻撃中と、避けながら斬る技の前隙が使う。
+void Glide(Boss& boss, float progress) {
+    const BossKasumiStepState& state = boss.kasumiStepState;
+    const float u = std::clamp(progress, 0.0f, 1.0f);
+    const float eased = 1.0f - std::pow(1.0f - u, std::max(1.0f, boss.kasumiStepEasePower));
+    boss.ground = Lerp(state.from, state.to, eased);
+    boss.height = state.height * std::sin(u * kPi);
+    if (u >= 1.0f && !state.landed)
+        Land(boss);
+}
+
+// 避けながら斬る技が滑る F（前隙より 1 F 短く）。
+int SidestepFrames(const Boss& boss, const BossMove& move) {
+    return std::clamp(boss.evadeStepFrames, 1, std::max(1, move.pre - 1));
+}
+
+// 表の「跳ぶ向き」の 1 項目（左・右・左前・右前・左後・右後・弾）。読めなければ nullopt。
+std::optional<BossStepDirection> ReadDirection(const std::string& text) {
+    using namespace BossCsv;
+    if (Contains(text, "弾"))
+        return BossStepDirection::AwayFromShot;
+    const bool left = StartsWith(text, "左");
+    if (!left && !StartsWith(text, "右"))
+        return std::nullopt;
+    if (Contains(text, "前"))
+        return left ? BossStepDirection::LeftForward : BossStepDirection::RightForward;
+    if (Contains(text, "後"))
+        return left ? BossStepDirection::LeftBack : BossStepDirection::RightBack;
+    return left ? BossStepDirection::Left : BossStepDirection::Right;
 }
 
 } // namespace
@@ -236,19 +260,14 @@ void BossKasumiStep::Read(std::string_view directions, std::string_view distance
     using namespace BossCsv;
     for (const auto& part : Split(directions, true, true)) {
         const std::string text = Trim(part);
-        int key = -1;
-        if (Contains(text, "弾"))
-            key = static_cast<int>(BossStepDirection::AwayFromShot);
-        else if (StartsWith(text, "左") || StartsWith(text, "右"))
-            key = (StartsWith(text, "左") ? 0 : 1) + (Contains(text, "前") ? 2 : Contains(text, "後") ? 4 : 0);
-        if (key < 0) {
+        const std::optional<BossStepDirection> key = ReadDirection(text);
+        if (!key) {
             move.warnings.push_back("跳ぶ向き「" + text +
                                     "」が読めないので飛ばしました（左・右・左前・右前・左後・右後・弾）");
             continue;
         }
         if (static_cast<size_t>(move.kasumiStep.directionCount) < move.kasumiStep.directions.size())
-            move.kasumiStep.directions[static_cast<size_t>(move.kasumiStep.directionCount++)] =
-                static_cast<BossStepDirection>(key);
+            move.kasumiStep.directions[static_cast<size_t>(move.kasumiStep.directionCount++)] = *key;
     }
     if (move.kasumiStep.directionCount == 0) {
         move.kasumiStep.directions[0] = BossStepDirection::Left;
@@ -268,17 +287,15 @@ void BossKasumiStep::Read(std::string_view directions, std::string_view distance
 }
 
 void BossKasumiStep::Begin(BossFrame& frame, const BossMove& move) {
-    if (move.type != BossMoveType::KasumiStep)
+    if (move.type != BossMoveType::KasumiStep && !move.sidestep)
         return;
     Boss& boss = frame.boss;
-    const Boss& s = boss;
     BossKasumiStepState& state = boss.kasumiStepState;
-    const float distance = move.kasumiStep.distance > 0.0f ? move.kasumiStep.distance : s.kasumiStepDistance;
+    const float distance = move.kasumiStep.distance > 0.0f ? move.kasumiStep.distance : boss.kasumiStepDistance;
     const Choice choice = Choose(frame, move, distance);
     state.from = boss.ground;
     state.to = choice.to;
-    state.height = move.kasumiStep.height >= 0.0f ? move.kasumiStep.height : s.kasumiStepHeight;
-    state.direction = static_cast<int>(choice.candidate.key);
+    state.height = move.kasumiStep.height >= 0.0f ? move.kasumiStep.height : boss.kasumiStepHeight;
     state.dodge = choice.candidate.key == BossStepDirection::AwayFromShot;
     state.landed = false;
     if (state.dodge)
@@ -289,41 +306,44 @@ void BossKasumiStep::Begin(BossFrame& frame, const BossMove& move) {
         "move=%s dir=%s dodge=%d blocked=%d distance=%.3f frames=%d from=(%.3f,%.3f) to=(%.3f,%.3f) "
         "playerDistance=%.3f rejected=%s",
         move.name.c_str(), DirectionKey(choice.candidate.key), static_cast<int>(state.dodge),
-        static_cast<int>(choice.blocked), static_cast<double>(FlatLength(Sub(state.to, state.from))), boss.actFrames,
-        static_cast<double>(state.from.x), static_cast<double>(state.from.z), static_cast<double>(state.to.x),
-        static_cast<double>(state.to.z),
+        static_cast<int>(choice.blocked), static_cast<double>(FlatLength(Sub(state.to, state.from))),
+        move.sidestep ? SidestepFrames(boss, move) : boss.actFrames, static_cast<double>(state.from.x),
+        static_cast<double>(state.from.z), static_cast<double>(state.to.x), static_cast<double>(state.to.z),
         static_cast<double>(frame.player != nullptr ? FlatLength(Sub(PlayerGround(frame), boss.ground)) : -1.0f),
         choice.used == 0 ? "-" : choice.rejected);
     Log(boss, "KasumiStep", extra);
 }
 
 void BossKasumiStep::Act(BossFrame& frame, float progress) {
+    Glide(frame.boss, progress);
+    BossMoveExecutor::FaceRate(frame, frame.boss.kasumiStepTurnRate);
+}
+
+void BossKasumiStep::Sidestep(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
-    const BossKasumiStepState& state = boss.kasumiStepState;
-    const float u = std::clamp(progress, 0.0f, 1.0f);
-    const float eased = 1.0f - std::pow(1.0f - u, std::max(1.0f, boss.kasumiStepEasePower));
-    boss.ground = Lerp(state.from, state.to, eased);
-    boss.height = state.height * std::sin(u * kPi);
-    BossMoveExecutor::FaceRate(frame, boss.kasumiStepTurnRate);
-    if (u >= 1.0f && !state.landed)
-        Land(boss);
+    if (!move.sidestep || boss.kasumiStepState.landed)
+        return;
+    Glide(boss, Share(boss.stateFrame, SidestepFrames(boss, move)));
 }
 
 void BossKasumiStep::Post(Boss& boss) { boss.height = 0.0f; }
 
 bool BossKasumiStep::Guarding(const Boss& boss) {
-    return boss.kasumiStepGuardFrames > 0 && Stepping(boss) && boss.kasumiStepState.dodge &&
-           boss.phase == BossActPhase::Act && boss.stateFrame <= boss.kasumiStepGuardFrames;
+    const BossMove* move = BossRules::GetMove(boss, boss.move);
+    if (boss.kasumiStepGuardFrames <= 0 || boss.state != BossState::Act || move == nullptr ||
+        !boss.kasumiStepState.dodge)
+        return false;
+    // 霞歩は攻撃中（跳ぶ F）の始めから、避けながら斬る技は前隙（滑る F）の始めから。
+    if (move->type == BossMoveType::KasumiStep)
+        return boss.phase == BossActPhase::Act && boss.stateFrame <= boss.kasumiStepGuardFrames;
+    return move->sidestep && boss.phase == BossActPhase::Pre && boss.stateFrame <= boss.kasumiStepGuardFrames;
 }
 
-bool BossKasumiStep::CanDodge(const Boss& boss) {
-    return boss.clockSeconds >= boss.kasumiStepState.lockedUntilSeconds;
-}
-
-bool BossKasumiStep::Spent(const Boss& boss) { return !CanDodge(boss); }
+bool BossKasumiStep::CanDodge(const Boss& boss) { return boss.clockSeconds >= boss.kasumiStepState.lockedUntilSeconds; }
 
 bool BossKasumiStep::Allows(const Boss& boss, const BossMove& move) {
-    return move.type != BossMoveType::KasumiStep || !boss.kasumiStepRestWhileSpent || !Spent(boss);
+    return (move.type != BossMoveType::KasumiStep && !move.sidestep) || !boss.kasumiStepRestWhileSpent ||
+           CanDodge(boss);
 }
 
 const char* BossKasumiStep::DirectionKey(BossStepDirection direction) {

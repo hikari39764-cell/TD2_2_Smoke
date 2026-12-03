@@ -1,0 +1,21 @@
+{
+  "displayName": "BossGreatsword_BaseColor",
+  "guid": "7868b814970956cb951ddf936afd76f3",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Srgb",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "BaseColor"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/BossGreatsword_BaseColor.png",
+  "type": "Texture"
+}

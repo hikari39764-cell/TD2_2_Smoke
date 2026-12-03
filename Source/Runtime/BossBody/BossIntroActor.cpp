@@ -3,37 +3,36 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <iterator>
 #include <string_view>
 
+#include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/LightTypes.h"
 #include "BossHelmGlowData.h"
 #include "BossBodyMath.h"
+#include "BossBodyModel.h"
+#include "../Common/FixedTick.h"
 #include "../Boss/BossFrame.h"
-#include "HIKARI/Extend/World.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
 
 using namespace BossBodyMath;
 
-// 役者の模型の節点：全部の親（隠す時はここを隠す）と、姿の層を掛ける骨の根。
-constexpr std::string_view kActorRoot = "Boss_Rig";
-// 役者の草摺の節点（戦いの体の草摺を外してある間は、これも隠す）。
-constexpr std::array<std::string_view, 7> kTassetNodes{"Kusazuri0", "Kusazuri1", "Kusazuri2", "Kusazuri3",
-                                                       "Kusazuri4", "Kusazuri5", "Kusazuri6"};
-constexpr std::string_view kSkeletonRoot = "Hips";
-// 事件段の名前の頭。
+using namespace BossBodyModel;
+
+// イベント区間の名前の頭。
 constexpr std::string_view kAnimPrefix = "Anim.";
 constexpr std::string_view kPartPrefix = "Part.";
 constexpr std::string_view kFlySuffix = ".Fly";
 constexpr std::string_view kTwitchSuffix = ".Twitch";
 constexpr std::string_view kTwitchClip = "Twitch";
 
-// 部品 1 つ：事件段での名前、付く骨、役者の側の同じ部品の節点（付くまで隠す）、落ちている物体の模型の全部の親と、
-// 偏移を足す根の骨（模型の空間＝この骨の空間に作ってあるので、根の骨を役者の骨の世界の変換に重ねると、ぴったり重なる）。
+// 部品 1 つ：イベント区間での名前、付く骨、役者の側の同じ部品の節点（付くまで隠す）、落ちている物体の模型の全部の親と、
+// 偏移を足す根の骨（模型の空間＝この骨の空間に作ってあるので、根の骨を役者の骨の世界の変換に重ねると、
+// ぴったり重なる）。
 struct PartDef {
     std::string_view name;
     std::string_view bone;
@@ -47,17 +46,7 @@ constexpr std::array<PartDef, kBossIntroPartCount> kParts{{
     {"Helm", "Head", {"KnightHelm", ""}, "IntroHelm_Rig", false},
 }};
 
-// 骨の空間から、体に付く効果の置き場所の約束（BossBodyRig.h）への、変わらない変換。役者の模型を作る時の値
-// （D:/GAME PJ/TD2_2/BossAnim/intro/work/sockets.py が骨の静止姿勢と部品の置き場所から出す。骨格を作り直したら直す）。
-struct SocketOffset {
-    Vec3 position;
-    Quat rotation;
-};
-constexpr SocketOffset kHelmOffset{{0.0f, 0.45625f, 0.05063f}, {0.104528f, 0.0f, 0.0f, 0.994522f}};
-constexpr SocketOffset kSwordOffset{{0.0f, 0.0f, 0.0f}, {0.0f, 0.707107f, 0.707107f, 0.0f}};
-constexpr SocketOffset kTorsoOffset{{0.0f, -0.30125f, 0.0675f}, {0.0f, 0.0f, 0.0f, 1.0f}};
-
-// 事件段の名前（終端が無くても、入れ物の外は読まない）。
+// イベント区間の名前（終端が無くても、入れ物の外は読まない）。
 std::string_view NameOf(const BossIntroCue& cue) {
     const char* begin = cue.clip.name;
     return {begin, static_cast<size_t>(std::find(begin, std::end(cue.clip.name), '\0') - begin)};
@@ -81,22 +70,6 @@ void ShowSkin(HIKARI::ObjectView actor, int8_t& asked, const PartDef& def, bool 
         done = (node.empty() || actor.GetModel().SetNodeVisibility(node, shown).Succeeded()) && done;
     if (done)
         asked = want;
-}
-
-// 模型をまるごと隠す・見せる。節点ごとの頼みと根の頼みを重ねないよう、先にほかの頼みを全部外す。
-void HideAll(HIKARI::ObjectView object, int8_t& asked, std::string_view root) {
-    if (asked == 0)
-        return;
-    (void)object.GetModel().ClearAllNodeVisibility();
-    if (object.GetModel().SetNodeVisibility(root, false).Succeeded())
-        asked = 0;
-}
-
-void ShowAll(HIKARI::ObjectView object, int8_t& asked) {
-    if (asked == 1)
-        return;
-    (void)object.GetModel().ClearAllNodeVisibility();
-    asked = 1;
 }
 
 bool ReadSocket(const HIKARI::AnimationView& animation, uint64_t actor, std::string_view bone,
@@ -131,12 +104,6 @@ const HIKARI::GameProjectTransform& BoneOf(const BossIntroActorState& a, size_t 
     }
 }
 
-BossBodyPlacement Placed(const HIKARI::GameProjectTransform& bone, const SocketOffset& offset, BossBodyPlacement base) {
-    base.position = Add(bone.position, Rotate(bone.rotation, offset.position));
-    base.rotation = Multiply(bone.rotation, offset.rotation);
-    return base;
-}
-
 // 段の中の進み（0〜1）。段より前は 0、後は 1。長さ 0 の段は、始めを過ぎたら 1。
 float Progress(const BossIntroCue& cue, float t) {
     const float duration = cue.clip.durationSeconds;
@@ -147,8 +114,7 @@ float Progress(const BossIntroCue& cue, float t) {
 
 // 部品を骨へ寄せる偏移（落ちている物体の空間。進み u は 0〜1）。手甲は吸われる（最後に速い）＋途中で浮く。兜は煙に
 // 持ち上げられる（ゆっくり動き出してゆっくり止まる）＋途中で横へふくらむ。
-HIKARI::GameProjectTransform FlyOffset(const BossIntro& s, size_t part,
-                                       const HIKARI::GameProjectTransform& rest,
+HIKARI::GameProjectTransform FlyOffset(const BossIntro& s, size_t part, const HIKARI::GameProjectTransform& rest,
                                        const HIKARI::GameProjectTransform& bone, float u) {
     const bool helm = static_cast<BossIntroPart>(part) == BossIntroPart::Helm;
     const float e = helm ? Smooth(u) : std::pow(u, std::max(1.0f, s.introGauntletFlyPower));
@@ -170,7 +136,7 @@ HIKARI::GameProjectTransform FlyOffset(const BossIntro& s, size_t part,
     return offset;
 }
 
-// 演出の灯を点ける・消す（同じ頼みは出さない）。明るさと置き場所は、演出の資産の物体の轨が書く。
+// 演出の灯を点ける・消す（同じ頼みは出さない）。明るさと置き場所は、演出の資産の物体のトラックが決める。
 void SwitchLight(HIKARI::WorldView& world, const BossIntro& intro, int8_t& asked, bool on) {
     const int8_t want = on ? 1 : 0;
     if (asked == want || !intro.introKeyLightObject.IsAlive())
@@ -192,7 +158,8 @@ void ClearOffset(const HIKARI::AnimationView& animation, uint64_t object, const 
     set = false;
 }
 
-// 部品 1 つ：落ちている物体と、役者の側の同じ部品の、どちらを見せるか。落ちている間は、痙攣の片段と、骨へ寄せる偏移。
+// 部品 1 つ：落ちている物体と、役者の側の同じ部品の、どちらを見せるか。落ちている間は、痙攣のクリップと、
+// 骨へ寄せる偏移。
 void DrivePart(HIKARI::WorldView& world, BossIntro& intro, HIKARI::ObjectView actor, size_t part, float t,
                bool started) {
     const PartDef& def = kParts[part];
@@ -237,10 +204,8 @@ void DrivePart(HIKARI::WorldView& world, BossIntro& intro, HIKARI::ObjectView ac
         const bool set = animation.SetMaskedPoseLayer(handle, kTwitchClip, def.bone, progress, 1.0f, 0.0f);
         if (progress > 0.0f && !a.twitchLogged[part]) {
             a.twitchLogged[part] = true;
-            char message[128]{};
-            std::snprintf(message, sizeof(message), "IntroTwitch %.*s set=%d t=%.2f", static_cast<int>(def.name.size()),
-                          def.name.data(), static_cast<int>(set), static_cast<double>(t));
-            BossLog::Write(message);
+            GameLog::InfoBounded<128>("Boss", "IntroTwitch %.*s set=%d t=%.2f", static_cast<int>(def.name.size()),
+                                      def.name.data(), static_cast<int>(set), static_cast<double>(t));
         }
     }
     HIKARI::GameProjectTransform rest{};
@@ -262,7 +227,6 @@ void DrivePart(HIKARI::WorldView& world, BossIntro& intro, HIKARI::ObjectView ac
 bool BossIntroActor::Find(HIKARI::WorldView& world, BossIntro& intro) {
     BossIntroActorState& a = intro.state.actor;
     a = {};
-    a.searched = true;
     const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject));
     if (!intro.introActorObject.IsAlive() || !actor.IsValid() || !world.GetAnimation().IsValid()) {
         BossLog::Warn("[BossIntro] 役者の物体が無いか、動画の機能（Animation）が切ってあります。登場をしません");
@@ -315,14 +279,17 @@ void BossIntroActor::Drive(HIKARI::WorldView& world, const BossBody& body, BossI
     SwitchLight(world, intro, a.lightOn, started);
     if (a.actorShown != 1) {
         ShowAll(actor, a.actorShown);
+        // 見せ直す時に節点の頼みを全部外したので、部品と光の面の控えも捨てる（次の頼みをもう一度出す）。
         a.skinShown = {-1, -1, -1};
+        a.helmGlowShown = -1;
         (void)animation.SetEvaluationEnabled(handle, 1u);
         // 草摺を外してある間（BossBody.bodyTassetCount が 0）は、役者の草摺も出さない。
         if (body.bodyTassetCount <= 0)
             for (const std::string_view node : kTassetNodes)
                 (void)actor.GetModel().SetNodeVisibility(node, false);
     }
-    // 片段：始まっている Anim の段のうち、始めが一番遅いもの。まだ無ければ、動画の部品に書いてある片段の最初の姿のまま。
+    // クリップ：始まっている Anim の段のうち、始めが一番遅いもの。まだ無ければ、動画の部品に書いてあるクリップの最初の
+    // 姿のまま。
     const BossIntroCue* clip = nullptr;
     for (int k = 0; started && k < state.cueCount; ++k) {
         const BossIntroCue& cue = state.cues[static_cast<size_t>(k)];
@@ -331,7 +298,7 @@ void BossIntroActor::Drive(HIKARI::WorldView& world, const BossBody& body, BossI
             clip = &cue;
     }
     if (clip != nullptr) {
-        // 段の長さ＝流す長さ：片段を、段の中の進みの時刻の姿で重ねる（時計は演出の資産。巻き戻しにも付いて行く）。
+        // 段の長さ＝流す長さ：クリップを、段の中の進みの時刻の姿で重ねる（時計は演出の資産。巻き戻しにも付いて行く）。
         const std::string_view name = NameOf(*clip).substr(kAnimPrefix.size());
         const bool set = animation.SetMaskedPoseLayer(handle, name, kSkeletonRoot, Progress(*clip, t), 1.0f, 0.0f);
         a.layerSet = set || a.layerSet;
@@ -339,13 +306,11 @@ void BossIntroActor::Drive(HIKARI::WorldView& world, const BossBody& body, BossI
             a.loggedClip = clip;
             HIKARI::GameProjectAnimationState animator{};
             const bool read = animation.GetState(handle, animator);
-            char message[200]{};
-            std::snprintf(message, sizeof(message),
-                          "IntroClip %.*s set=%d t=%.2f state=%d valid=%d playing=%d duration=%.2f",
-                          static_cast<int>(name.size()), name.data(), static_cast<int>(set), static_cast<double>(t),
-                          static_cast<int>(read), static_cast<int>(animator.valid), static_cast<int>(animator.playing),
-                          static_cast<double>(animator.durationSeconds));
-            BossLog::Write(message);
+            GameLog::InfoBounded<200>("Boss", "IntroClip %.*s set=%d t=%.2f state=%d valid=%d playing=%d duration=%.2f",
+                                      static_cast<int>(name.size()), name.data(), static_cast<int>(set),
+                                      static_cast<double>(t), static_cast<int>(read), static_cast<int>(animator.valid),
+                                      static_cast<int>(animator.playing),
+                                      static_cast<double>(animator.durationSeconds));
         }
     } else if (a.layerSet) {
         (void)animation.ClearMaskedPoseLayer(handle, 0.0f);
@@ -374,15 +339,15 @@ void BossIntroActor::HoldKeyLight(HIKARI::WorldView& world, BossIntro& intro) {
     (void)light.SetWorldTransform(a.keyLightAt);
     if (!a.keyLightLevelSeen)
         return;
-    // 演技の最後の明るさから、なめらかに 0 へ（役者を替える時には 0 にそろえる。替える時に灯を消しても、光が跳ねない）。
+    // 演技の最後の明るさから、なめらかに 0 へ（役者を替える時には 0 にそろえる。替える時に灯を消しても、
+    // 光が跳ねない）。
     const BossIntro& s = intro;
     const float fade = std::min(s.introSettleLightFadeSeconds, s.introSettleSwapSeconds);
-    constexpr float kTicksPerSecond = 60.0f; // 一息の段の frame は、固定の tick（1 秒 60）で数える
-    const float seconds = static_cast<float>(intro.state.frame) / kTicksPerSecond;
+    const float seconds = FixedTick::Seconds(intro.state.frame);
     const float u = fade > 0.0f ? std::clamp(seconds / fade, 0.0f, 1.0f) : 1.0f;
     HIKARI::GameProjectLightPatch patch{};
     patch.fieldMask = static_cast<uint32_t>(HIKARI::GameProjectLightPatchField::Intensity);
-    patch.intensity = a.keyLightLevel * (1.0f - u * u * (3.0f - 2.0f * u));
+    patch.intensity = a.keyLightLevel * (1.0f - VectorMath::Smoothstep(u));
     (void)light.GetLight().ApplyPatch(patch);
 }
 
@@ -392,8 +357,11 @@ void BossIntroActor::Hide(HIKARI::WorldView& world, BossIntro& intro) {
         return;
     SwitchLight(world, intro, a.lightOn, false);
     const HIKARI::AnimationView animation = world.GetAnimation();
-    if (const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject)); actor.IsValid()) {
-        HideAll(actor, a.actorShown, kActorRoot);
+    if (const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject));
+        actor.IsValid()) {
+        HideAll(actor, a.actorShown, kRootNode);
+        // 隠す時に節点の頼みを全部外したので、光の面の控えも捨てる。
+        a.helmGlowShown = -1;
         // 見えない間は、姿を評価しない。
         (void)animation.SetEvaluationEnabled(actor.GetHandle().value, 0u);
     }
@@ -412,7 +380,8 @@ void BossIntroActor::Restore(HIKARI::WorldView& world, BossIntro& intro) {
     BossIntroActorState& a = intro.state.actor;
     const HIKARI::AnimationView animation = world.GetAnimation();
     SwitchLight(world, intro, a.lightOn, false);
-    if (const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject)); actor.IsValid()) {
+    if (const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject));
+        actor.IsValid()) {
         (void)actor.GetModel().ClearAllNodeVisibility();
         if (a.layerSet)
             (void)animation.ClearMaskedPoseLayer(actor.GetHandle().value, 0.0f);
@@ -435,7 +404,9 @@ void BossIntroActor::SetHelmGlow(HIKARI::WorldView& world, BossIntro& intro, HIK
     const HIKARI::ObjectView actor = world.FindObject(HIKARI::Extend::HandleOf(intro.introActorObject));
     if (!intro.introActorObject.IsAlive() || !actor.IsValid())
         return;
-    const bool lit = strength > 0.001f && a.attached[static_cast<size_t>(BossIntroPart::Helm)];
+    // 役者を見せている間だけ灯す。登場の後は役者を根ごと隠すが、節点に直に「見せる」を出すと、エンジンは祖先の
+    // 非表示よりその頼みを優先して、光の面だけを描く（崩れの後に目が灯り直した時、登場の終わりの所に光が浮いて残った。
+    const bool lit = strength > 0.001f && a.actorShown == 1 && a.attached[static_cast<size_t>(BossIntroPart::Helm)];
     const int8_t want = lit ? 1 : 0;
     if (a.helmGlowShown != want && actor.GetModel().SetNodeVisibility(BossHelmGlowData::kActorNode, lit).Succeeded())
         a.helmGlowShown = want;
@@ -444,25 +415,22 @@ void BossIntroActor::SetHelmGlow(HIKARI::WorldView& world, BossIntro& intro, HIK
     (void)actor.GetModel().SetMaterialColorOverride(BossHelmGlowData::kActorMaterial, {0.0f, 0.0f, 0.0f}, 1.0f, color,
                                                     std::min(strength, 64.0f));
     if (!a.helmSocketLogged) {
-        // 模型に入れた場所の印（HelmVisor）を、エンジンが名前で引けるかを 1 度だけ記録する（エフェクトを結ぶ時の確かめ）。
+        // 模型に入れた場所の印（HelmVisor）を、エンジンが名前で引けるかを 1 度だけ記録する。
         a.helmSocketLogged = true;
         HIKARI::GameProjectTransform visor{};
         const bool found =
             world.GetAnimation().GetSocketTransform(actor.GetHandle().value, BossHelmGlowData::kVisorSocket,
                                                     HIKARI::GameProjectAnimationSocketSpace::World, visor);
-        char message[160]{};
-        std::snprintf(message, sizeof(message),
-                      "IntroHelmSocket HelmVisor found=%d at=(%.2f, %.2f, %.2f) head=(%.2f, %.2f, %.2f)",
-                      static_cast<int>(found), static_cast<double>(visor.position.x),
-                      static_cast<double>(visor.position.y), static_cast<double>(visor.position.z),
-                      static_cast<double>(a.head.position.x), static_cast<double>(a.head.position.y),
-                      static_cast<double>(a.head.position.z));
-        BossLog::Write(message);
+        GameLog::InfoBounded<160>(
+            "Boss", "IntroHelmSocket HelmVisor found=%d at=(%.2f, %.2f, %.2f) head=(%.2f, %.2f, %.2f)",
+            static_cast<int>(found), static_cast<double>(visor.position.x), static_cast<double>(visor.position.y),
+            static_cast<double>(visor.position.z), static_cast<double>(a.head.position.x),
+            static_cast<double>(a.head.position.y), static_cast<double>(a.head.position.z));
     }
 }
 
-void BossIntroActor::SetHelmPartGlint(HIKARI::WorldView& world, BossIntro& intro,
-                                      HIKARI::GameProjectFloat3 color, float strength) {
+void BossIntroActor::SetHelmPartGlint(HIKARI::WorldView& world, BossIntro& intro, HIKARI::GameProjectFloat3 color,
+                                      float strength) {
     BossIntroActorState& a = intro.state.actor;
     const bool lit = strength > 0.001f && a.ready && !a.attached[static_cast<size_t>(BossIntroPart::Helm)];
     if (!lit && !a.helmPartLit)
@@ -500,14 +468,13 @@ bool BossIntroActor::Pose(const BossIntro& intro, BossBodyPose& pose) {
     const BossIntroActorState& a = intro.state.actor;
     if (!a.socketsValid)
         return false;
-    pose.head = Placed(a.head, kHelmOffset, pose.head);
-    pose.sword = Placed(a.sword, kSwordOffset, pose.sword);
-    pose.torso = Placed(a.chest, kTorsoOffset, pose.torso);
+    Attach(pose.head, a.head, kHelmOffset);
+    Attach(pose.sword, a.sword, kSwordOffset);
+    Attach(pose.torso, a.chest, kTorsoOffset);
     return true;
 }
 
-bool BossIntroActor::BodyTransform(const Boss& boss, const BossIntro& intro,
-                                   HIKARI::GameProjectTransform& body) {
+bool BossIntroActor::BodyTransform(const Boss& boss, const BossIntro& intro, HIKARI::GameProjectTransform& body) {
     const BossIntroActorState& a = intro.state.actor;
     if (!a.socketsValid)
         return false;

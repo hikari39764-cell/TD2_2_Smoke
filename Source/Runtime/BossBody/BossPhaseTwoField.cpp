@@ -21,12 +21,6 @@ constexpr const char* kScorchGlowInput = "input.scorchGlow";
 // 場の色は、進みがこれだけ変わるまで送り直さない（送るたびにエンジンが色調整の表を焼き直す）。
 constexpr float kWarmSendStep = 0.01f;
 
-// value を target へ、span 秒で 0〜1 を渡る一定の速さで寄せる（span が 0 ならすぐ）。
-float Approach(float value, float target, float seconds, float span) {
-    const float step = span > 0.0f ? std::max(0.0f, seconds) / span : 1.0f;
-    return value < target ? std::min(target, value + step) : std::max(target, value - step);
-}
-
 HIKARI::GameProjectFloat3 Tint(HIKARI::GameProjectFloat3 base, HIKARI::GameProjectFloat3 tint, float t) {
     return {base.x * BossMath::Lerp(1.0f, tint.x, t), base.y * BossMath::Lerp(1.0f, tint.y, t),
             base.z * BossMath::Lerp(1.0f, tint.z, t)};
@@ -80,14 +74,16 @@ void UpdateEffects(HIKARI::WorldView& world, Boss& boss, BossBody& look, float s
     VfxParameters::SetFloat(embers, kEmbersInput, s.bodyFieldEmbers * state.fieldWarm);
     VfxParameters::SetColorAlpha(embers, kScorchInput, {1.0f, 1.0f, 1.0f}, 0.0f);
     VfxParameters::SetColor(embers, kScorchGlowInput, {});
-    BossVfx::StartOrSend(world, boss, state.fieldEmbersVfx, VfxPlayback::Reference(s.bodyFieldEffect), BossVfx::Placed(boss.ground, 1.0f), embers);
+    BossVfx::StartOrSend(world, state.fieldEmbersVfx, VfxPlayback::Reference(s.bodyFieldEffect),
+                         BossVfx::Placed(boss.ground, 1.0f), embers);
 
     // 焦げた輪：フェーズ 2 に入った時の足元に置き、現れたら撃破の後も残す（フェーズ 1 へ戻ったら消す）。
     if (phaseTwo && !state.fieldScorchPlaced) {
         state.fieldScorchAt = boss.ground;
         state.fieldScorchPlaced = true;
     }
-    state.fieldScorchShow = Approach(state.fieldScorchShow, phaseTwo ? 1.0f : 0.0f, seconds, s.bodyFieldScorchSeconds);
+    state.fieldScorchShow = BossBodyMath::MoveToward(state.fieldScorchShow, phaseTwo ? 1.0f : 0.0f,
+                                                     BossBodyMath::StepOver(seconds, s.bodyFieldScorchSeconds));
     const float show = state.fieldScorchShow;
     HIKARI::GameProjectVfxParameterOverrides scorch{};
     VfxParameters::SetFloat(scorch, kEmbersInput, 0.0f);
@@ -95,18 +91,19 @@ void UpdateEffects(HIKARI::WorldView& world, Boss& boss, BossBody& look, float s
                                  std::clamp(s.bodyFieldScorch, 0.0f, 1.0f) * show);
     const float glow = s.bodyFieldScorchGlow * show * std::max(state.fieldWarm, 0.0f);
     VfxParameters::SetColor(scorch, kScorchGlowInput, {glow, glow, glow});
-    BossVfx::StartOrSend(world, boss, state.fieldScorchVfx, VfxPlayback::Reference(s.bodyFieldEffect),
+    BossVfx::StartOrSend(world, state.fieldScorchVfx, VfxPlayback::Reference(s.bodyFieldEffect),
                          BossVfx::Placed(state.fieldScorchAt, std::max(0.1f, s.bodyFieldScorchSize)), scorch);
 }
 
 } // namespace
 
-void BossPhaseTwoField::Update(HIKARI::WorldView& world, Boss& boss, BossBody& look,
-                               const BossPhaseShift* shift, float seconds) {
+void BossPhaseTwoField::Update(HIKARI::WorldView& world, Boss& boss, BossBody& look, const BossPhaseShift* shift,
+                               float seconds) {
     BossBodyState& state = look.state;
     const bool warm = BossBodyMath::PhaseTwoLook(boss) && boss.state != BossState::Dead;
-    state.fieldWarm = Approach(state.fieldWarm, warm ? 1.0f : 0.0f, seconds, look.bodyFieldWarmSeconds);
-    // 変わり目の演出（c-271cba）：太陽を掴んでから、演出が決める下限まで場の色を進める（フェーズ 2 の見た目の前から）。
+    state.fieldWarm = BossBodyMath::MoveToward(state.fieldWarm, warm ? 1.0f : 0.0f,
+                                               BossBodyMath::StepOver(seconds, look.bodyFieldWarmSeconds));
+    // 変わり目の演出：太陽を掴んでから、演出が決める下限まで場の色を進める（フェーズ 2 の見た目の前から）。
     state.fieldWarm = std::max(state.fieldWarm, BossPhaseShiftVisuals::FieldFloor(shift));
     UpdateGrade(world, look);
     UpdateEffects(world, boss, look, seconds);

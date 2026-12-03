@@ -7,7 +7,8 @@
 
 namespace Project_TD2_2 {
 
-// ゲーム全体の値（Params）の ID。ProjectSettings/runtime_bindings.json の宣言と同じ名前・型（Int）にする。値は FlowPhase の番号。
+// ゲーム全体の値（Params）の ID。ProjectSettings/runtime_bindings.json の宣言と同じ名前・型（Int）にする。値は
+// FlowPhase の番号。
 inline constexpr std::string_view kFightStateVariable = "Fight.State";
 
 // 1 戦の流れの段階。値は Fight.State の値と同じ。
@@ -17,8 +18,10 @@ enum class FlowPhase { Waiting, Fighting, Lost, Won };
 struct Flow : HIKARI::Component {
     HIKARI_COMPONENT(Flow, "戦いの流れと HUD")
     // 流れ
-    FIELD(float, engageDistance, 18.0f, "戦いが始まる、プレイヤーとボスの水平の距離 (m)", HIKARI::Range(0.0f, 500.0f), HIKARI::Group("戦いの流れ"))
-    FIELD(float, fallDepth, 20.0f, "戦いが始まる前のプレイヤーの高さから、これだけ落ちたら負け (m)", HIKARI::Range(1.0f, 10000.0f))
+    FIELD(float, engageDistance, 18.0f, "戦いが始まる、プレイヤーとボスの水平の距離 (m)", HIKARI::Range(0.0f, 500.0f),
+          HIKARI::Group("戦いの流れ"))
+    FIELD(float, fallDepth, 20.0f, "戦いが始まる前のプレイヤーの高さから、これだけ落ちたら負け (m)",
+          HIKARI::Range(1.0f, 10000.0f))
     FIELD(float, loseFadeSeconds, 2.0f, "負け：画面が暗くなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, loseRestartSeconds, 3.0f, "負け：やり直すまで (秒。負けてから)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, winFadeSeconds, 2.0f, "勝ち：画面が明るくなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f))
@@ -31,7 +34,7 @@ struct Flow : HIKARI::Component {
     FIELD(float, winOpacity, 0.9f, "勝ちの色が最も濃くなった時の不透明度", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Step(0.01f))
     NOTE("やり直しは、いまのシーンを読み直します。戦いは、プレイヤーがボスへ近づく（または最初にボスへ当てる）"
-            "まで始まらず、それまでボスは動きません。")
+         "まで始まらず、それまでボスは動きません。")
     // HUD の置き場所と大きさ。参照の画面（1920 × 1080）の点。プレイヤーの 4 つは左下から上へ並ぶ。
     FIELD(float, playerBarX, 60.0f, "プレイヤーの条の左端 X", HIKARI::Range(0.0f, 1920.0f), HIKARI::Step(1.0f),
           HIKARI::Group("試験用 HUD（文字なし）"))
@@ -69,8 +72,8 @@ struct Flow : HIKARI::Component {
           "満杯で吸おうとした時に煙の量の条が光る色")
     FIELD(float, smokeBlockedFlashSeconds, 0.3f, "…光ってから元の色へ戻るまで (秒、0 は光らない)",
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.01f))
-    // ボスの HP の条はフェーズごとに 1 本（c-3e0ffa）。フェーズ 1 は灰白。1 本目が空になると、同じ条が火の橙で
-    // 左から bossRefillSeconds 秒かけて満ちて戻る（Boss.PhaseSeconds で測る。変わり目の演出 c-8dd296 では、構えの拍
+    // ボスの HP の条はフェーズごとに 1 本。フェーズ 1 は灰白。1 本目が空になると、同じ条が火の橙で
+    // 左から bossRefillSeconds 秒かけて満ちて戻る（Boss.PhaseSeconds で測る。変わり目の演出では、構えの拍
     // （1.8 秒）の始めから満ち始める）。
     FIELD(HIKARI::Color3, bossPhaseOneColor, (HIKARI::Color3{0.78f, 0.77f, 0.74f}), "ボスの HP の色（フェーズ 1 の条）")
     FIELD(HIKARI::Color3, bossPhaseTwoColor, (HIKARI::Color3{1.0f, 0.42f, 0.08f}),
@@ -78,13 +81,13 @@ struct Flow : HIKARI::Component {
     FIELD(float, bossRefillSeconds, 1.5f, "ボスの条：1 本目が空になった後、2 本目が左から満ちきるまで (秒。0 で一度に)",
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.05f))
     NOTE("値はゲーム全体の値（Params。Player.*・Gourd.*・Boss.*）から読みます。文字・数字・絵は出しません。"
-            "回復の印は、残っている回数だけ並びます。"
-            "火弾の間（Gourd.FireShot が 0 より大きい間）は、煙の条の色が変わり、すぐ下に残り時間の条が"
-            "出て減っていきます（残り ÷ ヒョウタンの火弾の長さ）。"
-            "満杯で吸おうとした時（Gourd.Blocked が 0 より大きくなった時）は、煙の条が光る色から"
-            "元の色へ戻ります（吸い込みを始め直すたびに 1 回）。"
-            "ボスの HP の条はフェーズごとに 1 本で、同じ場所に出ます（Boss.Phase と Boss.PhaseSeconds を読む）。"
-            "ボスの変わり目の長さはボスの phaseShiftFrames です（条が満ちきる長さはそれより短くしておく）。")
+         "回復の印は、残っている回数だけ並びます。"
+         "火弾の間（Gourd.FireShot が 0 より大きい間）は、煙の条の色が変わり、すぐ下に残り時間の条が"
+         "出て減っていきます（残り ÷ ヒョウタンの火弾の長さ）。"
+         "満杯で吸おうとした時（Gourd.Blocked が 0 より大きくなった時）は、煙の条が光る色から"
+         "元の色へ戻ります（吸い込みを始め直すたびに 1 回）。"
+         "ボスの HP の条はフェーズごとに 1 本で、同じ場所に出ます（Boss.Phase と Boss.PhaseSeconds を読む）。"
+         "ボスの変わり目の長さはボスの phaseShiftFrames です（条が満ちきる長さはそれより短くしておく）。")
 
     // 実行時の状態は保存しない。
     FlowPhase phase = FlowPhase::Waiting;

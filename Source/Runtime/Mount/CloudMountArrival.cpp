@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
-#include "../Player/Feedback.h"
+#include "../Common/FixedTick.h"
 #include "../Common/VectorMath.h"
+#include "../Common/PlayerMotion.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -12,13 +13,11 @@ namespace {
 using Vec3 = HIKARI::GameProjectFloat3;
 using namespace VectorMath;
 
-using VectorMath::kPi;
-using VectorMath::kRadiansPerDegree;
 // 曲がりを決める点を、飛び始めの水平の位置のどれだけの所に置くか。足元の手前で道が水平（受け止めでは上向き）になり、
 // 雲が足元へ滑り込む。
 constexpr float kBendReach = 0.3f;
 // 飛ぶ長さの下限（秒）。summonFrames × 割合が 0 に近い時に、割り算が大きくなりすぎないように。
-constexpr float kMinimumFlySeconds = 1.0f / Feedback::kFramesPerSecond;
+constexpr float kMinimumFlySeconds = 1.0f / FixedTick::kPerSecond;
 // 上り下りの角度を測る時の水平の長さの下限（真上・真下の向きで角度が飛ばないように）。
 constexpr float kMinimumHorizontal = 1e-4f;
 
@@ -33,9 +32,9 @@ void CloudMountArrival::Begin(const CloudMount& mount, CloudMountArrivalState& s
     Vec3 from = Add(Scale(back, std::max(0.0f, mount.summonFromDistance)), {0.0f, mount.summonFromHeight, 0.0f});
     Vec3 bend = Add(Scale({from.x, 0.0f, from.z}, kBendReach),
                     {0.0f, catching ? -std::max(0.0f, mount.summonCatchDip) : mount.summonApproachHeight, 0.0f});
-    state.flySeconds = std::max(kMinimumFlySeconds, static_cast<float>(std::max(1, mount.summonFrames)) *
-                                                        std::clamp(mount.summonArriveFraction, 0.0f, 1.0f) /
-                                                        Feedback::kFramesPerSecond);
+    state.flySeconds =
+        std::max(kMinimumFlySeconds, static_cast<float>(std::max(1, mount.summonFrames)) *
+                                         std::clamp(mount.summonArriveFraction, 0.0f, 1.0f) / FixedTick::kPerSecond);
     // 道の長さの見積もり（弦と、曲がりの点を通る折れ線の平均）。出だしの速さは 平均 × 進みの曲線の傾き（ease の冪）。
     const float length = 0.5f * (Length(from) + Length(Difference(from, bend)) + Length(bend));
     const float peak = std::max(1.0f, mount.summonFlyEasePower) * length / state.flySeconds;
@@ -60,8 +59,8 @@ void CloudMountArrival::Begin(const CloudMount& mount, CloudMountArrivalState& s
 }
 
 float CloudMountArrival::Progress(const CloudMount& mount, const CloudMountArrivalState& state) {
-    const float x = std::clamp(state.age / std::max(state.flySeconds, kMinimumFlySeconds), 0.0f, 1.0f);
-    return 1.0f - std::pow(1.0f - x, std::max(1.0f, mount.summonFlyEasePower));
+    return PlayerMotion::EaseOutPower(state.age / std::max(state.flySeconds, kMinimumFlySeconds),
+                                      std::max(1.0f, mount.summonFlyEasePower));
 }
 
 Vec3 CloudMountArrival::PathOffset(const CloudMountArrivalState& state, float u) {
@@ -97,9 +96,12 @@ float CloudMountArrival::Settle(const CloudMount& mount, const CloudMountArrival
 float CloudMountArrival::YawOf(Vec3 direction) { return std::atan2(direction.x, direction.z) / kRadiansPerDegree; }
 
 float CloudMountArrival::PitchOf(Vec3 direction, float limitDegrees) {
+    return std::clamp(PitchDegrees(direction, kMinimumHorizontal), -limitDegrees, limitDegrees);
+}
+
+float CloudMountArrival::PitchDegrees(Vec3 direction, float minimumHorizontal) {
     const float horizontal = std::hypot(direction.x, direction.z);
-    const float degrees = std::atan2(-direction.y, std::max(horizontal, kMinimumHorizontal)) / kRadiansPerDegree;
-    return std::clamp(degrees, -limitDegrees, limitDegrees);
+    return std::atan2(-direction.y, std::max(horizontal, minimumHorizontal)) / kRadiansPerDegree;
 }
 
 float CloudMountArrival::BlendDegrees(float a, float b, float t) {

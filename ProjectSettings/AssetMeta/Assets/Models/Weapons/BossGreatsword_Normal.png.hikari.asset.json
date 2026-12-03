@@ -1,0 +1,21 @@
+{
+  "displayName": "BossGreatsword_Normal",
+  "guid": "40c6ec64e31a5bb79c3bb2c19fbc21df",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 2048,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Weapons/BossGreatsword_Normal.png",
+  "type": "Texture"
+}

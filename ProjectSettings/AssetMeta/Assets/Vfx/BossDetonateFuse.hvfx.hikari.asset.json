@@ -1,0 +1,14 @@
+{
+  "displayName": "BossDetonateFuse",
+  "guid": "71589fcd318a4ead0e2047c7349e4eb5",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossDetonateFuse.hvfx",
+  "type": "VfxEffect"
+}

@@ -1,15 +1,14 @@
 #include "BurnFieldVisuals.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 
-#include "HIKARI/Project/FluidView.h"
 #include "HIKARI/Project/VfxView.h"
 #include "../Common/FluidChannels.h"
+#include "../Common/FluidSubmit.h"
 #include "../Common/VectorMath.h"
 #include "../Common/VfxParameters.h"
-#include "../Common/FieldValues.h"
+#include "../Common/VfxPlayback.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -31,13 +30,25 @@ constexpr uint64_t kJetFuelId = 220;
 constexpr uint64_t kJetPushId = 221;
 constexpr uint64_t kBodyFuelBase = 222;
 constexpr uint64_t kBodyScatterId = 224;
-// 1 フレームに見せる塊の数。火の域が受け取れる注入は 32 個で、燃料の点（16）・吸い込みの力と分け合う。残りは次の
-// フレームへ回す（c-e759cf で 3→6）。
+// 1 フレームに見せる塊の数。火の域が受け取れる注入は 32 個で、升目の燃料・吸い込みの力と分け合う。残りは次の
+// フレームへ回す。
 constexpr uint32_t kBlastsPerFrame = 6;
 constexpr float kMaximumStrength = 10000.0f;
 // 燃料の点は、升目の中のかたまりの長い方へ毎フレーム行き来させる（エンジンが通った線に沿って燃料を広げるので、
 // 球ではなく細長い形で入る）。エンジンは 60 m/s を超える移動を「瞬間移動」と見て線にしないので、それより遅くする
 // （BurnField の fuelSweep）。
+constexpr float kMaxFeedTravel = 55.0f;
+// セルの少ない炎の端でも、燃料が途切れないよう最低限を残す。
+constexpr float kCellsForFullFuel = 6.0f;
+constexpr float kMinimumFuelShare = 0.35f;
+// 球を長手方向へ掃く時、広がる体積に応じて燃料を足す。
+constexpr float kSweepFuelGain = 1.25f;
+// 升目の数が上限付近で揺れても、注入の番が頻繁に切り替わらないようにする。
+constexpr float kStrideShrinkThreshold = 0.85f;
+// 霧を焼く升目を一つおきに選ぶ分、出す強さを倍にする。
+constexpr float kFogBurnCompensation = 2.0f;
+constexpr uint32_t kTileSeedStep = 2654435761u;
+// 燃料の球の半径の下限・上限 (m)。燃えているかたまりの幅と fuelHeight から決めた半径を、この間に収める。
 constexpr float kMinimumRadius = 0.45f;
 constexpr float kMaximumRadius = 3.0f;
 // 升目ごとの炎の層のエフェクト（ArenaFireTile）：入力の名前と、資産が作られている升目の一辺 (m)、火のかたまりに合わせて
@@ -140,25 +151,35 @@ TileShape ShapeOf(const BurnField& field, const BurnTileSum& sum, const BurnTile
     return shape;
 }
 
-// 升目ごとの炎の層（c-3c908c）：燃えているセルのある升目に、炎の舌・熾火・煙・地面の光のエフェクトを 1 つずつ重ねる。
-// 流体の火は格子が粗く（約 34 cm）、炎の舌の形が出ないので、形はここで見せる。置く所は升目の火のかたまりの重心、
+// 升目ごとの炎の層：燃えているセルのある升目に、炎の舌・熾火・煙・地面の光のエフェクトを 1 つずつ重ねる。
+// 流体の火は格子が粗く、炎の舌の形が出ないので、形はここで見せる。置く所は升目の火のかたまりの重心、
 // 局所 X を長い方へ向け、長さ・幅に合わせて根を伸ばす。量は、燃えている面積と消えかけ（fadeSeconds）で決め、燃え始めに
 // 上げ、消えた後は下げてから止める（吸って消した所も、ふっと消える）。
 void UpdateTileFlames(HIKARI::WorldView& world, BurnField& field, bool anyBurning, float seconds) {
     if (!field.tileEffect.IsSet()) {
         StopTileFlames(world, field);
+        field.fullTileFlames = 0;
+        field.liteTileFlames = 0;
         return;
     }
     const BurnMap& map = field.map;
     const HIKARI::VfxView vfx = world.GetVfx();
     const float tileArea = kTileAuthoredSize * kTileAuthoredSize;
-    for (size_t index = 0; index < field.tiles.size(); ++index) {
-        BurnTile& tile = field.tiles[index];
-        const bool burning = anyBurning && field.tileSums[index].cells > 0;
+    // 全部のせの数：出ている全部のせを数え、上限に達していたら、新しく燃え始めた升目は軽い版にする。
+    const bool liteReady = field.tileEffectLite.IsSet();
+    int fullCount = 0;
+    int liteCount = 0;
+    for (BurnTile& tile : field.tiles) {
         if (tile.flame.IsValid() && !vfx.IsActive(tile.flame)) {
             tile.flame = {};
             tile.flameAmount = 0.0f;
         }
+        if (tile.flame.IsValid())
+            ++(tile.flameLite ? liteCount : fullCount);
+    }
+    for (size_t index = 0; index < field.tiles.size(); ++index) {
+        BurnTile& tile = field.tiles[index];
+        const bool burning = anyBurning && field.tileSums[index].cells > 0;
         if (!burning && !tile.flame.IsValid())
             continue;
         float target = 0.0f;
@@ -167,7 +188,7 @@ void UpdateTileFlames(HIKARI::WorldView& world, BurnField& field, bool anyBurnin
             const BurnTileSum& sum = field.tileSums[index];
             const TileShape shape = ShapeOf(field, sum, tile, static_cast<int>(index) % field.tilesPerSide,
                                             static_cast<int>(index) / field.tilesPerSide);
-            target = std::clamp(sum.remaining / std::max(0.01f, field.fadeSeconds), 0.0f, 1.0f);
+            target = VectorMath::Clamp01(sum.remaining / std::max(0.01f, field.fadeSeconds));
             areaShare =
                 std::clamp(static_cast<float>(sum.cells) * map.CellArea() / tileArea, kTileAreaShareMinimum, 1.0f);
             tile.flameTransform = {};
@@ -195,17 +216,21 @@ void UpdateTileFlames(HIKARI::WorldView& world, BurnField& field, bool anyBurnin
             update.updateParameters = 1u;
             update.transform = tile.flameTransform;
             update.parameters = parameters;
-            field.vfxAccepted = vfx.Update(tile.flame, update) && field.vfxAccepted;
+            vfx.Update(tile.flame, update);
             continue;
         }
+        tile.flameLite = liteReady && fullCount >= std::max(0, field.tileEffectFullMax);
         HIKARI::GameProjectVfxPlayRequest play{};
-        play.asset = VfxPlayback::Reference(field.tileEffect);
+        play.asset = VfxPlayback::Reference(tile.flameLite ? field.tileEffectLite : field.tileEffect);
         play.transform = tile.flameTransform;
         play.parameters = parameters;
-        play.randomSeed = static_cast<uint32_t>(index) * 2654435761u + 1u;
+        play.randomSeed = static_cast<uint32_t>(index) * kTileSeedStep + 1u;
         tile.flame = vfx.Play(play);
-        field.vfxAccepted = tile.flame.IsValid() && field.vfxAccepted;
+        if (tile.flame.IsValid())
+            ++(tile.flameLite ? liteCount : fullCount);
     }
+    field.fullTileFlames = fullCount;
+    field.liteTileFlames = liteCount;
 }
 
 // 何フレームに 1 回ずつ入れるか。足りなければすぐ広げ、狭めるのは、1 つ狭い間隔でも上限の 85 % に収まる時だけ
@@ -214,7 +239,7 @@ int HoldStride(BurnField& field, int limit) {
     const int needed = std::max(1, (field.burningTiles + limit - 1) / limit);
     int stride = std::max(needed, field.emitterStride);
     while (stride > needed &&
-           static_cast<float>(field.burningTiles) <= 0.85f * static_cast<float>((stride - 1) * limit))
+           static_cast<float>(field.burningTiles) <= kStrideShrinkThreshold * static_cast<float>((stride - 1) * limit))
         --stride;
     field.emitterStride = stride;
     return stride;
@@ -249,7 +274,6 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
     const uint32_t count = std::min<uint32_t>(field.blastCount, kBlastsPerFrame);
     if (count == 0)
         return;
-    const HIKARI::FluidView fluid = world.GetFluid();
     field.blastFlip ^= 1u;
     for (uint32_t index = 0; index < count; ++index) {
         const BurnBlast& blast = field.blasts[index];
@@ -267,10 +291,9 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
         fuel.strength = std::clamp(fuelStrength, 0.0f, kMaximumStrength);
         fuel.channels = FluidChannels::kFire;
         if (fuel.strength > 0.0f)
-            field.fluidAccepted =
-                fluid.Submit(object.GetHandle(), kBlastFuelBase + slot, fuel).Accepted() && field.fluidAccepted;
+            FluidSubmit::Send(world, object.GetHandle(), kBlastFuelBase + slot, fuel, field.fluidAccepted);
         if (smoke && field.smokeBlastStrength > 0.0f) {
-            // 霞の塊：場の霧の域へ冷たい霧を 1 回入れる（霞の刃が当たって弾け、場の霧へ溶ける。火の域へ入れると暗い煤の塊になる）。
+            // 火の域に入れると煤になるので、霞は場の霧へだけ足す。
             HIKARI::GameProjectFluidInteraction puff{};
             puff.kind = Kind::Emit;
             puff.position = center;
@@ -278,20 +301,14 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
             puff.direction = {0.0f, field.blastRise * 0.5f, 0.0f};
             puff.strength = std::min(kMaximumStrength, field.smokeBlastStrength);
             puff.channels = FluidChannels::kFog;
-            field.fluidAccepted =
-                fluid.Submit(object.GetHandle(), kBlastSmokeBase + slot, puff).Accepted() && field.fluidAccepted;
+            FluidSubmit::Send(world, object.GetHandle(), kBlastSmokeBase + slot, puff, field.fluidAccepted);
         }
         // 向きの無い衝撃：火の域では塊を外へ膨らませ、霞の塊は場の霧を押す（当たった所の霧はボスの側が押す）。
         const float pushSpeed = smoke ? field.smokeBlastPush : field.blastPush * 0.6f;
         if (pushSpeed > 0.0f) {
-            HIKARI::GameProjectFluidInteraction push{};
-            push.kind = Kind::Impulse;
-            push.position = center;
-            push.extents = {radius * 1.5f, 0.0f, 0.0f};
-            push.strength = pushSpeed;
-            push.channels = smoke ? FluidChannels::kFog : FluidChannels::kFire;
-            field.fluidAccepted =
-                fluid.Submit(object.GetHandle(), kBlastPushBase + slot, push).Accepted() && field.fluidAccepted;
+            const auto push = FluidSubmit::Push(Kind::Impulse, center, radius * 1.5f, {}, pushSpeed,
+                                                smoke ? FluidChannels::kFog : FluidChannels::kFire);
+            FluidSubmit::Send(world, object.GetHandle(), kBlastPushBase + slot, push, field.fluidAccepted);
         }
     }
     // 見せた分を前から詰める。
@@ -305,9 +322,8 @@ void RenderJet(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& f
     BurnJet& jet = field.jet;
     if (!(jet.remaining > 0.0f))
         return;
-    const HIKARI::FluidView fluid = world.GetFluid();
     // 終わりへ向けて細らせる（急に切ると、炎の舌の尻が角ばって残る）。
-    const float fade = std::sqrt(std::clamp(jet.remaining / std::max(0.001f, field.jetSeconds), 0.0f, 1.0f));
+    const float fade = std::sqrt(VectorMath::Clamp01(jet.remaining / std::max(0.001f, field.jetSeconds)));
     const float radius = std::max(0.1f, field.jetRadius * jet.scale);
     HIKARI::GameProjectFluidInteraction fuel{};
     fuel.kind = Kind::Fuel;
@@ -317,19 +333,14 @@ void RenderJet(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& f
     fuel.strength = std::clamp(field.jetFuel * jet.scale * fade, 0.0f, kMaximumStrength);
     fuel.channels = FluidChannels::kFire;
     if (fuel.strength > 0.0f)
-        field.fluidAccepted = fluid.Submit(object.GetHandle(), kJetFuelId, fuel).Accepted() && field.fluidAccepted;
+        FluidSubmit::Send(world, object.GetHandle(), kJetFuelId, fuel, field.fluidAccepted);
     if (field.jetPush > 0.0f) {
         // 同じ向きへ、まわりの火と場の霧も押す（霧が、攻撃の通った向きへ割れる）。
-        HIKARI::GameProjectFluidInteraction push{};
-        push.kind = Kind::Impulse;
-        push.position = jet.position;
-        push.extents = {radius * 2.0f, 0.0f, 0.0f};
-        push.direction = jet.direction;
-        push.strength = field.jetPush * fade;
-        push.channels = FluidChannels::kFire | FluidChannels::kFog;
-        field.fluidAccepted = fluid.Submit(object.GetHandle(), kJetPushId, push).Accepted() && field.fluidAccepted;
+        const auto push = FluidSubmit::Push(Kind::Impulse, jet.position, radius * 2.0f, jet.direction,
+                                            field.jetPush * fade, FluidChannels::kFire | FluidChannels::kFog);
+        FluidSubmit::Send(world, object.GetHandle(), kJetPushId, push, field.fluidAccepted);
     }
-    const float step = std::min(field.jetTravel, 55.0f) * seconds;
+    const float step = std::min(field.jetTravel, kMaxFeedTravel) * seconds;
     jet.position = {jet.position.x + jet.direction.x * step, jet.position.y, jet.position.z + jet.direction.z * step};
     jet.remaining -= seconds;
 }
@@ -340,12 +351,10 @@ void RenderJet(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& f
 void RenderBody(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& field, const BurnBody& body) {
     if (!body.found)
         return;
-    const HIKARI::FluidView fluid = world.GetFluid();
     if (body.remaining > 0.0f && field.bodyFireFuel > 0.0f) {
-        const float fade = field.bodyFireFadeSeconds > 0.0f
-                               ? std::clamp(body.remaining / field.bodyFireFadeSeconds, 0.0f, 1.0f)
-                               : 1.0f;
-        const float angle = 6.2831853f * field.bodyFireTurns * field.visualTime;
+        const float fade =
+            field.bodyFireFadeSeconds > 0.0f ? VectorMath::Clamp01(body.remaining / field.bodyFireFadeSeconds) : 1.0f;
+        const float angle = VectorMath::kTau * field.bodyFireTurns * field.visualTime;
         for (uint64_t i = 0; i < 2; ++i) {
             const float side = i == 0 ? 1.0f : -1.0f;
             HIKARI::GameProjectFluidInteraction fuel{};
@@ -357,8 +366,7 @@ void RenderBody(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& 
             fuel.direction = {0.0f, field.bodyFireRise, 0.0f};
             fuel.strength = std::min(kMaximumStrength, field.bodyFireFuel * fade);
             fuel.channels = FluidChannels::kFire;
-            field.fluidAccepted =
-                fluid.Submit(object.GetHandle(), kBodyFuelBase + i, fuel).Accepted() && field.fluidAccepted;
+            FluidSubmit::Send(world, object.GetHandle(), kBodyFuelBase + i, fuel, field.fluidAccepted);
         }
     }
     if (body.endings == field.bodyEndingsSeen)
@@ -366,145 +374,146 @@ void RenderBody(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& 
     field.bodyEndingsSeen = body.endings;
     if (!body.scatter || !(field.bodyFireScatter > 0.0f))
         return;
-    HIKARI::GameProjectFluidInteraction scatter{};
-    scatter.kind = Kind::Impulse;
-    scatter.position = body.position;
-    scatter.extents = {field.bodyFireOrbit + 2.0f * std::max(0.1f, field.bodyFireRadius), 0.0f, 0.0f};
-    scatter.strength = field.bodyFireScatter;
-    scatter.channels = FluidChannels::kFire;
-    field.fluidAccepted = fluid.Submit(object.GetHandle(), kBodyScatterId, scatter).Accepted() && field.fluidAccepted;
+    const float radius = field.bodyFireOrbit + 2.0f * std::max(0.1f, field.bodyFireRadius);
+    const auto scatter =
+        FluidSubmit::Push(Kind::Impulse, body.position, radius, {}, field.bodyFireScatter, FluidChannels::kFire);
+    FluidSubmit::Send(world, object.GetHandle(), kBodyScatterId, scatter, field.fluidAccepted);
 }
 
-} // namespace
-
-void BurnFieldVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& field,
-                              const BurnBody& body, float seconds) {
-    const BurnMap& map = field.map;
-    field.fluidAccepted = true;
-    field.vfxAccepted = true;
-    field.activeEmitters = 0;
-    field.maxFeedGap = 0;
-    if (seconds <= 0.0f)
-        return;
-    ++field.renderFrame;
-    field.visualTime += seconds;
-    // 爆ぜた塊は、火のセルが全部消えた後のフレームにも残っているので、先に見せる。
-    RenderBlasts(world, object, field);
-    RenderJet(world, object, field, seconds);
-    RenderBody(world, object, field, body);
+bool PrepareTiles(HIKARI::WorldView& world, BurnField& field, float seconds) {
     field.burningTiles = 0;
-    if (map.BurningCells() == 0) {
+    if (field.map.BurningCells() == 0) {
         field.emitterStride = 1;
         for (BurnTile& tile : field.tiles) {
             tile.phase = -1;
             tile.fedFrame = 0;
         }
         UpdateTileFlames(world, field, false, seconds);
-        return;
+        return false;
     }
-    // 燃えているセルを、場所の決まった升目ごとにまとめ、升目ごとに 1 か所へ燃料を入れる。升目の炎の位置と太さは、
-    // その升目のセルだけで決まる（ほかの所で火が増えても減っても動かない）。燃えている升目が 1 フレームに出せる数より
-    // 多い時は、stride フレームに 1 回ずつ、升目ごとに決まった番で入れ、その分だけ燃料を増やす（どの升目も同じ間隔で
-    // 入る。番は燃えている間は変えない）。
+
     LayoutTiles(world, field);
     field.burningTiles = SumTiles(field);
     UpdateTileFlames(world, field, true, seconds);
+    return true;
+}
+
+// 同じ升目に毎フレーム入れる時は、エンジンが線として扱える速さで点を往復させる。
+// 順番待ちの升目では線にならないので、入れるたびに半径ぶん進めて長手を埋める。
+float AdvanceSweep(BurnTile& tile, const TileShape& shape, float sweepSpeed, float seconds, int stride, float radius) {
+    const float reach = sweepSpeed > 0.0f ? std::max(0.0f, 0.5f * (shape.along - shape.across)) : 0.0f;
+    const float sweepStep = stride == 1 ? sweepSpeed * seconds : radius;
+    if (2.0f * reach <= sweepStep) {
+        tile.sweepSign = -tile.sweepSign;
+        tile.sweep = tile.sweepSign * reach;
+    } else {
+        tile.sweep += tile.sweepSign * sweepStep;
+        if (tile.sweep >= reach) {
+            tile.sweep = reach;
+            tile.sweepSign = -1.0f;
+        } else if (tile.sweep <= -reach) {
+            tile.sweep = -reach;
+            tile.sweepSign = 1.0f;
+        }
+    }
+    return 1.0f + kSweepFuelGain * (2.0f * reach) / radius;
+}
+
+// 炎の高さが揃わないよう、升目ごとに位相をずらす。
+float FuelSwell(const BurnField& field, size_t index) {
+    const float phase = static_cast<float>(index) * VectorMath::kGoldenAngle;
+    const float wheel = VectorMath::kTau * field.fuelWaveHz * field.visualTime;
+    const float wave = 0.6f * std::sin(wheel + phase) + 0.4f * std::sin(wheel * 1.73f + phase * 2.3f);
+    return 1.0f + std::clamp(field.fuelWave, 0.0f, 0.9f) * wave;
+}
+
+void SubmitFogBurn(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& field, size_t index,
+                   const TileShape& shape, int stride, float fade) {
+    if (!(field.fogBurnAbsorption > 0.0f || field.fogUpdraft > 0.0f) || !(field.fogBurnRadiusScale > 0.0f) ||
+        (static_cast<uint32_t>(field.activeEmitters) + field.renderFrame / static_cast<uint32_t>(stride)) % 2u != 0u)
+        return;
+
+    // 向きのない力は外へ広がるため、上昇がない時は吸収だけを出す。
+    const float radius = 0.5f * std::max(shape.along, shape.across) * field.fogBurnRadiusScale;
+    auto burn = FluidSubmit::Push(Kind::Force, {shape.x, field.map.FloorY() + field.fuelHeight, shape.z}, radius, {},
+                                  0.0f, FluidChannels::kFog);
+    burn.absorption = field.fogBurnAbsorption * kFogBurnCompensation;
+    if (field.fogUpdraft > 0.0f) {
+        burn.direction = {0.0f, 1.0f, 0.0f};
+        burn.strength = std::min(kMaximumStrength, field.fogUpdraft * kFogBurnCompensation * fade);
+    }
+    FluidSubmit::Send(world, object.GetHandle(), kFogInstanceBase + index, burn, field.fluidAccepted);
+}
+
+void SubmitTileFuel(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& field, size_t index,
+                    float sweepSpeed, float seconds, int stride, float crowdGain) {
+    const BurnTileSum& sum = field.tileSums[index];
+    BurnTile& tile = field.tiles[index];
+    if (tile.fedFrame != 0)
+        field.maxFeedGap = std::max(field.maxFeedGap, static_cast<int>(field.renderFrame - tile.fedFrame));
+    tile.fedFrame = field.renderFrame;
+    const TileShape shape = ShapeOf(field, sum, tile, static_cast<int>(index) % field.tilesPerSide,
+                                    static_cast<int>(index) / field.tilesPerSide);
+    tile.axisX = shape.axisX;
+    tile.axisZ = shape.axisZ;
+    if (field.activeEmitters++ == 0) {
+        field.traceAlong = shape.along;
+        field.traceAcross = shape.across;
+    }
+    const float rate = std::max(0.0f, field.fuelRate);
+    const float rise = field.fuelRise;
+    const float temperature = field.fuelTemperature;
+    const float fade = VectorMath::Clamp01(sum.remaining / std::max(0.01f, field.fadeSeconds));
+    const float share = std::clamp(static_cast<float>(sum.cells) / kCellsForFullFuel, kMinimumFuelShare, 1.0f);
+    // 球の床面での切り口を、燃えているかたまりの幅に合わせる。
+    const float halfWidth = 0.5f * shape.across * field.fuelRadiusScale;
+    const float radius = std::clamp(std::sqrt(halfWidth * halfWidth + field.fuelHeight * field.fuelHeight),
+                                    kMinimumRadius, kMaximumRadius);
+    const float stretch = AdvanceSweep(tile, shape, sweepSpeed, seconds, stride, radius);
+    const float swell = FuelSwell(field, index);
+    HIKARI::GameProjectFluidInteraction fuel{};
+    fuel.kind = Kind::Fuel;
+    fuel.position = {shape.x + shape.axisX * tile.sweep, field.map.FloorY() + field.fuelHeight,
+                     shape.z + shape.axisZ * tile.sweep};
+    fuel.extents = {radius, std::max(0.0f, temperature), 0.0f};
+    fuel.direction = {0.0f, rise * swell, 0.0f};
+    fuel.strength = std::min(kMaximumStrength, rate * share * fade * swell * stretch * crowdGain);
+    fuel.channels = FluidChannels::kFire;
+    FluidSubmit::Send(world, object.GetHandle(), kFuelInstanceBase + index, fuel, field.fluidAccepted);
+    SubmitFogBurn(world, object, field, index, shape, stride, fade);
+}
+
+} // namespace
+
+void BurnFieldVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField& field,
+                              const BurnBody& body, float seconds) {
+    field.fluidAccepted = true;
+    field.activeEmitters = 0;
+    field.maxFeedGap = 0;
+    if (seconds <= 0.0f)
+        return;
+    ++field.renderFrame;
+    field.visualTime += seconds;
+    // 塊と体の炎は、地面の火が消えた後も続く。
+    RenderBlasts(world, object, field);
+    RenderJet(world, object, field, seconds);
+    RenderBody(world, object, field, body);
+    if (!PrepareTiles(world, field, seconds))
+        return;
     const int limit = std::clamp(field.emitterCount, 1, static_cast<int>(kBurnEmitterCapacity));
     const int stride = HoldStride(field, limit);
     AssignPhases(field, stride, limit);
     const int turn = static_cast<int>(field.renderFrame % static_cast<uint32_t>(stride));
-
-    const float sweepSpeed = std::clamp(field.fuelSweep, 0.0f, 55.0f);
-    // 順番待ちの升目へまとめて入れる燃料の倍率（待った回数の累乗。広い火ほど控えめにして、白く飛ばさない）。
-    const float crowdGain = std::pow(static_cast<float>(stride), std::clamp(field.fuelCrowdPower, 0.0f, 1.0f));
-    const HIKARI::FluidView fluid = world.GetFluid();
+    const float sweepSpeed = std::clamp(field.fuelSweep, 0.0f, kMaxFeedTravel);
+    const float crowdGain = std::pow(static_cast<float>(stride), VectorMath::Clamp01(field.fuelCrowdPower));
     for (size_t index = 0; index < field.tileSums.size(); ++index) {
-        const BurnTileSum& sum = field.tileSums[index];
         BurnTile& tile = field.tiles[index];
-        if (sum.cells == 0) {
+        if (field.tileSums[index].cells == 0) {
             tile.fedFrame = 0;
             continue;
         }
-        if (tile.phase != turn)
-            continue;
-        if (tile.fedFrame != 0)
-            field.maxFeedGap = std::max(field.maxFeedGap, static_cast<int>(field.renderFrame - tile.fedFrame));
-        tile.fedFrame = field.renderFrame;
-        const TileShape shape = ShapeOf(field, sum, tile, static_cast<int>(index) % field.tilesPerSide,
-                                        static_cast<int>(index) / field.tilesPerSide);
-        tile.axisX = shape.axisX;
-        tile.axisZ = shape.axisZ;
-        if (field.activeEmitters++ == 0) {
-            field.traceAlong = shape.along;
-            field.traceAcross = shape.across;
-        }
-        const float rate = std::max(0.0f, field.fuelRate);
-        const float rise = field.fuelRise;
-        const float temperature = field.fuelTemperature;
-        // 燃えているセルの少ない升目（火の端、吸われた残り）と、消えかけの升目は、燃料を絞る。
-        const float fade = std::clamp(sum.remaining / std::max(0.01f, field.fadeSeconds), 0.0f, 1.0f);
-        const float share = std::clamp(static_cast<float>(sum.cells) / 6.0f, 0.35f, 1.0f);
-        // 炎の幅は、かたまりの幅に合わせる。球の中心が床より下にある分、床の高さでの切り口がその幅になる半径にする。
-        const float halfWidth = 0.5f * shape.across * field.fuelRadiusScale;
-        const float radius = std::clamp(std::sqrt(halfWidth * halfWidth + field.fuelHeight * field.fuelHeight),
-                                        kMinimumRadius, kMaximumRadius);
-        // 長い方へ行き来させる距離（片側）。毎フレーム入れている升目は、1 フレームに動ける距離（瞬間移動と見られない速さ）
-        // より短ければ両端を交互に、長ければ端から端へ数フレームかけて往復する（エンジンが通った線に沿って燃料を広げる）。
-        // 順番待ちの升目は、入れるたびに半径ぶん進めて往復する（線にはならないので、かたまりを端から端まで順に埋める）。
-        // 細長くした分、同じ濃さになるように燃料を足す（球に対する円柱の分）。
-        const float reach = sweepSpeed > 0.0f ? std::max(0.0f, 0.5f * (shape.along - shape.across)) : 0.0f;
-        const float sweepStep = stride == 1 ? sweepSpeed * seconds : radius;
-        if (2.0f * reach <= sweepStep) {
-            tile.sweepSign = -tile.sweepSign;
-            tile.sweep = tile.sweepSign * reach;
-        } else {
-            tile.sweep += tile.sweepSign * sweepStep;
-            if (tile.sweep >= reach) {
-                tile.sweep = reach;
-                tile.sweepSign = -1.0f;
-            } else if (tile.sweep <= -reach) {
-                tile.sweep = -reach;
-                tile.sweepSign = 1.0f;
-            }
-        }
-        const float stretch = 1.0f + 1.25f * (2.0f * reach) / radius;
-        // 炎の背のうねり：升目ごとに位相をずらした 2 つのゆっくりした波で、燃料と上へ押す速さを増減させる
-        // （どこも同じ高さの帯にならず、高い舌と低い所が入れ替わる。根元は消えない）。
-        const float phase = static_cast<float>(index) * 2.399963f;
-        const float wheel = 6.2831853f * field.fuelWaveHz * field.visualTime;
-        const float wave = 0.6f * std::sin(wheel + phase) + 0.4f * std::sin(wheel * 1.73f + phase * 2.3f);
-        const float swell = 1.0f + std::clamp(field.fuelWave, 0.0f, 0.9f) * wave;
-        HIKARI::GameProjectFluidInteraction fuel{};
-        fuel.kind = Kind::Fuel;
-        fuel.position = {shape.x + shape.axisX * tile.sweep, map.FloorY() + field.fuelHeight,
-                         shape.z + shape.axisZ * tile.sweep};
-        fuel.extents = {radius, std::max(0.0f, temperature), 0.0f};
-        fuel.direction = {0.0f, rise * swell, 0.0f};
-        fuel.strength = std::min(kMaximumStrength, rate * share * fade * swell * stretch * crowdGain);
-        fuel.channels = FluidChannels::kFire;
-        field.fluidAccepted =
-            fluid.Submit(object.GetHandle(), kFuelInstanceBase + index, fuel).Accepted() && field.fluidAccepted;
-
-        // 火のそばの霧：場の霧（Default）だけに届く力で、火の熱で上へ持ち上げながら焼いて薄くする（閉じた域なので、
-        // 持ち上がった分の霧が横から火へ流れ込む）。注入の数を抑えるため、入れる升目を 1 つおきに交代で出す。
-        if ((field.fogBurnAbsorption > 0.0f || field.fogUpdraft > 0.0f) && field.fogBurnRadiusScale > 0.0f &&
-            (static_cast<uint32_t>(field.activeEmitters) + field.renderFrame / static_cast<uint32_t>(stride)) % 2u ==
-                0u) {
-            HIKARI::GameProjectFluidInteraction burn{};
-            burn.kind = Kind::Force;
-            burn.position = {shape.x, map.FloorY() + field.fuelHeight, shape.z};
-            burn.extents = {0.5f * std::max(shape.along, shape.across) * field.fogBurnRadiusScale, 0.0f, 0.0f};
-            burn.absorption = field.fogBurnAbsorption * 2.0f;
-            // 交代で出す分、加速度も 2 倍にして平均を項目の値に合わせる。向きの無い Force は湧き出しになるので、
-            // 上昇が 0 の時は向きも強さも入れない（吸収だけ）。
-            if (field.fogUpdraft > 0.0f) {
-                burn.direction = {0.0f, 1.0f, 0.0f};
-                burn.strength = std::min(kMaximumStrength, field.fogUpdraft * 2.0f * fade);
-            }
-            burn.channels = FluidChannels::kFog;
-            field.fluidAccepted =
-                fluid.Submit(object.GetHandle(), kFogInstanceBase + index, burn).Accepted() && field.fluidAccepted;
-        }
+        if (tile.phase == turn)
+            SubmitTileFuel(world, object, field, index, sweepSpeed, seconds, stride, crowdGain);
     }
 }
 

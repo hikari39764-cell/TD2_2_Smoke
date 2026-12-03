@@ -1,4 +1,5 @@
-#include "Include/Post/HIKARI_PostEffectInterface.hlsli"
+// 引擎の外の着色器は公開層（HIKARI/）の頭しか include できない。後処理の入口は HIKARI/PostEffect.hlsli 1 つ。
+#include "HIKARI/PostEffect.hlsli"
 
 Texture2D<float4> gSceneTex : register(t0);
 // s0 は必ず使う（使わないとコンパイラが外し、ポスト効果の契約「b0・t0・s0 が要る」を満たさず、実行時に効果が断られる）。

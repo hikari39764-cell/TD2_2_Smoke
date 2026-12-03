@@ -3,13 +3,15 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../Common/VectorMath.h"
+
 namespace Project_TD2_2 {
 
 float GourdShotRules::GetFalloffFraction(const GourdShot& shot, float distance) {
     const float start = std::min(shot.falloffStart, shot.range);
     if (distance <= start)
         return 0.0f;
-    return shot.range > start ? std::clamp((distance - start) / (shot.range - start), 0.0f, 1.0f) : 1.0f;
+    return shot.range > start ? VectorMath::Clamp01((distance - start) / (shot.range - start)) : 1.0f;
 }
 
 float GourdShotRules::GetDamageAtDistance(const GourdShot& shot, float distance) {
@@ -22,7 +24,7 @@ float GourdShotRules::GetProjectileDamage(const GourdShot& shot, const GourdProj
 }
 
 float GourdShotRules::GetSpeedAtDistance(const GourdShot& shot, float distance) {
-    const float ratio = std::clamp(distance / std::max(shot.range, 0.1f), 0.0f, 1.0f);
+    const float ratio = VectorMath::Clamp01(distance / std::max(shot.range, 0.1f));
     return shot.initialSpeed * (1.0f - (1.0f - shot.finalSpeedRatio) * ratio);
 }
 
@@ -62,8 +64,6 @@ uint64_t GourdShotRules::GetShotsFired(const GourdShot& shot) { return shot.shot
 HIKARI::GameProjectFloat3 GourdShotRules::GetAimOrigin(const GourdShot& shot) { return shot.aimOrigin; }
 
 HIKARI::GameProjectFloat3 GourdShotRules::GetAimDirection(const GourdShot& shot) { return shot.aimDirection; }
-
-float GourdShotRules::GetSmokeCost(const GourdShot& shot) { return shot.smokeCost; }
 
 void GourdShotRules::ReserveFluidDomains(GourdShot& shot, size_t count) { shot.reservedDomains = count; }
 

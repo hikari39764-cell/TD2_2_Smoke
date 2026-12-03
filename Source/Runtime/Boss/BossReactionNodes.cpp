@@ -11,6 +11,7 @@
 #include "BossKasumiStep.h"
 #include "BossObserver.h"
 #include "BossRules.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -151,11 +152,9 @@ Status TickBurningRoll(INodeContext& context, void*, void* user) noexcept {
         return Status::Failure;
     const float roll = context.Random() * 100.0f;
     const bool pass = roll < chance;
-    char message[192]{};
-    std::snprintf(message, sizeof(message), "BurningRoll tick=%llu percent=%.3f roll=%.2f chance=%.2f pass=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<double>(percent), static_cast<double>(roll),
-                  static_cast<double>(chance), static_cast<int>(pass));
-    BossLog::Write(message);
+    GameLog::InfoBounded<192>("Boss", "BurningRoll tick=%llu percent=%.3f roll=%.2f chance=%.2f pass=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(percent),
+                              static_cast<double>(roll), static_cast<double>(chance), static_cast<int>(pass));
     return Result(pass);
 }
 
@@ -253,23 +252,20 @@ int32_t DelayOf(INodeContext& context) {
 // （気絶などで木を進めない tick があった）なら取りやめる。待ち終えたら、条件がもう崩れていても通す。
 Status TickDelay(INodeContext& context, ReactionState& gate, BossThought& thought, std::string_view label) {
     const Boss& boss = thought.boss;
-    char message[224]{};
     if (boss.tick != gate.lastTick + 1) {
         gate.pending = false;
-        std::snprintf(message, sizeof(message), "ReactionDrop tick=%llu branch=%.*s waited=%d delay=%d",
-                      static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()), label.data(),
-                      gate.waited, gate.delay);
-        BossLog::Write(message);
+        GameLog::InfoBounded<224>("Boss", "ReactionDrop tick=%llu branch=%.*s waited=%d delay=%d",
+                                  static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()),
+                                  label.data(), gate.waited, gate.delay);
         return Status::Failure;
     }
     gate.lastTick = boss.tick;
     if (++gate.waited < gate.delay)
         return Status::Running;
     gate.pending = false;
-    std::snprintf(message, sizeof(message), "ReactionGo tick=%llu branch=%.*s waited=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()), label.data(),
-                  gate.waited);
-    BossLog::Write(message);
+    GameLog::InfoBounded<224>("Boss", "ReactionGo tick=%llu branch=%.*s waited=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()), label.data(),
+                              gate.waited);
     Arm(context, thought, label);
     return Status::Success;
 }
@@ -278,8 +274,8 @@ Status TickReaction(INodeContext& context, void* state, void* user) noexcept {
     BossThought* thought = BossBehaviorNodes::ThoughtOf(user);
     if (thought == nullptr)
         return Status::Failure;
-    // 反応して技を出せるのは待機中（待ちを切り上げる）だけ。「後隙を切り上げる」節は後隙の間も、「移動中も反応する」節は
-    // 歩きの技の間も。
+    // 反応して技を出せるのは待機中（待ちを切り上げる）だけ。「後隙を切り上げる」節は後隙の間も、「移動中も反応する」
+    // 節は歩きの技の間も。
     const bool recovery = thought->moment == BossBrainMoment::Recovery;
     const bool walking = thought->moment == BossBrainMoment::Walking;
     if (thought->moment != BossBrainMoment::Idle && !(recovery && context.ParamBool(kReactionCutRecovery)) &&
@@ -301,16 +297,13 @@ Status TickReaction(INodeContext& context, void* state, void* user) noexcept {
     memory->rerollSeconds = now + std::max(0.0f, context.ParamFloat(kReactionReroll));
     const bool pass = roll < chance;
     const int32_t delay = pass ? DelayOf(context) : 0;
-    char message[240]{};
-    std::snprintf(message, sizeof(message),
-                  "Reaction tick=%llu branch=%.*s roll=%.2f chance=%.2f pass=%d from=%s delay=%d",
-                  static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()), label.data(),
-                  static_cast<double>(roll), static_cast<double>(chance), static_cast<int>(pass),
-                  recovery  ? "recovery"
-                  : walking ? "walk"
-                            : "idle",
-                  delay);
-    BossLog::Write(message);
+    GameLog::InfoBounded<240>("Boss", "Reaction tick=%llu branch=%.*s roll=%.2f chance=%.2f pass=%d from=%s delay=%d",
+                              static_cast<unsigned long long>(boss.tick), static_cast<int>(label.size()), label.data(),
+                              static_cast<double>(roll), static_cast<double>(chance), static_cast<int>(pass),
+                              recovery  ? "recovery"
+                              : walking ? "walk"
+                                        : "idle",
+                              delay);
     if (!pass)
         return Status::Failure;
     if (delay > 0) {
@@ -498,7 +491,7 @@ Status TickRemaining(INodeContext& context, void*, void* user) noexcept {
                   watch->healCharges <= context.ParamInt(kRemainHealsMost));
 }
 
-// ---- 霞歩でかわせる：続けてかわせる回数を使い切った後の、かわさない間でない（c-dbd81e）。 ----
+// ---- 霞歩でかわせる：続けてかわせる回数を使い切った後の、かわさない間でない。 ----
 
 Status TickStepReady(INodeContext&, void*, void* user) noexcept {
     const BossThought* thought = BossBehaviorNodes::ThoughtOf(user);
@@ -524,7 +517,7 @@ void SetParams(NodeTypeDesc& desc, const ParamDesc (&params)[N]) {
     desc.paramCount = static_cast<uint32_t>(N);
 }
 
-// 射撃・ローリングの癖・咎められた技・立ち位置・プレイヤーの残りの条件（c-59bd08）。どれも BossObserver の観察を読むだけ。
+// 射撃・ローリングの癖・咎められた技・立ち位置・プレイヤーの残りの条件。どれも BossObserver の観察を読むだけ。
 bool RegisterWatch(NodeRegistration& registration, void* user) {
     NodeTypeDesc shooting = Condition(
         "Project_TD2_2.BossPlayerShooting", "プレイヤーが撃とうとしている",
