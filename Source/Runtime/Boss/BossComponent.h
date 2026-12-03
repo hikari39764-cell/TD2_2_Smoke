@@ -222,6 +222,17 @@ struct Boss : BossRuntime {
     FIELD(float, kickResidueScale, 0.6f, "回し蹴り：輪が消えた所の残り煙（斬撃の 2 m ぶんの何倍、6 か所）",
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, kickResidueRadiusShare, 0.7f, "回し蹴り：残り煙を置く円（最大半径の何倍）", HIKARI::Range(0.0f, 2.0f))
+    // 範囲爆発の跳び込み（クリップの範囲爆発だけ）：霞の輪を放つ（叩きつける）burstLeapFrames F 前に飛び上がり、跳んだ
+    // 瞬間のプレイヤーの所（burstLeapStop m 手前。burstLeapMax m まで）へ弧を描いて降り、輪を放つ tick に着地する。
+    // 叩きつけごと（二連撃なら 2 回）に跳ぶ。着地点は跳んだ時に決めるので、跳んだのを見て引けば外せる。
+    // 着地の瞬間に、半径＝表の判定サイズの円の中へ 1 回だけ当て、広がる霞の輪は見た目だけにする。
+    FIELD(bool, burstLeap, true,
+          "範囲爆発：叩きつけのたびに飛び上がり、プレイヤーの所へ着地して、着地の瞬間に円の中へ当てる（切ると、その場で"
+          "回り、広がる輪の縁で当てる）")
+    FIELD(int, burstLeapFrames, 42, "…飛び上がってから着地するまで (F)", HIKARI::Range(1, 240))
+    FIELD(float, burstLeapHeight, 6.0f, "…跳ぶ高さ (m)", HIKARI::Range(0.0f, 30.0f))
+    FIELD(float, burstLeapStop, 0.0f, "…着地する所：プレイヤーの何 m 手前か (m。0 で真上から)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, burstLeapMax, 18.0f, "…跳ぶ距離の最長 (m)", HIKARI::Range(0.0f, 60.0f))
     // 地面に残す火の形（形そのものは技の表の「残す火」。交差の線の長さと、上段溜めの池を置く前の距離）
     FIELD(float, burnCrossLength, 7.0f, "残す火「交差」：X の 1 本の長さ (m。狙った所で 2 本が交わる)",
           HIKARI::Range(0.1f, 40.0f))
