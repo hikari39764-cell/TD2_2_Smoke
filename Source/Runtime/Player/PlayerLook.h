@@ -32,13 +32,13 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("加速と旋回で上体が傾く量に掛ける。0 で傾かない。"))
     FIELD(float, swaySpeed, 1.0f, "傾きの速さ（倍）", HIKARI::Range(0.25f, 3.0f), HIKARI::Step(0.01f),
           HIKARI::Tip("上体のばねの速さに掛ける。下げるとゆっくり重く揺れ戻り、上げると軽く素早く戻る。"))
-    FIELD(
-        float, bodyScale, 1.3f, "模型の大きさ（倍）", HIKARI::Range(0.5f, 3.0f), HIKARI::Step(0.01f),
-        HIKARI::Tip(
-            "見た目の模型（bodyObject）の大きさ。1 で模型のまま（身長 1.74 m）。足元はそのままで上へ大きく"
-            "なる。両手・背中・口元からのひょうたんのずらしも同じ倍率で伸ばす。当たりはこの項目に付いて来ない："
-            "動きの衝突は場の Player の当たりの型（ColliderComponent）、ボスから見た当たりは Boss.playerHitLow・"
-            "playerHitHigh・playerHitRadius で、どちらも 1.3 倍に合わせてある。ひょうたんの大きさは Gourd.height・radius。"))
+    FIELD(float, bodyScale, 1.45f, "模型の大きさ（倍）", HIKARI::Range(0.5f, 3.0f), HIKARI::Step(0.01f),
+          HIKARI::Tip(
+              "見た目の模型（bodyObject）の大きさ。1 で模型のまま（身長 1.74 m）。足元はそのままで上へ大きく"
+              "なる。両手・背中・口元からのひょうたんのずらしも同じ倍率で伸ばす。当たりはこの項目に付いて来ない："
+              "動きの衝突は場の Player の当たりの型（ColliderComponent）、ボスから見た当たりは Boss.playerHitLow・"
+              "playerHitHigh・playerHitRadius、走りから止まる滑りは Player.stopSlideDistance で、どれも 1.45 倍に"
+              "合わせてある。ひょうたんの大きさは Gourd.height・radius。"))
 
     // ---- 動き（クリップを替える速さと、再生の速さ）
     FIELD(float, blendSeconds, 0.28f, "切り替えの混ぜ（秒）", HIKARI::Range(0.0f, 2.0f), HIKARI::Group("動き", false),
@@ -166,11 +166,12 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Range(0.0f, 1.0f), HIKARI::Tip("取ってから、左手が添えるまでは右手に置く。その後は両手の間。"))
     FIELD(float, healOneHandFrom, 0.62f, "回復：戻す前に右手だけで持つ所から（クリップの進み）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(
-        HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{-0.1f, -0.02f, -0.06f}),
-        "回復：両手の間から、ひょうたんの中心（m）",
-        HIKARI::Tip(
-            "体の向きで 左・上・前。飲む間は口を口元へ向けるので、前へ離すほど口が顔から離れ、上げるほど底が上がる。"))
+    FIELD(HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{-0.12f, -0.02f, -0.08f}),
+          "回復：両手の間から、ひょうたんの中心（m）",
+          HIKARI::Tip(
+              "体の向きで 左・上・前。飲む間は口を口元へ向けるので、前へ離すほど口が顔から離れ、上げるほど底が上がる。"
+              "模型の大きさ（bodyScale）を変えるとひょうたんは大きくならないので、口と唇の間が変わる（c-23cc6a で "
+              "1.45 倍に合わせて (-0.1, -0.02, -0.06) から口元へ 4 cm 寄せた）。"))
     FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
           HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
@@ -200,6 +201,25 @@ struct PlayerLook : HIKARI::Component {
     FIELD(
         float, gourdAimSeconds, 0.1f, "ひょうたんの口を狙いへ向ける・戻す時間（秒）", HIKARI::Range(0.0f, 2.0f),
         HIKARI::Tip("撃つ・吸うのを始めた時に口を狙いへ回し、終えた時に抱えて休める向きへ戻す長さ。0 で一度に替わる。"))
+    FIELD(float, gourdSwing, 1.0f, "背中と手の間を、胴の回りに回して運ぶ割合（0〜1）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("撃つ・吸うで背中から取る時、収めて背中へ戻す時の運び方。1 で胴の軸の回りを近い方へ回り込む"
+                      "（胴を通り抜けない）。0 でまっすぐ運ぶ（前の動き）。"))
+    FIELD(float, gourdAxisNearBack, 0.35f, "背中の近くで背中の向きへ寄せる距離（m、模型 1 倍で）",
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip("ひょうたんが背中の負い所からこの距離より近い間は、口の向きを抱える向きから背中に負う向きへ寄せる"
+                      "（収める時に右手で背中へ運ぶ所で、前へ寝かせたまま胴を貫かないため）。0 で寄せない。"))
+    FIELD(float, gourdBodyPush, 1.0f, "ひょうたんを胴・腿から押し出す割合（0〜1）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("撃つ・吸う・抱える・背中に負う間（回復で飲む間は除く）、ひょうたんの二つの膨らみ（球と見る）が"
+                      "胴（腰から首の付け根までの楕円の柱）か腿に入り込んだら、その深さだけ外へ押し出す。両手で抱える"
+                      "所は、模型の書き出し（build_player_v2.py の HOLD_CLEAR）で腕を前へ出してあるので、ここで押すのは"
+                      "残りの数 cm（大きく押すと手から離れて見える）。0 で押し出さない。"))
+    FIELD(float, gourdBodyHalfWidth, 0.17f, "押し出し：胴の横の半幅（m、模型 1 倍で）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("背骨の線から脇腹の表まで（太らせた模型 THICK_TORSO 1.15 で測った値）。模型の書き出しの "
+                      "TORSO_W・TORSO_D・THIGH_R（腕を前へ出す計算）も同じ値にしておく。"))
+    FIELD(float, gourdBodyHalfDepth, 0.12f, "押し出し：胴の前後の半幅（m、模型 1 倍で）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("背骨の線から胸・腹・背中の表まで。"))
+    FIELD(float, gourdThighRadius, 0.1f, "押し出し：腿の太さ（半径 m、模型 1 倍で）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, gourdBodyClearance, 0.01f, "押し出し：体の表とのすき間（m、模型 1 倍で）", HIKARI::Range(0.0f, 0.3f))
 
     // ---- 設定（模型・クリップのつなぎ。ふつうは変えない）
     FIELD(HIKARI::Entity, bodyObject, {}, "見た目の模型の物体", HIKARI::Group("設定", false),
@@ -226,9 +246,10 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("ローリングの全体（Player の rollFrames）で流し切るよう、再生の速さをこの長さから決める。"))
     FIELD(std::string, staggerClip, "HitHeavy", "のけぞりのクリップ（空で使わない）",
-          HIKARI::Tip("大きく反って後ろへ押され、踏みとどまる（動捕。根の動き 0.87 m × 1.3 で、のけぞりの三歩の距離に"
-                      "近い）。のけぞりの全体（Player の staggerFrames）で流し切る。軽い方は HitLight（0.875 秒。根の"
-                      "動きは 0.17 m なので、のけぞりの三歩では足が滑る）。"))
+          HIKARI::Tip(
+              "大きく反って後ろへ押され、踏みとどまる（動捕。根の動き 0.87 m × 模型の大きさで、のけぞりの三歩の距離に"
+              "近い）。のけぞりの全体（Player の staggerFrames）で流し切る。軽い方は HitLight（0.875 秒。根の"
+              "動きは 0.17 m なので、のけぞりの三歩では足が滑る）。"))
     FIELD(float, staggerClipSeconds, 1.0f, "のけぞりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, flyClip, "HitFly", "吹っ飛ぶ宙のクリップ（空で使わない）",
           HIKARI::Tip("膝を抱え、体ごと後ろへ倒れて飛ぶ。地面に着くまで繰り返す。"))
@@ -314,6 +335,10 @@ struct PlayerLook : HIKARI::Component {
     HIKARI::GameProjectQuaternion swayUpper{0.0f, 0.0f, 0.0f, 1.0f};
     // ならす前の水平の速さ（m/s。止まったかを見る）。
     float rawSpeed = 0.0f;
+    // ひょうたんが胴・腿に入り込んでいた深さと、外へ押し出した長さ（m。確かめの記録）。
+    float gourdDepth = 0.0f;
+    float gourdPushed = 0.0f;
+    int gourdSwingSign = 0; // 胴の回りに回す向き（運び始めに決める。0＝まだ）
     bool hasLast = false;
     HIKARI::GameProjectFloat3 lastPosition{};
     HIKARI::GameProjectFloat3 velocity{};

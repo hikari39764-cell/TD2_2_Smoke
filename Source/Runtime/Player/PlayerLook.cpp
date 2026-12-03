@@ -593,6 +593,125 @@ Vec3 BodyVector(const HIKARI::GameProjectTransform& body, const HIKARI::Vec3& va
     return Rotate(body.rotation, Rotate(turn, Vec3{value.x * scale, value.y * scale, value.z * scale}));
 }
 
+// ひょうたんの外形を二つの球と見る（PlayerGourd.gltf の断面から測った下と上の膨らみ）：中心からの軸の上の位置
+// （Gourd.height の割合。口の側が +）と半径（Gourd.radius の割合）。
+struct GourdBulb {
+    float along;
+    float radius;
+};
+constexpr std::array<GourdBulb, 2> kGourdBulbs = {{{-0.2f, 0.78f}, {0.26f, 0.63f}}};
+
+// 線分 a〜b の上で p にいちばん近い点。
+Vec3 ClosestOnSegment(Vec3 a, Vec3 b, Vec3 p) {
+    const Vec3 ab = VectorMath::Difference(b, a);
+    const float lengthSquared = VectorMath::Dot(ab, ab);
+    const float t = lengthSquared > 1e-8f
+                        ? VectorMath::Clamp01(VectorMath::Dot(VectorMath::Difference(p, a), ab) / lengthSquared)
+                        : 0.0f;
+    return VectorMath::Add(a, VectorMath::Scale(ab, t));
+}
+
+// 球（中心 center・半径 radius）を、軸 a〜b の柱の外へ出すずらし。柱の断面は、side の向きに半幅 halfSide、それと
+// 直角に halfOther の楕円。入り込んでいなければ 0。入り込んだ深さを depth に（大きい方を）残す。
+Vec3 PushOutOfColumn(Vec3 a, Vec3 b, Vec3 side, float halfSide, float halfOther, Vec3 center, float radius,
+                     Vec3 fallback, float& depth) {
+    const Vec3 offset = VectorMath::Difference(center, ClosestOnSegment(a, b, center));
+    const float distance = VectorMath::Length(offset);
+    const Vec3 direction = distance > 1e-5f ? VectorMath::Scale(offset, 1.0f / distance) : fallback;
+    const float s = VectorMath::Dot(direction, side);
+    const float o = std::max(0.0f, 1.0f - s * s);
+    const float surface =
+        1.0f / std::sqrt(s * s / std::max(halfSide * halfSide, 1e-6f) + o / std::max(halfOther * halfOther, 1e-6f));
+    const float inside = surface + radius - distance;
+    if (inside <= 0.0f)
+        return {};
+    depth = std::max(depth, inside);
+    return VectorMath::Scale(direction, inside);
+}
+
+// 押し出しと回し込みに使う、いまの体の骨（世界）。
+struct GourdBones {
+    Vec3 hips{}, neck{}, hipL{}, hipR{}, kneeL{}, kneeR{};
+    Vec3 side{1.0f, 0.0f, 0.0f};
+};
+
+bool ReadGourdBones(const HIKARI::AnimationView& animation, uint64_t handle, const HIKARI::GameProjectTransform& body,
+                    GourdBones& bones) {
+    if (!SocketWorld(animation, handle, body, "Hips", bones.hips) ||
+        !SocketWorld(animation, handle, body, "Neck", bones.neck) ||
+        !SocketWorld(animation, handle, body, "LeftUpLeg", bones.hipL) ||
+        !SocketWorld(animation, handle, body, "RightUpLeg", bones.hipR) ||
+        !SocketWorld(animation, handle, body, "LeftLeg", bones.kneeL) ||
+        !SocketWorld(animation, handle, body, "RightLeg", bones.kneeR))
+        return false;
+    bones.side = VectorMath::Normalize(VectorMath::Difference(bones.hipR, bones.hipL), Vec3{1.0f, 0.0f, 0.0f});
+    return true;
+}
+
+// 背中（from）と手（to）の間を、まっすぐ（胴を通り抜ける）ではなく、胴の軸（Hips から Neck）の回りに回して運ぶ
+// （c-23cc6a）。軸からの向きを回し、軸からの距離と高さは割合 t で寄せる。回る向き（sign：+1 か -1）は運び始めに一度だけ
+// 決める（近い方。真後ろと真前の間で毎フレーム向きが替わって跳ばないように）。
+Vec3 SwingAroundTorso(const GourdBones& bones, Vec3 from, Vec3 to, float t, int& sign) {
+    const Vec3 up = VectorMath::Normalize(VectorMath::Difference(bones.neck, bones.hips), Vec3{0.0f, 1.0f, 0.0f});
+    const auto split = [&](Vec3 p, Vec3& radial, float& height) {
+        const Vec3 offset = VectorMath::Difference(p, bones.hips);
+        height = VectorMath::Dot(offset, up);
+        radial = VectorMath::Difference(offset, VectorMath::Scale(up, height));
+    };
+    Vec3 r0{}, r1{};
+    float h0 = 0.0f, h1 = 0.0f;
+    split(from, r0, h0);
+    split(to, r1, h1);
+    const float d0 = VectorMath::Length(r0);
+    const float d1 = VectorMath::Length(r1);
+    if (d0 < 1e-4f || d1 < 1e-4f)
+        return {Lerp(from.x, to.x, t), Lerp(from.y, to.y, t), Lerp(from.z, to.z, t)};
+    const Vec3 e1 = VectorMath::Scale(r0, 1.0f / d0);
+    const Vec3 e2 = VectorMath::Cross(up, e1);
+    float angle = std::atan2(VectorMath::Dot(r1, e2), VectorMath::Dot(r1, e1));
+    if (sign == 0)
+        sign = angle >= 0.0f ? 1 : -1;
+    if (sign > 0 && angle < 0.0f)
+        angle += 6.2831853f;
+    else if (sign < 0 && angle > 0.0f)
+        angle -= 6.2831853f;
+    const float turn = angle * t;
+    const Vec3 direction =
+        VectorMath::Add(VectorMath::Scale(e1, std::cos(turn)), VectorMath::Scale(e2, std::sin(turn)));
+    return VectorMath::Add(bones.hips, VectorMath::Add(VectorMath::Scale(direction, Lerp(d0, d1, t)),
+                                                       VectorMath::Scale(up, Lerp(h0, h1, t))));
+}
+
+// ひょうたん（中心 at・口の向き axis）が胴（Hips から Neck までの楕円の柱）・左右の腿に入り込んだ深さ（depth）と、
+// 外へ出すずらし（c-23cc6a）。二つの膨らみを順に押し出し、もう一度見直す。
+Vec3 GourdBodyPush(const GourdBones& bones, float scale, const PlayerLook& look, const Gourd& gourd, Vec3 at, Vec3 axis,
+                   Vec3 forward, float& depth) {
+    depth = 0.0f;
+    const float clearance = look.gourdBodyClearance * scale;
+    const float halfWidth = look.gourdBodyHalfWidth * scale;
+    const float halfDepth = look.gourdBodyHalfDepth * scale;
+    const float thigh = look.gourdThighRadius * scale;
+    Vec3 push{};
+    for (int pass = 0; pass < 2; ++pass) {
+        float seen = 0.0f;
+        for (const GourdBulb& bulb : kGourdBulbs) {
+            const float radius = bulb.radius * gourd.radius + clearance;
+            const auto center = [&] {
+                return VectorMath::Add(VectorMath::Add(at, push), VectorMath::Scale(axis, bulb.along * gourd.height));
+            };
+            push = VectorMath::Add(push, PushOutOfColumn(bones.hips, bones.neck, bones.side, halfWidth, halfDepth,
+                                                         center(), radius, forward, seen));
+            push = VectorMath::Add(push, PushOutOfColumn(bones.hipL, bones.kneeL, bones.side, thigh, thigh, center(),
+                                                         radius, forward, seen));
+            push = VectorMath::Add(push, PushOutOfColumn(bones.hipR, bones.kneeR, bones.side, thigh, thigh, center(),
+                                                         radius, forward, seen));
+        }
+        if (pass == 0)
+            depth = std::max(0.0f, seen - clearance);
+    }
+    return push;
+}
+
 // 模型の物体の大きさを bodyScale にそろえる（足元が原点の模型なので、置き場所はそのままで上へ大きくなる）。
 void ApplyBodyScale(HIKARI::ObjectView body, const PlayerLook& look) {
     HIKARI::GameProjectTransform local{};
@@ -955,15 +1074,31 @@ void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::
         hand, Vec3{Lerp(both.x, single.x, one), Lerp(both.y, single.y, one), Lerp(both.z, single.z, one)});
     const Vec3 slung = VectorMath::Add(back, BodyVector(body, look.gourdBackOffset, turn));
     const float mix = Smooth(look.carry);
-    const Vec3 at{Lerp(slung.x, hold.x, mix), Lerp(slung.y, hold.y, mix), Lerp(slung.z, hold.z, mix)};
+    GourdBones bones{};
+    const bool bonesOk = ReadGourdBones(animation, handle, body, bones);
+    // 背中と手の間を運ぶ間は、胴の回りに回して運ぶ（gourdSwing の割合だけ。回復で飲む時は手元で持ち替えるので、まっすぐ）。
+    Vec3 at{Lerp(slung.x, hold.x, mix), Lerp(slung.y, hold.y, mix), Lerp(slung.z, hold.z, mix)};
+    if (mix <= 0.0f || mix >= 1.0f || look.drinking || !bonesOk) {
+        look.gourdSwingSign = 0;
+    } else if (look.gourdSwing > 0.0f) {
+        const Vec3 around = SwingAroundTorso(bones, slung, hold, mix, look.gourdSwingSign);
+        const float share = VectorMath::Clamp01(look.gourdSwing);
+        at = {Lerp(at.x, around.x, share), Lerp(at.y, around.y, share), Lerp(at.z, around.z, share)};
+    }
     const Vec3 facing = PlayerRules::GetFacing(player);
     const Vec3 backAxis = VectorMath::Normalize(BodyVector(body, look.gourdBackAxis, turn), Vec3{0.0f, 1.0f, 0.0f});
     Vec3 axis = backAxis;
     const float aimStep = look.gourdAimSeconds > 0.0f ? dt / look.gourdAimSeconds : 1.0f;
     look.aim = std::clamp(look.aim + (look.aiming && holding && !look.drinking ? aimStep : -aimStep), 0.0f, 1.0f);
     if (!look.drinking) {
+        // 背中の負い所（slung）の近くでは、背中に負う向きに寄せる（収める時、右手で背中へ運ぶ間に、抱える向き＝前へ
+        // 寝かせたまま胴を貫かないように。届いた所で背中の向きにそろう）。
+        const float nearBack = look.gourdAxisNearBack > 0.0f
+                                   ? VectorMath::Clamp01(VectorMath::Length(VectorMath::Difference(at, slung)) /
+                                                         (look.gourdAxisNearBack * body.scale.x))
+                                   : 1.0f;
         axis = VectorMath::TurnToward(backAxis, VectorMath::Normalize(BodyVector(body, look.gourdHoldAxis), backAxis),
-                                      mix);
+                                      std::min(mix, Smooth(nearBack)));
     } else {
         // 口元（頭の骨から healMouthOffset）へ向ける。頭が読めない時は、体の後ろ上へ向ける。
         Vec3 head{};
@@ -978,6 +1113,15 @@ void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::
     gourd.carryValid = true;
     // 口を狙いへ向ける割合（撃つ・吸う間だけ。背中に負う時・抱えて休めている時・回復で飲む時は carryAxis のまま）。
     gourd.carryAim = look.drinking ? 0.0f : Smooth(look.aim);
+    // 胴・腿に入り込んだら外へ押し出す（回復で飲む間は口元に付けるので押さない。深さは記録のために測る）。口の向きは
+    // GourdSystem::ApplyCarryAxis と同じく、体の持つ向きから狙いへ carryAim だけ回した向き。
+    const Vec3 drawAxis = VectorMath::TurnToward(axis, gourd.drawFreeAim, gourd.carryAim);
+    look.gourdDepth = 0.0f;
+    const Vec3 push =
+        bonesOk ? GourdBodyPush(bones, body.scale.x, look, gourd, at, drawAxis, facing, look.gourdDepth) : Vec3{};
+    const float pushShare = look.drinking ? 0.0f : VectorMath::Clamp01(look.gourdBodyPush);
+    at = VectorMath::Add(at, VectorMath::Scale(push, pushShare));
+    look.gourdPushed = VectorMath::Length(push) * pushShare;
     gourd.carryOffset = GourdSystem::ToCarryAxes(VectorMath::Difference(at, playerTransform.position), facing);
     gourd.carryAxis = GourdSystem::ToCarryAxes(axis, facing);
     GourdSystem::PlaceCarried(held.object, gourd, playerTransform.position, facing);
@@ -1074,7 +1218,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
             "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f) foot=(%.3f,%.3f,%.3f) "
             "draw=(%.3f,%.3f,%.3f) torso=(%.3f,%.3f,%.3f) rh=%.2f cd=%d heal=%.1f sheathe=%.2f stop=%.2f/%d slide=%d "
-            "pos=(%.3f,%.3f,%.3f) face=(%.3f,%.3f) footR=(%.3f,%.3f,%.3f) lag=%.1f catch=%.2f",
+            "pos=(%.3f,%.3f,%.3f) face=(%.3f,%.3f) footR=(%.3f,%.3f,%.3f) lag=%.1f catch=%.2f gdepth=%.3f gpush=%.3f",
             look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.twist,
             look.backward ? 1 : 0, hipYaw, chestYaw, look.pose, look.layerClip.empty() ? "-" : look.layerClip.c_str(),
             look.layerTime, look.holdLeft, look.carry, held.gourd != nullptr && held.gourd->carryValid ? 1 : 0,
@@ -1082,7 +1226,8 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
             look.drinking ? 1 : 0, h.x, h.y, h.z, foot.x, foot.y, foot.z, drawn.x, drawn.y, drawn.z, torso.x, torso.y,
             torso.z, look.rightHand, look.carryDriven ? 1 : 0, look.healElapsed, look.sheatheClock, look.stopLeft,
             look.stopFromSlide ? 1 : 0, player.stopSlideFrame, transform.position.x, transform.position.y,
-            transform.position.z, facing.x, facing.z, footR.x, footR.y, footR.z, look.turnLag, look.catchLeft);
+            transform.position.z, facing.x, facing.z, footR.x, footR.y, footR.z, look.turnLag, look.catchLeft,
+            look.gourdDepth, look.gourdPushed);
     }
 }
 
