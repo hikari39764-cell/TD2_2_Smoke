@@ -29,6 +29,9 @@ struct Boss : BossRuntime {
           "クリップの水平の動きの表（Data/ からの場所。貫通の型が駆ける速さと向きに使う。空なら一定の速さ）")
     NOTE("次の技を選ぶ前に CSV の更新を読むため、Play 中の編集は次の技から反映します。")
     FIELD(float, range, 26.0f, "斬撃の飛距離 (m)", HIKARI::Range(1.0f, 200.0f), HIKARI::Group("斬撃の共通の値"))
+    FIELD(bool, wavePassThrough, true,
+          "飛ぶ斬撃がプレイヤーに当たっても消えず、そのまま飛距離まで飛ぶ（当たるのは 1 回。切ると、当たった所で砕けて"
+          "消える。ナイフは当たると消える）")
     FIELD(int, swingFrames, 10, "剣を振り抜く長さ (F)", HIKARI::Range(1, 120))
     FIELD(int, gapSmallFrames, 10, "連撃の構え 小 (F)", HIKARI::Range(0, 300))
     FIELD(int, gapMediumFrames, 20, "連撃の構え 中 (F)", HIKARI::Range(0, 300))

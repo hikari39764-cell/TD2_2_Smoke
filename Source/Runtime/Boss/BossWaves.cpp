@@ -539,8 +539,9 @@ void BossWaves::Step(BossFrame& frame) {
             continue;
         const float before = wave.travelled;
         AdvanceAndHit(frame, wave, growPerFrame);
-        const bool ending =
-            wave.travelled > boss.range || wave.position.y < boss.ground.y - kBelowGroundLimit || wave.struck;
+        // 当たった斬撃は、wavePassThrough なら消えずに飛び続ける（ナイフは当たった所で消える）。
+        const bool ending = wave.travelled > boss.range || wave.position.y < boss.ground.y - kBelowGroundLimit ||
+                            (wave.struck && (wave.knife || !boss.wavePassThrough));
         PaintLine(frame, wave, ending);
         AccrueResidue(frame, wave, before);
         if (ending)

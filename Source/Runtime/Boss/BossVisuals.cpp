@@ -135,7 +135,8 @@ void FollowWave(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, c
         effect.trailFire = wave.fire;
         UpdateTrail(world, boss, effect, 1.0f);
     }
-    if (wave.struck && !effect.struck) {
+    // 通り抜ける斬撃（wavePassThrough）は、当たっても砕かずにそのまま飛ばす。
+    if (wave.struck && !effect.struck && !boss.wavePassThrough) {
         // 刃がプレイヤーの後ろのカメラを覆わないよう、当たった所で勢いを落として散らす。
         effect.struck = true;
         Shatter(boss, effect, boss.slashHitFadeSeconds);
