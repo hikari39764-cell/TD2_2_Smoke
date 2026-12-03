@@ -125,7 +125,14 @@ struct PlayerLook : HIKARI::Component {
           "背中の付け所から、ひょうたんの中心（m）",
           HIKARI::Tip("体の向きで 左・上・前（後ろは負）。背骨の付け所 Socket_Back からずらす。"))
     FIELD(HIKARI::Vec3, gourdBackAxis, (HIKARI::Vec3{-0.25f, 1.0f, -0.3f}), "背中のひょうたんの口の向き",
-          HIKARI::Tip("体の向きで 左・上・前。長さは問わない。"))
+          HIKARI::Tip("体の向きで 左・上・前。長さは問わない。立った姿（待機の初め）での向きで、胴が傾く・回ると"
+                      "（走りの前傾・回避の前転・吹っ飛び・倒れ）、背中の置き場所と一緒に胴に付いて回る。"))
+    FIELD(HIKARI::Vec3, gourdHoldAxis, (HIKARI::Vec3{0.0f, 0.15f, 1.0f}), "抱えて休めている間のひょうたんの口の向き",
+          HIKARI::Tip("体の向きで 左・上・前。長さは問わない。撃つ・吸う間は口を狙いへ向け、終えた後の抱えている間は"
+                      "この向きへ戻す（体が狙いと違う方を向いても、ひょうたんが体と食い違わない）。"))
+    FIELD(
+        float, gourdAimSeconds, 0.1f, "ひょうたんの口を狙いへ向ける・戻す時間（秒）", HIKARI::Range(0.0f, 2.0f),
+        HIKARI::Tip("撃つ・吸うのを始めた時に口を狙いへ回し、終えた時に抱えて休める向きへ戻す長さ。0 で一度に替わる。"))
 
     // ---- 設定（模型・クリップのつなぎ。ふつうは変えない）
     FIELD(HIKARI::Entity, bodyObject, {}, "見た目の模型の物体", HIKARI::Group("設定", false),
@@ -225,6 +232,15 @@ struct PlayerLook : HIKARI::Component {
     float carry = 0.0f;
     bool drinking = false;
     bool carryPlaced = false;
+    // 撃つ・吸う間か（上半身の重ねが決める）と、ひょうたんの口を狙いへ向けている度合い（0 体の持つ向き・1 狙い）。
+    bool aiming = false;
+    float aim = 0.0f;
+    // 背中の付け所の、立った姿（待機のクリップの初め）での向き（模型の空間）。取れたか、取った時の待機のクリップ、
+    // 取れない時に試し直す残りの回数。
+    HIKARI::GameProjectQuaternion backRest{0.0f, 0.0f, 0.0f, 1.0f};
+    bool backRestKnown = false;
+    std::string backRestClip;
+    int backRestTries = 0;
 };
 
 namespace PlayerLookSystem {

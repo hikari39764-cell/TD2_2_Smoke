@@ -167,11 +167,13 @@ void ApplyDrawTransform(HIKARI::ObjectView object, Gourd& gourd) {
     gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
 }
 
-// 背中に負っている間は、口を体の持つ向きへ向ける（狙いへは向けない）。
+// 体が持っている間は、口の向きを、体の持つ向き（carryAxis）から狙い（drawFreeAim）へ carryAim の割合だけ回した向きに
+// する（背中に負っている間・抱えて休めている間は体の持つ向き、撃つ・吸う間は狙い。替わり目は続けて回る）。
 void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
-    if (!gourd.carryValid || !gourd.carryOnBack)
+    if (!gourd.carryValid)
         return;
-    gourd.drawAimDirection = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    const Vec3 carried = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    gourd.drawAimDirection = VectorMath::TurnToward(carried, gourd.drawFreeAim, gourd.carryAim);
     gourd.drawMouthPosition =
         VectorMath::Add(gourd.drawPosition, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
 }
@@ -231,6 +233,11 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         const Vec3* aimOverride = gourd.aimOverridePending ? &gourd.aimOverrideDirection : nullptr;
         MouthPose(world, gourd, player, playerTransform.position, gourd.drawPosition, facing, camera, aimOverride,
                   gourd.drawSinkPosition, gourd.drawAimDirection, gourd.drawMouthPosition);
+        // 撃つ・吸うが終わった後、口が体の決めた向きへ戻り切るまでは、終わった時の狙いを持ち続ける（終わった途端に
+        // 狙いがカメラの正面へ切り替わって、戻る途中の口が跳ばないように）。
+        const bool live = gourd.absorbPhase != GourdAbsorbPhase::Idle || aimOverride != nullptr;
+        if (live || !gourd.carryValid || gourd.carryAim <= 0.0f)
+            gourd.drawFreeAim = gourd.drawAimDirection;
         ApplyCarryAxis(gourd, facing);
         gourd.drawPulse = GourdAbsorbVisuals::ScalePulse(gourd, dt);
         ApplyDrawTransform(object, gourd);
