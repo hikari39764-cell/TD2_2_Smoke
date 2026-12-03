@@ -179,7 +179,7 @@ struct BossBody : HIKARI::Component {
     // （hazeBoost）× 前隙の進み・振っている間の倍率。刀が燃え始めたら量を下げて止め、流体の炎へ渡す。
     FIELD(HIKARI::VfxAsset, bodyBladeMistEffect, (HIKARI::VfxAsset{"1004939d1fa8d00f23b576c7fea5f79e"}),
           "刀にまとう霧：流体の霧のエフェクト（刃に付いて動く流体域。空なら出さない）")
-    FIELD(float, bodyBladeMistAmount, 1.0f, "…霧の量（倍率。0 で出さない）", HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, bodyBladeMistAmount, 0.7f, "…霧の量（倍率。0 で出さない）", HIKARI::Range(0.0f, 6.0f))
     FIELD(float, bodyBladeMistWindupAmount, 1.6f,
           "…刀を振る技の前隙で、構え切った時の霧の量（倍率。前隙の進みにつれて濃くなる。1 で変えない）",
           HIKARI::Range(0.0f, 6.0f))
