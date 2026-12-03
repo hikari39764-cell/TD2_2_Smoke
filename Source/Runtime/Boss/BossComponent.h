@@ -461,45 +461,102 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 1.0f))
     NOTE("爆発は吹っ飛ばして燃え移します（距離は技の表の「吹っ飛びの距離 m」。転がりの無敵で抜けられます）。"
          "爆ぜた団の火は消えます。予定は boss.detonation、刺した所は boss.spinCombo（エフェクトが読む）。")
-    FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間にプレイヤーへ向き直る速さ (度/秒)",
-          HIKARI::Range(0.0f, 720.0f), HIKARI::Group("炎爆（左手の火の玉を落として爆ぜる）", false))
-    FIELD(float, fireOrbThrowShare, 0.4f, "投げる所：2 つ目の当たりの窓（振り下ろし）の進み (0〜1)",
-          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fireOrbTurnRate, 90.0f, "火の玉を掲げている間・空に留めている間にプレイヤーへ向き直る速さ (度/秒)",
+          HIKARI::Range(0.0f, 720.0f), HIKARI::Group("炎爆（左手の火の玉を空へ放ち、火球を降らせる）", false))
+    FIELD(float, fireOrbThrowShare, 0.4f, "叩き落とす所：2 つ目の当たりの窓（振り下ろし）の進み (0〜1)",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("ここで、空に留めた火の玉そのものが落ち始めます（振り下ろす腕に合わせる）。"))
     FIELD(float, fireOrbStartRadius, 0.35f, "火の玉の半径：生まれた時 (m)", HIKARI::Range(0.05f, 5.0f))
-    FIELD(float, fireOrbFullRadius, 1.6f, "…投げる時（掲げている間に育つ）(m)", HIKARI::Range(0.05f, 8.0f))
+    FIELD(float, fireOrbFullRadius, 1.6f, "…空へ放つ時（掲げている間に育つ）(m)", HIKARI::Range(0.05f, 8.0f))
     FIELD(float, fireOrbHandLift, 0.3f, "火の玉を左手のどれだけ上に置くか（半径の分は別に足す。m）",
           HIKARI::Range(-2.0f, 5.0f))
-    FIELD(float, fireOrbMinDistance, 4.0f, "着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)",
-          HIKARI::Range(0.0f, 40.0f))
+    FIELD(int, fireRainLeadFrames, 110, "空へ放つ所：叩き落とす何 F 前に、掲げた火の玉を空へ放つか",
+          HIKARI::Range(1, 600),
+          HIKARI::Tip(
+              "放ってから叩き落とすまでの間に、小さい火球が降ります。"
+              "上る F ＋ 間隔 × 数 ＋ 着弾までの F より長くすると、小さい火球が降りきってから火の玉が落ち始めます。"))
+    FIELD(float, fireRainRise, 14.0f, "放った火の玉が空へ上る高さ（放した所から上へ m。上りきると見えなくなる）",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(int, fireRainRiseFrames, 18, "…上りきるまで (F)", HIKARI::Range(1, 120))
+    FIELD(int, fireRainCount, 6, "降らせる小さい火球の数（0 で火の玉そのものだけ）", HIKARI::Range(0, 12))
+    FIELD(int, fireRainIntervalFrames, 9, "小さい火球が空に現れる間隔 (F)", HIKARI::Range(1, 120))
+    FIELD(int, fireRainFallFrames, 44, "小さい火球が空に現れてから着弾するまで (F)", HIKARI::Range(4, 240))
+    FIELD(float, fireRainHeight, 15.0f, "火球が空に現れる高さ（着弾する所から上へ m。火の玉そのものも同じ）",
+          HIKARI::Range(1.0f, 60.0f))
+    FIELD(float, fireRainSlant, 28.0f, "落ちる線の傾き（真上から、ボスの側へ度。火の玉そのものも同じ）",
+          HIKARI::Range(0.0f, 80.0f),
+          HIKARI::Tip(
+              "0 で真上から落ちます。傾けるほど、ボスの方から斜めに落ちて来て、ボスを見ているカメラに長く映ります。"))
+    FIELD(float, fireRainScatter, 3.5f, "落ちる所を狙いの周りへ散らす半径 (m)", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Tip("1 つ目は狙いそのもの、後の火球ほど外へ、向きを変えながら散らします。"))
+    FIELD(float, fireRainFollow, 1.0f, "狙いの基準（0＝放った時のプレイヤーの足元、1＝それぞれが空に現れる時の足元）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fireRainLead, 0.3f, "プレイヤーの進む先を狙う割合（0＝いまの所、1＝着弾の時に居るはずの所）",
+          HIKARI::Range(0.0f, 1.5f))
+    FIELD(float, fireRainBallRadius, 0.55f, "小さい火球の半径 (m)", HIKARI::Range(0.05f, 5.0f))
+    FIELD(float, fireRainBlastRadius, 1.8f, "小さい火球の着弾が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, fireRainDamageShare, 0.5f, "小さい火球の威力（技の表の威力に掛ける倍）", HIKARI::Range(0.0f, 2.0f))
+    FIELD(int, fireRainMaxHits, 1, "1 回の炎爆で小さい火球が当たる回数の上限（0 で上限なし）", HIKARI::Range(0, 12),
+          HIKARI::Tip("上限に達した後の小さい火球は、爆ぜて火を残すだけで当たりません（のけぞっている間に続けて当たる"
+                      "のを防ぎます）。転がりで抜けた分は数えません。火の玉そのものは別に当たります。"))
+    FIELD(bool, fireRainKnockback, false, "小さい火球でも吹っ飛ばす（切ると、のけぞりだけ）",
+          HIKARI::Tip("入れると、小さい火球に当たって倒れている間に、最後の火の玉そのものも当たりやすくなります。"
+                      "火の玉そのものは、技の表の吹っ飛びに従います。"))
+    FIELD(float, fireRainPoolRadius, 1.4f, "小さい火球の着弾が残す火の半径 (m。0 で残さない)",
+          HIKARI::Range(0.0f, 20.0f), HIKARI::Tip("技の表の残す火に「池」がある時だけ残します（燃える時間は表の値）。"))
+    FIELD(float, fireRainBlastScale, 0.5f,
+          "小さい火球の着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("場の火の域に流体で出る芯です。大きくすると、形の無い黄色い塊が着弾の炎と煙を覆います。"))
+    FIELD(float, fireRainShake, 0.35f, "小さい火球の着弾の揺れ（叩きつけの揺れに掛ける倍。0 で揺らさない）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fireOrbMinDistance, 4.0f,
+          "火の玉そのものが着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, fireOrbMaxDistance, 16.0f, "…遠さの上限 (m。プレイヤーが遠ければここに落ちる)",
           HIKARI::Range(0.0f, 60.0f))
-    FIELD(int, fireOrbFlightFrames, 20, "投げてから着弾するまで (F)", HIKARI::Range(1, 240))
-    FIELD(float, fireOrbArcHeight, 1.5f, "落ちる弧の持ち上がり（まっすぐの線から真ん中で m）",
-          HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, fireOrbBlastRadius, 3.5f, "着弾の爆発が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, fireOrbBlastScale, 2.5f, "着弾の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）",
+    FIELD(int, fireOrbFlightFrames, 36, "火の玉そのものが落ち始めてから着弾するまで (F)", HIKARI::Range(1, 240))
+    FIELD(float, fireOrbBlastRadius, 3.5f, "火の玉そのものの着弾が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, fireOrbBlastScale, 1.0f, "…着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）",
           HIKARI::Range(0.0f, 10.0f))
-    FIELD(HIKARI::VfxAsset, fireOrbBurstEffect, (HIKARI::VfxAsset{"736acd71ef51f44936f43ebc0acd18e6"}),
-          "着弾の爆発のエフェクト（自前の流体域を持つ。空なら範囲爆発の burstEffect）",
-          HIKARI::Tip(
-              "着弾はプレイヤーの足もとなので、叩きつけの爆発より閃光の板と熱いガスを抑え、煤を多くしてあります。"))
-    FIELD(float, fireOrbBurstScale, 1.6f, "着弾の爆発の大きさ（burstScale に掛ける倍）", HIKARI::Range(0.0f, 5.0f))
     FIELD(HIKARI::VfxAsset, fireOrbEffect, (HIKARI::VfxAsset{"41f27eac0e97abe25fae936760df3082"}),
-          "火の玉そのもののエフェクト（掲げている間と落ちている間。空なら出さない）",
+          "火の玉そのもののエフェクト（掲げている間と、空へ上る間。空なら出さない）",
           HIKARI::Tip("流体を持たない板と粒だけの資産です（流体の域を増やすと、画面全体の流体の描画が重くなります）。"
                       "根を火の玉の中心に置き、大きさ 1 で半径 1 m として作ってあります。"))
     FIELD(float, fireOrbEffectScale, 1.0f, "火の玉のエフェクトの大きさ（いまの火の玉の半径に掛ける倍）",
           HIKARI::Range(0.0f, 5.0f))
-    FIELD(HIKARI::VfxAsset, fireOrbRingEffect, (HIKARI::VfxAsset{"c45f37e8955d45dc73999f90546f0a86"}),
-          "着弾の輪のエフェクト（空なら輪の ringFireEffect）",
+    FIELD(
+        HIKARI::VfxAsset, fireRainBallEffect, (HIKARI::VfxAsset{"3d45b86a82b3be0c308a73fa838b8dd5"}),
+        "落ちる火球のエフェクト（小さい火球と、落ちて来る火の玉そのもの。空なら出さない）",
+        HIKARI::Tip("流体を持たない資産（芯・炎の頭・後ろへ伸びる炎の筋・黒煙の尾・火の粉）。大きさ 1 で半径 1 m として"
+                    "作ってあり、それぞれの半径に合わせて出します。根の X を進む向きに向けて置きます。"))
+    FIELD(float, fireRainBallEffectScale, 1.0f, "小さい火球のエフェクトの大きさ（半径に掛ける倍）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, fireOrbFallEffectScale, 0.65f,
+          "落ちて来る火の玉そのもののエフェクトの大きさ（火の玉の半径に掛ける倍）", HIKARI::Range(0.0f, 5.0f),
+          HIKARI::Tip("大きくし過ぎると、後ろへ伸びる炎の筋が画面を覆って白っぽく薄く見えます。"))
+    FIELD(HIKARI::VfxAsset, fireRainImpactEffect, (HIKARI::VfxAsset{"3fa65d446b471876969568b4509a1610"}),
+          "着弾の爆発のエフェクト（小さい火球と火の玉そのもので同じ資産。空なら出さない）",
           HIKARI::Tip(
-              "着弾の時は、着弾の爆発の流体域と場の火の域がもう出ているので、輪は流体を持たない軽い版"
+              "流体を持たない資産（閃光・炎の冠・噴き上がる火・黒煙）。大きさ 1 で当たる半径 2 m として作ってあり、"
+              "それぞれの当たる半径に合わせて出します。芯の火球は場の火の域に流体で出ます。"))
+    FIELD(float, fireRainImpactScale, 1.0f, "着弾の爆発のエフェクトの大きさ（当たる半径に合わせた大きさに掛ける倍）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, fireRainLaunchEffect, (HIKARI::VfxAsset{"20d48b4072bf7f11fe8ff4269fed064b"}),
+          "空へ放つ時と、小さい火球が空に現れる時の光のエフェクト（空なら出さない）")
+    FIELD(float, fireRainLaunchScale, 1.0f, "…放つ時の大きさ（火の玉の半径に掛ける倍）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, fireRainPopScale, 0.6f, "…小さい火球が空に現れる時の大きさ（火の玉の半径に掛ける倍。0 で出さない）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(HIKARI::VfxAsset, fireOrbRingEffect, (HIKARI::VfxAsset{"c45f37e8955d45dc73999f90546f0a86"}),
+          "火の玉そのものの着弾の輪のエフェクト（空なら輪の ringFireEffect）",
+          HIKARI::Tip(
+              "着弾の時は場の火の域がもう出ているので、輪は流体を持たない軽い版"
               "（BossShockRingFireLite：輪の線と炎の板だけ）にしてあります。流体の輪にすると、着弾の間の 1 フレームが"
               "約 4 ms 重くなります。"))
     FIELD(int, fireOrbRadialCount, 8, "表の残す火「放射」の線の本数", HIKARI::Range(1, 24))
-    NOTE("威力・被弾・吹っ飛びの距離は技の表の炎爆の行（爆発と輪で同じ）。輪の最大半径は判定サイズ、広がる速さは"
-         "斬撃速度。向きを止めるのは投げる「追尾を止める F」前。場の火は表の「残す火」（池＝着弾した所、輪＝広がり"
-         "きった所、放射＝輪と一緒に外へ伸びる線）。様子は boss.fireOrb（エフェクトが読む）。")
+    NOTE(
+        "威力・被弾・吹っ飛びの距離は技の表の炎爆の行（小さい火球は威力だけ倍を掛ける）。輪の最大半径は判定サイズ、"
+        "広がる速さは斬撃速度。ボスの向きを止めるのは叩き落とす「追尾を止める F」前。場の火は表の「残す火」（池＝着弾した"
+        "所、輪＝広がりきった所、放射＝輪と一緒に外へ伸びる線。輪と放射は火の玉そのものだけ）。地面に範囲の印は"
+        "出しません。様子は boss.fireOrb（エフェクトが読む）。")
     FIELD(bool, gourdReadEnabled, true, "ヒョウタンの読みを使う（全体の入・切）",
           HIKARI::Group("ヒョウタンの読み（転がる癖）", false))
     NOTE("同じ側へ転がる癖があれば、横の剣気をその側へ寄せる。ログ [Boss] GourdLean。")

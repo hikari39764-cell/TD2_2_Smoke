@@ -106,9 +106,10 @@ struct BossBlast {
     // 倍率。
     bool burst = false;
     bool atHand = false;
-    // 炎爆の着弾：叩きつけの爆発の代わりに、着弾の爆発のエフェクト（Boss.fireOrbBurstEffect。空なら burstEffect）を出す。
-    bool orb = false;
     float burstScale = 1.0f;
+    // 炎爆の着弾（小さい火球・火の玉そのもの）：場の火の域の火球（scale。0 なら出さない）を芯にして、着弾の爆発の
+    // エフェクト（Boss.fireRainImpactEffect）を position の真下の地面から effectScale の大きさで重ねる。
+    bool rain = false;
     // 引爆の 1 つ：場の火の域の火球（scale。0 なら出さない）を芯にして、引爆の爆発のエフェクト（Boss.detonateEffect）を
     // position の真下の地面から effectScale の大きさで重ねる。
     bool detonate = false;

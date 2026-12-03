@@ -6,6 +6,7 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/FluidView.h"
 #include "HIKARI/Project/VfxView.h"
+#include "BossFireOrb.h"
 #include "BossMath.h"
 #include "BossPose.h"
 #include "BossRules.h"
@@ -294,9 +295,8 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
 // 火の剣気が狙った所で爆ぜる時は、その真下の地面から小さく出す。剣が燃えている技は火、ほかは霞。再生は覚えておき、域が
 // 消えるまで流体域の枠に数える（GetFluidDomainDemand）。
 void PlayBurst(HIKARI::WorldView& world, Boss& boss, const BossBody* look, const BossBlast& blast) {
-    const auto asset = blast.orb && !!boss.fireOrbBurstEffect.IsSet() ? VfxPlayback::Reference(boss.fireOrbBurstEffect)
-                       : blast.fire || !boss.burstMistEffect.IsSet()  ? VfxPlayback::Reference(boss.burstEffect)
-                                                                      : VfxPlayback::Reference(boss.burstMistEffect);
+    const auto asset = blast.fire || !boss.burstMistEffect.IsSet() ? VfxPlayback::Reference(boss.burstEffect)
+                                                                   : VfxPlayback::Reference(boss.burstMistEffect);
     if (asset.IsEmpty())
         return;
     Vec3 at{blast.position.x, boss.ground.y, blast.position.z};
@@ -321,6 +321,15 @@ void PlayBlasts(HIKARI::WorldView& world, Boss& boss, const BossBody* look) {
         blast.effectPending = false;
         if (blast.burst) {
             PlayBurst(world, boss, look, blast);
+            continue;
+        }
+        if (blast.rain) {
+            // 炎爆の着弾：芯の火球（場の火の域）と、地面から立つ着弾の爆発のエフェクト（流体を持たない）。
+            if (blast.scale > 0.0f)
+                BurnFieldAccess::AddBlast(world, blast.position, boss.hitBlastRadius * blast.scale, BurnBlastKind::Hit);
+            if (boss.fireRainImpactEffect.IsSet() && blast.effectScale > 0.0f)
+                (void)VfxPlayback::PlayOneShot(world, boss.fireRainImpactEffect,
+                                               {blast.position.x, boss.ground.y, blast.position.z}, blast.effectScale);
             continue;
         }
         if (blast.detonate) {
@@ -538,8 +547,10 @@ void WarmUp(HIKARI::WorldView& world, Boss& boss) {
     if (boss.fx.warmed)
         return;
     boss.fx.warmed = true;
-    const HIKARI::VfxAsset* assets[] = {&boss.fireOrbEffect,      &boss.fireOrbRingEffect,  &boss.detonateEffect,
-                                        &boss.detonateEffectLite, &boss.detonateFuseEffect, &boss.spinPillarEffect};
+    const HIKARI::VfxAsset* assets[] = {
+        &boss.fireOrbEffect,      &boss.fireOrbRingEffect,    &boss.detonateEffect,
+        &boss.detonateEffectLite, &boss.detonateFuseEffect,   &boss.spinPillarEffect,
+        &boss.fireRainBallEffect, &boss.fireRainImpactEffect, &boss.fireRainLaunchEffect};
     const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
     for (const HIKARI::VfxAsset* asset : assets) {
         if (!asset->IsSet())
@@ -643,24 +654,81 @@ void UpdateFuses(HIKARI::WorldView& world, Boss& boss, float seconds, float alph
     }
 }
 
-// 炎爆の火の玉：掲げている間は左手の上（規則の位置）、落ちている間は弧の上（描画フレームの間を規則と同じ弧で補う）に
-// 置き、大きさをいまの半径に合わせる。着弾したら止める（着弾の爆発が引き継ぐ）。
+// 規則の tick から、描画フレームのいままでの F（小数。since は規則の出来事の tick）。
+float FramesSince(const Boss& boss, uint64_t since, float alpha) {
+    return std::max(0.0f, static_cast<float>(boss.tick - since) - 1.0f + std::clamp(alpha, 0.0f, 1.0f));
+}
+
+// 落ちる火球の根の向き：資産は根の X を進む向きにして作ってある（後ろへ伸びる炎の筋）。
+Quat FallRotation(Vec3 from, Vec3 to) {
+    const Vec3 along = Normalize(Sub(to, from), {0.0f, -1.0f, 0.0f});
+    return BasisRotation(along, Cross({0.0f, 1.0f, 0.0f}, along));
+}
+
+// 炎爆の火の玉：掲げている間は左手の上（規則の位置）、空へ放った後は上る線の上（描画フレームの間を規則と同じ道筋で
+// 補う）に火の玉のエフェクトを置き、大きさをいまの半径に合わせる。上りきったら止める（空に居て見えない）。叩き落とすと、
+// 落ちる火球の姿（後ろへ炎の筋を引く）で、落ちて来る線の上に置く。着弾したら止める（着弾の爆発が引き継ぐ）。放った瞬間は、
+// 放した所に光を出す。
 void UpdateFireOrb(HIKARI::WorldView& world, Boss& boss, float alpha) {
     const BossFireOrbState& orb = boss.fireOrb;
-    const bool out = orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying;
+    if (orb.launchCount != boss.fx.fireLaunchSeen) {
+        boss.fx.fireLaunchSeen = orb.launchCount;
+        if (boss.fireRainLaunchEffect.IsSet() && boss.fireRainLaunchScale > 0.0f)
+            (void)VfxPlayback::PlayOneShot(world, boss.fireRainLaunchEffect, orb.launchFrom,
+                                           orb.radius * boss.fireRainLaunchScale);
+    }
+    const bool rain = orb.stage == BossFireOrbStage::Rain && !orb.landed;
+    const float rising = FramesSince(boss, orb.launchTick, alpha);
+    const bool up = rain && !orb.plunging && rising < static_cast<float>(orb.riseFrames);
     const float scale = orb.radius * boss.fireOrbEffectScale;
-    if (!out || !boss.fireOrbEffect.IsSet() || scale <= 0.0f) {
+    if ((orb.stage == BossFireOrbStage::Held || up) && boss.fireOrbEffect.IsSet() && scale > 0.0f)
+        StartOrSend(world, boss.fx.fireOrbVfx, VfxPlayback::Reference(boss.fireOrbEffect),
+                    Placed(up ? BossFireOrb::RisePoint(orb, rising) : orb.position, scale), {});
+    else
         StopHandle(world, boss.fx.fireOrbVfx);
+
+    const float fallScale = orb.radius * boss.fireOrbFallEffectScale;
+    if (!rain || !orb.plunging || !boss.fireRainBallEffect.IsSet() || fallScale <= 0.0f) {
+        StopHandle(world, boss.fx.fireOrbFallVfx);
         return;
     }
-    Vec3 at = orb.position;
-    if (orb.stage == BossFireOrbStage::Flying) {
-        const float elapsed = static_cast<float>(boss.tick - orb.throwTick) - 1.0f + std::clamp(alpha, 0.0f, 1.0f);
-        const float u = std::clamp(elapsed / static_cast<float>(std::max(1, orb.flightFrames)), 0.0f, 1.0f);
-        at = Lerp(orb.from, orb.to, u);
-        at.y += boss.fireOrbArcHeight * 4.0f * u * (1.0f - u);
+    StartOrSend(world, boss.fx.fireOrbFallVfx, VfxPlayback::Reference(boss.fireRainBallEffect),
+                Placed(BossFireOrb::PlungePoint(orb, FramesSince(boss, orb.throwTick, alpha)), fallScale,
+                       FallRotation(orb.from, orb.to)),
+                {});
+}
+
+// 炎爆の降っている小さい火球：規則の枠ごとに、空に現れたら落ちる火球のエフェクトを出して落ちる線の上（描画フレームの
+// 間を規則と同じ道筋で補う）に置き、着弾したら止める（尾の粒は世界に残って消える。着弾の爆発が引き継ぐ）。現れた瞬間は、
+// その所に小さい光を出す。
+void UpdateFireRain(HIKARI::WorldView& world, Boss& boss, float alpha) {
+    const BossFireOrbState& orb = boss.fireOrb;
+    const float scale = boss.fireRainBallRadius * boss.fireRainBallEffectScale;
+    const bool show = boss.fireRainBallEffect.IsSet() && scale > 0.0f;
+    for (size_t i = 0; i < orb.balls.size(); ++i) {
+        const BossFireRainBall& ball = orb.balls[i];
+        auto& handle = boss.fx.fireRainVfx[i];
+        const bool live = orb.stage == BossFireOrbStage::Rain && ball.active;
+        // 枠が次の火球に替わった・着弾した：前の火球のエフェクトを止める。
+        if (handle.IsValid() && (!live || !show || boss.fx.fireRainSerial[i] != ball.serial)) {
+            StopHandle(world, handle);
+            boss.fx.fireRainSerial[i] = 0;
+        }
+        if (!live)
+            continue;
+        if (ball.serial > boss.fx.fireBallSeen) {
+            boss.fx.fireBallSeen = ball.serial;
+            if (boss.fireRainLaunchEffect.IsSet() && boss.fireRainPopScale > 0.0f)
+                (void)VfxPlayback::PlayOneShot(world, boss.fireRainLaunchEffect, ball.from,
+                                               orb.radius * boss.fireRainPopScale);
+        }
+        if (!show)
+            continue;
+        const Vec3 at = BossFireOrb::BallPoint(ball, FramesSince(boss, ball.bornTick, alpha));
+        boss.fx.fireRainSerial[i] = ball.serial;
+        StartOrSend(world, handle, VfxPlayback::Reference(boss.fireRainBallEffect),
+                    Placed(at, scale, FallRotation(ball.from, ball.to)), {});
     }
-    StartOrSend(world, boss.fx.fireOrbVfx, VfxPlayback::Reference(boss.fireOrbEffect), Placed(at, scale), {});
 }
 
 } // namespace
@@ -697,6 +765,7 @@ void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Bo
     UpdateMistShots(world, boss, seconds, alpha);
     UpdateSwordHaze(world, boss, look, phaseShift);
     UpdateFireOrb(world, boss, alpha);
+    UpdateFireRain(world, boss, alpha);
     UpdateSpinPillar(world, boss);
     UpdateFuses(world, boss, seconds, alpha);
 }
@@ -720,6 +789,10 @@ void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
     }
     StopHandle(world, boss.fx.swordVfx);
     StopHandle(world, boss.fx.fireOrbVfx);
+    StopHandle(world, boss.fx.fireOrbFallVfx);
+    for (auto& handle : boss.fx.fireRainVfx)
+        StopHandle(world, handle);
+    boss.fx.fireRainSerial = {};
     for (auto& fuse : boss.fx.fuses) {
         StopHandle(world, fuse.handle);
         fuse = {};

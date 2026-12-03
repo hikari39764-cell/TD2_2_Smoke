@@ -53,19 +53,43 @@ Vec3 HeldPoint(const Boss& boss, float radius) {
     return {hand.x, hand.y + boss.fireOrbHandLift + radius, hand.z};
 }
 
-// 着弾する所（床の高さ）：ボスの向きの前、止めた所（プレイヤーの足元）までの距離を fireOrbMinDistance〜MaxDistance に
-// 収めた所。闘技場の外へは出さない。
-Vec3 LandingPoint(const Boss& boss) {
-    const Vec3 aim{boss.aimPoint.x, boss.ground.y, boss.aimPoint.z};
+// プレイヤーの足元（床の高さ）。いなければ、ボスの前 fireOrbMinDistance m。
+Vec3 AimFloor(const BossFrame& frame) {
+    const Boss& boss = frame.boss;
+    if (frame.player == nullptr)
+        return Add(boss.ground, Mul(Forward(boss.yaw), std::max(0.0f, boss.fireOrbMinDistance)));
+    return {frame.playerCenter.x, boss.ground.y, frame.playerCenter.z};
+}
+
+// 空から落ちて来る火球の始めの所：着弾する所 to の上 fireRainHeight m を、ボスの側へ fireRainSlant 度だけ傾けた所
+// （ボスの方から斜めに落ちて来るので、ボスを見ているカメラに長く映る）。着弾する所がボスの足元なら、ボスの後ろへ傾ける。
+Vec3 SkyPoint(const Boss& boss, Vec3 to) {
+    const float height = std::max(1.0f, boss.fireRainHeight);
+    const float lean = std::tan(std::clamp(boss.fireRainSlant, 0.0f, 80.0f) * kTau / 360.0f) * height;
+    const Vec3 back = FlatNormalize(Sub(boss.ground, to), Mul(Forward(boss.yaw), -1.0f));
+    return {to.x + back.x * lean, to.y + height, to.z + back.z * lean};
+}
+
+// 落ちる線の上の進み（0〜1）：ゆっくり動き出して、終わりほど速い。
+float FallShare(float frames, int total) {
+    const float u = std::clamp(frames / static_cast<float>(std::max(1, total)), 0.0f, 1.0f);
+    return u * (0.6f + 0.4f * u);
+}
+
+// 火の玉そのものが着弾する所（床の高さ）：ボスから狙い（止めた所。止める前に打ち切られていれば、いまのプレイヤーの
+// 足元）への向きに、距離を fireOrbMinDistance〜MaxDistance に収めた所。闘技場の外へは出さない。
+Vec3 LandingPoint(const BossFrame& frame) {
+    const Boss& boss = frame.boss;
+    const Vec3 aim = boss.fireOrb.locked ? Vec3{boss.aimPoint.x, boss.ground.y, boss.aimPoint.z} : AimFloor(frame);
     const float nearest = std::max(0.0f, boss.fireOrbMinDistance);
     const float farthest = std::max(nearest, boss.fireOrbMaxDistance);
-    const float distance = std::clamp(FlatLength(Sub(aim, boss.ground)), nearest, farthest);
-    Vec3 to = Add(boss.ground, Mul(Forward(boss.yaw), distance));
+    const Vec3 toward = FlatNormalize(Sub(aim, boss.ground), Forward(boss.yaw));
+    Vec3 to = Add(boss.ground, Mul(toward, std::clamp(FlatLength(Sub(aim, boss.ground)), nearest, farthest)));
     BossMoveExecutor::ClampToArena(boss, to);
     return to;
 }
 
-// 向きと着弾する所を止める（ここから投げるまで向き直らない。転がる時機で着弾の所から外れられる）。
+// 向きと、火の玉そのものが着弾する所を止める（ここから叩き落とすまで向き直らない。転がる時機で着弾の所から外れられる）。
 void Lock(BossFrame& frame) {
     Boss& boss = frame.boss;
     boss.fireOrb.locked = true;
@@ -77,65 +101,192 @@ void Lock(BossFrame& frame) {
                   static_cast<double>(FlatLength(Sub(PlayerGround(frame), boss.ground))));
 }
 
-void Throw(BossFrame& frame, const BossMove& move) {
+// 空へ放つ：火の玉は左手を離れて空へ上り、見えなくなる。ここから先は tick で進む（技が打ち切られても降りきる）。
+void Launch(BossFrame& frame, const BossMove& move, int toThrow) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
-    state.stage = BossFireOrbStage::Flying;
+    state.stage = BossFireOrbStage::Rain;
     state.grow = 1.0f;
     state.radius = boss.fireOrbFullRadius;
-    state.from = state.position;
-    state.to = LandingPoint(boss);
-    state.throwTick = boss.tick;
-    state.flightFrames = std::max(1, boss.fireOrbFlightFrames);
+    state.launchTick = boss.tick;
+    state.launchFrom = state.position;
+    state.anchor = {state.position.x, state.position.y + std::max(0.0f, boss.fireRainRise), state.position.z};
+    state.riseFrames = std::max(1, boss.fireRainRiseFrames);
+    ++state.launchCount;
+    state.rainAim = AimFloor(frame);
+    state.rainYaw = boss.yaw;
+    state.rainCount = std::clamp(boss.fireRainCount, 0, static_cast<int>(kBossFireRainCapacity));
+    state.rainSpawned = 0;
+    state.rainHits = 0;
+    state.nextBallTick = boss.tick + static_cast<uint64_t>(state.riseFrames + std::max(1, boss.fireRainIntervalFrames));
+    for (BossFireRainBall& ball : state.balls)
+        ball.active = false;
+    state.plungeTick = boss.tick + static_cast<uint64_t>(std::max(1, toThrow));
+    state.plunging = false;
+    state.landed = false;
     state.move = boss.move;
     state.strike = std::max(0, HitWindows(move) - 1);
     state.burningBefore = BurnFieldAccess::GetBurningArea(frame.world);
-    LogExtra<256>(
-        boss, "FireOrbThrow", "from=(%.2f,%.2f,%.2f) to=(%.2f,%.2f) reach=%.2f flight=%d playerToLanding=%.2f",
-        static_cast<double>(state.from.x), static_cast<double>(state.from.y), static_cast<double>(state.from.z),
-        static_cast<double>(state.to.x), static_cast<double>(state.to.z),
-        static_cast<double>(FlatLength(Sub(state.to, boss.ground))), state.flightFrames,
-        static_cast<double>(frame.player != nullptr ? FlatLength(Sub(PlayerGround(frame), state.to)) : -1.0f));
+    LogExtra<224>(boss, "FireOrbLaunch", "from=(%.2f,%.2f,%.2f) anchorY=%.2f balls=%d plungeIn=%d",
+                  static_cast<double>(state.launchFrom.x), static_cast<double>(state.launchFrom.y),
+                  static_cast<double>(state.launchFrom.z), static_cast<double>(state.anchor.y), state.rainCount,
+                  toThrow);
 }
 
-// 着弾：爆ぜてプレイヤーへ当て（吹っ飛び・燃え移り。無敵なら抜ける）、見た目の爆発・揺れを頼み、そこから輪を広げ、
-// 池の火を塗る。放射の火は、輪と一緒に Spread が外へ伸ばす。
+// 小さい火球を 1 つ、空に現す。狙いは、放った時とこの時のプレイヤーの足元の間（fireRainFollow）に、進む先の分
+// （fireRainLead）を足した所。そこから、1 つ目は真ん中、後ほど外へ、向きを黄金角ずつ回しながら散らす。現れた後は
+// 追わない。
+void SpawnBall(BossFrame& frame) {
+    Boss& boss = frame.boss;
+    BossFireOrbState& state = boss.fireOrb;
+    const int index = state.rainSpawned++;
+    state.nextBallTick = boss.tick + static_cast<uint64_t>(std::max(1, boss.fireRainIntervalFrames));
+    BossFireRainBall* slot = nullptr;
+    for (BossFireRainBall& ball : state.balls) {
+        if (!ball.active) {
+            slot = &ball;
+            break;
+        }
+    }
+    if (slot == nullptr)
+        return;
+    const int fall = std::max(1, boss.fireRainFallFrames);
+    Vec3 base = Lerp(state.rainAim, AimFloor(frame), std::clamp(boss.fireRainFollow, 0.0f, 1.0f));
+    if (frame.player != nullptr) {
+        const Vec3 velocity = frame.player->moveVelocity;
+        const float ahead = static_cast<float>(fall) / kFramesPerSecond * std::max(0.0f, boss.fireRainLead);
+        base = Add(base, Mul(Vec3{velocity.x, 0.0f, velocity.z}, ahead));
+    }
+    constexpr float kGoldenAngle = 2.39996323f;
+    const float share =
+        state.rainCount > 1 ? static_cast<float>(index) / static_cast<float>(state.rainCount - 1) : 0.0f;
+    const float reach = std::max(0.0f, boss.fireRainScatter) * std::sqrt(share);
+    Vec3 to = Add(base, Mul(Forward(state.rainYaw + kGoldenAngle * static_cast<float>(index)), reach));
+    to.y = boss.ground.y;
+    BossMoveExecutor::ClampToArena(boss, to);
+    *slot = {};
+    slot->active = true;
+    slot->serial = ++state.ballSerial;
+    slot->bornTick = boss.tick;
+    slot->fallFrames = fall;
+    slot->from = SkyPoint(boss, to);
+    slot->to = to;
+    GameLog::InfoBounded<256>(
+        "Boss", "FireRainBall tick=%llu n=%d/%d from=(%.2f,%.2f,%.2f) to=(%.2f,%.2f) playerToLanding=%.2f fall=%d",
+        static_cast<unsigned long long>(boss.tick), index + 1, state.rainCount, static_cast<double>(slot->from.x),
+        static_cast<double>(slot->from.y), static_cast<double>(slot->from.z), static_cast<double>(to.x),
+        static_cast<double>(to.z),
+        static_cast<double>(frame.player != nullptr ? FlatLength(Sub(PlayerGround(frame), to)) : -1.0f), fall);
+}
+
+// 着弾の当たり：center（床の高さ）から半径 radius の爆発がプレイヤーへ届けば当てる（吹っ飛び・燃え移り。無敵なら
+// 抜ける）。地面の爆発なので、体の中心が半径より高い所（跳んで越える・筋斗雲）には届かない。knock が偽なら、
+// 技の表が吹っ飛びでも、のけぞりだけにする。
+struct BlastHit {
+    float playerDistance = -1.0f;
+    bool reached = false;
+    bool hit = false;
+    bool dodged = false;
+};
+BlastHit HitAround(BossFrame& frame, const BossFireOrbState& state, const BossMove* move, Vec3 center, float radius,
+                   float damageShare, bool knock, const char* source) {
+    const Boss& boss = frame.boss;
+    BlastHit result;
+    if (frame.player == nullptr || move == nullptr)
+        return result;
+    const Vec3 offset = Sub(frame.playerCenter, center);
+    result.playerDistance = FlatLength(offset);
+    result.reached = result.playerDistance <= radius + boss.playerHitRadius && offset.y <= std::max(radius, 1.5f);
+    const BossStrikeData& strike = BossMoveTable::Strike(*move, state.strike);
+    const int damage = static_cast<int>(std::lround(static_cast<float>(strike.damage) * damageShare));
+    if (result.reached && damage > 0)
+        result.hit = BossWaves::HitPlayer(frame, damage, FlatNormalize(offset, Forward(boss.yaw)), strike.blow && knock,
+                                          state.move, state.strike, source, true, &result.dodged);
+    return result;
+}
+
+// 着弾の見た目を頼む：場の火の域の芯の火球（coreScale。当たった所の爆発に対する倍）と、着弾の爆発のエフェクト
+// （当たる半径に合わせた大きさ）、カメラの揺れ（shake。叩きつけの揺れに掛ける倍）。
+void RequestImpact(Boss& boss, Vec3 center, float radius, float coreScale, float shake) {
+    if (shake > 0.0f) {
+        boss.feedback.burstPending = true;
+        boss.feedback.burstScale = shake;
+    }
+    const float lift = boss.hitBlastRadius * coreScale * 0.5f;
+    BossWaves::AddBlast(boss, {.pushPending = true,
+                               .effectPending = true,
+                               .fire = true,
+                               .rain = true,
+                               .effectScale = radius * 0.5f * boss.fireRainImpactScale,
+                               .scale = coreScale,
+                               .position = {center.x, center.y + lift, center.z}});
+}
+
+// 小さい火球の着弾：小さく爆ぜて当て（既定ではのけぞりだけ）、表の残す火に池があれば、小さい火を残す。1 回の炎爆で
+// 当たるのは fireRainMaxHits 回まで（のけぞっている間に続けて当たらない）。
+void LandBall(BossFrame& frame, BossFireRainBall& ball) {
+    Boss& boss = frame.boss;
+    BossFireOrbState& state = boss.fireOrb;
+    ball.active = false;
+    const BossMove* move = BossRules::GetMove(boss, state.move);
+    const float radius = std::max(0.0f, boss.fireRainBlastRadius);
+    const bool spent = boss.fireRainMaxHits > 0 && state.rainHits >= boss.fireRainMaxHits;
+    const BlastHit result =
+        HitAround(frame, state, move, ball.to, radius, spent ? 0.0f : std::max(0.0f, boss.fireRainDamageShare),
+                  boss.fireRainKnockback, "fireRain");
+    state.rainHits += result.hit ? 1 : 0;
+    RequestImpact(boss, ball.to, radius, boss.fireRainBlastScale, boss.fireRainShake);
+    const BossBurnMark* pool =
+        move != nullptr ? BossBurnMarks::Find(*move, BossBurnShape::Pool, state.strike, boss.lastPhaseNumber) : nullptr;
+    if (pool != nullptr && boss.fireRainPoolRadius > 0.0f)
+        BurnFieldAccess::PaintDisc(frame.world, ball.to, boss.fireRainPoolRadius, pool->seconds);
+    GameLog::InfoBounded<288>(
+        "Boss",
+        "FireRainLand tick=%llu n=%u at=(%.2f,%.2f) radius=%.2f playerDistance=%.2f reached=%d hit=%d dodged=%d "
+        "spent=%d",
+        static_cast<unsigned long long>(boss.tick), ball.serial, static_cast<double>(ball.to.x),
+        static_cast<double>(ball.to.z), static_cast<double>(radius), static_cast<double>(result.playerDistance),
+        static_cast<int>(result.reached), static_cast<int>(result.hit), static_cast<int>(result.dodged),
+        static_cast<int>(spent));
+}
+
+// 叩き落とす：空へ上った火の玉そのものが、着弾する所へ落ちて来る。まだ出していない小さい火球は出さない。
+void Plunge(BossFrame& frame) {
+    Boss& boss = frame.boss;
+    BossFireOrbState& state = boss.fireOrb;
+    state.plunging = true;
+    state.to = LandingPoint(frame);
+    state.from = SkyPoint(boss, state.to);
+    state.position = state.from;
+    state.throwTick = boss.tick;
+    state.flightFrames = std::max(1, boss.fireOrbFlightFrames);
+    GameLog::InfoBounded<288>(
+        "Boss",
+        "FireOrbPlunge tick=%llu from=(%.2f,%.2f,%.2f) to=(%.2f,%.2f) reach=%.2f flight=%d "
+        "playerToLanding=%.2f skipped=%d",
+        static_cast<unsigned long long>(boss.tick), static_cast<double>(state.from.x),
+        static_cast<double>(state.from.y), static_cast<double>(state.from.z), static_cast<double>(state.to.x),
+        static_cast<double>(state.to.z), static_cast<double>(FlatLength(Sub(state.to, boss.ground))),
+        state.flightFrames,
+        static_cast<double>(frame.player != nullptr ? FlatLength(Sub(PlayerGround(frame), state.to)) : -1.0f),
+        state.rainCount - state.rainSpawned);
+    state.rainSpawned = state.rainCount;
+}
+
+// 火の玉そのものの着弾：爆ぜてプレイヤーへ当て（吹っ飛び・燃え移り。無敵なら抜ける）、見た目の爆発・揺れを頼み、
+// そこから輪を広げ、池の火を塗る。放射の火は、輪と一緒に Spread が外へ伸ばす。
 void Land(BossFrame& frame) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
-    state.stage = BossFireOrbStage::None;
+    state.landed = true;
     state.position = state.to;
     state.landPoint = state.to;
     state.landTick = boss.tick;
     ++state.landCount;
     const BossMove* move = BossRules::GetMove(boss, state.move);
-    float playerDistance = -1.0f;
-    bool reached = false, hit = false, dodged = false;
     const float radius = std::max(0.0f, boss.fireOrbBlastRadius);
-    if (frame.player != nullptr && move != nullptr) {
-        const Vec3 offset = Sub(frame.playerCenter, state.to);
-        playerDistance = FlatLength(offset);
-        // 地面の爆発なので、体の中心が半径より高い所（跳んで越える・筋斗雲）には届かない。
-        reached = playerDistance <= radius + boss.playerHitRadius && offset.y <= radius;
-        const BossStrikeData& strike = BossMoveTable::Strike(*move, state.strike);
-        if (reached && strike.damage > 0)
-            hit = BossWaves::HitPlayer(frame, strike.damage, offset, strike.blow, state.move, state.strike, "fireOrb",
-                                       true, &dodged);
-    }
-    // 見た目：叩きつけの爆発（エフェクトがあるシーン）と場の火の域の火球、カメラの揺れ。
-    const bool burst =
-        !!boss.fireOrbBurstEffect.IsSet() || !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
-    boss.feedback.burstPending = burst;
-    boss.feedback.burstScale = 1.0f;
-    const float lift = boss.hitBlastRadius * boss.fireOrbBlastScale * 0.5f;
-    BossWaves::AddBlast(boss, {.pushPending = true,
-                               .effectPending = true,
-                               .fire = true,
-                               .burst = burst,
-                               .orb = true,
-                               .burstScale = boss.burstScale * boss.fireOrbBurstScale,
-                               .scale = boss.fireOrbBlastScale,
-                               .position = {state.to.x, state.to.y + lift, state.to.z}});
+    const BlastHit result = HitAround(frame, state, move, state.to, radius, 1.0f, true, "fireOrb");
+    RequestImpact(boss, state.to, radius, boss.fireOrbBlastScale, 1.0f);
     state.ringId = 0;
     state.spreading = false;
     if (move != nullptr) {
@@ -151,8 +302,8 @@ void Land(BossFrame& frame) {
         "Boss",
         "FireOrbLand tick=%llu at=(%.2f,%.2f) radius=%.2f playerDistance=%.2f reached=%d hit=%d dodged=%d ring=%llu",
         static_cast<unsigned long long>(boss.tick), static_cast<double>(state.to.x), static_cast<double>(state.to.z),
-        static_cast<double>(radius), static_cast<double>(playerDistance), static_cast<int>(reached),
-        static_cast<int>(hit), static_cast<int>(dodged), static_cast<unsigned long long>(state.ringId));
+        static_cast<double>(radius), static_cast<double>(result.playerDistance), static_cast<int>(result.reached),
+        static_cast<int>(result.hit), static_cast<int>(result.dodged), static_cast<unsigned long long>(state.ringId));
 }
 
 // 放射の火：着弾の輪がいま広がった半径まで、線を外へ伸ばして塗る。輪が消えたら（当たった・広がりきった）最大の半径まで
@@ -189,12 +340,12 @@ void Spread(BossFrame& frame) {
 
 void BossFireOrb::Begin(Boss& boss, const BossMove& move) {
     BossFireOrbState& state = boss.fireOrb;
-    // 掲げていた火の玉は、次の技へ移ったら消える（落ちている火の玉はそのまま）。
+    // 掲げていた火の玉は、次の技へ移ったら消える（空へ放った後の火の玉と火球はそのまま降る）。
     Stop(boss);
     if (move.type != BossMoveType::FireOrb)
         return;
-    // 前の火の玉がまだ落ちている（投げた直後に打ち切られて、すぐまた炎爆）：新しい火の玉は作らない。
-    if (state.stage == BossFireOrbStage::Flying) {
+    // 前の火の玉がまだ降っている（放った直後に打ち切られて、すぐまた炎爆）：新しい火の玉は作らない。
+    if (state.stage == BossFireOrbStage::Rain) {
         Log(boss, "FireOrbBusy");
         return;
     }
@@ -203,6 +354,7 @@ void BossFireOrb::Begin(Boss& boss, const BossMove& move) {
         !Window(move, std::max(0, HitWindows(move) - 1), throwStart, throwLength))
         return;
     state.stage = BossFireOrbStage::Gather;
+    state.casting = true;
     state.locked = false;
     state.grow = 0.0f;
     state.radius = 0.0f;
@@ -210,13 +362,16 @@ void BossFireOrb::Begin(Boss& boss, const BossMove& move) {
     state.throwFrame =
         throwStart + std::clamp(static_cast<int>(std::lround(static_cast<float>(throwLength) * boss.fireOrbThrowShare)),
                                 0, std::max(0, throwLength - 1));
+    // 放つのは、生まれた次の F より後、叩き落とす F より前。
+    state.launchFrame = std::clamp(state.throwFrame - std::max(1, boss.fireRainLeadFrames), state.bornFrame + 1,
+                                   std::max(state.bornFrame + 1, state.throwFrame - 1));
 }
 
 void BossFireOrb::Step(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
-    if (move.type != BossMoveType::FireOrb ||
-        (state.stage != BossFireOrbStage::Gather && state.stage != BossFireOrbStage::Held))
+    // 前の炎爆の火の玉がまだ降っている間に始めた炎爆（casting が偽）は、何もしない。
+    if (move.type != BossMoveType::FireOrb || !state.casting || state.stage == BossFireOrbStage::None)
         return;
     const int now = BossPose::MoveFrame(boss, move);
     if (state.stage == BossFireOrbStage::Gather) {
@@ -225,28 +380,41 @@ void BossFireOrb::Step(BossFrame& frame, const BossMove& move) {
         state.stage = BossFireOrbStage::Held;
         state.radius = boss.fireOrbStartRadius;
         state.position = HeldPoint(boss, state.radius);
-        LogExtra<160>(boss, "FireOrbBorn", "at=(%.2f,%.2f,%.2f) throwIn=%d", static_cast<double>(state.position.x),
-                      static_cast<double>(state.position.y), static_cast<double>(state.position.z),
-                      state.throwFrame - now);
+        LogExtra<160>(boss, "FireOrbBorn", "at=(%.2f,%.2f,%.2f) launchIn=%d throwIn=%d",
+                      static_cast<double>(state.position.x), static_cast<double>(state.position.y),
+                      static_cast<double>(state.position.z), state.launchFrame - now, state.throwFrame - now);
     }
     const int toThrow = state.throwFrame - now;
-    state.grow = Share(now - state.bornFrame, std::max(1, state.throwFrame - state.bornFrame));
-    state.radius = boss.fireOrbStartRadius + (boss.fireOrbFullRadius - boss.fireOrbStartRadius) * EaseOut(state.grow);
-    state.position = HeldPoint(boss, state.radius);
-    // 掲げている間はプレイヤーへ向き直り、投げる「追尾を止める F」前に止める。
+    if (state.stage == BossFireOrbStage::Held) {
+        state.grow = Share(now - state.bornFrame, std::max(1, state.launchFrame - state.bornFrame));
+        state.radius =
+            boss.fireOrbStartRadius + (boss.fireOrbFullRadius - boss.fireOrbStartRadius) * EaseOut(state.grow);
+        state.position = HeldPoint(boss, state.radius);
+        if (now >= state.launchFrame)
+            Launch(frame, move, toThrow);
+    }
+    // 掲げている間・空に留めている間はプレイヤーへ向き直り、叩き落とす「追尾を止める F」前に止める。
+    if (state.plunging || state.landed)
+        return;
     if (!state.locked && toThrow <= std::max(0, move.trackStopFrames))
         Lock(frame);
     if (!state.locked)
         BossMoveExecutor::FaceRate(frame, boss.fireOrbTurnRate);
     boss.aimFrozen = state.locked;
-    if (toThrow <= 0)
-        Throw(frame, move);
+    if (state.stage == BossFireOrbStage::Rain && toThrow <= 0)
+        Plunge(frame);
 }
 
 void BossFireOrb::Stop(Boss& boss) {
     BossFireOrbState& state = boss.fireOrb;
-    if (state.stage != BossFireOrbStage::Gather && state.stage != BossFireOrbStage::Held)
+    const bool casting = state.casting;
+    state.casting = false;
+    // 空へ放った後は、技と切り離して降りきる（火の玉そのものは、予定の tick に落ち始める）。
+    if (state.stage != BossFireOrbStage::Gather && state.stage != BossFireOrbStage::Held) {
+        if (casting && !state.plunging)
+            state.locked = false;
         return;
+    }
     const bool held = state.stage == BossFireOrbStage::Held;
     state.stage = BossFireOrbStage::None;
     state.locked = false;
@@ -255,35 +423,76 @@ void BossFireOrb::Stop(Boss& boss) {
                               static_cast<double>(state.grow));
 }
 
+Vec3 BossFireOrb::RisePoint(const BossFireOrbState& state, float frames) {
+    // ゆっくり手を離れて、速くなりながら空へ抜ける。
+    const float u = std::clamp(frames / static_cast<float>(std::max(1, state.riseFrames)), 0.0f, 1.0f);
+    return Lerp(state.launchFrom, state.anchor, u * (0.25f + 0.75f * u));
+}
+
+Vec3 BossFireOrb::PlungePoint(const BossFireOrbState& state, float frames) {
+    return Lerp(state.from, state.to, FallShare(frames, state.flightFrames));
+}
+
+Vec3 BossFireOrb::BallPoint(const BossFireRainBall& ball, float frames) {
+    return Lerp(ball.from, ball.to, FallShare(frames, ball.fallFrames));
+}
+
 void BossFireOrb::Fly(BossFrame& frame) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
-    if (state.stage == BossFireOrbStage::Flying) {
+    if (state.stage == BossFireOrbStage::Rain) {
         if (boss.state == BossState::Dead) {
             state.stage = BossFireOrbStage::None;
             state.spreading = false;
+            for (BossFireRainBall& ball : state.balls)
+                ball.active = false;
             GameLog::InfoBounded<96>("Boss", "FireOrbDropped tick=%llu", static_cast<unsigned long long>(boss.tick));
             return;
         }
-        const float u = Share(static_cast<int>(boss.tick - state.throwTick), state.flightFrames);
-        // まっすぐの線に、真ん中で fireOrbArcHeight m 持ち上がる弧を足す。
-        Vec3 at = Lerp(state.from, state.to, u);
-        at.y += boss.fireOrbArcHeight * 4.0f * u * (1.0f - u);
-        state.position = at;
-        if (u >= 1.0f)
-            Land(frame);
+        const int sinceLaunch = static_cast<int>(boss.tick - state.launchTick);
+        if (!state.landed) {
+            // 技が打ち切られていても、予定の tick に落ち始める。
+            if (!state.plunging && boss.tick >= state.plungeTick)
+                Plunge(frame);
+            if (state.plunging) {
+                const int falling = static_cast<int>(boss.tick - state.throwTick);
+                state.position = PlungePoint(state, static_cast<float>(falling));
+                if (falling >= state.flightFrames)
+                    Land(frame);
+            } else {
+                state.position = RisePoint(state, static_cast<float>(sinceLaunch));
+            }
+        }
+        if (!state.plunging && state.rainSpawned < state.rainCount && sinceLaunch >= state.riseFrames &&
+            boss.tick >= state.nextBallTick)
+            SpawnBall(frame);
+        bool falling = false;
+        for (BossFireRainBall& ball : state.balls) {
+            if (!ball.active)
+                continue;
+            if (static_cast<int>(boss.tick - ball.bornTick) >= ball.fallFrames)
+                LandBall(frame, ball);
+            else
+                falling = true;
+        }
+        if (state.landed && !falling) {
+            state.stage = BossFireOrbStage::None;
+            state.locked = false;
+        }
     }
     if (state.spreading)
         Spread(frame);
 }
 
 void BossFireOrb::Clear(Boss& boss) {
-    // 着弾の回数・所は、エフェクトが増えたのを見るので残す。
+    // 着弾の回数・所、放った回数、火球の通し番号は、エフェクトが増えたのを見るので残す。
     const BossFireOrbState previous = boss.fireOrb;
     boss.fireOrb = {};
     boss.fireOrb.landPoint = previous.landPoint;
     boss.fireOrb.landTick = previous.landTick;
     boss.fireOrb.landCount = previous.landCount;
+    boss.fireOrb.launchCount = previous.launchCount;
+    boss.fireOrb.ballSerial = previous.ballSerial;
 }
 
 } // namespace Project_TD2_2
