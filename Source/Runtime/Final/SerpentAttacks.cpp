@@ -225,15 +225,20 @@ void StartMists(Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) 
     }
 }
 
-// 吸い込みの扇の中か：口からの距離が届き、口の向きからの角度が扇の片側の角度より小さい。
+// 吸い込みの扇の中か：口からの距離が届き、口の向きからの方角（水平）が扇の片側の角度より小さい。高さの差は問わない
+// （塊は上や下から来る。口は地面の霧を吸うために下を向いているので、立体の角度で測ると上から来る塊を捕まえられない）。
+// 真上・真下（水平の距離が mistCatchOverheadMeters より短い）は方角が決まらないので、入っている扱いにする。
 bool InFan(const Serpent& serpent, const Gourd& gourd, Vec3 position) {
     const Vec3 to = Difference(position, GourdRules::GetMouthPosition(gourd));
-    const float distance = Length(to);
-    if (distance > serpent.mistCatchRange)
+    if (Length(to) > serpent.mistCatchRange)
         return false;
-    if (distance <= kTiny)
+    const Vec3 flatTo{to.x, 0.0f, to.z};
+    const Vec3 flatAim{gourd.aimDirection.x, 0.0f, gourd.aimDirection.z};
+    const float reach = Length(flatTo);
+    const float aim = Length(flatAim);
+    if (reach <= std::max(serpent.mistCatchOverheadMeters, kTiny) || aim <= kTiny)
         return true;
-    const float cosine = VectorMath::Dot(Scale(to, 1.0f / distance), gourd.aimDirection);
+    const float cosine = VectorMath::Dot(flatTo, flatAim) / (reach * aim);
     return cosine >= std::cos(serpent.mistCatchFanDegrees * VectorMath::kRadiansPerDegree);
 }
 

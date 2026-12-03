@@ -171,6 +171,14 @@
             }
           },
           "type": "TD2_2.PlayerLook"
+        },
+        {
+          "id": 10,
+          "properties": {
+            "boundsRadius": 450.0,
+            "waitForScript": true
+          },
+          "type": "TD2_2.CloudMount"
         }
       ],
       "editorLocked": false,
@@ -389,6 +397,19 @@
             "values": ""
           },
           "type": "HIKARI.BehaviorKit.BehaviorTree"
+        },
+        {
+          "id": 95,
+          "properties": {
+            "finalSequence": {
+              "$hikari.assetGuid": "255343d0af844504a4ee09c8976c4b66"
+            },
+            "finalStageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 980
+            }
+          },
+          "type": "TD2_2.FinalPhase"
         }
       ],
       "editorLocked": false,
@@ -1207,6 +1228,71 @@
           0.0,
           3400.0,
           6.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 980,
+      "name": "FinalStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          62.57,
+          3402.41,
+          76.72
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          219.2,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {},
+          "type": "TD2_2.Serpent"
+        },
+        {
+          "id": 2,
+          "properties": {},
+          "type": "TD2_2.SerpentLook"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 981,
+      "name": "Serpent",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          62.57,
+          3342.41,
+          76.72
         ],
         "rotationEulerDeg": [
           0.0,

@@ -16,7 +16,7 @@ struct Serpent : HIKARI::Component {
     HIKARI_COMPONENT(Serpent, "黒い煙の大蛇（第 3 段階）")
     FIELD(float, bodyRadius, 3.2f, "体の太さ（頭のすぐ後ろの半径 m）", HIKARI::Range(0.2f, 20.0f),
           HIKARI::Group("大蛇の体"))
-    FIELD(float, serpentLength, 90.0f, "体の長さの上限（追跡戦。m。超えた尾は消える）", HIKARI::Range(5.0f, 400.0f))
+    FIELD(float, serpentLength, 62.0f, "体の長さの上限（追跡戦。m。超えた尾は消える）", HIKARI::Range(5.0f, 400.0f))
     FIELD(float, spineSpacing, 1.5f, "背骨の点の間の下限 (m。体が長い時は、長さ ÷ 点の数まで広げる)",
           HIKARI::Range(0.3f, 10.0f))
     FIELD(float, showLength, 240.0f, "演出（決まった道筋）の間の体の長さの上限 (m)", HIKARI::Range(5.0f, 400.0f))
@@ -44,7 +44,7 @@ struct Serpent : HIKARI::Component {
     FIELD(float, chaseLookAheadMeters, 60.0f, "頭が狙う、輪の上の先の点までの長さ (m)", HIKARI::Range(5.0f, 400.0f))
     FIELD(float, chaseTurnDegreesPerSecond, 60.0f, "頭が向きを変えられる速さ（度/秒）", HIKARI::Range(5.0f, 360.0f))
 
-    FIELD(float, chaseLeadDistance, 70.0f, "プレイヤーの前に保つ距離 (m)", HIKARI::Range(5.0f, 400.0f),
+    FIELD(float, chaseLeadDistance, 90.0f, "プレイヤーの前に保つ距離 (m)", HIKARI::Range(5.0f, 400.0f),
           HIKARI::Group("追跡戦の速さ"))
     FIELD(float, chaseSpeedGain, 0.6f, "距離のずれを速さへ足す強さ（1/秒。速さ＝プレイヤーの速さ＋強さ×ずれ）",
           HIKARI::Range(0.0f, 5.0f))
@@ -124,8 +124,12 @@ struct Serpent : HIKARI::Component {
     FIELD(float, mistSmoke, 20.0f, "霧：吸った時に増える霧の量", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, mistDamage, 8.0f, "霧：吸わずに当たった時の威力（雲からは落ちない）", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, mistCatchRange, 10.0f, "霧：ひょうたんの口から捕まえられる距離 (m)", HIKARI::Range(1.0f, 40.0f))
-    FIELD(float, mistCatchFanDegrees, 70.0f, "霧：捕まえられる扇の片側の角度（度。ひょうたんの向きから）",
+    FIELD(float, mistCatchFanDegrees, 70.0f,
+          "霧：捕まえられる扇の片側の角度（度。ひょうたんの向きから左右へ。高さの差は問わない）",
           HIKARI::Range(5.0f, 90.0f))
+    FIELD(float, mistCatchOverheadMeters, 2.5f,
+          "霧：真上・真下の扱いにする水平の距離 (m)。この内側の塊は、向きに関係なく捕まえられる",
+          HIKARI::Range(0.0f, 10.0f))
     FIELD(float, mistPlayerRadius, 1.0f, "霧：プレイヤーに当たる半径（塊の半径に足す。m）", HIKARI::Range(0.1f, 5.0f))
     FIELD(float, mistBurstSeconds, 0.35f, "霧：弾けた塊を残す秒", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, mistFadeSeconds, 0.6f, "霧：薄れて消える秒", HIKARI::Range(0.0f, 3.0f))

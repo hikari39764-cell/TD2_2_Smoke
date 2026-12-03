@@ -33,7 +33,7 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalPlayerLift, 0.3f, "…置く高さ（置く所の地面から足元までの m。ここから落ちて地面に立つ）",
           HIKARI::Range(0.0f, 5.0f))
     // イベント区間 Final.Shot・Final.Impact：見た目だけの弾（当たりは数えない）。
-    FIELD(float, finalShotChestHeight, 3.0f, "最後の一発：当たる所（ボスの胸）の、舞台の足元からの高さ (m)",
+    FIELD(float, finalShotChestHeight, 4.2f, "最後の一発：当たる所（ボスの胸）の、舞台の足元からの高さ (m)",
           HIKARI::Range(0.0f, 12.0f))
     // イベント区間 Final.Tip から：舞台の −Z（崖の外）へ投げ出し、重力で落とし、舞台の X 軸回りに後ろへ倒す。
     FIELD(float, finalFallBackSpeed, 4.0f, "落下：崖の外へ投げ出す初めの速さ (m/秒)", HIKARI::Range(0.0f, 40.0f))

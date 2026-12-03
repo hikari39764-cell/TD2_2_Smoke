@@ -164,6 +164,8 @@ void PlacePlayer(BossFrame& frame, FinalPhase& final) {
     const BossPhaseShiftRules::PlayerStand stand =
         BossPhaseShiftRules::MeasurePlayerStand(frame.world, frame.playerObject, at, state.origin.y);
     at.y = stand.ground + stand.halfHeight + lift;
+    // 回避や吹っ飛びの途中で演出に入っても、置いた所から流れて行かないよう、動作を打ち切って通常へ戻す。
+    PlayerRules::SettleForCinematic(*frame.player);
     const bool placed = Teleport(frame.world, frame.playerObject, at, YawRotation(YawOf(facing)), 1u);
     PlayerRules::FaceDirection(*frame.player, facing);
     state.placeCheckPending = true;

@@ -118,6 +118,9 @@ public:
     // 演出の間、入力を止めて無敵にする（ticks 固定 tick の間。長い方が残る。PlayerSystem が tick ごとに減らす）。
     static void HoldForCinematic(Player& player, int ticks);
     static bool IsCinematicHeld(const Player& player);
+    // 演出が位置を決めて立たせる時に呼ぶ：回避・のけぞり・吹っ飛び・起き上がり・回復の途中なら打ち切って通常へ戻し、
+    // 残っている押し戻し・滑り・速さも捨てる（演出の間に、決めた位置から流れて行かないように）。死亡・騎乗の時は何もしない。
+    static void SettleForCinematic(Player& player);
     // 物体 objectHandle と、ticks 固定 tick の間ぶつからない（突き抜ける技の間。長い方が残る。頼む側が毎 tick
     // 入れ直す）。
     static void PassThrough(Player& player, uint64_t objectHandle, int ticks);

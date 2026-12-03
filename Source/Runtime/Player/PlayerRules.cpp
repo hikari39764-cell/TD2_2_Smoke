@@ -331,6 +331,20 @@ void PlayerRules::HoldForCinematic(Player& player, int ticks) {
 
 bool PlayerRules::IsCinematicHeld(const Player& player) { return player.cinematicHold > 0; }
 
+void PlayerRules::SettleForCinematic(Player& player) {
+    Initialize(player);
+    if (!IsAlive(player) || player.state == PlayerState::Ride)
+        return;
+    if (player.state != PlayerState::Normal)
+        EnterState(player, PlayerState::Normal);
+    player.stopSlideFrame = -1;
+    player.stopRunSeconds = 0.0f;
+    player.rollBuffer = 0;
+    player.healBuffer = 0;
+    player.recoilFramesLeft = 0;
+    player.moveVelocity = {};
+}
+
 void PlayerRules::PassThrough(Player& player, uint64_t objectHandle, int ticks) {
     player.passThroughObject = objectHandle;
     player.passThroughTicks = std::max(player.passThroughTicks, ticks);
