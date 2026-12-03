@@ -46,8 +46,9 @@ void AddStun(Boss& boss, float amount) {
                               static_cast<unsigned long long>(boss.tick), static_cast<double>(amount),
                               static_cast<double>(boss.stun), static_cast<double>(threshold));
     if (boss.stun >= threshold) {
-        // 技・連段の途中は打ち切らない：満ちた事を覚えて、連段が終わった時にひざまずく。
-        if (boss.state == BossState::Act) {
+        // 技・連段の途中は打ち切らない：満ちた事を覚えて、連段が終わった時にひざまずく（stunInterruptsMove の時は
+        // すぐ打ち切る）。
+        if (boss.state == BossState::Act && !boss.stunInterruptsMove) {
             boss.stun = threshold;
             if (!boss.stunPending)
                 BossLog::Write(("StunPending tick=" + std::to_string(boss.tick)).c_str());

@@ -47,6 +47,7 @@ struct Boss : BossRuntime {
     FIELD(float, poiseFlinchCooldownSeconds, 8.0f, "体勢：怯みの後、次の怯みを出さない秒数", HIKARI::Range(0.0f, 60.0f))
     FIELD(std::string, poiseFlinchMove, "怯み跳び", "体勢：怯んで跳ぶ技（技の表の名前）")
     FIELD(bool, breakDuringWindup, false, "技の打ち切り：前隙に「崩せる被弾数」を当てると打ち切る")
+    FIELD(bool, stunInterruptsMove, false, "気絶値が技の途中で満ちたら、連段の終わりを待たずにすぐ気絶させる")
     FIELD(float, recoveryDamageScale, 1.3f, "戻り（後隙）に当てた弾の威力の倍率", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, recoveryStunScale, 1.5f, "戻りに当てた弾の気絶値の倍率", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, recoveryHitPushScale, 1.6f, "戻りに当てた時の、当たりの押しの倍率", HIKARI::Range(0.0f, 5.0f))

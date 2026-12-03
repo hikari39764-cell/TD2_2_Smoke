@@ -359,6 +359,17 @@ struct BossBody : HIKARI::Component {
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, animCarryFar, 0.8f, "この距離 (m) 以上で掛けない", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, animCarrySeconds, 0.1f, "掛け具合のならし (秒)", HIKARI::Range(0.0f, 2.0f))
+    // 受けの動きは見た目だけ（気絶の長さ・受けるダメージなどの規則は変えない）。流し終わりは収めのクリップと同じに
+    // Boss の animBodyRecoverIdleSeconds で待機へ混ぜる。
+    FIELD(std::string, animHitClip, "Hit_Stagger", "受けの動き：流すクリップ（模型のクリップ名。空で出さない）",
+          HIKARI::Group("骨格の体：受けの動き"),
+          HIKARI::Tip("ボスが気絶した時に、骨格の体の下の層でこのクリップを 1 度流し、待機の姿へ戻します。"
+                      "クリップの始めと終わりは待機の姿にそろえてあります。"))
+    FIELD(bool, animHitOnStun, true, "気絶した時（気絶値が満ちた・大技が崩れた）に出す")
+    FIELD(bool, animHitOnFlinch, false, "体勢の怯み（Boss の poiseFlinchMove）の時も出す")
+    FIELD(float, animHitCooldownSeconds, 0.0f, "出した後、次に出さない秒数", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, animHitBlendSeconds, 0.1f, "入る時に混ぜる長さ (秒。打ち切った技の層もこの長さで下ろす)",
+          HIKARI::Range(0.0f, 1.0f))
     // 登場の目の光が強まっても露出が跳ねないよう、兜の灯へはその一部だけ足す。
     float helmGlowShare = 0.35f;
 

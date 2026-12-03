@@ -96,6 +96,14 @@ struct BossAnimBodyState {
     bool carryRestFailed = false;
     // いま骨に偏移を掛けているか（外す時に使う）。
     bool carryApplied = false;
+    // 受けの動き（BossAnimHitReact）：最後に見た気絶・怯みの回数とそれを覚えたか、下の層で流している受けの
+    // クリップ（空は流していない）、次に出せる規則の時計の秒、模型にクリップが無かったか（何度も試さない）。
+    int hitSeenStun = 0;
+    uint32_t hitSeenFlinch = 0;
+    bool hitPrimed = false;
+    std::string hitClip;
+    float hitReadySeconds = 0.0f;
+    bool hitMissing = false;
     // 演出のクリップ（変わり目の演出が毎フレーム頼む。）：流すクリップ（空は頼んでいない）、その時刻（0〜1）、
     // 外す時に待機の姿へ混ぜる長さ (秒)。いま重ねているか。
     std::string cinematicClip;

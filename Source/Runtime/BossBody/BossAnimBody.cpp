@@ -6,6 +6,7 @@
 
 #include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
+#include "BossAnimHitReact.h"
 #include "BossAnimRecovery.h"
 #include "BossBodyComponent.h"
 #include "BossBodyMath.h"
@@ -406,6 +407,8 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
             return false;
         }
     }
+    // 受けの動きは収めのクリップと同じに下の層で流すので、待機の流し直しより前に始める。
+    BossAnimHitReact::Step(animation, handle, boss, look, state, moveClip != nullptr);
     if (state.shown != 1)
         (void)animation.SetEvaluationEnabled(handle, 1u);
     bool startedNow = false;

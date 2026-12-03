@@ -27,6 +27,8 @@ void StepBase(const HIKARI::AnimationView& animation, uint64_t handle, const Bos
               float seconds);
 // 新しい技の層を置く前：下ろしている途中の層をやめる（層は 1 つなので、新しいクリップで置き直すと消える）。
 void CancelRelease(BossAnimBodyState& state);
+// 下ろしている途中の層を、いまの重みから seconds で下ろし切る（受けの動きへ入る時。今の長さより長くはしない）。
+void Hasten(BossAnimBodyState& state, float seconds);
 // 収め・下ろしの途中の状態を捨てる（骨格の体を止める・隠す時）。
 void Reset(BossAnimBodyState& state);
 
