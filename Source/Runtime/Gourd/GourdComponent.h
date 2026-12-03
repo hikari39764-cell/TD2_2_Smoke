@@ -250,11 +250,14 @@ struct Gourd : HIKARI::Component {
     int recoilFramesLeft = 0;
     // 体が持つ所（プレイヤーの見た目 PlayerLook が描画のフレームごとに書く。見た目だけ）。carryValid の間は、肩の位置の
     // 代わりに、描画のプレイヤーの位置から carryOffset（ShoulderPosition と同じ軸：右・上・前 m）の所へ、ばねなしで置く。
-    // carryOnBack の間（背中）は、口の向きも carryAxis（同じ軸）にする。
+    // 口の向きは、体の持つ向き carryAxis（同じ軸）と、狙い（ロック先・カメラの正面・吸い込みの向き＝drawFreeAim）の間を
+    // carryAim の割合（0 は carryAxis のまま、1 は狙い）で回した向きにする。
     bool carryValid = false;
-    bool carryOnBack = false;
+    float carryAim = 1.0f;
     HIKARI::GameProjectFloat3 carryOffset{};
     HIKARI::GameProjectFloat3 carryAxis{0.0f, 1.0f, 0.0f};
+    // 体の持つ向きと混ぜる前の、描画の狙いの向き（LateUpdate が描画のフレームごとに決める）。
+    HIKARI::GameProjectFloat3 drawFreeAim{0.0f, 0.0f, 1.0f};
     // 描画のヒョウタンの膨らみ（LateUpdate が進める。持つ所を置き直す時はこの値を使う）。
     float drawPulse = 1.0f;
     // 撃っている間の描画のヒョウタンの向き（砲撃が LateUpdate で渡す。見た目だけ）。

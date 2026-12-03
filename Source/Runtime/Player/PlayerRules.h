@@ -74,6 +74,9 @@ public:
     // 止まる・跳ぶを繰り返してがくつく）。tick の始めを知らない時と、瞬間移動（大きく離れた）の時は current のまま。
     static HIKARI::GameProjectFloat3 PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                        float alpha);
+    // 移動の入力をいっぱいに倒した時に目指す水平の速さ（m/s）。歩けない状態では 0。移動の決め方（PlayerSystem）と、
+    // 動きのクリップの選び方（PlayerLook）で同じ値を使う。
+    static float MoveSpeedLimit(const Player& player);
     static HIKARI::GameProjectObjectHandle GetLockTarget(const Player& player);
     // ロックオンを押した時に狙う相手（場面で指定した物体。いなければ空）。ロックしていない時の照準補助も同じ相手を
     // 見る。

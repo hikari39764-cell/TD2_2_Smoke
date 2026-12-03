@@ -261,16 +261,14 @@ float EaseOutStep(int elapsed, int frames, float power) {
 }
 
 Vec3 StateVelocity(Player& player, float dt) {
-    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed)) {
-        const float speed = player.sprinting ? player.sprintSpeed : player.moveSpeed;
-        return WalkVelocity(player, speed * std::clamp(player.external.moveScale, 0.0f, 1.0f), dt);
-    }
+    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed))
+        return WalkVelocity(player, PlayerRules::MoveSpeedLimit(player), dt);
     if (player.state == PlayerState::Heal) {
         if (!player.healApplied && player.stateFrame + 1 >= std::min(player.healApplyFrame, player.healFrames)) {
             player.health = std::min(player.maxHealth, player.health + player.healAmount);
             player.healApplied = true;
         }
-        return WalkVelocity(player, player.actionLockFrames == 0 ? player.healMoveSpeed : 0.0f, dt);
+        return WalkVelocity(player, PlayerRules::MoveSpeedLimit(player), dt);
     }
     // 回避・被弾などの動作は決まった距離を進む。終わった後は止まった所から歩き出す。
     player.moveVelocity = {};

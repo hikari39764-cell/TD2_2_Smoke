@@ -57,6 +57,28 @@ inline Vec3 Normalize(Vec3 vector, Vec3 fallback) {
     return length > 0.0f ? Scale(vector, 1.0f / length) : fallback;
 }
 
+// 単位方向 from を to へ、間の角度の割合 t（0〜1）だけ回した単位方向。成分ごとに混ぜるのと違い、向きの開きが大きくても
+// 一定の速さで回り、長さが縮まない。正反対の時は、上（from が上下を向いている時は前）と直角の軸で回す。
+inline Vec3 TurnToward(Vec3 from, Vec3 to, float t) {
+    t = Clamp01(t);
+    if (t <= 0.0f)
+        return from;
+    if (t >= 1.0f)
+        return to;
+    const float cosine = std::clamp(Dot(from, to), -1.0f, 1.0f);
+    Vec3 axis = Cross(from, to);
+    float length = Length(axis);
+    if (length < 1e-4f) {
+        if (cosine > 0.0f)
+            return to;
+        axis = Cross(from, std::fabs(from.y) < 0.9f ? Vec3{0.0f, 1.0f, 0.0f} : Vec3{0.0f, 0.0f, 1.0f});
+        length = Length(axis);
+    }
+    axis = Scale(axis, 1.0f / length);
+    const float angle = std::acos(cosine) * t;
+    return Add(Scale(from, std::cos(angle)), Scale(Cross(axis, from), std::sin(angle)));
+}
+
 // y 軸まわりの回転（向き yaw は +Z が 0、+X が 90 度）。
 inline Vec3 RotateY(Vec3 v, float angle) {
     const float c = std::cos(angle), s = std::sin(angle);

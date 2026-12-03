@@ -6,6 +6,7 @@
 
 #include "HIKARI/Project/ValueTypes.h"
 #include "HIKARI/Project/VfxTypes.h"
+#include "BossFireOrbState.h"
 #include "BossWaveTypes.h"
 #include "../Player/Feedback.h"
 
@@ -126,8 +127,15 @@ struct BossEffectState {
     float vortex = 0.0f;
     // 流体を持たない技のエフェクトを、最初の描画フレームに一度読み込んだか（WarmUp）。
     bool warmed = false;
-    // 炎爆の火の玉そのもの（掲げている間と落ちている間）。
+    // 炎爆の火の玉そのもの：掲げている・空へ上る間の火の玉と、落ちて来る間の落ちる火球の姿。
     HIKARI::GameProjectVfxPlaybackHandle fireOrbVfx{};
+    HIKARI::GameProjectVfxPlaybackHandle fireOrbFallVfx{};
+    // 炎爆の降っている小さい火球（規則の枠と同じ並び）と、その枠でいま出している火球の通し番号（0 は出していない）。
+    std::array<HIKARI::GameProjectVfxPlaybackHandle, kBossFireRainCapacity> fireRainVfx{};
+    std::array<uint32_t, kBossFireRainCapacity> fireRainSerial{};
+    // 空へ放った回数と、現れた小さい火球の通し番号のうち、光を出し終えた所（増えたら光を出す）。
+    uint32_t fireLaunchSeen = 0;
+    uint32_t fireBallSeen = 0;
 };
 
 // 規則（固定 tick）が立て、描画フレームの手応え（BossFeedback）が使ったら消す要求（Boss::feedback）。保存しない。

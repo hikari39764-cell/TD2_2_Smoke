@@ -1,0 +1,14 @@
+{
+  "displayName": "BossFireRainLaunch",
+  "guid": "20d48b4072bf7f11fe8ff4269fed064b",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossFireRainLaunch.hvfx",
+  "type": "VfxEffect"
+}

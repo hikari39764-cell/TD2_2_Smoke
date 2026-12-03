@@ -646,12 +646,12 @@ void SendOrLinger(HIKARI::WorldView& world, BossBody& look, const HIKARI::GamePr
     StartOrSend(world, a.gatherVfx, asset, at, parameters);
 }
 
-// 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・落ちている間は 0、火の玉が無ければ -1）。
+// 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・空にある間は 0、火の玉が無ければ -1）。
 // 火の玉そのもののエフェクト（Boss.fireOrbEffect）がある時は、生まれたら集める火を止める（火の玉が引き継ぐ。
 // 集める火の流体が火の玉に付いて飛ぶと、粗い黒い毛のような縁が見え、流体域も 1 つ余計に使う）。
 int FireOrbCountdown(const Boss& boss, const BossMove* move) {
     const BossFireOrbState& orb = boss.fireOrb;
-    if (orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying)
+    if (orb.stage == BossFireOrbStage::Held || (orb.stage == BossFireOrbStage::Rain && !orb.landed))
         return boss.fireOrbEffect.IsSet() ? -1 : 0;
     if (orb.stage != BossFireOrbStage::Gather || move == nullptr || move->type != BossMoveType::FireOrb)
         return -1;
@@ -678,7 +678,8 @@ void UpdateGather(HIKARI::WorldView& world, Boss& boss, BossBody& look, const Bo
     const int pinch = std::clamp(s.bodyGatherPinchFrames, 0, lead - 1);
     const int frames = asset.IsEmpty() ? -1 : kicking ? boss.ringCountdown : orbFrames;
     const bool live = frames >= 0 && frames <= lead;
-    const bool orbOut = boss.fireOrb.stage == BossFireOrbStage::Held || boss.fireOrb.stage == BossFireOrbStage::Flying;
+    const bool orbOut = boss.fireOrb.stage == BossFireOrbStage::Held ||
+                        (boss.fireOrb.stage == BossFireOrbStage::Rain && !boss.fireOrb.landed);
     const Vec3 point = orbOut ? boss.fireOrb.position
                               : Add(pose.leftHand.position,
                                     Rotate(pose.leftHand.rotation, Mul(ToGP(s.bodyHandPoint), pose.leftHand.scale)));

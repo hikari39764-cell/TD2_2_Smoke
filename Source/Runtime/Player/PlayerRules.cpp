@@ -354,6 +354,16 @@ PlayerBurnEnd PlayerRules::GetBurnEndReason(const Player& player) { return playe
 
 HIKARI::GameProjectFloat3 PlayerRules::GetFacing(const Player& player) { return player.facing; }
 
+float PlayerRules::MoveSpeedLimit(const Player& player) {
+    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed)) {
+        const float speed = player.sprinting ? player.sprintSpeed : player.moveSpeed;
+        return speed * std::clamp(player.external.moveScale, 0.0f, 1.0f);
+    }
+    if (player.state == PlayerState::Heal && player.actionLockFrames == 0)
+        return player.healMoveSpeed;
+    return 0.0f;
+}
+
 HIKARI::GameProjectFloat3 PlayerRules::PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                          float alpha) {
     // 1 tick にこれより離れていたら瞬間移動と見なし、補間しない（エンジンの表示も跳ぶ）。速い急降下でも 1 tick は 1 m
