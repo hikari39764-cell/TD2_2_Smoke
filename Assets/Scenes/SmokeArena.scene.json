@@ -106,13 +106,13 @@
           "properties": {
             "center": [
               0.0,
-              0.0,
+              0.255,
               0.0
             ],
             "enabled": true,
             "fitMode": "Manual",
-            "height": 1.7,
-            "radius": 0.34,
+            "height": 2.21,
+            "radius": 0.44,
             "rotation": [
               0.0,
               0.0,

@@ -543,9 +543,9 @@ struct Boss : BossRuntime {
     FIELD(float, knifeSpreadDegrees, 14.0f, "ナイフの扇の間隔 (度)", HIKARI::Range(0.0f, 90.0f))
     FIELD(float, knifeWidth, 0.3f, "ナイフの当たりの幅 (m)", HIKARI::Range(0.01f, 5.0f))
     FIELD(float, knifeThickness, 0.2f, "ナイフの当たりの厚み (m)", HIKARI::Range(0.01f, 5.0f))
-    FIELD(float, playerHitLow, -0.5f, "プレイヤーの当たり：下端（原点から m）", HIKARI::Range(-5.0f, 5.0f))
-    FIELD(float, playerHitHigh, 0.55f, "プレイヤーの当たり：上端（原点から m）", HIKARI::Range(-5.0f, 5.0f))
-    FIELD(float, playerHitRadius, 0.34f, "プレイヤーの当たり：半径 (m)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, playerHitLow, -0.41f, "プレイヤーの当たり：下端（原点から m）", HIKARI::Range(-5.0f, 5.0f))
+    FIELD(float, playerHitHigh, 0.95f, "プレイヤーの当たり：上端（原点から m）", HIKARI::Range(-5.0f, 5.0f))
+    FIELD(float, playerHitRadius, 0.44f, "プレイヤーの当たり：半径 (m)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, playerAimHeight, 0.15f, "狙う高さ（プレイヤーの原点から m）", HIKARI::Range(-5.0f, 5.0f))
     FIELD(float, residuePerTwoMeters, 10.0f, "斬撃が 2 m 進むごとに残す煙", HIKARI::Range(0.0f, 1000.0f),
           HIKARI::Group("残る煙（場の霧へ入れる）", false))

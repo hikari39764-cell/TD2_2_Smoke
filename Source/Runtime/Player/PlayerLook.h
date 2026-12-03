@@ -31,6 +31,13 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("加速と旋回で上体が傾く量に掛ける。0 で傾かない。"))
     FIELD(float, swaySpeed, 1.0f, "傾きの速さ（倍）", HIKARI::Range(0.25f, 3.0f), HIKARI::Step(0.01f),
           HIKARI::Tip("上体のばねの速さに掛ける。下げるとゆっくり重く揺れ戻り、上げると軽く素早く戻る。"))
+    FIELD(
+        float, bodyScale, 1.3f, "模型の大きさ（倍）", HIKARI::Range(0.5f, 3.0f), HIKARI::Step(0.01f),
+        HIKARI::Tip(
+            "見た目の模型（bodyObject）の大きさ。1 で模型のまま（身長 1.74 m）。足元はそのままで上へ大きく"
+            "なる。両手・背中・口元からのひょうたんのずらしも同じ倍率で伸ばす。当たりはこの項目に付いて来ない："
+            "動きの衝突は場の Player の当たりの型（ColliderComponent）、ボスから見た当たりは Boss.playerHitLow・"
+            "playerHitHigh・playerHitRadius で、どちらも 1.3 倍に合わせてある。ひょうたんの大きさは Gourd.height・radius。"))
 
     // ---- 動き（クリップを替える速さと、再生の速さ）
     FIELD(float, blendSeconds, 0.28f, "切り替えの混ぜ（秒）", HIKARI::Range(0.0f, 2.0f), HIKARI::Group("動き", false),

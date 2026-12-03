@@ -436,8 +436,22 @@ bool SocketWorld(const HIKARI::AnimationView& animation, uint64_t handle, const 
     return true;
 }
 
+// 体の向き・大きさの空間のずらしを世界へ（模型の大きさに合わせて伸ばす）。
 Vec3 BodyVector(const HIKARI::GameProjectTransform& body, const HIKARI::Vec3& value) {
-    return Rotate(body.rotation, Vec3{value.x, value.y, value.z});
+    const float scale = body.scale.x;
+    return Rotate(body.rotation, Vec3{value.x * scale, value.y * scale, value.z * scale});
+}
+
+// 模型の物体の大きさを bodyScale にそろえる（足元が原点の模型なので、置き場所はそのままで上へ大きくなる）。
+void ApplyBodyScale(HIKARI::ObjectView body, const PlayerLook& look) {
+    HIKARI::GameProjectTransform local{};
+    if (!body.GetLocalTransform(local))
+        return;
+    const float scale = std::clamp(look.bodyScale, 0.05f, 10.0f);
+    if (local.scale.x == scale && local.scale.y == scale && local.scale.z == scale)
+        return;
+    local.scale = {scale, scale, scale};
+    (void)body.SetLocalTransform(local);
 }
 
 // 回復の進み（0〜1）を、回復のクリップの進みへ：回復が起きる F（healApplyFrame）に、飲む所（healDrinkTime）が来る。
@@ -563,6 +577,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     HIKARI::GameProjectTransform transform{};
     if (!object.GetWorldTransform(transform))
         return;
+    ApplyBodyScale(body, look);
 
     TrackMotion(look, transform.position, dt);
     const float speed = std::sqrt(look.velocity.x * look.velocity.x + look.velocity.z * look.velocity.z);
