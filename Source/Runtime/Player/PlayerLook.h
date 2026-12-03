@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -47,6 +48,20 @@ struct PlayerLook : HIKARI::Component {
                       "混ぜ直せない）。前の混ぜがこの割合まで進むまで、待機・歩き・走り・止まる動きへ替えるのを待つ。"
                       "1 で混ぜ終わるまで待つ、0 で待たない（跳ぶ）。回避・食らった動きは待たずにすぐ替える。"))
     FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, dodgeRollEndTime, 0.68f, "回避：ローリングの終わりに来るクリップの進み（0〜1）",
+          HIKARI::Range(0.1f, 1.0f),
+          HIKARI::Tip(
+              "ローリングの全体（Player の rollFrames）で、回避のクリップをここまで流す（小さくすると遅く転がる）。"
+              "残り（しゃがみから立ち上がる所）は、入力が無ければ同じ速さで流し切り、待機へ混ぜる。入力があれば"
+              "すぐ歩き・走りへ混ぜる。1 でローリングの間にクリップを流し切る。"))
+    FIELD(float, dodgeExitSeconds, 0.15f, "回避の立ち上がりから待機へ混ぜる長さ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(
+        float, turnSnapSpeed, 1500.0f, "向きの跳びとみなす回る速さ（度/秒）", HIKARI::Range(100.0f, 100000.0f),
+        HIKARI::Tip("体の向きがこれより速く変わったら（回避の始まり・撃つ向きへそろえる・食らって向き直るなど、規則が"
+                    "向きを一度に替える時）、模型だけ前の向きに残し、turnCatchSeconds で追いつかせる。ふだんの振り向き"
+                    "（Player の turnSpeed）より大きくする。"))
+    FIELD(float, turnCatchSeconds, 0.16f, "向きの跳びに模型が追いつく長さ（秒）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("0 で追いつかせない（模型も一度に向きを替える）。"))
     FIELD(float, hitBlendSeconds, 0.08f, "食らった時の動きに入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Tip("のけぞり・吹っ飛び・着地・起き上がり・死の動きへ替える時の混ぜ。"))
     FIELD(float, moveStartSpeed, 0.6f, "歩き出す速さ（m/s）", HIKARI::Range(0.0f, 20.0f),
@@ -107,6 +122,15 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, attackCockShare, 0.4f, "攻撃：構えの前隙のうち、引くまでに使う割合", HIKARI::Range(0.05f, 0.95f),
           HIKARI::Tip(
               "前隙（砲撃の windupFrames）の初めのこの割合で引き、残りで振り出して、発射の tick に撃つ所へ届く。"))
+    FIELD(
+        float, attackStartTime, 0.13f, "攻撃：構えから引き始める所（クリップの進み 0〜1）", HIKARI::Range(0.0f, 0.5f),
+        HIKARI::Tip("攻撃のクリップの初めは抱えたまま止まっている。1 発目の前隙はここから引く（短い前隙で引きが速くなり"
+                    "すぎないように）。連射の振り直しも、構えへ戻り切った後にここから引く。"))
+    FIELD(float, attackFollowPower, 4.0f, "攻撃：撃った後に構えへ戻る勢い", HIKARI::Range(1.0f, 10.0f),
+          HIKARI::Tip(
+              "撃った後、構えへ戻る動き（砲撃の recoveryFrames）を 1 − (1 − x)^この値 の形で流す。大きいほど撃った"
+              "瞬間の勢いのまま速く戻り始め、早く構えに収まる。振り出しはこの戻り始めの速さで撃つ所へ届くよう"
+              "加速の形を合わせる（撃つ瞬間に手が止まって見えない）。1 で戻りは同じ速さ（振り出しは止まって届く）。"))
     FIELD(int, chainSwingMinFrames, 18, "連射：振り直す最短の間隔 (F)", HIKARI::Range(1, 120),
           HIKARI::Tip("連射の間隔がこれより短い時は、振り直さずに撃つ所の前後で小さく突き出す。"))
     FIELD(float, chainPumpDepth, 0.08f, "連射：小さく突き出す深さ（クリップの進み）", HIKARI::Range(0.0f, 0.5f))
@@ -114,6 +138,12 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, holdLingerSeconds, 1.2f, "撃つ・吸うのを終えた後も抱えている時間（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("この間は構えのまま両手の間に持ち、過ぎたら背中へ戻す。続けて撃つ時に背中から出し直さない。"))
     FIELD(float, layerBlendSeconds, 0.12f, "上半身の重ねを入れる・外す混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(
+        float, layerCatchSeconds, 0.18f, "上半身の重ねを別のクリップへ替える時に、前の姿から寄せる長さ（秒）",
+        HIKARI::Range(0.0f, 1.0f),
+        HIKARI::Tip("吸う → 抱える・撃つ → 回復などで重ねのクリップを替える時、エンジンは前の重ねからは混ぜられない"
+                    "（下の体の姿から混ぜ直すので手が一度下がる）。替えた瞬間の上半身の骨を前の姿のまま残し、この長さで"
+                    "新しいクリップの姿へ寄せる。0 でこれまでどおり layerBlendSeconds で混ぜ直す。"))
     FIELD(float, healDrinkTime, 0.43f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
           HIKARI::Tip("頭をいちばん反らす所。Player の healApplyFrame（回復が起きる F）にここが来る速さで、初めから"
                       "終わりまで同じ速さで流す（回復が終わった後も、通常の状態のまま上半身だけ流し切る。回避・被弾・"
@@ -123,7 +153,15 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("ここで背中から右手へ持ち替える（前後 healCarryWidth の間で動かす）。"))
     FIELD(float, healReleaseTime, 0.70f, "回復：右手がひょうたんを背中へ戻す所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, healCarryWidth, 0.03f, "回復：背中と手の持ち替えに使う幅（クリップの進み）", HIKARI::Range(0.0f, 0.3f))
+    FIELD(float, healCarryWidth, 0.012f, "回復：背中と手の持ち替えに使う幅（クリップの進み）",
+          HIKARI::Range(0.0f, 0.3f),
+          HIKARI::Tip("回復・収めるのクリップは、持ち替えの前後だけ右手を背中のひょうたんへ届かせてある（書き出しの "
+                      "build_player_v2.py の REACH_WINDOWS。届いている間はおよそ 1 コマ）。この幅をそこに収めると、"
+                      "ひょうたんは手と背中の間を飛ばない。"))
+    FIELD(float, handShiftWidth, 0.03f, "回復・収める：右手だけと両手の間の持ち替えに使う幅（クリップの進み）",
+          HIKARI::Range(0.0f, 0.3f),
+          HIKARI::Tip(
+              "healOneHandUntil・healOneHandFrom・sheatheOneHandFrom の所で、ひょうたんを右手と両手の間へ動かす幅。"))
     FIELD(float, healOneHandUntil, 0.16f, "回復：取ってから右手だけで持つ所まで（クリップの進み）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Tip("取ってから、左手が添えるまでは右手に置く。その後は両手の間。"))
     FIELD(float, healOneHandFrom, 0.62f, "回復：戻す前に右手だけで持つ所から（クリップの進み）",
@@ -211,6 +249,10 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("抱えたひょうたんを右手で背中へ掛け、手を下ろす（動捕）。撃つ・吸うのを終えて抱えている時間が"
                       "過ぎたら流す。"))
     FIELD(float, sheatheClipSeconds, 2.042f, "収めるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(float, attackClipSeconds, 2.583f, "攻撃のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
+          HIKARI::Tip("重ねのクリップを替える時に、新しいクリップの姿を取り出すのに使う（layerCatchSeconds）。"))
+    FIELD(float, absorbClipSeconds, 1.958f, "吸い込みのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(float, healClipSeconds, 3.5f, "回復のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, headNode, "Head", "頭の骨（回復で、ひょうたんの口を向ける所）")
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
     FIELD(std::string, leanLowerNode, "Spine1", "傾きを受け持つ下の骨")
@@ -248,10 +290,28 @@ struct PlayerLook : HIKARI::Component {
     float runHeld = 0.0f;
     float sinceRun = 1000.0f;
     float stopLeft = 0.0f;
+    // 回避の終わりの立ち上がりを流している残り（秒。0 は流していない）。
+    float dodgeLeft = 0.0f;
     // ロックオン中の足運び：後ろ歩きにしているか、腰のひねり（度。左が正）。
     bool backward = false;
     float twist = 0.0f;
     bool twistApplied = false;
+    // 向きの跳び：前のフレームの体の向き（度）、模型を前の向きに残している角度（度。左が正）とその速さ（度/秒）、
+    // 模型の物体にいま掛けている角度。
+    bool turnKnown = false;
+    float turnYaw = 0.0f;
+    float turnLag = 0.0f;
+    float turnLagSpeed = 0.0f;
+    float turnApplied = 0.0f;
+    // 重ねのクリップを替えた時に、上半身の骨（PlayerLook.cpp の kCatchNames の Hips より先）に残す
+    // 前の姿との差（骨の局所の回り）、寄せ終わるまでの残り（秒）、骨に掛けているか。
+    // このフレームの傾き・ひねりの足し分（背骨 3 本。重ねて掛け直す）。
+    std::array<HIKARI::GameProjectQuaternion, 13> catchRotation{};
+    float catchLeft = 0.0f;
+    bool catchApplied = false;
+    HIKARI::GameProjectQuaternion swaySpine{0.0f, 0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectQuaternion swayLower{0.0f, 0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectQuaternion swayUpper{0.0f, 0.0f, 0.0f, 1.0f};
     // ならす前の水平の速さ（m/s。止まったかを見る）。
     float rawSpeed = 0.0f;
     bool hasLast = false;
