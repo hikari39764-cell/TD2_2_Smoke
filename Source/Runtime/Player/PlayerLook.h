@@ -52,9 +52,12 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Range(0.1f, 1.0f),
           HIKARI::Tip(
               "ローリングの全体（Player の rollFrames）で、回避のクリップをここまで流す（小さくすると遅く転がる）。"
-              "残り（しゃがみから立ち上がる所）は、入力が無ければ同じ速さで流し切り、待機へ混ぜる。入力があれば"
-              "すぐ歩き・走りへ混ぜる。1 でローリングの間にクリップを流し切る。"))
-    FIELD(float, dodgeExitSeconds, 0.15f, "回避の立ち上がりから待機へ混ぜる長さ（秒）", HIKARI::Range(0.0f, 1.0f))
+              "残り（立ち上がった後、待機の足の置き場へ踏み替える所）は、入力が無ければ同じ速さで流し切り、待機へ"
+              "混ぜる。入力があればすぐ歩き・走りへ混ぜる。1 でローリングの間にクリップを流し切る。"))
+    FIELD(float, dodgeExitSeconds, 0.05f, "回避の立ち上がりから待機へ混ぜる長さ（秒）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("回避のクリップの残りがこの長さになった所から待機へ混ぜる。クリップの終わりは待機の初めの姿に"
+                      "そろえてあり、終わりの手前で足を踏み替える。長くすると踏み替えの途中から混ぜ始め、足が床を"
+                      "滑る（0.15 では 0.3 m ほど）。"))
     FIELD(
         float, turnSnapSpeed, 1500.0f, "向きの跳びとみなす回る速さ（度/秒）", HIKARI::Range(100.0f, 100000.0f),
         HIKARI::Tip("体の向きがこれより速く変わったら（回避の始まり・撃つ向きへそろえる・食らって向き直るなど、規則が"
@@ -62,6 +65,12 @@ struct PlayerLook : HIKARI::Component {
                     "（Player の turnSpeed）より大きくする。"))
     FIELD(float, turnCatchSeconds, 0.16f, "向きの跳びに模型が追いつく長さ（秒）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Tip("0 で追いつかせない（模型も一度に向きを替える）。"))
+    FIELD(
+        float, dodgeTurnCatchSeconds, 0.05f, "回避の入りで模型が向きに追いつく長さ（秒）", HIKARI::Range(0.0f, 1.0f),
+        HIKARI::Tip("回避は入った tick に転がる向きへ体を向け、初めの数 F で大きく進む（1 F に 0.3 m）。"
+                    "turnCatchSeconds のままだと、模型が横・後ろを向いたまま転がり出して足が流れる。0 で一度に向く。"))
+    FIELD(float, hitTurnCatchSeconds, 0.08f, "食らって向き直る時に模型が追いつく長さ（秒）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("のけぞり・吹っ飛びで、規則が体を攻撃の来た向きへ一度に向けた時。0 で一度に向く。"))
     FIELD(float, hitBlendSeconds, 0.08f, "食らった時の動きに入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Tip("のけぞり・吹っ飛び・着地・起き上がり・死の動きへ替える時の混ぜ。"))
     FIELD(float, moveStartSpeed, 0.6f, "歩き出す速さ（m/s）", HIKARI::Range(0.0f, 20.0f),
@@ -69,15 +78,16 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, runStartSpeed, 2.4f, "走りに入る速さ（m/s）", HIKARI::Range(0.0f, 50.0f))
     FIELD(float, switchMargin, 0.3f, "戻る時の差（m/s）", HIKARI::Range(0.0f, 5.0f),
           HIKARI::Tip("入る速さよりこれだけ遅くなってから、一つ前のクリップへ戻す（境目で行き来しない）。"))
-    FIELD(
-        float, moveClipSpeed, 1.2f, "歩きのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
-        HIKARI::Range(0.1f, 50.0f),
-        HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、歩きのクリップを 1 倍で流す（速さに比例して"
-                    "再生を速める）。接地した足が後ろへ流れる速さを、1 倍の模型から測った値（動捕の歩き 1.20 m/s）。"))
-    FIELD(float, runClipSpeed, 0.83f, "走りのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
+    FIELD(float, moveClipSpeed, 1.18f, "歩きのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
           HIKARI::Range(0.1f, 50.0f),
-          HIKARI::Tip("動捕の走りは歩幅が小さく 0.83 m/s。速く走る時は再生の速さの上限（playRateMax）で止まり、"
-                      "足が滑って見える。"))
+          HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、歩きのクリップを 1 倍で流す（速さに比例して"
+                      "再生を速める）。接地した足が後ろへ流れる速さを、1 倍の模型から測った値（動捕の歩きは、着いた足を"
+                      "地面に留める直しで 1.18 m/s にそろえてある）。"))
+    FIELD(float, runClipSpeed, 2.83f, "走りのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
+          HIKARI::Range(0.1f, 50.0f),
+          HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、走りのクリップを 1 倍で流す。動捕の走りは"
+                      "歩幅を脚の伸ばしで広げ、着いた足が地面に対して 2.83 m/s で後ろへ流れるようにそろえてある"
+                      "（走りのクリップを作り直したら、組み立ての記録の速さに合わせる）。"))
     FIELD(float, stopMinRunSeconds, 0.4f, "止まる動きを出す走りの長さ（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("これより長く走ってから止まった時だけ、踏ん張って止まるクリップ（stopClip）を流す。短い時は"
                       "待機へ混ぜるだけ。"))
@@ -318,12 +328,13 @@ struct PlayerLook : HIKARI::Component {
     float twist = 0.0f;
     bool twistApplied = false;
     // 向きの跳び：前のフレームの体の向き（度）、模型を前の向きに残している角度（度。左が正）とその速さ（度/秒）、
-    // 模型の物体にいま掛けている角度。
+    // 模型の物体にいま掛けている角度、いまの跳びを追いつかせる長さ（秒。跳んだ時の状態で決める）。
     bool turnKnown = false;
     float turnYaw = 0.0f;
     float turnLag = 0.0f;
     float turnLagSpeed = 0.0f;
     float turnApplied = 0.0f;
+    float turnCatchNow = 0.16f;
     // 重ねのクリップを替えた時に、上半身の骨（PlayerLook.cpp の kCatchNames の Hips より先）に残す
     // 前の姿との差（骨の局所の回り）、寄せ終わるまでの残り（秒）、骨に掛けているか。
     // このフレームの傾き・ひねりの足し分（背骨 3 本。重ねて掛け直す）。

@@ -408,7 +408,9 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         } else if (band == 3) {
             // 降りた：その時の速さと、入力が目指す速さの大きい方の帯へ。
             band = ahead > look.runStartSpeed ? 2 : (ahead > look.moveStartSpeed ? 1 : 0);
-        } else if (band == 0 && speed > look.moveStartSpeed) {
+        } else if (band == 0 && pushing && speed > look.moveStartSpeed) {
+            // 待機から歩き・走りへは、移動の入力がある時だけ（撃った反動・押されるなど、入力なしで動かされる間は
+            // 待機の足のまま。歩きを流すと、後ろへ押されながら前へ歩いて見える）。
             band = ahead > look.runStartSpeed ? 2 : 1;
         } else if (band == 1) {
             band = speed < moveStop ? 0 : (speed > look.runStartSpeed ? 2 : 1);
@@ -725,22 +727,30 @@ void ApplyBodyScale(HIKARI::ObjectView body, const PlayerLook& look) {
 }
 
 // 向きの跳び：体の向きが turnSnapSpeed より速く変わったら（規則が向きを一度に替えた）、模型の物体だけ前の向きに残し、
-// 臨界減衰のばねで turnCatchSeconds のうちに体の向きへ戻す（初めは止まっていて、なめらかに回り込む）。模型の物体の
-// 向き（親のプレイヤーの空間）には、前のフレームから変わった分だけ上の軸で掛ける（ほかの向きは触らない）。
-void StepTurnLag(HIKARI::ObjectView body, PlayerLook& look, Quat rotation, float dt) {
+// 臨界減衰のばねで追いつかせる（初めは止まっていて、なめらかに回り込む）。追いつく長さは跳んだ時の状態で決める：回避の
+// 入りは dodgeTurnCatchSeconds、食らって向き直る時は hitTurnCatchSeconds（どちらも体がすぐ大きく進むので、模型が
+// 横を向いたまま進むと足が流れる）、ほかは turnCatchSeconds。模型の物体の向き（親のプレイヤーの空間）には、前の
+// フレームから変わった分だけ上の軸で掛ける（ほかの向きは触らない）。
+void StepTurnLag(HIKARI::ObjectView body, PlayerLook& look, const Player& player, Quat rotation, float dt) {
     const float yaw = YawOf(rotation);
-    if (look.turnKnown && dt > 0.0f && look.turnCatchSeconds > 0.0f) {
+    if (look.turnKnown && dt > 0.0f) {
         const float delta = WrapDegrees(yaw - look.turnYaw);
-        if (std::fabs(delta) > look.turnSnapSpeed * dt)
-            look.turnLag = WrapDegrees(look.turnLag - delta);
+        if (std::fabs(delta) > look.turnSnapSpeed * dt) {
+            const PlayerState state = PlayerRules::GetState(player);
+            look.turnCatchNow = state == PlayerState::Roll ? look.dodgeTurnCatchSeconds
+                                : state == PlayerState::Stagger || state == PlayerState::Knockback
+                                    ? look.hitTurnCatchSeconds
+                                    : look.turnCatchSeconds;
+            look.turnLag = look.turnCatchNow > 0.0f ? WrapDegrees(look.turnLag - delta) : 0.0f;
+        }
     }
     look.turnYaw = yaw;
     look.turnKnown = true;
-    if (look.turnCatchSeconds <= 0.0f) {
+    if (look.turnCatchNow <= 0.0f) {
         look.turnLag = look.turnLagSpeed = 0.0f;
     } else {
-        // 臨界減衰（turnCatchSeconds で初めの角度の 4 % まで戻る）。硬いばねなので刻まずに解いた形で進める。
-        const float w = 5.0f / look.turnCatchSeconds;
+        // 臨界減衰（追いつく長さで初めの角度の 4 % まで戻る）。硬いばねなので刻まずに解いた形で進める。
+        const float w = 5.0f / look.turnCatchNow;
         const float decay = std::exp(-w * dt);
         const float carry = look.turnLagSpeed + w * look.turnLag;
         look.turnLag = (look.turnLag + carry * dt) * decay;
@@ -1138,7 +1148,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     if (!object.GetWorldTransform(transform))
         return;
     ApplyBodyScale(body, look);
-    StepTurnLag(body, look, transform.rotation, dt);
+    StepTurnLag(body, look, player, transform.rotation, dt);
 
     TrackMotion(look, transform.position, dt);
     const float speed = std::sqrt(look.velocity.x * look.velocity.x + look.velocity.z * look.velocity.z);
@@ -1212,13 +1222,24 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
                 ? VectorMath::Normalize(GourdSystem::ToCarryAxes(VectorMath::Difference(neckWorld, spineWorld), facing),
                                         Vec3{0.0f, 1.0f, 0.0f})
                 : Vec3{};
-        GameLog::InfoBounded<1100>(
+        // つま先・腰（足の滑りと、模型が体の中心からずれていないかの確かめ）と、下の体のクリップの進み。
+        Vec3 extraWorld{};
+        const Vec3 toeL =
+            SocketWorld(animation, handle, bodyTransform, "LeftToeBase", extraWorld) ? rel(extraWorld) : Vec3{};
+        const Vec3 toeR =
+            SocketWorld(animation, handle, bodyTransform, "RightToeBase", extraWorld) ? rel(extraWorld) : Vec3{};
+        const Vec3 hipsAt =
+            SocketWorld(animation, handle, bodyTransform, "Hips", extraWorld) ? rel(extraWorld) : Vec3{};
+        HIKARI::GameProjectAnimationState clipState{};
+        const float clipTime = animation.GetState(handle, clipState) ? clipState.normalizedTime : -1.0f;
+        GameLog::InfoBounded<1400>(
             "PlayerLook",
             "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f twist=%.1f back=%d hipYaw=%.0f chestYaw=%.0f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
             "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f) foot=(%.3f,%.3f,%.3f) "
             "draw=(%.3f,%.3f,%.3f) torso=(%.3f,%.3f,%.3f) rh=%.2f cd=%d heal=%.1f sheathe=%.2f stop=%.2f/%d slide=%d "
-            "pos=(%.3f,%.3f,%.3f) face=(%.3f,%.3f) footR=(%.3f,%.3f,%.3f) lag=%.1f catch=%.2f gdepth=%.3f gpush=%.3f",
+            "pos=(%.3f,%.3f,%.3f) face=(%.3f,%.3f) footR=(%.3f,%.3f,%.3f) lag=%.1f catch=%.2f gdepth=%.3f gpush=%.3f "
+            "toeL=(%.3f,%.3f,%.3f) toeR=(%.3f,%.3f,%.3f) hips=(%.3f,%.3f,%.3f) clipT=%.3f",
             look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.twist,
             look.backward ? 1 : 0, hipYaw, chestYaw, look.pose, look.layerClip.empty() ? "-" : look.layerClip.c_str(),
             look.layerTime, look.holdLeft, look.carry, held.gourd != nullptr && held.gourd->carryValid ? 1 : 0,
@@ -1227,7 +1248,8 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
             torso.z, look.rightHand, look.carryDriven ? 1 : 0, look.healElapsed, look.sheatheClock, look.stopLeft,
             look.stopFromSlide ? 1 : 0, player.stopSlideFrame, transform.position.x, transform.position.y,
             transform.position.z, facing.x, facing.z, footR.x, footR.y, footR.z, look.turnLag, look.catchLeft,
-            look.gourdDepth, look.gourdPushed);
+            look.gourdDepth, look.gourdPushed, toeL.x, toeL.y, toeL.z, toeR.x, toeR.y, toeR.z, hipsAt.x, hipsAt.y,
+            hipsAt.z, clipTime);
     }
 }
 
