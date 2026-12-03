@@ -54,10 +54,15 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, runStartSpeed, 2.4f, "走りに入る速さ（m/s）", HIKARI::Range(0.0f, 50.0f))
     FIELD(float, switchMargin, 0.3f, "戻る時の差（m/s）", HIKARI::Range(0.0f, 5.0f),
           HIKARI::Tip("入る速さよりこれだけ遅くなってから、一つ前のクリップへ戻す（境目で行き来しない）。"))
-    FIELD(float, moveClipSpeed, 1.39f, "歩きのクリップの 1 倍の速さ（m/s）", HIKARI::Range(0.1f, 50.0f),
-          HIKARI::Tip("この速さで動く時に、歩きのクリップを 1 倍で流す（速さに比例して再生を速める）。"
-                      "接地した足が後ろへ流れる速さを模型から測った値。"))
-    FIELD(float, runClipSpeed, 3.63f, "走りのクリップの 1 倍の速さ（m/s）", HIKARI::Range(0.1f, 50.0f))
+    FIELD(
+        float, moveClipSpeed, 1.2f, "歩きのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
+        HIKARI::Range(0.1f, 50.0f),
+        HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、歩きのクリップを 1 倍で流す（速さに比例して"
+                    "再生を速める）。接地した足が後ろへ流れる速さを、1 倍の模型から測った値（動捕の歩き 1.20 m/s）。"))
+    FIELD(float, runClipSpeed, 0.83f, "走りのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
+          HIKARI::Range(0.1f, 50.0f),
+          HIKARI::Tip("動捕の走りは歩幅が小さく 0.83 m/s。速く走る時は再生の速さの上限（playRateMax）で止まり、"
+                      "足が滑って見える。"))
     FIELD(float, stopMinRunSeconds, 0.4f, "止まる動きを出す走りの長さ（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("これより長く走ってから止まった時だけ、踏ん張って止まるクリップ（stopClip）を流す。短い時は"
                       "待機へ混ぜるだけ。"))
@@ -94,10 +99,10 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, strideTwistSeconds, 0.12f, "ひねりを追う長さ（秒）", HIKARI::Range(0.0f, 1.0f))
 
     // ---- ひょうたんを持つ（上半身に重ねる攻撃・吸い込みのクリップと、ひょうたんの置き場所）
-    FIELD(float, attackCockTime, 0.281f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
+    FIELD(float, attackCockTime, 0.387f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Group("ひょうたんを持つ", false),
           HIKARI::Tip("攻撃のクリップは、抱えた構え → 右へ捻って引く → 前へ振り出す（撃つ）→ 構えへ戻る。"))
-    FIELD(float, attackReleaseTime, 0.715f, "攻撃：振り出した所＝撃つ瞬間（クリップの進み 0〜1）",
+    FIELD(float, attackReleaseTime, 0.761f, "攻撃：振り出した所＝撃つ瞬間（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, attackCockShare, 0.4f, "攻撃：構えの前隙のうち、引くまでに使う割合", HIKARI::Range(0.05f, 0.95f),
           HIKARI::Tip(
@@ -109,18 +114,42 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, holdLingerSeconds, 1.2f, "撃つ・吸うのを終えた後も抱えている時間（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("この間は構えのまま両手の間に持ち、過ぎたら背中へ戻す。続けて撃つ時に背中から出し直さない。"))
     FIELD(float, layerBlendSeconds, 0.12f, "上半身の重ねを入れる・外す混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, healDrinkTime, 0.583f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
-          HIKARI::Tip("頭をいちばん反らす所。Player の healApplyFrame（回復が起きる F）にここが来るよう流す。"))
+    FIELD(float, healDrinkTime, 0.43f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
+          HIKARI::Tip("頭をいちばん反らす所。Player の healApplyFrame（回復が起きる F）にここが来る速さで、初めから"
+                      "終わりまで同じ速さで流す（回復が終わった後も、通常の状態のまま上半身だけ流し切る。回避・被弾・"
+                      "撃つ・吸うで打ち切る）。"))
+    FIELD(float, healGrabTime, 0.095f, "回復：右手が背中からひょうたんを取る所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("ここで背中から右手へ持ち替える（前後 healCarryWidth の間で動かす）。"))
+    FIELD(float, healReleaseTime, 0.70f, "回復：右手がひょうたんを背中へ戻す所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, healCarryWidth, 0.03f, "回復：背中と手の持ち替えに使う幅（クリップの進み）", HIKARI::Range(0.0f, 0.3f))
+    FIELD(float, healOneHandUntil, 0.16f, "回復：取ってから右手だけで持つ所まで（クリップの進み）",
+          HIKARI::Range(0.0f, 1.0f), HIKARI::Tip("取ってから、左手が添えるまでは右手に置く。その後は両手の間。"))
+    FIELD(float, healOneHandFrom, 0.62f, "回復：戻す前に右手だけで持つ所から（クリップの進み）",
+          HIKARI::Range(0.0f, 1.0f))
     FIELD(
-        HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{0.08f, 0.18f, 0.17f}), "回復：両手の間から、ひょうたんの中心（m）",
+        HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{-0.1f, -0.02f, -0.06f}),
+        "回復：両手の間から、ひょうたんの中心（m）",
         HIKARI::Tip(
             "体の向きで 左・上・前。飲む間は口を口元へ向けるので、前へ離すほど口が顔から離れ、上げるほど底が上がる。"))
     FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
           HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
-          HIKARI::Range(0.0f, 2.0f))
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip(
+              "撃つ・吸うで背中から出す時。回復と収める動き（sheatheClip）の間は、クリップの手の動きで持ち替える。"))
+    FIELD(float, sheatheReleaseTime, 0.5f, "収める：右手がひょうたんを背中へ掛ける所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip(
+              "撃つ・吸うのを終えて抱えている時間（holdLingerSeconds）が過ぎたら、収めるクリップを上半身に重ねる。"
+              "ここで右手から背中へ持ち替える（前後 healCarryWidth の幅）。"))
+    FIELD(float, sheatheOneHandFrom, 0.2f, "収める：右手だけで持つ所から（クリップの進み）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("それまでは両手の間、ここから右手に置いて背中へ運ぶ。"))
     FIELD(HIKARI::Vec3, gourdHoldOffset, (HIKARI::Vec3{0.0f, 0.02f, 0.1f}), "両手の間から、ひょうたんの中心（m）",
-          HIKARI::Tip("体の向きで 左・上・前。両手の付け根の真ん中からずらす。"))
+          HIKARI::Tip("胸の向きで 左・上・前（胸が捻れると一緒に回る）。両手の付け根の真ん中からずらす。"))
+    FIELD(HIKARI::Vec3, gourdHandOffset, (HIKARI::Vec3{0.0f, 0.0f, 0.06f}), "右手だけで持つ時、右手から中心（m）",
+          HIKARI::Tip("胸の向きで 左・上・前。回復で取ってから・戻す前と、収める動きで背中へ運ぶ間。"))
     FIELD(HIKARI::Vec3, gourdBackOffset, (HIKARI::Vec3{0.05f, -0.12f, -0.2f}),
           "背中の付け所から、ひょうたんの中心（m）",
           HIKARI::Tip("体の向きで 左・上・前（後ろは負）。背骨の付け所 Socket_Back からずらす。"))
@@ -150,13 +179,19 @@ struct PlayerLook : HIKARI::Component {
               "その場で腰が前へ流れ、膝で踏ん張って起き上がる。移動の入力を離して止まった時だけ流す（押したまま壁や"
               "ボスの体に当たって止まった時は流さない）。止まる途中で動き出すとすぐやめる。"))
     FIELD(float, stopClipSeconds, 1.125f, "走りから止まるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(float, stopClipRootSeconds, 1.0f, "走りから止まるクリップの、根の動きが終わる所（秒）",
+          HIKARI::Range(0.05f, 10.0f),
+          HIKARI::Tip("Player の走りから止まる滑り（stopSlideDistance が 0 より大きい時）の長さ（stopSlideFrames）で、"
+                      "ここまでが流れ切るよう再生の速さを合わせる（体が進む距離とクリップの足がそろう）。"))
     FIELD(std::string, rideClip, "Ride", "筋斗雲に乗っている間のクリップ",
           HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))
     FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("ローリングの全体（Player の rollFrames）で流し切るよう、再生の速さをこの長さから決める。"))
-    FIELD(std::string, staggerClip, "HitStagger", "のけぞりのクリップ（空で使わない）",
-          HIKARI::Tip("上体が後ろへはじかれて戻る。のけぞりの全体（Player の staggerFrames）で流し切る。"))
-    FIELD(float, staggerClipSeconds, 0.5f, "のけぞりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(std::string, staggerClip, "HitHeavy", "のけぞりのクリップ（空で使わない）",
+          HIKARI::Tip("大きく反って後ろへ押され、踏みとどまる（動捕。根の動き 0.87 m × 1.3 で、のけぞりの三歩の距離に"
+                      "近い）。のけぞりの全体（Player の staggerFrames）で流し切る。軽い方は HitLight（0.875 秒。根の"
+                      "動きは 0.17 m なので、のけぞりの三歩では足が滑る）。"))
+    FIELD(float, staggerClipSeconds, 1.0f, "のけぞりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, flyClip, "HitFly", "吹っ飛ぶ宙のクリップ（空で使わない）",
           HIKARI::Tip("膝を抱え、体ごと後ろへ倒れて飛ぶ。地面に着くまで繰り返す。"))
     FIELD(std::string, downClip, "HitDown", "吹っ飛んで着地し、手を突くクリップ（空で使わない）",
@@ -166,12 +201,16 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("起き上がり（Player の getUpFrames）で流し切る。"))
     FIELD(float, getUpClipSeconds, 0.75f, "起き上がりのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, deadClip, "HitDead", "死んだ時のクリップ（空で使わない）",
-          HIKARI::Tip("崩れて手と膝を突き、最後の姿で止まる。"))
+          HIKARI::Tip("手を上げ、膝を突いて両手を突き、うつ伏せに倒れて止まる（動捕。3.9 秒）。"))
     FIELD(std::string, attackClip, "Attack", "攻撃のクリップ（上半身に重ねる）")
     FIELD(std::string, absorbClip, "Absorb", "吸い込みのクリップ（上半身に重ねる）")
     FIELD(std::string, healClip, "Heal", "回復のクリップ（上半身に重ねる。空で使わない）",
-          HIKARI::Tip(
-              "両手のひょうたんを口の前へ持ち上げ、頭を反らして飲み、下ろす。回復（Player の healFrames）で流し切る。"))
+          HIKARI::Tip("右手で背中のひょうたんを取り、両手で口の前へ持ち上げ、頭を反らして飲み、下ろして背中へ戻す"
+                      "（動捕。3.5 秒）。速さは healDrinkTime を回復が起きる F に合わせて決める。"))
+    FIELD(std::string, sheatheClip, "Sheathe", "収めるクリップ（上半身に重ねる。空で使わない）",
+          HIKARI::Tip("抱えたひょうたんを右手で背中へ掛け、手を下ろす（動捕）。撃つ・吸うのを終えて抱えている時間が"
+                      "過ぎたら流す。"))
+    FIELD(float, sheatheClipSeconds, 2.042f, "収めるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, headNode, "Head", "頭の骨（回復で、ひょうたんの口を向ける所）")
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
     FIELD(std::string, leanLowerNode, "Spine1", "傾きを受け持つ下の骨")
@@ -232,6 +271,23 @@ struct PlayerLook : HIKARI::Component {
     float carry = 0.0f;
     bool drinking = false;
     bool carryPlaced = false;
+    // 上半身の重ねが決める、ひょうたんの持ち方：持ち替えの度合いをクリップの進みで決めるか（carryDriven）とその値、
+    // 右手だけに置く度合い（0 両手の間・1 右手）。
+    bool carryDriven = false;
+    float carryTarget = 0.0f;
+    float rightHand = 0.0f;
+    // 回復の上半身の時計：回復を始めてからの F（補間の端数を含む。回復の状態を出た後も流し切る間は数え続ける。負は流して
+    // いない）、前のフレームに回復のクリップを流していたか、始めた時にもう手に持っていたか。
+    // 収める動きの経過（秒。負は流していない）と、前のフレームに抱えていたか（抱えるのが終わった時に収め始める）。
+    float healElapsed = -1.0f;
+    bool healActive = false;
+    bool healStartHeld = false;
+    float sheatheClock = -1.0f;
+    bool wasHolding = false;
+    // 走りから止まるクリップを、規則の滑りに合わせて流しているか（滑りの始まりを一度だけ拾う）と、その再生の速さ。
+    bool stopFromSlide = false;
+    bool slideSeen = false;
+    float stopRate = 1.0f;
     // 撃つ・吸う間か（上半身の重ねが決める）と、ひょうたんの口を狙いへ向けている度合い（0 体の持つ向き・1 狙い）。
     bool aiming = false;
     float aim = 0.0f;

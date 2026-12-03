@@ -70,6 +70,9 @@ void PlayerRules::EnterState(Player& player, PlayerState state) {
     player.state = state;
     player.stateFrame = 0;
     player.advanceStateNextTick = false;
+    // 走りから止まる滑りは、ほかの状態に入ったら打ち切る（通常へ戻った時も、続きから滑らない）。
+    player.stopSlideFrame = -1;
+    player.stopRunSeconds = 0.0f;
 }
 
 bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectFloat3 direction, PlayerDamageKind kind,
