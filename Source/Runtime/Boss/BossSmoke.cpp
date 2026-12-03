@@ -66,11 +66,9 @@ constexpr float kSpinVortexRateSeconds = 0.12f;
 constexpr float kSpinVortexFadeSeconds = 0.5f;
 // 押す点を細かく並べ、残り煙が角ばらないようにする。
 constexpr int kRingPushCount = 12;
-// 斬撃 1 つが残り煙を入れる点の数と並び（判定の幅に対する位置）。
-// 場の霧の域が受け取れる干渉は 32 個までなので、1 本 4 点に抑える。
+// 斬撃 1 つぶんの提出 ID の枠（ナイフ・霧の弾の残り煙が 1 つ目を使う。斬撃の残り煙は残り煙の枠の横線で入れる）。
 constexpr int kWavePoints = 4;
-constexpr float kWavePointOffsets[kWavePoints] = {-0.375f, -0.125f, 0.125f, 0.375f};
-// 残り煙を入れる高さの下限（地面から m）。縦の斬撃の、地面より下の点を地面の上へ寄せる。
+// ナイフ・霧の弾の残り煙を入れる高さ（地面から m）。
 constexpr float kResidueFloor = 0.4f;
 // 剣の霞を外側（剣先）と内側に分ける割合。剣先ほど濃い。
 constexpr float kSwordOuterShare = 0.65f;
@@ -378,27 +376,6 @@ void SwirlSpinVortex(Emitter& emitter, Boss& boss) {
     }
 }
 
-void EmitWaveResidue(Emitter& emitter, const Boss& boss) {
-    for (size_t i = 0; i < boss.waves.size(); ++i) {
-        const auto& wave = boss.waves[i];
-        if (!wave.active || wave.knife || wave.ring || wave.smokeRate <= 0.0f)
-            continue;
-        // 斬撃の本体はエフェクト（BossVisuals）が見せる。ここは通った跡に残る煙（residuePerTwoMeters）だけを、
-        // 刃の waveResidueLag 後ろの地面近くへ入れる。刃のすぐ近くへ入れると、斬撃のエフェクトの域にも入って三日月が
-        // 崩れる。
-        const Vec3 velocity =
-            Add(Mul(wave.direction, wave.speed * boss.waveSmokeDrag), {0.0f, -boss.waveSmokeSink, 0.0f});
-        const Vec3 behind = Sub(wave.position, Mul(wave.direction, boss.waveResidueLag));
-        for (int p = 0; p < kWavePoints; ++p) {
-            Vec3 position = Add(behind, Mul(wave.across, kWavePointOffsets[p] * wave.width));
-            position.y = std::clamp(position.y, boss.ground.y + kResidueFloor,
-                                    boss.ground.y + std::max(kResidueFloor, boss.waveResidueHeight));
-            emitter.Emit(kWaveBase + i * kWavePoints + static_cast<uint64_t>(p), position, boss.waveSmokeRadius,
-                         wave.smokeRate / kWavePoints, velocity);
-        }
-    }
-}
-
 void EmitKnifeTrail(Emitter& emitter, const Boss& boss) {
     // ナイフ・霧の弾の残り煙：弾の真下の地面近くへ 1 点だけ入れる。弾そのもの（細い霧の尾）は、弾の
     // エフェクトの域が見せる。提出 ID は斬撃と同じ枠の 1 つ目（同じ枠に斬撃とナイフが同時に居ることは無い）。
@@ -436,7 +413,6 @@ void BossSmoke::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss
     PartWaveMist(emitter, boss);
     PartPierceMist(emitter, boss);
     SwirlSpinVortex(emitter, boss);
-    EmitWaveResidue(emitter, boss);
     EmitKnifeTrail(emitter, boss);
 }
 

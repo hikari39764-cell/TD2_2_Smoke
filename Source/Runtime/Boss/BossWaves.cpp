@@ -24,8 +24,10 @@ constexpr int kHitSubsteps = 2;
 // 地面からこれより下へ潜った斬撃は消す (m)。
 constexpr float kBelowGroundLimit = 1.0f;
 constexpr float kResidueStep = 2.0f;
-// 放った直後に貯めた残り煙を、1 tick にこの割合ずつ足して返す。
-constexpr float kOwedSmokeShare = 0.25f;
+// 斬撃の跡の残り煙の横線：注入を 1 tick に滑らせる最長の距離 (m。60 m/秒を超えると線にならない)と、入れる高さの
+// 下限（地面から m。縦の斬撃の、地面より下の点を地面の上へ寄せる）。
+constexpr float kResidueSlidePerTick = 0.9f;
+constexpr float kResidueFloor = 0.4f;
 // 回し蹴りの輪が消えた所に残り煙を置く点の数。
 constexpr int kRingResiduePoints = 6;
 // …その 1 点の半径（斬撃が消えた所の煙の半径 depositRadius に対する割合。円に沿って滑らせるので細くする）。
@@ -441,16 +443,34 @@ void AdvanceAndHit(BossFrame& frame, BossWave& wave, float growPerFrame) {
     }
 }
 
+// 横線ごとの 0〜1 の乱数（斬撃の id・横線の番号・用途から。フレームの刻みに依らない）。
+float BarNoise(uint64_t id, uint32_t index, uint32_t salt) {
+    uint32_t n = static_cast<uint32_t>(id) * 747796405u + index * 2891336453u + salt * 277803737u;
+    n = (n ^ (n >> 16u)) * 0x7feb352du;
+    n = (n ^ (n >> 15u)) * 0x846ca68bu;
+    n ^= n >> 16u;
+    return static_cast<float>(n & 0xffffffu) / 16777215.0f;
+}
+
 void PaintLine(BossFrame& frame, BossWave& wave, bool ending) {
     Boss& boss = frame.boss;
-    // 飛んだ地面を燃やす。火は刃の burnLineLag m 後ろまで（刃より先に地面が燃えて見えないように）。当たって・
-    // 飛びきって消える tick には、残りを刃の所まで塗ってから消す。
+    // 飛んだ地面を燃やす：進む向きに直交する短い横線を burnLineStep m ごとに重ねる（長さ・左右のずれは横線ごとに
+    // ばらつく）。火は刃の burnLineLag m 後ろまで（刃より先に地面が燃えて見えないように）。当たって・飛びきって消える
+    // tick には、残りを刃の所まで塗ってから消す。
     if (wave.burnWidth > 0.0f) {
         const float lag = ending ? 0.0f : std::max(0.0f, boss.burnLineLag);
-        if (wave.travelled > lag) {
-            const Vec3 to = Sub(wave.position, Mul(wave.direction, lag));
-            BurnFieldAccess::PaintSegment(frame.world, wave.burnFrom, to, wave.burnWidth, wave.burnSeconds);
-            wave.burnFrom = to;
+        const float reach = wave.travelled - lag;
+        const Vec3 side = Normalize(VectorMath::FlatLeft(FlatNormalize(wave.direction)), Vec3{1.0f, 0.0f, 0.0f});
+        const float shortest = std::min(boss.burnLineLengthMin, boss.burnLineLengthMax);
+        const float longest = std::max(boss.burnLineLengthMin, boss.burnLineLengthMax);
+        while (wave.burnNext <= reach) {
+            const uint32_t k = wave.burnBars++;
+            const Vec3 at = Sub(wave.position, Mul(wave.direction, wave.travelled - wave.burnNext));
+            const float half = 0.5f * wave.burnWidth * (shortest + (longest - shortest) * BarNoise(wave.id, k, 1u));
+            const Vec3 center = Add(at, Mul(side, (BarNoise(wave.id, k, 2u) * 2.0f - 1.0f) * boss.burnLineShift));
+            BurnFieldAccess::PaintSegment(frame.world, Sub(center, Mul(side, half)), Add(center, Mul(side, half)),
+                                          boss.burnLineThickness, wave.burnSeconds);
+            wave.burnNext += std::max(0.2f, boss.burnLineStep);
         }
     }
     // 「交差」を待つ斬撃：狙った所へ届いた・当たった・飛びきった時に、そこで爆ぜて X の火を残す。
@@ -460,22 +480,31 @@ void PaintLine(BossFrame& frame, BossWave& wave, bool ending) {
     }
 }
 
-void AccrueResidue(const BossFrame& frame, BossWave& wave, float before) {
-    const Boss& boss = frame.boss;
-    // 斬撃は霞：通った跡に煙が残る（2 m 進むごとに residuePerTwoMeters）。
-    // 煙は刃の waveResidueLag 後ろへ入れる。そこまで進む前の分は貯めておき、後から少しずつ足す。
+void AccrueResidue(BossFrame& frame, BossWave& wave, float before) {
+    Boss& boss = frame.boss;
     // ナイフ・霧の弾は、飛んだ跡の真下の地面近くへ薄く残し（2 m 進むごとに knifeTrailResidue）、消えた所にも残す。
     if (wave.knife) {
         wave.smokeRate = (wave.travelled - before) / kResidueStep * boss.knifeTrailResidue / frame.dt;
-    } else {
-        const float smoke = (wave.travelled - before) / kResidueStep * boss.residuePerTwoMeters;
-        if (wave.travelled < boss.waveResidueLag) {
-            wave.smokeOwed += smoke;
-        } else {
-            const float payback = wave.smokeOwed * kOwedSmokeShare;
-            wave.smokeOwed -= payback;
-            wave.smokeRate = (smoke + payback) / frame.dt;
-        }
+        return;
+    }
+    // 斬撃は霞：通った跡に煙が残る（2 m 進むごとに residuePerTwoMeters）。刃の waveResidueLag 後ろの地面近くへ、
+    // 進む向きに直交する横線を waveResidueStep m ごとに置く（縦の筋を並べた時の隙間を出さない）。横線は、残り煙の
+    // 枠の注入を 1 tick に 1 m 未満ずつ滑らせて引く。長さ・左右のずれは横線ごとにばらつく。
+    const float step = std::max(0.5f, boss.waveResidueStep);
+    const Vec3 side = Normalize(VectorMath::FlatLeft(FlatNormalize(wave.direction)), Vec3{1.0f, 0.0f, 0.0f});
+    while (wave.residueNext <= wave.travelled - boss.waveResidueLag) {
+        const uint32_t k = wave.residueBars++;
+        Vec3 at = Sub(wave.position, Mul(wave.direction, wave.travelled - wave.residueNext));
+        at.y = std::clamp(at.y, boss.ground.y + kResidueFloor,
+                          boss.ground.y + std::max(kResidueFloor, boss.waveResidueHeight));
+        const float length = wave.width * boss.waveResidueBarShare * (0.8f + 0.3f * BarNoise(wave.id, k, 11u));
+        const Vec3 center = Add(at, Mul(side, (BarNoise(wave.id, k, 12u) * 2.0f - 1.0f) * boss.waveResidueShift));
+        const int frames = std::max(1, static_cast<int>(std::ceil(length / kResidueSlidePerTick)));
+        const float sign = BarNoise(wave.id, k, 13u) < 0.5f ? -1.0f : 1.0f;
+        BossWaves::AddDeposit(boss, Sub(center, Mul(side, 0.5f * length * sign)), step / kResidueStep *
+                              boss.residuePerTwoMeters, boss.waveSmokeRadius, frames, 0, {}, 0.0f,
+                              Mul(side, sign * length / static_cast<float>(frames)));
+        wave.residueNext += step;
     }
 }
 
@@ -520,7 +549,7 @@ void BossWaves::Step(BossFrame& frame) {
 }
 
 void BossWaves::AddDeposit(Boss& boss, Vec3 position, float smoke, float radius, int frames, int waitFrames,
-                           Vec3 orbitCenter, float orbitStep) {
+                           Vec3 orbitCenter, float orbitStep, Vec3 slide) {
     if (smoke <= 0.0f)
         return;
     const float perFrameShare = 1.0f / static_cast<float>(std::max(1, frames));
@@ -556,6 +585,7 @@ void BossWaves::AddDeposit(Boss& boss, Vec3 position, float smoke, float radius,
     target->waitFrames = std::max(0, waitFrames);
     target->orbitCenter = orbitCenter;
     target->orbitStep = orbitStep;
+    target->slide = slide;
 }
 
 void BossWaves::DeliverCatch(Boss& boss, const BossWave& wave) {
@@ -619,6 +649,7 @@ void BossWaves::StepDeposits(Boss& boss) {
             const Vec3 arm = RotateY(Sub(deposit.position, deposit.orbitCenter), deposit.orbitStep);
             deposit.position = Add(deposit.orbitCenter, arm);
         }
+        deposit.position = Add(deposit.position, deposit.slide);
     }
 }
 

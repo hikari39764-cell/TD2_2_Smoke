@@ -224,6 +224,14 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.1f, 40.0f))
     FIELD(float, burnLineLag, 1.2f, "残す火「線」：火が飛ぶ刃の後ろへ遅れる距離 (m。0 だと刃の真下から燃える)",
           HIKARI::Range(0.0f, 10.0f))
+    // 線は、斬撃の進む向きに直交する短い横線を、進みに合わせて詰めて重ねる（端がぎざぎざの帯。縦の帯を並べた時の
+    // 隙間を出さない）。横線ごとに長さと左右のずれをばらつかせる。
+    FIELD(float, burnLineStep, 1.0f, "…横線を重ねる間隔（斬撃が進む m ごとに 1 本）", HIKARI::Range(0.2f, 10.0f))
+    FIELD(float, burnLineLengthMin, 1.7f, "…横線の長さ：表の「火の幅」のこの倍から", HIKARI::Range(0.1f, 10.0f))
+    FIELD(float, burnLineLengthMax, 2.2f, "…この倍まで（横線ごとにばらつく）", HIKARI::Range(0.1f, 10.0f))
+    FIELD(float, burnLineShift, 0.5f, "…横線の中心を左右へずらす幅 (m)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, burnLineThickness, 1.2f, "…横線の太さ (m。間隔より太くすると、横線どうしがつながる)",
+          HIKARI::Range(0.1f, 10.0f))
     FIELD(float, burnPoolForward, 2.5f, "残す火「池」：上段溜めの池を置く所（ボスの前 m。振り下ろした所）",
           HIKARI::Range(0.0f, 20.0f))
     FIELD(float, absorbCatchRange, 5.0f, "吸い込み：斬撃・ナイフを吸える距離 (m)", HIKARI::Range(0.0f, 50.0f),
@@ -619,12 +627,16 @@ struct Boss : BossRuntime {
     FIELD(float, swingSmoke, 6.0f, "剣の一振りが描く煙（仮）", HIKARI::Range(0.0f, 1000.0f))
     FIELD(float, kamaeSmoke, 2.0f, "構えで剣先に集まる煙（仮）", HIKARI::Range(0.0f, 1000.0f))
     FIELD(int, kamaeSmokeFrames, 15, "構えの煙を出す長さ (F)", HIKARI::Range(1, 120))
-    NOTE("斬撃の残り煙は、刃が通り過ぎた後ろの地面近くへ入れます（吸える霧）。斬撃そのものの見た目はエフェクトです。")
+    NOTE("斬撃の残り煙は、刃が通り過ぎた後ろの地面近くへ、進む向きに直交する横線で入れます（吸える霧）。"
+         "斬撃そのものの見た目はエフェクトです。")
     FIELD(float, waveSmokeRadius, 1.2f, "斬撃の残り煙の 1 点の半径 (m)", HIKARI::Range(0.05f, 10.0f))
     FIELD(float, waveResidueLag, 5.0f, "残り煙を入れる位置（刃の何 m 後ろか。斬撃のエフェクトの域より後ろにする）",
           HIKARI::Range(0.0f, 20.0f))
     FIELD(float, waveResidueHeight, 0.7f, "残り煙を入れる高さの上限（地面から m）", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, waveSmokeDrag, 0.1f, "残り煙を押す速さ（斬撃の速さに対する割合）", HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, waveResidueStep, 2.5f, "残り煙の横線を置く間隔（斬撃が進む m ごとに 1 本）", HIKARI::Range(0.5f, 20.0f))
+    FIELD(float, waveResidueBarShare, 0.8f, "…横線の長さ（斬撃の幅に対する割合。横線ごとに 0.8〜1.1 倍ばらつく）",
+          HIKARI::Range(0.05f, 2.0f))
+    FIELD(float, waveResidueShift, 0.8f, "…横線の中心を左右へずらす幅 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, waveSmokeSink, 1.5f, "残り煙が下へ落ちる速さ (m/秒)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, swordSmokeRadius, 0.7155f, "剣が煙を入れる半径 (m)", HIKARI::Range(0.05f, 10.0f))
     FIELD(float, depositRadius, 1.5f, "斬撃が消えた所の煙の半径 (m)", HIKARI::Range(0.05f, 10.0f))
