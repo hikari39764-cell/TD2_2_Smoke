@@ -42,6 +42,10 @@ struct PlayerLook : HIKARI::Component {
     // ---- 動き（クリップを替える速さと、再生の速さ）
     FIELD(float, blendSeconds, 0.28f, "切り替えの混ぜ（秒）", HIKARI::Range(0.0f, 2.0f), HIKARI::Group("動き", false),
           HIKARI::Tip("待機・歩き・走りのクリップを替える時に混ぜる長さ。"))
+    FIELD(float, blendReadyWeight, 0.9f, "次の切り替えを待つ混ぜの進み（0〜1）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("クリップを混ぜている途中で次のクリップへ替えると、姿が 1 フレームで跳ぶ（混ぜの途中の姿からは"
+                      "混ぜ直せない）。前の混ぜがこの割合まで進むまで、待機・歩き・走り・止まる動きへ替えるのを待つ。"
+                      "1 で混ぜ終わるまで待つ、0 で待たない（跳ぶ）。回避・食らった動きは待たずにすぐ替える。"))
     FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, hitBlendSeconds, 0.08f, "食らった時の動きに入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Tip("のけぞり・吹っ飛び・着地・起き上がり・死の動きへ替える時の混ぜ。"))
@@ -90,10 +94,10 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, strideTwistSeconds, 0.12f, "ひねりを追う長さ（秒）", HIKARI::Range(0.0f, 1.0f))
 
     // ---- ひょうたんを持つ（上半身に重ねる攻撃・吸い込みのクリップと、ひょうたんの置き場所）
-    FIELD(float, attackCockTime, 0.294f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
+    FIELD(float, attackCockTime, 0.281f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Group("ひょうたんを持つ", false),
           HIKARI::Tip("攻撃のクリップは、抱えた構え → 右へ捻って引く → 前へ振り出す（撃つ）→ 構えへ戻る。"))
-    FIELD(float, attackReleaseTime, 0.72f, "攻撃：振り出した所＝撃つ瞬間（クリップの進み 0〜1）",
+    FIELD(float, attackReleaseTime, 0.715f, "攻撃：振り出した所＝撃つ瞬間（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, attackCockShare, 0.4f, "攻撃：構えの前隙のうち、引くまでに使う割合", HIKARI::Range(0.05f, 0.95f),
           HIKARI::Tip(
@@ -105,7 +109,7 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, holdLingerSeconds, 1.2f, "撃つ・吸うのを終えた後も抱えている時間（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("この間は構えのまま両手の間に持ち、過ぎたら背中へ戻す。続けて撃つ時に背中から出し直さない。"))
     FIELD(float, layerBlendSeconds, 0.12f, "上半身の重ねを入れる・外す混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, healDrinkTime, 0.6f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
+    FIELD(float, healDrinkTime, 0.583f, "回復：飲む所（クリップの進み 0〜1）", HIKARI::Range(0.05f, 0.95f),
           HIKARI::Tip("頭をいちばん反らす所。Player の healApplyFrame（回復が起きる F）にここが来るよう流す。"))
     FIELD(
         HIKARI::Vec3, healHoldOffset, (HIKARI::Vec3{0.08f, 0.18f, 0.17f}), "回復：両手の間から、ひょうたんの中心（m）",

@@ -111,6 +111,15 @@ bool PlayClip(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
     return true;
 }
 
+// 前のクリップの混ぜが、次のクリップへ替えてよい所まで進んだか。混ぜの途中で次の混ぜを始めると、エンジンは混ぜ元を
+// 捨てて今の混ぜ先だけから混ぜ直すので、姿が 1 フレームで跳ぶ。
+bool BlendSettled(const HIKARI::AnimationView& animation, uint64_t handle, const PlayerLook& look) {
+    HIKARI::GameProjectAnimationState state{};
+    if (!animation.GetState(handle, state))
+        return true;
+    return state.transitioning == 0u || state.transitionWeight >= look.blendReadyWeight;
+}
+
 // 位置の補間が終わった描画姿勢から速度と加速度を測る。
 void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
     if (look.hasLast && dt > 0.0f) {
@@ -163,10 +172,10 @@ void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool 
 // 走りから止まる：しばらく走ってから止まった時に、踏ん張って止まるクリップを一度流し、終わりの手前で待機へ混ぜる。
 // 止まったかどうかは、ならす前の速さ（rawSpeed）で見る（ならした速さは落ちるのが遅く、帯が走り → 歩き → 待機と
 // 落ちる間に歩きのクリップが挟まるため）。始めるのは移動の入力を離した時だけ（pushing の間は、壁やボスの体に
-// 当たって止まっても踏ん張らない）。止まる途中で動き出す・乗るとやめる。流している間は true（帯のクリップへ
-// 替えない）。
+// 当たって止まっても踏ん張らない）。前のクリップの混ぜがまだ途中（settled が false）の間は始めない。止まる途中で
+// 動き出す・乗るとやめる。流している間は true（帯のクリップへ替えない）。
 bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, int band, bool riding,
-              bool pushing, float dt) {
+              bool pushing, bool settled, float dt) {
     if (band == 2) {
         look.runHeld += dt;
         look.sinceRun = 0.0f;
@@ -191,7 +200,7 @@ bool StepStop(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
     }
     const bool stopOk = !look.stopClip.empty() && look.failedClip != look.stopClip;
     if (riding || pushing || look.backward || look.rawSpeed >= moveStop || (look.band != 1 && look.band != 2) ||
-        !stopOk || look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
+        !stopOk || !settled || look.runHeld < look.stopMinRunSeconds || look.sinceRun > kStopWindowSeconds)
         return false;
     if (!PlayClip(animation, handle, look, look.stopClip, look.stopBlendSeconds, false))
         return false;
@@ -279,7 +288,10 @@ void StepPose(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
     look.runHeld = 0.0f;
 }
 
-// 境目でクリップが行き来しないよう、速さの帯には出入りで別々のしきい値を使う。
+// 境目でクリップが行き来しないよう、速さの帯には出入りで別々のしきい値を使う。加速・減速の途中で通り過ぎるだけの帯の
+// クリップは挟まない（挟むと、混ぜの途中で次の混ぜが始まって姿が跳ぶ）：動き出す時は、入力が目指す速さ（wanted）が
+// 走りなら待機から直に走りへ。走りから歩きへ落とすのは、入力が歩きの速さを目指している時だけ（入力を離して止まる
+// 途中は走りのまま待機へ）。
 void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const Player& player,
                bool grounded, bool riding, float speed, float dt) {
     if (!look.started) {
@@ -290,18 +302,26 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
     if (look.pose == kPoseNone) {
         const float moveStop = std::max(0.0f, look.moveStartSpeed - look.switchMargin);
         const float runStop = std::max(moveStop, look.runStartSpeed - look.switchMargin);
+        const float wanted =
+            PlayerRules::MoveSpeedLimit(player) * std::min(1.0f, std::hypot(player.moveInput.x, player.moveInput.z));
+        const float ahead = std::max(speed, wanted);
         int band = look.band;
         if (riding) {
             band = 3;
+        } else if (look.playing.empty()) {
+            // 状態に合わせた動き（回避など）が終わった：入力が目指す速さの帯へ（終わってすぐ動き出す時に待機を挟まず、
+            // 入力が無ければ、動きの終わりの滑りが測った速さに残っていても待機へ）。
+            band = wanted > look.runStartSpeed ? 2 : (wanted > look.moveStartSpeed ? 1 : 0);
         } else if (band == 3) {
-            // 降りた：その時の速さの帯へ。
-            band = speed > look.runStartSpeed ? 2 : (speed > look.moveStartSpeed ? 1 : 0);
+            // 降りた：その時の速さと、入力が目指す速さの大きい方の帯へ。
+            band = ahead > look.runStartSpeed ? 2 : (ahead > look.moveStartSpeed ? 1 : 0);
         } else if (band == 0 && speed > look.moveStartSpeed) {
-            band = speed > look.runStartSpeed ? 2 : 1;
+            band = ahead > look.runStartSpeed ? 2 : 1;
         } else if (band == 1) {
             band = speed < moveStop ? 0 : (speed > look.runStartSpeed ? 2 : 1);
         } else if (band == 2) {
-            band = speed < moveStop ? 0 : (speed < runStop ? 1 : 2);
+            const bool walking = wanted > look.moveStartSpeed && wanted <= look.runStartSpeed;
+            band = speed < moveStop ? 0 : (speed < runStop && walking ? 1 : 2);
         }
         // 乗る構えのクリップが模型に無い時は、待機で乗る（流せなかったクリップは毎フレーム試し直さない）。
         const bool rideOk = !look.rideClip.empty() && look.failedClip != look.rideClip;
@@ -315,7 +335,9 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         const std::string& clip = band == 3 ? (rideOk ? look.rideClip : look.idleClip)
                                             : (band == 2 ? runClip : (band == 1 ? moveClip : look.idleClip));
         const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
-        if (!StepStop(animation, handle, look, band, riding, pushing, dt) && clip != look.playing &&
+        // 前の混ぜがほぼ終わるまでは、帯のクリップを替えない（その間は前の帯のまま流す）。
+        const bool settled = BlendSettled(animation, handle, look);
+        if (!StepStop(animation, handle, look, band, riding, pushing, settled, dt) && clip != look.playing && settled &&
             PlayClip(animation, handle, look, clip, look.blendSeconds, true))
             look.band = band;
     }
@@ -632,16 +654,20 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         };
         const float hipYaw = lineYaw("LeftUpLeg", "RightUpLeg");
         const float chestYaw = lineYaw("LeftArm", "RightArm");
-        GameLog::InfoBounded<720>(
+        // 左足の位置（mm まで）。繰り返すクリップの継ぎ目で姿が止まっていないかを、フレームごとの動きで見る。
+        Vec3 footWorld{};
+        const Vec3 foot =
+            SocketWorld(animation, handle, bodyTransform, "LeftFoot", footWorld) ? rel(footWorld) : Vec3{};
+        GameLog::InfoBounded<800>(
             "PlayerLook",
             "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f twist=%.1f back=%d hipYaw=%.0f chestYaw=%.0f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
-            "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f)",
+            "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f) foot=(%.3f,%.3f,%.3f)",
             look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.twist,
             look.backward ? 1 : 0, hipYaw, chestYaw, look.pose, look.layerClip.empty() ? "-" : look.layerClip.c_str(),
             look.layerTime, look.holdLeft, look.carry, held.gourd != nullptr && held.gourd->carryValid ? 1 : 0,
             sockets ? 1 : 0, l.x, l.y, l.z, r.x, r.y, r.z, b.x, b.y, b.z, g.x, g.y, g.z, ga.x, ga.y, ga.z,
-            look.drinking ? 1 : 0, h.x, h.y, h.z);
+            look.drinking ? 1 : 0, h.x, h.y, h.z, foot.x, foot.y, foot.z);
     }
 }
 
