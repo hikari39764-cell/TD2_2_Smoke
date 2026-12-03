@@ -748,10 +748,11 @@ size_t BossVisuals::GetFluidDomainDemand(const Boss& boss, const BossBody* look)
     const BossMove* move = BossRules::GetMove(boss, boss.move);
     const bool kicking = boss.state == BossState::Act && move != nullptr && move->type == BossMoveType::Kick &&
                          !boss.fx.ringVfx.IsValid();
-    // 胴の煙と、燃える刀身の流体の炎は、出し続ける域なので、斬撃の枠の上限とは別に数える。
+    // 胴の煙と、刀にまとう霧・燃える刀身の流体の炎は、出し続ける域なので、斬撃の枠の上限とは別に数える。
     return std::min(kBossSlashEffectCapacity + 1, live + (boss.fx.swordSmoke ? 1 : 0) + (kicking ? 1 : 0)) + bursts +
            (look != nullptr && look->state.smokeVfx.IsValid() ? 1 : 0) +
            (look != nullptr && look->state.accents.bladeFireVfx.IsValid() ? 1 : 0) +
+           (look != nullptr && look->state.accents.bladeMistVfx.IsValid() ? 1 : 0) +
            (look != nullptr && look->state.accents.gatherVfx.IsValid() ? 1 : 0);
 }
 
