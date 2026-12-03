@@ -35,6 +35,9 @@ void CloudMountArrival::Begin(const CloudMount& mount, CloudMountArrivalState& s
     state.flySeconds =
         std::max(kMinimumFlySeconds, static_cast<float>(std::max(1, mount.summonFrames)) *
                                          std::clamp(mount.summonArriveFraction, 0.0f, 1.0f) / FixedTick::kPerSecond);
+    // 演出が呼んだ雲（プレイヤーはまだ乗っていない）は、演出の拍が決めた長さで飛んで来る。
+    if (mount.scriptWaiting && mount.scriptFlySeconds > 0.0f)
+        state.flySeconds = std::max(kMinimumFlySeconds, mount.scriptFlySeconds);
     // 道の長さの見積もり（弦と、曲がりの点を通る折れ線の平均）。出だしの速さは 平均 × 進みの曲線の傾き（ease の冪）。
     const float length = 0.5f * (Length(from) + Length(Difference(from, bend)) + Length(bend));
     const float peak = std::max(1.0f, mount.summonFlyEasePower) * length / state.flySeconds;

@@ -1,0 +1,39 @@
+#pragma once
+
+#include "SerpentComponent.h"
+
+namespace Project_TD2_2 {
+
+// 大蛇の頭の動きと体（背骨）。頭が通った所を記録し、そこから背骨の点を等しい間で取り直す。演出の間は決まった道筋
+// （SerpentPath）、追跡戦は島の周りの輪をたどる。世界（物理・入力・見た目）を知らない。
+namespace SerpentMotion {
+
+// 頭が通った所の記録を消し、体の長さを 0 にする。
+void ResetTrail(Serpent& serpent);
+// 頭を position へ置き、velocity（m/秒）を進む向きと速さにする。上の向きは前の上の向きを回して続け、世界の上へ
+// ゆっくり戻す（真上・真下を向いている間は戻さない）。頭の通った所を記録し、背骨を作り直す。
+void SetHead(Serpent& serpent, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectFloat3 velocity, float dt);
+
+// 決まった道筋の 1 tick（時刻は演出の資産の時刻にならして合わせる）。
+void StepScripted(Serpent& serpent, float dt);
+// 決まった道筋を seconds 秒まで一度に進めた姿にする（演出を飛ばした時。体もその道筋の上に伸ばす）。
+void JumpScripted(Serpent& serpent, float seconds);
+
+// 追跡戦の輪を作り、輪を回る向きと、始めの速さ・体の長さを決める（位置・向き・速さは今のまま続ける）。player は
+// プレイヤーの体の中心（いなければ hasPlayer を偽）。
+void BeginChase(Serpent& serpent, HIKARI::GameProjectFloat3 player, bool hasPlayer);
+// 追跡戦の 1 tick：プレイヤーとの距離で速さを決め、輪の上の先の点（遠すぎる間はプレイヤーの前の輪の点）へ頭を回す。
+void StepChase(Serpent& serpent, HIKARI::GameProjectFloat3 player, HIKARI::GameProjectFloat3 playerVelocity, float dt,
+               uint64_t tick);
+
+// 輪の上の、輪の始めから arc m の点（輪の長さで回る）。輪が無ければ原点。
+HIKARI::GameProjectFloat3 LoopPoint(const SerpentChaseRuntime& chase, float arc);
+// 輪の上の、point にいちばん近い点の、輪の始めからの長さ (m)。
+float LoopNearestArc(const SerpentChaseRuntime& chase, HIKARI::GameProjectFloat3 point);
+// 体の上の、頭から arc m の点（背骨の点の間は直線。体の長さを超えれば尾）。
+HIKARI::GameProjectFloat3 BodyPoint(const SerpentState& state, float arc);
+// 体の上の、point にいちばん近い点の、頭からの長さ (m)。
+float BodyNearestArc(const SerpentState& state, HIKARI::GameProjectFloat3 point);
+
+} // namespace SerpentMotion
+} // namespace Project_TD2_2

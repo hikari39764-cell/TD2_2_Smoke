@@ -30,6 +30,8 @@ public:
     static int GetChain(const Boss& boss);
     // フェーズ 2 への変わり目の間（無敵で、技を出さない）。
     static bool IsPhaseShifting(const Boss& boss);
+    // いまの戦いの段階（1・2：HP の条の何本目、3：2 本目が空になり第 3 段階へ入った後）。
+    static int GetPhaseNumber(const Boss& boss);
     // いま気絶するのに要る気絶値。気絶するたびに stunMax の stunMaxGrowth 倍ずつ増える（崩れた気絶も数える）。
     static float GetStunThreshold(const Boss& boss);
     // 剣が燃えているか：火を残す技の間は前隙の最初から、フェーズ 2 では待機中も技の間もいつも。気絶中は消える。

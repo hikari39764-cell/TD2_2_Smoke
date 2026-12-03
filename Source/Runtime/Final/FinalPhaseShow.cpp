@@ -1,0 +1,176 @@
+#include "FinalPhaseShow.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "HIKARI/Extend/World.h"
+#include "../Boss/BossComponent.h"
+#include "../Boss/BossMath.h"
+#include "../Boss/BossShowPlayback.h"
+#include "../BossBody/BossBodyComponent.h"
+#include "../BossBody/BossCinematicShared.h"
+#include "../Common/ComponentLookup.h"
+#include "../Player/Player.h"
+#include "../Player/PlayerLook.h"
+#include "../Player/PlayerRules.h"
+#include "FinalPhaseRules.h"
+#include "SerpentComponent.h"
+
+namespace Project_TD2_2::FinalPhaseShow {
+namespace {
+
+using Vec3 = HIKARI::GameProjectFloat3;
+
+// 演技（Show）か渡し（Settle）で、飛ばしていない間：クリップを頼み、資産の時刻で見た目を決める。
+bool Acting(const FinalPhaseState& state) {
+    return (state.beat == FinalBeat::Show || state.beat == FinalBeat::Settle) && !state.skipped;
+}
+
+// 済み（Done）の後も、プレイヤーのクリップの区間が残っている間（雲に乗った後の区間を最後まで流す）。
+bool PlayerClipRemains(const FinalPhaseState& state, float seconds) {
+    return state.beat == FinalBeat::Done && !state.skipped &&
+           FinalPhaseRules::ClipAt(state.playerClips, seconds, false) != nullptr;
+}
+
+// ゲームのカメラが向いておく所：大蛇が出ていればその頭、いなければプレイヤーの前 finalCameraFocusDistance。
+Vec3 Focus(const FinalPhase& final) {
+    bool found = false;
+    Vec3 focus = final.state.focus;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        if (!found && serpent.state.mode != SerpentMode::Hidden) {
+            found = true;
+            focus = serpent.state.headPosition;
+        }
+    });
+    if (found)
+        return focus;
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        HIKARI::GameProjectTransform transform{};
+        if (found || !object.GetWorldTransform(transform))
+            return;
+        found = true;
+        const Vec3 facing = BossMath::FlatNormalize(PlayerRules::GetFacing(player),
+                                                    FinalPhaseRules::StageDirection(final, {0.0f, 0.0f, -1.0f}));
+        focus = BossMath::Add(transform.position, BossMath::Mul(facing, final.finalCameraFocusDistance));
+    });
+    return focus;
+}
+
+// プレイヤーの模型へ、資産のクリップの区間（PlayerAnim.<クリップ>）を頼む。演技の間は終わった区間も次の区間まで最後の
+// 姿で持ち、渡しと済みの後は区間の中だけ流す（区間が終われば、ふだんの姿＝雲の上へ混ぜて戻る）。
+void DrivePlayer(FinalPhase& final, float ahead) {
+    FinalPhaseState& state = final.state;
+    const bool driving = Acting(state) || PlayerClipRemains(state, ahead);
+    const FinalClipCue* clip =
+        driving ? FinalPhaseRules::ClipAt(state.playerClips, ahead, state.beat == FinalBeat::Show) : nullptr;
+    if (clip == nullptr && !state.playerClipShown)
+        return;
+    ComponentLookup::ForEachGame<PlayerLook>([&](HIKARI::ObjectView, PlayerLook& look) {
+        look.cinematicBlendOut = final.finalClipBlendOutSeconds;
+        if (clip == nullptr) {
+            look.cinematicClip.clear();
+            return;
+        }
+        look.cinematicClip = clip->clip;
+        look.cinematicNormalized = FinalPhaseRules::ClipProgress(*clip, ahead);
+    });
+    state.playerClipShown = clip != nullptr;
+}
+
+} // namespace
+
+void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
+    FinalPhaseState& state = final.state;
+    if (state.beat == FinalBeat::None)
+        return;
+    const float dt = std::max(0.0f, seconds);
+    const float rate = BossShowPlayback::ClampRate(final.finalPlaybackRate);
+    switch (state.beat) {
+    case FinalBeat::Show:
+        if (!BossCinematicShared::FollowSequence(
+                world, state, dt, rate,
+                "[FinalPhase] 演出の資産の時刻が進みません（演出の機能が切ってある？）。ゲームの時間で流します"))
+            state.showSeconds += dt * rate;
+        break;
+    case FinalBeat::Settle:
+        state.showSeconds += dt * rate;
+        state.settleClock += dt;
+        break;
+    case FinalBeat::Done:
+        // 雲に乗った後のプレイヤーのクリップの区間が残っている間は、時計を進め続ける。
+        if (PlayerClipRemains(state, state.showSeconds))
+            state.showSeconds += dt * rate;
+        break;
+    default: break;
+    }
+    BossCinematicShared::KeepFilmPose(world, state, state.beat == FinalBeat::Show && !state.skipped);
+    if (state.beat != FinalBeat::Done || final.testFaceSerpent)
+        state.focus = Focus(final);
+    // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（変わり目の演出と同じ）。
+    DrivePlayer(final, state.showSeconds + dt * rate);
+}
+
+void DriveBoss(BossBody& look, FinalPhase* final, float seconds) {
+    if (final == nullptr)
+        return;
+    FinalPhaseState& state = final->state;
+    const float ahead =
+        state.showSeconds + std::max(0.0f, seconds) * BossShowPlayback::ClampRate(final->finalPlaybackRate);
+    const FinalClipCue* clip = Acting(state) ? FinalPhaseRules::ClipAt(state.bossClips, ahead, true) : nullptr;
+    if (clip == nullptr && !state.bossClipShown)
+        return;
+    look.anim.cinematicBlendOut = final->finalClipBlendOutSeconds;
+    if (clip == nullptr) {
+        look.anim.cinematicClip.clear();
+        state.bossClipShown = false;
+        return;
+    }
+    look.anim.cinematicClip = clip->clip;
+    look.anim.cinematicNormalized = FinalPhaseRules::ClipProgress(*clip, ahead);
+    state.bossClipShown = true;
+}
+
+bool FallingFeet(const FinalPhase& final, float seconds, HIKARI::GameProjectTransform& out) {
+    const FinalPhaseRules::Fall fall = FinalPhaseRules::FallAt(final, seconds);
+    if (!fall.active)
+        return false;
+    // 舞台の空間で、足元から finalFallPivotHeight 上を中心に、X 軸回りに後ろ（頭が −Z）へ倒す。足元は中心から
+    // (0, −h cos, h sin) の所（頭が後ろへ倒れるほど、足は前へ振れる）。
+    const float h = final.finalFallPivotHeight;
+    const float c = std::cos(fall.angle);
+    const float s = std::sin(fall.angle);
+    const Vec3 local{fall.offset.x, fall.offset.y + h - h * c, fall.offset.z + h * s};
+    out = {};
+    out.position = FinalPhaseRules::StageToWorld(final, local);
+    const HIKARI::GameProjectQuaternion tilt{-std::sin(fall.angle * 0.5f), 0.0f, 0.0f, std::cos(fall.angle * 0.5f)};
+    out.rotation = BossMath::Multiply(BossMath::YawRotation(final.state.yaw), tilt);
+    out.scale = {1.0f, 1.0f, 1.0f};
+    return true;
+}
+
+void PlaceFalling(HIKARI::WorldView& world, const Boss& boss, BossBody& look, const FinalPhase* final) {
+    if (!FinalPhaseRules::Pinned(final) || final->state.skipped || !boss.animBodyObject.IsAlive())
+        return;
+    HIKARI::GameProjectTransform feet{};
+    if (!FallingFeet(*final, final->state.showSeconds, feet))
+        return;
+    const HIKARI::ObjectView object = world.FindObject(HIKARI::Extend::HandleOf(boss.animBodyObject));
+    if (!object.IsValid())
+        return;
+    feet.scale = {boss.animBodyScale, boss.animBodyScale, boss.animBodyScale};
+    (void)object.SetWorldTransform(feet);
+    look.anim.placed = feet;
+}
+
+void Stop(HIKARI::WorldView& world, FinalPhase& final) {
+    (void)world;
+    FinalPhaseState& state = final.state;
+    if (state.playerClipShown) {
+        ComponentLookup::ForEachGame<PlayerLook>(
+            [&](HIKARI::ObjectView, PlayerLook& look) { look.cinematicClip.clear(); });
+        state.playerClipShown = false;
+    }
+    state.bossClipShown = false;
+}
+
+} // namespace Project_TD2_2::FinalPhaseShow

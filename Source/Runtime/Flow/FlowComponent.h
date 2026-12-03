@@ -10,6 +10,8 @@ namespace Project_TD2_2 {
 // ゲーム全体の値（Params）の ID。ProjectSettings/runtime_bindings.json の宣言と同じ名前・型（Int）にする。値は
 // FlowPhase の番号。
 inline constexpr std::string_view kFightStateVariable = "Fight.State";
+// 戦いの段（Int。1・2：ボスの HP の条の何本目、3：第 3 段階＝大蛇の追跡戦）。ボスの段の番号をそのまま出す。
+inline constexpr std::string_view kFightStageVariable = "Fight.Stage";
 
 // 1 戦の流れの段階。値は Fight.State の値と同じ。
 enum class FlowPhase { Waiting, Fighting, Lost, Won };
@@ -101,6 +103,8 @@ struct Flow : HIKARI::Component {
     bool restartRejectedLogged = false;
     // HUD の矩形を出せなかった警告を出したか（1 回だけ出す）。
     bool hudRejectedLogged = false;
+    // Fight.Stage へ最後に出した段（0 はまだ出していない）。
+    int publishedStage = 0;
 };
 
 } // namespace Project_TD2_2

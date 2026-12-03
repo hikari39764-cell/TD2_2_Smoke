@@ -15,6 +15,7 @@
 #include "../Gourd/GourdShotComponent.h"
 #include "../Gourd/GourdSystem.h"
 #include "Player.h"
+#include "PlayerLookCinematic.h"
 #include "PlayerRules.h"
 
 namespace Project_TD2_2 {
@@ -1173,8 +1174,12 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const bool absorbing = held.gourd != nullptr && held.gourd->absorbPhase != GourdAbsorbPhase::Idle;
     const bool free = state == PlayerState::Normal;
     const float healTime = StepHealClock(look, player, free && !shooting && !absorbing, alpha, dt);
-    const bool holding = StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
-    StepLayerCatch(animation, handle, look, dt);
+    // 演出のクリップを重ねている間は、上半身の重ねを止める（重ねは骨格に 1 つ）。
+    const bool acting = PlayerLookCinematic::Step(animation, handle, look);
+    const bool holding =
+        !acting && StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
+    if (!acting)
+        StepLayerCatch(animation, handle, look, dt);
     HIKARI::GameProjectTransform bodyTransform{};
     if (body.GetWorldTransform(bodyTransform))
         StepGourd(animation, handle, object, bodyTransform, look, held, player, holding, healTime >= 0.0f && holding,

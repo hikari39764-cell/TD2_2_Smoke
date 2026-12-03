@@ -8,6 +8,7 @@
 #include "BossBody/BossBodyVisuals.h"
 #include "Burn/BurnFieldComponent.h"
 #include "Burn/BurnFieldSystem.h"
+#include "Final/SerpentRules.h"
 #include "Flow/FlowComponent.h"
 #include "Flow/FlowSystem.h"
 #include "Gourd/GourdFeedbackSystem.h"
@@ -26,7 +27,7 @@
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
 //            → FlowLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
-//            → AfterPhysics（Boss → BurnField → PlayerDebug → Player → Gourd）
+//            → AfterPhysics（Boss → Serpent → BurnField → PlayerDebug → Player → Gourd）
 // PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss
 // LateUpdate：Flow (80) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
 // PreRender：GameLoop (100) → Boss (125) → BurnField (130)
@@ -129,6 +130,8 @@ private:
             HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
             const HIKARI::FrameContext& frame = HIKARI::Extend::CurrentFrame();
             BossSystem::FixedUpdate(world, frame, bossBrains_);
+            // 大蛇はボスの後（第 3 段階の入りの演出の拍が、この tick に段階を切り替える）。
+            SerpentSystem::FixedUpdate(world, frame);
             BurnFieldSystem::FixedUpdate(world, frame);
             PlayerDebugSystem::PostFixedUpdate(frame);
             PlayerSystem::PostFixedUpdate(frame);

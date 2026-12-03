@@ -67,6 +67,14 @@ public:
                                                 float degreesPerSecond, float dt);
     static bool IsMounted(const CloudMount& mount);
     static const char* StateName(CloudMountState state);
+    // 使えるか（waitForScript の場面では、演出が開けた後だけ）。使えない間は乗る入力も落下の受け止めもしない。
+    static bool IsUsable(const CloudMount& mount) { return !mount.waitForScript || mount.scriptOpen; }
+    // 演出が雲を呼ぶ（プレイヤーはまだ乗らない）：雲は flySeconds 秒（0 以下は項目どおり）で飛んで来て、足元で待つ
+    // （召喚の段のまま。時間では騎乗へ進まない）。y は今の体の中心の高さ。乗せるのは BeginScriptedRide。
+    static void BeginScriptedSummon(CloudMount& mount, float y, float flySeconds);
+    // 演出がプレイヤーを雲に乗せる：その場で騎乗にし、体の中心を lift m だけ liftFrames F で持ち上げる（位置は跳ば
+    // ない）。waitForScript の場面を開ける。
+    static void BeginScriptedRide(CloudMount& mount, float y, float lift, int liftFrames);
 };
 
 } // namespace Project_TD2_2

@@ -143,6 +143,11 @@ struct BossRuntime : HIKARI::Component {
     // 剣気（飛ぶ斬撃）を放った数（見た目が放つ瞬間を知るため）。
     uint32_t releaseCount = 0;
     int lastPhaseNumber = 1;
+    // 第 3 段階の入りの演出で、体が崖から落ちて雲の中へ消えた（以後、体も体の効果も刀の光も出さず、当たりも無い。
+    // FinalPhaseRules が立てる）。
+    bool bodyGone = false;
+    // 第 3 段階の入りの演出で、最後の一発が当たった（Final.Impact。以後、刀の火を消す。FinalPhaseCues が立てる）。
+    bool bladeQuenched = false;
     // フェーズ 2 の見た目（灼けた鎧・火の目・刀の常時の火・場の色）を、変わり目の演出の閃光まで待っている（演出が
     // 立てて閃光で下ろす。BossBodyMath::PhaseTwoLook・BossRules::IsBladeLit が読む）。
     bool phaseTwoLookPending = false;

@@ -14,6 +14,7 @@
 #include "BossSelection.h"
 #include "../Combat/Damageable.h"
 #include "../Common/GameLog.h"
+#include "../Final/FinalPhaseRules.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -123,6 +124,10 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
     if (boss.state != BossState::Stunned && boss.stun > 0.0f &&
         boss.clockSeconds - boss.stunHitSeconds > boss.stunDecayDelaySeconds)
         boss.stun = std::max(0.0f, boss.stun - boss.stunDecayPerSecond * frame.dt);
+    // 2 本目が空になった tick：第 3 段階の入りの演出がある時は撃破にせず、第 3 段階へ入る（HP は条の下限で残す）。
+    if (frame.final != nullptr &&
+        BossHealthBars::CheckFinalEmptied(boss, health, FinalPhaseRules::Enabled(frame.final), delta))
+        FinalPhaseRules::Begin(boss, *frame.final);
     if (!health.IsAlive() && boss.state != BossState::Dead) {
         BossMoveExecutor::Interrupt(boss);
         BossRules::CancelRequest(boss);
@@ -145,9 +150,9 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
         boss.recoveryBoosted = false;
     }
     // 弾をかわす霞歩の跳び始め（kasumiStepGuardFrames）は当たらない。登場の間（構えに収まるまで）と、フェーズの
-    // 変わり目の間も当たらない。
-    const bool shielded =
-        BossKasumiStep::Guarding(boss) || BossIntroRules::Shielded(frame.intro) || BossRules::IsPhaseShifting(boss);
+    // 変わり目の間も当たらない。第 3 段階（体は崖から落ちて大蛇になる）では、もう当たらない。
+    const bool shielded = BossKasumiStep::Guarding(boss) || BossIntroRules::Shielded(frame.intro) ||
+                          BossRules::IsPhaseShifting(boss) || boss.lastPhaseNumber >= 3;
     if (shielded != boss.shieldApplied) {
         health.invulnerable = shielded;
         boss.shieldApplied = shielded;

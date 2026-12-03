@@ -12,6 +12,7 @@ namespace Project_TD2_2 {
 
 struct BossIntro;
 struct BossPhaseShift;
+struct FinalPhase;
 
 // 1 固定 tick ぶんの、ボスの処理に要るもの。参照はこの tick の中だけで使う。
 struct BossFrame {
@@ -36,6 +37,8 @@ struct BossFrame {
     BossIntro* intro = nullptr;
     // 同じ物体のフェーズの変わり目の演出の部品（無ければ nullptr：演出をしない）。
     BossPhaseShift* shift = nullptr;
+    // 同じ物体の第 3 段階の入りの演出の部品（無ければ nullptr：2 本目が空になれば撃破）。
+    FinalPhase* final = nullptr;
 };
 
 // プレイヤーの真下の、ボスの地面の高さの点（ボスから見たプレイヤーの水平の向き・距離を測る）。

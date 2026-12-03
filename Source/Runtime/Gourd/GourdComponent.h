@@ -209,6 +209,8 @@ struct Gourd : HIKARI::Component {
     // 動けない間に押された吸い込みを覚えておく残り F（押した F を含む。0 で無し）。
     // 動けるようになった最初の F に構える。
     int absorbBuffer = 0;
+    // 筋斗雲に乗ったまま吸い込みを使える残り tick（第 3 段階の追跡戦の間、大蛇の規則が毎 tick 入れ直す。0 で使えない）。
+    int rideAbsorbTicks = 0;
     bool absorbing = false;
     GourdAbsorbPhase absorbPhase = GourdAbsorbPhase::Idle;
     int absorbPhaseFrames = 0;

@@ -7,6 +7,13 @@ namespace Project_TD2_2 {
 
 void BossLockTarget::Step(HIKARI::ObjectView bossObject, const Boss& boss, Player& player) {
     const HIKARI::GameProjectObjectHandle self = bossObject.GetHandle();
+    // 第 3 段階（体は崖から落ちて消える）：ロックから外し、候補にも出さない（ロックの先は追跡戦の側が決める）。
+    if (boss.lastPhaseNumber >= 3) {
+        if (PlayerRules::GetLockTarget(player).value == self.value)
+            PlayerRules::ReleaseLock(player);
+        PlayerRules::SetLockCandidates(player, nullptr, 0);
+        return;
+    }
     // ロック対象を変える入力（Q）：ボス以外をロックしていた時だけ、ボスへ戻す。
     const HIKARI::GameProjectObjectHandle current = PlayerRules::GetLockTarget(player);
     if (PlayerRules::TakeLockSwitch(player) && current.value != 0 && current.value != self.value) {

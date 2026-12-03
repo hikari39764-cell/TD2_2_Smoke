@@ -114,6 +114,18 @@ bool PlayerRules::ApplyDamageOverTime(Player& player, float amount) {
     return true;
 }
 
+bool PlayerRules::ApplyRideDamage(Player& player, float amount) {
+    Initialize(player);
+    if (!IsAlive(player) || IsInvulnerable(player) || !std::isfinite(amount) || amount <= 0.0f)
+        return false;
+    player.health = std::max(0.0f, player.health - amount);
+    player.pendingHitFeedback = true;
+    player.pendingHitFeedbackKnockback = false;
+    if (player.health <= 0.0f)
+        EnterDeath(player);
+    return true;
+}
+
 bool PlayerRules::IsPlayerOnFire(const Player& player) { return player.burnRemaining > 0.0f; }
 
 void PlayerRules::Ignite(Player& player, PlayerBurnCause cause, uint64_t tick) {

@@ -22,6 +22,10 @@ public:
     // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。
     static bool ApplyDamageOverTime(Player& player, float amount);
+    // 筋斗雲に乗ったまま受ける当たり（第 3 段階の大蛇の雷・霧）。HP を減らし、食らった時の揺れ・振動・ぼかしを出すが、
+    // 状態（騎乗）は変えず、止め・向きの変化も起こさない（雲から落とさない）。無敵・死亡・無効な量で false。HP が 0 に
+    // なれば死亡にする。
+    static bool ApplyRideDamage(Player& player, float amount);
     static bool IsPlayerOnFire(const Player& player);
     // 炎上を付ける。燃えていなければ点け（BurnStart を記録）、燃えていれば残りを満タンに戻すだけ。死亡中は何もしない。
     // tick はログに書く固定 tick の番号。

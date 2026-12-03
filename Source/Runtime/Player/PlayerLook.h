@@ -290,6 +290,8 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, leanUpperNode, "Spine2", "傾きを受け持つ上の骨")
     FIELD(std::string, strideNode, "Hips", "ロックオン中の足運びで、進む向きへひねる腰の骨",
           HIKARI::Tip("上半身は upperBodyNode・leanLowerNode・leanUpperNode の 3 本で同じだけ戻す。"))
+    FIELD(std::string, cinematicNode, "Hips", "演出のクリップを重ねる根の骨（全身に重ねる）",
+          HIKARI::Tip("演出（第 3 段階の入りなど）が頼んだクリップは、この骨から先へ重ねる。"))
     FIELD(std::string, handLeftSocket, "Socket_Hand_L", "左手の付け所")
     FIELD(std::string, handRightSocket, "Socket_Hand_R", "右手の付け所")
     FIELD(std::string, backSocket, "Socket_Back", "背中の付け所")
@@ -358,6 +360,13 @@ struct PlayerLook : HIKARI::Component {
     PlayerLookSpring lean{}, bank{};
     int traceCounter = 0;
     std::string failedClip;
+    // 演出のクリップ（演出が毎フレーム頼む。PlayerLookCinematic）：流すクリップ（空は頼んでいない）、その時刻（0〜1）、
+    // 外す時にふだんの姿へ混ぜる長さ (秒)。いま重ねているクリップ（空は重ねていない）と、模型に無かったクリップ。
+    std::string cinematicClip;
+    float cinematicNormalized = 0.0f;
+    float cinematicBlendOut = 0.3f;
+    std::string cinematicLayered;
+    std::string cinematicFailed;
     // 上半身の重ね：いま重ねているクリップ（空は重ねていない）と進み、抱えている残り（秒）、吸い込みの経過（秒）。
     std::string layerClip;
     float layerTime = 0.0f;

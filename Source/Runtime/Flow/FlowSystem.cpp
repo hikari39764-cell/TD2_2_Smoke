@@ -102,6 +102,18 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
 // 戦いの段階をゲーム全体の値（Params の Fight.State）へ出す。
 void PublishPhase(Flow& flow) { HIKARI::Params::Set(kFightStateVariable, static_cast<int>(flow.phase)); }
 
+// 戦いの段（ボスの段の番号）を、変わった時だけゲーム全体の値（Params の Fight.Stage）へ出す。
+void PublishStage(HIKARI::WorldView& world, Flow& flow, HIKARI::GameProjectObjectHandle bossObject) {
+    int stage = flow.publishedStage > 0 ? flow.publishedStage : 1;
+    ComponentLookup::ForEachOnObject<Boss>(
+        world.FindObject(bossObject), [&](HIKARI::ObjectView, Boss& boss) { stage = BossRules::GetPhaseNumber(boss); });
+    if (stage == flow.publishedStage)
+        return;
+    flow.publishedStage = stage;
+    HIKARI::Params::Set(kFightStageVariable, stage);
+    GameLog::InfoBounded<96>("Flow", "Stage tick=%llu stage=%d", static_cast<unsigned long long>(flow.tick), stage);
+}
+
 // 戦いが始まるまで、ボスの行動を止める。
 void HoldBoss(bool hold) {
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView, Boss& boss) { BossRules::SetHeld(boss, hold); });
@@ -166,6 +178,7 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         LogChange(flow, before, reason, observation);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
+    PublishStage(world, flow, actors.boss);
     HoldBoss(flow.phase == FlowPhase::Waiting);
     if (!flow.restartRequested && FlowRules::IsRestartDue(flow, frame.fixedDt))
         RequestRestart(world, flow);

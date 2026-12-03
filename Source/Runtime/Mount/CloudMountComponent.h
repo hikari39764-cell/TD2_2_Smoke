@@ -49,6 +49,18 @@ struct CloudMountFlightReadout {
     bool groundSkim = false;
 };
 
+// 外からの飛行の制限（第 3 段階の追跡戦で、大蛇の規則が毎 tick 入れ直す。ticks が 0 になったら掛けない）。
+struct CloudMountExternal {
+    // 欲しい速度に掛ける倍率と、さらに下へ引く速さ (m/s)。
+    float speedScale = 1.0f;
+    float sinkSpeed = 0.0f;
+    // 乗る入力で呼べない・落下を受け止めない。
+    bool blockSummon = false;
+    bool blockCatch = false;
+    // 残り tick（制限を入れた側の tick と、使う側の次の tick に届くように 2 を入れる）。
+    int ticks = 0;
+};
+
 // 召喚と解除の演出の実行時の状態（CloudMountVisuals が描画フレームごとに進める。保存しない）。
 struct CloudMountArrivalState {
     // 前の描画フレームに見た段階。段階の変わり目で、飛来・散りを始める。
@@ -167,6 +179,11 @@ struct CloudMount : HIKARI::Component {
     FIELD(float, catchBrakeSeconds, 0.4f, "受け止めた後、落ちる勢いを止めるまで (秒、0 で一瞬)",
           HIKARI::Range(0.0f, 5.0f))
     FIELD(bool, catchAfterDismiss, false, "自分で降りた後の落下も受け止める")
+    // 演出が開けるまで使わない場面（ボス戦では第 3 段階の入りの演出が乗せる）。開くまでは乗る入力も受け止めも無い。
+    FIELD(bool, waitForScript, false, "演出が開けるまで使わない（乗る入力も落下の受け止めもしない）",
+          HIKARI::Group("演出から使う"),
+          HIKARI::Tip("ボス戦の場面で、第 3 段階の入りの演出（FinalPhase）がプレイヤーを雲に乗せた時から使えるように"
+                      "します。それまでは筋斗雲が無いのと同じです。"))
     FIELD(float, boundsRadius, 400.0f, "場の原点からの水平の半径 (m)", HIKARI::Range(1.0f, 100000.0f),
           HIKARI::Group("範囲"),
           HIKARI::Tip("騎乗中に飛べる範囲です。境界の手前から外向きの速さを弱め、境界の上で 0 にします。"
@@ -457,6 +474,14 @@ struct CloudMount : HIKARI::Component {
     // 召喚の始めと終わりの体の中心の高さ。
     float summonStartY = 0.0f;
     float summonTargetY = 0.0f;
+    // 演出から使う：開いたか（waitForScript の時）、演出が呼んだ雲がまだ乗っていないプレイヤーの足元で待っているか、
+    // 飛んで来る長さ（秒。0 以下は項目どおり）、演出が乗せた時の持ち上げの長さ (F。騎乗の始めの間だけ使う)。
+    bool scriptOpen = false;
+    bool scriptWaiting = false;
+    float scriptFlySeconds = 0.0f;
+    int scriptLiftFrames = 0;
+    // 外からの飛行の制限（第 3 段階の追跡戦の霧切れ・被弾の遅れ。毎 tick 入れ直される）。
+    CloudMountExternal external{};
     // 立った時の、体の中心から足元までの高さ。地面に立っている間に測る（測る前は Player のカプセルの半分）。
     float standOffset = 0.85f;
     // ログ用：この tick に提出した縦の速さと重力の差し替え、提出が受け入れられたか。
