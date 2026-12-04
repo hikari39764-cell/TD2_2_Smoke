@@ -1449,9 +1449,6 @@
         {
           "id": 4,
           "properties": {
-            "bodySmoke": {
-              "$hikari.assetGuid": "5d993f1556da4752b85a1b2707804e87"
-            },
             "slashEffect": {
               "$hikari.assetGuid": "a86e3e830ef54289e4dd42a4ef0a6100"
             }
