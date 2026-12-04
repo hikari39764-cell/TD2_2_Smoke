@@ -1404,6 +1404,281 @@
           170.0
         ]
       }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              1.05,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              0.8,
+              2.1,
+              0.6
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "maxHealth": 1000.0
+          },
+          "type": "TD2_2.Damageable"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "lockHalfHeight": 1.05
+          },
+          "type": "TD2_2.TutorialTarget"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 984,
+      "name": "Practice Target",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -150.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.14,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 2.2,
+            "kind": "Box",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.14
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 985,
+      "name": "Practice Target Post",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.1,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.1,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 0.1,
+            "kind": "Box",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 1.7
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 986,
+      "name": "Practice Target Arms",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.6,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 1.0,
+            "kind": "Capsule",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.6
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 987,
+      "name": "Practice Target Body",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.2,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.4,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 0.45,
+            "kind": "Capsule",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.4
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 988,
+      "name": "Practice Target Head",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.95,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
     }
   ],
   "sceneName": "SmokeArena_Kujata",

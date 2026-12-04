@@ -25,13 +25,15 @@
 #include "Stage/StageBarrier.h"
 #include "Stage/StageCrossing.h"
 #include "Stage/StageSystem.h"
+#include "Tutorial/TutorialTarget.h"
+#include "Tutorial/TutorialTargetSystem.h"
 
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
-//            → FlowLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
+//            → FlowLoop・TutorialLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
 //            → AfterPhysics（Boss → BurnField → PlayerDebug → Player → Gourd）
 // PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss
-// LateUpdate：Flow (80) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
+// LateUpdate：Flow (80) → Tutorial (95) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
 // PreRender：GameLoop (100) → Boss (125) → BurnField (130)
 // Player の要求は固定 tick の最初に消す。CloudMount・GourdShot・Gourd が入れた要求を物理の前に Player が読む。
 // フレームでは、CloudMount が PostUpdate で出したカメラの要求を Player が LateUpdate で読む。
@@ -72,10 +74,29 @@ private:
     Flow fallbackFlow_;
 };
 
+// 練習の的。ロックの入れ切り（GameTick）の後、プレイヤーと砲撃（GameLoop）の前に、ロックと照準の相手をこの的にする。
+// カメラの前（Player の LateUpdate 100 の前）に、ボスの側が入れた見る高さを的の高さへ戻す。
+struct TutorialLoop : HIKARI::System {
+    HIKARI_SYSTEM(TutorialLoop)
+    HIKARI_LATE_ORDER(95)
+    HIKARI_USES(Player, TutorialTarget)
+    HIKARI_AFTER(GameTick)
+
+    void FixedUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        TutorialTargetSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void LateUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        TutorialTargetSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+};
+
 struct GameLoop : HIKARI::System {
     HIKARI_SYSTEM(GameLoop)
     HIKARI_USES(Player, PlayerDebug, CloudMount, Gourd, GourdShot, Boss, Flow, BurnField)
-    HIKARI_AFTER(FlowLoop)
+    HIKARI_AFTER(FlowLoop, TutorialLoop)
 
     void OnStart() override {
         // 物理の後に毎 tick 戻るよう、コルーチンを起動する。
