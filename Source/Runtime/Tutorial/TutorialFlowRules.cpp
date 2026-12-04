@@ -9,20 +9,22 @@ namespace Project_TD2_2::TutorialFlowRules {
 
 using namespace VectorMath;
 
-int GoalCount(int step) { return step == kStepWalk || step == kStepGourd ? 2 : 1; }
+int GoalCount(int step) { return step == kStepWalk ? 2 : 1; }
 
 float GoalTarget(const TutorialFlow& flow, int step, int goal) {
     switch (step) {
     case kStepWalk: return goal == 0 ? flow.walkMeters : flow.lookDegrees;
-    case kStepGourd: return goal == 0 ? static_cast<float>(flow.shotHits) : flow.absorbSeconds;
-    case kStepRoll: return static_cast<float>(flow.rollCount);
+    case kStepShoot: return static_cast<float>(flow.shotHits);
+    case kStepAbsorb: return flow.absorbSmoke;
+    case kStepDodge: return static_cast<float>(flow.dodgeCount);
+    case kStepSwallow: return static_cast<float>(flow.swallowCount);
     case kStepLock:
     case kStepHeal: return 1.0f;
     default: return 0.0f;
     }
 }
 
-bool GoalIsCount(int step, int goal) { return (step == kStepGourd && goal == 0) || step == kStepRoll; }
+bool GoalIsCount(int step, int) { return step == kStepShoot || step == kStepDodge || step == kStepSwallow; }
 
 float GoalValue(const TutorialFlow& flow, int goal) { return goal == 0 ? flow.goalA : flow.goalB; }
 
@@ -57,6 +59,6 @@ float TurnedDegrees(Vec3 from, Vec3 to) {
     return std::acos(dot) / kRadiansPerDegree;
 }
 
-float DamageToShare(float health, float maxHealth, float share) { return std::max(0.0f, health - maxHealth * share); }
+bool StepUsesSlashes(int step) { return step == kStepDodge || step == kStepSwallow || step == kStepHeal; }
 
 } // namespace Project_TD2_2::TutorialFlowRules

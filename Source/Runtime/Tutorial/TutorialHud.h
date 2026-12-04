@@ -18,9 +18,10 @@ struct TutorialHud : HIKARI::Component {
     FIELD(std::string, lookGoal, "[右スティック／マウス]　視点", "課題 1：見回す")
     FIELD(std::string, lockGoal, "[R3／Tab]　ロックオン", "課題 2：ロックオン")
     FIELD(std::string, shotGoal, "[RT／左クリック]　煙を放つ", "課題 3：撃つ（後ろに「1/3」の数が付く）")
-    FIELD(std::string, absorbGoal, "[LT／右クリック　長押し]　煙を吸う", "課題 3：吸う")
-    FIELD(std::string, rollGoal, "[B／Space]　回避", "課題 4：回避（後ろに数が付く）")
-    FIELD(std::string, healGoal, "[X／R]　回復", "課題 5：回復")
+    FIELD(std::string, absorbGoal, "[LT／右クリック　長押し]　煙を吸う", "課題 4：土の煙を吸う")
+    FIELD(std::string, dodgeGoal, "[B／Space]　斬撃を回避", "課題 5：斬撃を回避（後ろに数が付く）")
+    FIELD(std::string, swallowGoal, "[LT／右クリック　長押し]　斬撃を吸う", "課題 6：斬撃を吸う（後ろに数が付く）")
+    FIELD(std::string, healGoal, "[X／R]　回復", "課題 7：回復")
     FIELD(std::string, doneText, "門が開いた", "全部終わった時の文")
 
     FIELD(float, centerX, 960.0f, "文の真ん中の横の位置 (px。画面は 1920 × 1080)", HIKARI::Range(0.0f, 1920.0f),

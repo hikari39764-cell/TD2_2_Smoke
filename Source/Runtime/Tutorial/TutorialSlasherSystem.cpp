@@ -1,0 +1,285 @@
+#include "TutorialSlasherSystem.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "HIKARI/Extend/World.h"
+#include "../Boss/BossMath.h"
+#include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
+#include "../Common/GameSession.h"
+#include "../Common/VectorMath.h"
+#include "../Common/VfxParameters.h"
+#include "../Common/VfxPlayback.h"
+#include "../Gourd/GourdComponent.h"
+#include "../Gourd/GourdRules.h"
+#include "../Player/Player.h"
+#include "../Player/PlayerRules.h"
+#include "TutorialSlasher.h"
+#include "TutorialSlashRules.h"
+
+namespace Project_TD2_2 {
+namespace {
+
+using namespace VectorMath;
+using Phase = TutorialSlash::Phase;
+
+// エフェクトの入力（ボスの斬撃のエフェクトと同じ契約）。
+constexpr const char* kFlyInput = "input.fly";
+constexpr const char* kImpactInput = "input.impact";
+constexpr const char* kGlowInput = "input.glow";
+constexpr const char* kFaceInput = "input.face";
+// 噛んだ時の光の膨らみが引くまで (秒)。
+constexpr float kBiteSeconds = 0.14f;
+
+struct Scene {
+    Player* player = nullptr;
+    Vec3 playerPosition{};
+    Gourd* gourd = nullptr;
+};
+
+Scene FindScene() {
+    Scene scene{};
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        HIKARI::GameProjectTransform transform{};
+        if (scene.player == nullptr && object.GetWorldTransform(transform)) {
+            scene.player = &player;
+            scene.playerPosition = transform.position;
+        }
+    });
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        if (scene.gourd == nullptr)
+            scene.gourd = &gourd;
+    });
+    return scene;
+}
+
+void LogSlash(const char* what, const TutorialSlasher& slasher, uint64_t tick) {
+    GameLog::InfoBounded<160>("Tutorial", "Slash%s dodged=%d caught=%d struck=%d tick=%llu", what, slasher.dodged,
+                              slasher.caught, slasher.struck, static_cast<unsigned long long>(tick));
+}
+
+void BeginFade(TutorialSlash& slash, float seconds) {
+    slash.phase = Phase::Fading;
+    slash.fadeSeconds = seconds;
+}
+
+void Spawn(TutorialSlasher& slasher, Vec3 root, const Scene& scene, uint64_t tick) {
+    TutorialSlash* slot = nullptr;
+    for (TutorialSlash& slash : slasher.slashes) {
+        if (slash.phase == Phase::Idle && !slash.handle.IsValid()) {
+            slot = &slash;
+            break;
+        }
+    }
+    if (slot == nullptr)
+        return;
+    const Vec3 direction = TutorialSlashRules::FlatDirection(root, scene.playerPosition, {0.0f, 0.0f, 1.0f});
+    TutorialSlash slash{};
+    slash.phase = Phase::Flying;
+    slash.direction = direction;
+    slash.across = FlatLeft(direction);
+    slash.velocity = Scale(direction, slasher.speed);
+    slash.width = slasher.width;
+    slash.position = Add(root, Scale(direction, slasher.spawnForward));
+    slash.position.y = scene.playerPosition.y + slasher.aimHeight;
+    slash.previousPosition = slash.position;
+    slash.seed = ++slasher.fired;
+    *slot = slash;
+    LogSlash("Fire", slasher, tick);
+}
+
+// 吸い込みに捕まえる（口の前の扇の中に刃の一番近い所がある）。
+bool TryCatch(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene) {
+    if (scene.gourd == nullptr || !GourdRules::IsAbsorbing(*scene.gourd))
+        return false;
+    const Vec3 mouth = GourdRules::GetMouthPosition(*scene.gourd);
+    const Vec3 closest = TutorialSlashRules::ClosestOnBlade(slash.position, slash.across, slash.width, mouth);
+    if (!TutorialSlashRules::CanCatch(mouth, scene.gourd->aimDirection, closest, slasher.catchRange, slasher.catchAngle,
+                                      slasher.catchNear))
+        return false;
+    slash.phase = Phase::Pulled;
+    slash.pullFrom = slash.position;
+    slash.pullWidth = slash.width;
+    slash.pullTime = 0.0f;
+    slash.bite = slasher.biteGlow;
+    slash.velocity = {};
+    GourdRules::NotifyBite(*scene.gourd, 1, false, closest);
+    return true;
+}
+
+// 体に触れた：回避の無敵なら抜けた数に数えて飛ばし続け、そうでなければ HP を減らして砕く。
+void TouchBody(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene, uint64_t tick) {
+    Player& player = *scene.player;
+    if (PlayerRules::IsInvulnerable(player)) {
+        slash.dodged = true;
+        ++slasher.dodged;
+        LogSlash("Dodge", slasher, tick);
+        return;
+    }
+    const float amount = TutorialSlashRules::ClampedDamage(PlayerRules::GetHealth(player), player.maxHealth,
+                                                           slasher.damage, slasher.minHealthShare);
+    if (amount > 0.0f)
+        (void)PlayerRules::ApplyDamage(player, amount, slash.direction, PlayerDamageKind::Stagger);
+    ++slasher.struck;
+    slash.impactSeconds = slasher.impactSeconds;
+    slash.velocity = Scale(slash.velocity, slasher.hitSpeedScale);
+    BeginFade(slash, slasher.fadeSeconds);
+    LogSlash("Hit", slasher, tick);
+}
+
+void StepFlying(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene, float dt, uint64_t tick) {
+    slash.position = Add(slash.position, Scale(slash.velocity, dt));
+    slash.travelled += slasher.speed * dt;
+    if (TryCatch(slasher, slash, scene))
+        return;
+    if (scene.player != nullptr && PlayerRules::IsAlive(*scene.player) && !slash.dodged &&
+        TutorialSlashRules::TouchesBody(slash.position, slash.across, slash.width, slasher.thickness,
+                                        scene.playerPosition, slasher.playerHitLow, slasher.playerHitHigh,
+                                        slasher.playerHitRadius)) {
+        TouchBody(slasher, slash, scene, tick);
+        if (slash.phase != Phase::Flying)
+            return;
+    }
+    if (slash.travelled >= slasher.range)
+        BeginFade(slash, slasher.fadeSeconds);
+}
+
+void StepPulled(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene, float dt, uint64_t tick) {
+    if (scene.gourd == nullptr) {
+        BeginFade(slash, slasher.fadeSeconds);
+        return;
+    }
+    Gourd& gourd = *scene.gourd;
+    slash.pullTime += dt;
+    const float t = Clamp01(slash.pullTime / std::max(0.001f, slasher.pullSeconds));
+    slash.position = TutorialSlashRules::PullPosition(slash.pullFrom, GourdRules::GetMouthPosition(gourd), t);
+    slash.width = slash.pullWidth * Lerp(1.0f, slasher.pullEndScale, t);
+    slash.fly = slasher.pullFly * (1.0f - t);
+    slash.pinch = Lerp(1.0f, slasher.pullPinch, t);
+    GourdRules::NotifySwallowing(gourd);
+    GourdRules::NotePull(gourd, t);
+    if (t < 1.0f)
+        return;
+    (void)GourdRules::AddSmoke(gourd, slasher.absorbSmoke);
+    GourdRules::NotifyCatch(gourd, 1, false, false);
+    ++slasher.caught;
+    BeginFade(slash, slasher.fadeSeconds);
+    LogSlash("Catch", slasher, tick);
+}
+
+void StepSlash(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene, float dt, uint64_t tick) {
+    slash.previousPosition = slash.position;
+    slash.bite = std::max(0.0f, slash.bite - slasher.biteGlow * dt / kBiteSeconds);
+    slash.impactSeconds = std::max(0.0f, slash.impactSeconds - dt);
+    switch (slash.phase) {
+    case Phase::Flying: StepFlying(slasher, slash, scene, dt, tick); break;
+    case Phase::Pulled: StepPulled(slasher, slash, scene, dt, tick); break;
+    case Phase::Fading:
+        slash.position = Add(slash.position, Scale(slash.velocity, dt));
+        slash.glow = std::max(0.0f, slash.glow - dt / std::max(0.001f, slasher.glowFadeSeconds));
+        slash.fadeSeconds -= dt;
+        if (slash.fadeSeconds <= 0.0f)
+            slash.phase = Phase::Idle;
+        break;
+    case Phase::Idle: break;
+    }
+}
+
+void StepSlasher(TutorialSlasher& slasher, Vec3 root, const Scene& scene, const HIKARI::FrameContext& frame) {
+    const float dt = frame.fixedDt;
+    if (slasher.firing && !slasher.wasFiring)
+        slasher.cooldown = slasher.firstDelay;
+    slasher.wasFiring = slasher.firing;
+    const float distance = std::hypot(scene.playerPosition.x - root.x, scene.playerPosition.z - root.z);
+    const bool near = scene.player != nullptr && PlayerRules::IsAlive(*scene.player) &&
+                      distance >= slasher.minPlayerDistance && distance <= slasher.maxPlayerDistance;
+    if (slasher.firing && near) {
+        slasher.cooldown -= dt;
+        if (slasher.cooldown <= 0.0f) {
+            Spawn(slasher, root, scene, frame.fixedTickIndex);
+            slasher.cooldown = slasher.interval;
+        }
+    }
+    for (TutorialSlash& slash : slasher.slashes)
+        StepSlash(slasher, slash, scene, dt, frame.fixedTickIndex);
+}
+
+// 刃の芯の線は飛ぶ向きを軸にカメラへ向く帯なので、正面から見ると白い筋になる。正面に近いほど薄くする。
+float Face(HIKARI::WorldView& world, const TutorialSlasher& slasher, Vec3 position, Quat rotation) {
+    HIKARI::GameProjectCameraPose camera{};
+    if (!world.GetCamera().GetRenderedPose(camera))
+        return 1.0f;
+    const Vec3 view = Difference(position, camera.eye);
+    if (Length(view) < 0.001f)
+        return 1.0f;
+    const Vec3 axis = Rotate(rotation, {1.0f, 0.0f, 0.0f});
+    const float angle = std::atan2(Length(Cross(view, axis)), std::fabs(Dot(view, axis))) / kRadiansPerDegree;
+    return TutorialSlashRules::EdgeOnFace(angle, slasher.edgeOnHideDegrees, slasher.edgeOnFullDegrees);
+}
+
+void StopEffect(HIKARI::WorldView& world, TutorialSlash& slash) {
+    if (slash.handle.IsValid())
+        (void)world.GetVfx().Stop(slash.handle);
+    slash.handle = {};
+}
+
+void ShowSlash(HIKARI::WorldView& world, const TutorialSlasher& slasher, TutorialSlash& slash, float alpha) {
+    if (slash.phase == Phase::Idle || !slasher.slashEffect.IsSet()) {
+        StopEffect(world, slash);
+        return;
+    }
+    if (slash.handle.IsValid() && !world.GetVfx().IsActive(slash.handle))
+        slash.handle = {};
+    // 出すのは飛んでいる間だけ（消えていく途中で出し直さない）。
+    if (!slash.handle.IsValid() && slash.phase != Phase::Flying)
+        return;
+    const Vec3 position = Lerp(slash.previousPosition, slash.position, Clamp01(alpha));
+    const Quat rotation = BossMath::BasisRotation(slash.direction, slash.across);
+    const float scale = std::max(0.01f, slash.width / std::max(0.01f, slasher.effectWidth));
+    HIKARI::GameProjectTransform transform{};
+    transform.position = position;
+    transform.rotation = rotation;
+    transform.scale = {scale * slash.pinch, scale, scale * slash.pinch};
+    const float face = Face(world, slasher, position, rotation);
+    const bool emitting = slash.phase == Phase::Flying || slash.phase == Phase::Pulled;
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, kFlyInput, emitting ? slash.fly : 0.0f);
+    VfxParameters::SetFloat(parameters, kImpactInput, slash.impactSeconds > 0.0f ? 1.0f : 0.0f);
+    VfxParameters::SetFloat(parameters, kGlowInput, slash.glow * (1.0f + slash.bite));
+    VfxParameters::SetColorAlpha(parameters, kFaceInput, {face, face, face}, face);
+    if (slash.handle.IsValid()) {
+        (void)VfxPlayback::PlayOrUpdate(world, slash.handle, slasher.slashEffect, transform, parameters);
+        return;
+    }
+    HIKARI::GameProjectVfxPlayRequest play{};
+    play.asset = VfxPlayback::Reference(slasher.slashEffect);
+    play.transform = transform;
+    play.randomSeed = slash.seed;
+    play.parameters = parameters;
+    slash.handle = world.GetVfx().Play(play);
+}
+
+} // namespace
+
+void TutorialSlasherSystem::FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlayingFixed(frame))
+        return;
+    const Scene scene = FindScene();
+    ComponentLookup::ForEachGame<TutorialSlasher>([&](HIKARI::ObjectView object, TutorialSlasher& slasher) {
+        HIKARI::GameProjectTransform transform{};
+        if (object.GetWorldTransform(transform))
+            StepSlasher(slasher, transform.position, scene, frame);
+    });
+}
+
+void TutorialSlasherSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlaying(frame))
+        return;
+    ComponentLookup::ForEachGame<TutorialSlasher>([&](HIKARI::ObjectView, TutorialSlasher& slasher) {
+        for (TutorialSlash& slash : slasher.slashes)
+            ShowSlash(world, slasher, slash, frame.fixedInterpolationAlpha);
+    });
+}
+
+} // namespace Project_TD2_2

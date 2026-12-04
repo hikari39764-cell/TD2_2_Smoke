@@ -29,6 +29,8 @@
 #include "Tutorial/TutorialFlowSystem.h"
 #include "Tutorial/TutorialHud.h"
 #include "Tutorial/TutorialHudSystem.h"
+#include "Tutorial/TutorialSlasher.h"
+#include "Tutorial/TutorialSlasherSystem.h"
 #include "Tutorial/TutorialTarget.h"
 #include "Tutorial/TutorialTargetSystem.h"
 #include "Ui/SpriteFont.h"
@@ -80,23 +82,26 @@ private:
 };
 
 // チュートリアル。ロックの入れ切り（GameTick）の後、プレイヤーと砲撃（GameLoop）の前に、ロックと照準の相手を練習の的に
-// する。的が当たりを数えた後に、課題の流れが課題の量を数える。カメラの前（Player の LateUpdate 100 の前）に、ボスの側が
+// する。的が当たりを数えた後に、課題の流れが課題の量を数えて練習の斬撃を撃たせるかを決め、練習の斬撃が飛んで当たる。カメラの前（Player の LateUpdate 100 の前）に、ボスの側が
 // 入れた見る高さを的の高さへ戻し、課題の文を描く。
 struct TutorialLoop : HIKARI::System {
     HIKARI_SYSTEM(TutorialLoop)
     HIKARI_LATE_ORDER(95)
-    HIKARI_USES(Player, Gourd, StageBarrier, TutorialTarget, TutorialFlow, TutorialHud, SpriteFont)
+    HIKARI_USES(Player, Gourd, StageBarrier, TutorialTarget, TutorialSlasher, TutorialFlow, TutorialHud, SpriteFont)
     HIKARI_AFTER(GameTick)
 
     void FixedUpdate(float) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         TutorialTargetSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
         TutorialFlowSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialSlasherSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
     }
 
     void LateUpdate(float) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         TutorialTargetSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialFlowSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialSlasherSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
         TutorialHudSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
     }
 };

@@ -1445,6 +1445,15 @@
             "lockHalfHeight": 1.05
           },
           "type": "TD2_2.TutorialTarget"
+        },
+        {
+          "id": 4,
+          "properties": {
+            "slashEffect": {
+              "$hikari.assetGuid": "a86e3e830ef54289e4dd42a4ef0a6100"
+            }
+          },
+          "type": "TD2_2.TutorialSlasher"
         }
       ],
       "editorLocked": false,
@@ -1688,13 +1697,20 @@
             "atlas": {
               "$hikari.assetGuid": "b7a441d2ca6bef0ce6e60484b8b5c816"
             },
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~左スティック／　移動右マウ視点ロオンリ煙を放つ長押し吸う回避復門が開いた"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~左スティック／　移動右マウ視点ロオンリ煙を放つ長押し吸う斬撃回避復門が開いた"
           },
           "type": "TD2_2.SpriteFont"
         },
         {
           "id": 2,
           "properties": {
+            "fieldFog": {
+              "$hikari.assetGuid": "2a942df1c51a45ce9ce7d240824190f7"
+            },
+            "fieldFogAt": {
+              "$hikariRef": "SceneObject",
+              "id": 990
+            },
             "gate": {
               "$hikariRef": "SceneObject",
               "id": 980
@@ -1724,6 +1740,33 @@
           0.0,
           3400.0,
           -140.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 990,
+      "name": "Tutorial Field Fog",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -165.0
         ],
         "rotationEulerDeg": [
           0.0,
