@@ -18,20 +18,14 @@ namespace {
 
 using namespace TutorialFlowRules;
 
+constexpr int kMaxLines = 2;
+
 HIKARI::Color Faded(HIKARI::Color color, float alpha) {
     color.a *= alpha;
     return color;
 }
 
-const std::string& StepTitle(const TutorialHud& hud, int step) {
-    switch (step) {
-    case kStepWalk: return hud.walkTitle;
-    case kStepLock: return hud.lockTitle;
-    case kStepGourd: return hud.gourdTitle;
-    case kStepRoll: return hud.rollTitle;
-    default: return hud.healTitle;
-    }
-}
+float Ramp(float time, float seconds) { return seconds > 0.0f ? std::clamp(time / seconds, 0.0f, 1.0f) : 1.0f; }
 
 const std::string& GoalText(const TutorialHud& hud, int step, int goal) {
     switch (step) {
@@ -43,84 +37,87 @@ const std::string& GoalText(const TutorialHud& hud, int step, int goal) {
     }
 }
 
-std::string Counted(const std::string& text, float value, float target) {
+// 数の目標は「 1/3」を足す（[ ] で囲み、ボタンの名前と同じ控えめな色にする）。
+std::string LineText(const TutorialHud& hud, const TutorialFlow& flow, int goal) {
+    const std::string& text = GoalText(hud, flow.step, goal);
+    if (!GoalIsCount(flow.step, goal))
+        return text;
+    const float target = GoalTarget(flow, flow.step, goal);
     char suffix[32]{};
-    std::snprintf(suffix, sizeof(suffix), " %d/%d", static_cast<int>(std::min(value, target)),
+    std::snprintf(suffix, sizeof(suffix), "　[%d/%d]", static_cast<int>(std::min(GoalValue(flow, goal), target)),
                   static_cast<int>(target));
     return text + suffix;
 }
 
-SpriteText::CapStyle Caps(const TutorialHud& hud, float alpha) {
-    SpriteText::CapStyle cap{};
-    cap.fill = Faded(hud.capFillColor, alpha);
-    cap.edge = Faded(hud.capEdgeColor, alpha);
-    cap.text = Faded(hud.textColor, alpha);
-    return cap;
+SpriteText::CapStyle KeyStyle() {
+    SpriteText::CapStyle key{};
+    key.boxed = false;
+    key.textShare = 1.0f;
+    key.gapShare = 0.0f;
+    return key;
 }
 
-float GoalBlockHeight(const TutorialHud& hud) {
-    const float bar = hud.barHeight > 0.0f ? 0.4f * hud.lineGap + hud.barHeight : 0.0f;
-    return hud.goalSize * 1.25f + bar + hud.lineGap;
+// 1 行を真ん中に揃えて描く。先に字の影、上に文。
+void DrawLine(SpriteFont& font, const TutorialHud& hud, const std::string& text, float top, float alpha) {
+    if (alpha <= 0.0f)
+        return;
+    SpriteText::CapStyle key = KeyStyle();
+    const float width = SpriteText::MeasureRich(font, text, hud.textSize, key);
+    const float left = hud.centerX - 0.5f * width;
+    if (hud.shadowOffset > 0.0f) {
+        key.text = Faded(hud.shadowColor, alpha);
+        SpriteText::DrawRich(font, text, left + hud.shadowOffset, top + hud.shadowOffset, hud.textSize,
+                             Faded(hud.shadowColor, alpha), key);
+    }
+    key.text = Faded(hud.keyColor, alpha);
+    SpriteText::DrawRich(font, text, left, top, hud.textSize, Faded(hud.textColor, alpha), key);
 }
 
-// 課題の途中：見出し・課題の名前・目標（と進みの帯）。
+// 行の並び（上から）。lines[i] の濃さは alphas[i]。後ろに縁のぼけた影を敷き、下端を bottomY に揃える。
+void DrawBlock(SpriteFont& font, const TutorialHud& hud, const std::string* lines, const float* alphas, int count,
+               float alpha) {
+    if (alpha <= 0.0f || count <= 0)
+        return;
+    const float height = static_cast<float>(count) * hud.textSize + static_cast<float>(count - 1) * hud.lineGap;
+    float top = hud.bottomY - height;
+    float widest = 0.0f;
+    for (int i = 0; i < count; ++i)
+        widest = std::max(widest, SpriteText::MeasureRich(font, lines[i], hud.textSize, KeyStyle()));
+    const float backWidth = widest * hud.backWidthScale;
+    const float backHeight = height * hud.backHeightScale;
+    SpriteText::Soft(font, hud.centerX - 0.5f * backWidth, top + 0.5f * (height - backHeight), backWidth, backHeight,
+                     Faded(hud.backColor, alpha));
+    for (int i = 0; i < count; ++i) {
+        DrawLine(font, hud, lines[i], top, alpha * alphas[i]);
+        top += hud.textSize + hud.lineGap;
+    }
+}
+
+// 課題の途中：目標を 1〜2 行。現れる時は薄く始まり、できた行は薄くなり、次へ移る前に全体が消えていく。
 void DrawStep(SpriteFont& font, const TutorialHud& hud, const TutorialFlow& flow) {
-    const int goals = GoalCount(flow.step);
-    const float left = hud.panelX + hud.padding;
-    const float right = hud.panelX + hud.panelWidth - hud.padding;
-    const float height = 2.0f * hud.padding + hud.headerSize + hud.lineGap + hud.titleSize + hud.lineGap +
-                         static_cast<float>(goals) * GoalBlockHeight(hud) - hud.lineGap;
-    SpriteText::Box(font, hud.panelX, hud.panelY, hud.panelWidth, height, hud.panelColor);
-
-    float y = hud.panelY + hud.padding;
-    char counter[16]{};
-    std::snprintf(counter, sizeof(counter), " %d/%d", flow.step + 1, kStepCount);
-    SpriteText::Draw(font, hud.headerText + counter, left, y, hud.headerSize, hud.headerColor);
-    y += hud.headerSize + hud.lineGap;
-    SpriteText::Draw(font, StepTitle(hud, flow.step), left, y, hud.titleSize, hud.textColor);
+    const int goals = std::min(GoalCount(flow.step), kMaxLines);
+    float alpha = Ramp(flow.stepTime, hud.fadeInSeconds);
     if (flow.clearTime >= 0.0f) {
-        const float width = SpriteText::Measure(font, hud.clearText, hud.titleSize);
-        SpriteText::Draw(font, hud.clearText, right - width, y, hud.titleSize, hud.doneColor);
+        const float half = 0.5f * flow.clearSeconds;
+        alpha *= 1.0f - Ramp(flow.clearTime - half, half);
     }
-    y += hud.titleSize + hud.lineGap;
-
-    const SpriteText::CapStyle cap = Caps(hud, 1.0f);
+    std::string lines[kMaxLines];
+    float alphas[kMaxLines]{};
     for (int goal = 0; goal < goals; ++goal) {
-        const float fraction = GoalFraction(flow, goal);
-        const bool done = fraction >= 1.0f;
-        const std::string& text = GoalText(hud, flow.step, goal);
-        const std::string line = GoalIsCount(flow.step, goal)
-                                     ? Counted(text, GoalValue(flow, goal), GoalTarget(flow, flow.step, goal))
-                                     : text;
-        // 札の高さの分だけ、字を少し下げる（札が上の行に重ならないように）。
-        const float lineTop = y + 0.125f * hud.goalSize;
-        SpriteText::DrawRich(font, line, left, lineTop, hud.goalSize, done ? hud.doneColor : hud.textColor, cap);
-        y += hud.goalSize * 1.25f;
-        if (hud.barHeight > 0.0f) {
-            y += 0.4f * hud.lineGap;
-            const float width = right - left;
-            SpriteText::Box(font, left, y, width, hud.barHeight, hud.barBackColor);
-            SpriteText::Box(font, left, y, width * fraction, hud.barHeight, done ? hud.doneColor : hud.barColor);
-            y += hud.barHeight;
-        }
-        y += hud.lineGap;
+        lines[goal] = LineText(hud, flow, goal);
+        alphas[goal] = GoalFraction(flow, goal) >= 1.0f ? hud.doneDim : 1.0f;
     }
+    DrawBlock(font, hud, lines, alphas, goals, alpha);
 }
 
-// 全部終わった後：完了の文を出し、終わりに薄れて消える。
+// 全部終わった後：終わりの文を現し、しばらくして消す。
 void DrawDone(SpriteFont& font, const TutorialHud& hud, const TutorialFlow& flow) {
     if (flow.doneTime >= hud.doneSeconds)
         return;
-    const float remaining = hud.doneSeconds - flow.doneTime;
-    const float alpha = hud.fadeSeconds > 0.0f ? std::clamp(remaining / hud.fadeSeconds, 0.0f, 1.0f) : 1.0f;
-    const float left = hud.panelX + hud.padding;
-    const float height = 2.0f * hud.padding + hud.titleSize + hud.lineGap + hud.goalSize * 1.25f;
-    SpriteText::Box(font, hud.panelX, hud.panelY, hud.panelWidth, height, Faded(hud.panelColor, alpha));
-    float y = hud.panelY + hud.padding;
-    SpriteText::Draw(font, hud.doneTitle, left, y, hud.titleSize, Faded(hud.doneColor, alpha));
-    y += hud.titleSize + hud.lineGap;
-    SpriteText::DrawRich(font, hud.doneText, left, y + 0.125f * hud.goalSize, hud.goalSize, Faded(hud.textColor, alpha),
-                         Caps(hud, alpha));
+    const float alpha =
+        Ramp(flow.doneTime, hud.fadeInSeconds) * Ramp(hud.doneSeconds - flow.doneTime, hud.fadeOutSeconds);
+    const float full = 1.0f;
+    DrawBlock(font, hud, &hud.doneText, &full, 1, alpha);
 }
 
 } // namespace

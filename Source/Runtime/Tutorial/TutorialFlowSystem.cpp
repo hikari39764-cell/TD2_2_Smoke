@@ -108,6 +108,7 @@ void OpenGate(const TutorialFlow& flow) {
 void BeginStep(TutorialFlow& flow, Player& player, uint64_t tick) {
     flow.goalA = 0.0f;
     flow.goalB = 0.0f;
+    flow.stepTime = 0.0f;
     flow.clearTime = -1.0f;
     flow.healSeen = false;
     if (flow.step >= kStepCount) {
@@ -148,6 +149,7 @@ void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& 
         flow.doneTime += dt;
         return;
     }
+    flow.stepTime += dt;
     if (flow.clearTime >= 0.0f) {
         flow.clearTime += dt;
         if (flow.clearTime >= flow.clearSeconds) {

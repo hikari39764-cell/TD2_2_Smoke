@@ -24,7 +24,7 @@ struct TutorialFlow : HIKARI::Component {
     FIELD(float, healHealthShare, 0.6f, "回復の課題の始めに、HP をこの割合まで減らす（回復は HP が満タンだとできない）",
           HIKARI::Range(0.05f, 0.99f), HIKARI::Step(0.01f))
     FIELD(bool, restoreAfterHeal, true, "回復の課題の後で、HP と回復の回数を満たす（ボス戦へ持ち越さない）")
-    FIELD(float, clearSeconds, 1.2f, "課題ができてから次の課題へ移るまで (秒。この間「できた！」を出す)",
+    FIELD(float, clearSeconds, 1.2f, "課題ができてから次の課題へ移るまで (秒。この間に文が薄れて消える)",
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f), HIKARI::Group("間"))
     FIELD(float, moveTeleportMeters, 3.0f, "1 tick でこれより大きく動いたら歩いた距離に数えない (m。置き直し除け)",
           HIKARI::Range(0.1f, 100.0f), HIKARI::Step(0.1f))
@@ -34,6 +34,8 @@ struct TutorialFlow : HIKARI::Component {
     // 課題の中の 2 つまでの目標の、いまの量（目標の量に届くとできた）。
     STATE(float, goalA, 0.0f)
     STATE(float, goalB, 0.0f)
+    // いまの課題が始まってからの時間。
+    STATE(float, stepTime, 0.0f)
     // できてからの時間（できていない間は負）。
     STATE(float, clearTime, -1.0f)
     // 全部終わってからの時間（終わっていない間は負）。

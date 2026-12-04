@@ -64,7 +64,8 @@ void DrawCell(const SpriteFont& font, int cell, float x, float y, float width, f
               float inset) {
     if (!font.atlas.IsSet() || font.columns <= 0 || cell < 0)
         return;
-    const int count = font.glyphCount + 1;
+    // 字の後ろに、白い四角と縁の透ける楕円の 2 マスがある。
+    const int count = font.glyphCount + 2;
     const int rows = (count + font.columns - 1) / font.columns;
     const float cellU = 1.0f / static_cast<float>(font.columns);
     const float cellV = 1.0f / static_cast<float>(std::max(rows, 1));
@@ -121,7 +122,7 @@ void ForEachPart(std::string_view text, Callback&& callback) {
 
 float CapWidth(SpriteFont& font, std::string_view label, float size, const CapStyle& cap) {
     const float inner = Run(font, label, 0.0f, 0.0f, size * cap.textShare, {}, false);
-    return inner + 2.0f * cap.paddingShare * size;
+    return cap.boxed ? inner + 2.0f * cap.paddingShare * size : inner;
 }
 
 } // namespace
@@ -147,10 +148,13 @@ float DrawRich(SpriteFont& font, std::string_view text, float x, float y, float 
         const float height = cap.heightShare * size;
         const float left = x + pen + gap;
         const float top = y + 0.5f * (size - height);
-        Box(font, left, top, width, height, cap.fill);
-        Frame(font, left, top, width, height, cap.border, cap.edge);
+        if (cap.boxed) {
+            Box(font, left, top, width, height, cap.fill);
+            Frame(font, left, top, width, height, cap.border, cap.edge);
+        }
         const float textSize = size * cap.textShare;
-        Run(font, part, left + cap.paddingShare * size, y + 0.5f * (size - textSize), textSize, cap.text, true);
+        Run(font, part, left + (cap.boxed ? cap.paddingShare * size : 0.0f), y + 0.5f * (size - textSize), textSize,
+            cap.text, true);
         pen += width + 2.0f * gap;
     });
     return pen;
@@ -170,6 +174,14 @@ void Box(SpriteFont& font, float x, float y, float width, float height, HIKARI::
     (void)Lookup(font);
     const int solid = font.glyphCount;
     DrawCell(font, solid, x, y, width, height, color, 0.25f);
+}
+
+void Soft(SpriteFont& font, float x, float y, float width, float height, HIKARI::Color color) {
+    if (width <= 0.0f || height <= 0.0f)
+        return;
+    (void)Lookup(font);
+    // 縁は透けているので、隣のマス（白い四角）がにじまないよう少し内から切り出す。
+    DrawCell(font, font.glyphCount + 1, x, y, width, height, color, 0.05f);
 }
 
 void Frame(SpriteFont& font, float x, float y, float width, float height, float border, HIKARI::Color color) {

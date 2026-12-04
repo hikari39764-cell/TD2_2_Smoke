@@ -9,7 +9,8 @@
 namespace Project_TD2_2 {
 
 // スプライトフォント。字を並べた png（atlas）と、その並び順（glyphs）で、画面に文字を描く（SpriteText が読む）。
-// png と並び順は Tools/SpriteFont/MakeSpriteFont.ps1 で作る。並びの最後の字の次のマスは白い四角（枠や下地に使う）。
+// png と並び順は Tools/SpriteFont/MakeSpriteFont.ps1 で作る。並びの最後の字の次のマスは白い四角、その次は縁へ透ける
+// 白い楕円（四角や文の後ろの影に使う）。
 struct SpriteFont : HIKARI::Component {
     HIKARI_COMPONENT(SpriteFont, "スプライトフォント")
     NOTE("Tools/SpriteFont/MakeSpriteFont.ps1 で作った png と字の並びで文字を描きます。文を変えて新しい字が要る時は、"
@@ -30,7 +31,7 @@ struct SpriteFont : HIKARI::Component {
     std::unordered_map<uint32_t, int> lookup;
     std::string lookupSource;
     bool lookupBuilt = false;
-    // 並びの字の数（この次のマスが白い四角）。
+    // 並びの字の数（この次のマスが白い四角、その次が楕円）。
     int glyphCount = 0;
 };
 

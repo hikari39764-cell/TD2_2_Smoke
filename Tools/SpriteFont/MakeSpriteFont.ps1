@@ -1,5 +1,5 @@
 ﻿<#
-文字の絵（スプライトフォント）の png を作る。文字の一覧のファイルにある字を、マス目に 1 字ずつ、白い字に黒い縁取りで並べる。
+文字の絵（スプライトフォント）の png を作る。文字の一覧のファイルにある字を、マス目に 1 字ずつ、白い字に薄い黒の縁取りで並べる。
 ゲームでは SpriteFont 部品が、この png と「字の並び」（glyphs）を使って文を描く。
 
   powershell -ExecutionPolicy Bypass -File Tools/SpriteFont/MakeSpriteFont.ps1 `
@@ -7,18 +7,19 @@
 
 出力：png と、字の並び（一覧のファイルの .chars.txt を .glyphs.txt に替えた所）。字の並びをシーンの SpriteFont.glyphs に貼る（ゲームはこの順で png を引く）。
 半角の英数字と記号（空白〜~）はいつも先頭に入る。一覧の字はその後に、初めて出た順で並ぶ（重なりと # で始まる行は除く）。
-最後の字の次のマスは白い四角（枠や下地を描くのに使う）。
-字体は Windows に入っている BIZ UDGothic（SIL Open Font License）を既定にしている。
+最後の字の次のマスは白い四角、その次は縁へ透ける白い楕円（四角や文の後ろの影に使う）。
+字体は Windows に入っている Noto Serif JP Medium（明朝体、SIL Open Font License）を既定にしている。
 #>
 param(
     [Parameter(Mandatory = $true)][string]$CharsFile,
     [Parameter(Mandatory = $true)][string]$Out,
-    [string]$FontFamily = "BIZ UDGothic",
-    [switch]$Regular,
+    [string]$FontFamily = "Noto Serif JP Medium",
+    [switch]$Bold,
     [int]$Cell = 64,
     [int]$Columns = 32,
     [double]$EmScale = 0.78,
-    [double]$Outline = 3.0
+    [double]$Outline = 2.0,
+    [double]$OutlineAlpha = 0.6
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -40,8 +41,8 @@ foreach ($line in ($text -split "`r?`n")) {
     }
 }
 
-# 字の後ろに、白で塗りつぶしたマスを 1 つ置く（ゲームが枠や下地の四角を描くのに使う）。
-$rows = [int][Math]::Ceiling(($glyphs.Count + 1) / $Columns)
+# 字の後ろに、白で塗りつぶしたマスと、縁の透ける楕円のマスを置く（ゲームが四角や影を描くのに使う）。
+$rows = [int][Math]::Ceiling(($glyphs.Count + 2) / $Columns)
 $bitmap = [System.Drawing.Bitmap]::new([int]($Columns * $Cell), [int]($rows * $Cell), [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $graphics.Clear([System.Drawing.Color]::FromArgb(0, 0, 0, 0))
@@ -49,12 +50,12 @@ $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
 $family = New-Object System.Drawing.FontFamily $FontFamily
-$style = if ($Regular) { [System.Drawing.FontStyle]::Regular } else { [System.Drawing.FontStyle]::Bold }
+$style = if ($Bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
 if (-not $family.IsStyleAvailable($style)) { $style = [System.Drawing.FontStyle]::Regular }
 $format = New-Object System.Drawing.StringFormat
 $format.Alignment = [System.Drawing.StringAlignment]::Center
 $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), ([single](2.0 * $Outline))
+$pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb([int](255 * $OutlineAlpha), 0, 0, 0)), ([single](2.0 * $Outline))
 $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
 $fill = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
 $em = [single]($Cell * $EmScale)
@@ -65,12 +66,22 @@ for ($i = 0; $i -lt $glyphs.Count; $i++) {
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
     $rect = New-Object System.Drawing.RectangleF ([single]$x), ([single]$y), ([single]$Cell), ([single]$Cell)
     $path.AddString($glyphs[$i], $family, [int]$style, $em, $rect, $format)
-    $graphics.DrawPath($pen, $path)
+    if ($Outline -gt 0) { $graphics.DrawPath($pen, $path) }
     $graphics.FillPath($fill, $path)
     $path.Dispose()
 }
 $solid = $glyphs.Count
 $graphics.FillRectangle($fill, ($solid % $Columns) * $Cell, [int][Math]::Floor($solid / $Columns) * $Cell, $Cell, $Cell)
+# その次のマスは、真ん中が白く縁へ向かって透ける楕円（文の後ろの、縁のぼけた影に使う）。
+$soft = $glyphs.Count + 1
+$ellipse = New-Object System.Drawing.Drawing2D.GraphicsPath
+$ellipse.AddEllipse(($soft % $Columns) * $Cell, [int][Math]::Floor($soft / $Columns) * $Cell, $Cell, $Cell)
+$gradient = New-Object System.Drawing.Drawing2D.PathGradientBrush $ellipse
+$gradient.CenterColor = [System.Drawing.Color]::White
+# 真ん中の濃い所を広くし（縦横の半分）、縁の近くで透けていく。
+$gradient.FocusScales = New-Object System.Drawing.PointF 0.55, 0.45
+$gradient.SurroundColors = [System.Drawing.Color[]]@([System.Drawing.Color]::FromArgb(0, 255, 255, 255))
+$graphics.FillPath($gradient, $ellipse)
 
 $outPath = [System.IO.Path]::GetFullPath($Out)
 [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($outPath)) | Out-Null
