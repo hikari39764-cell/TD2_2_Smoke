@@ -22,6 +22,9 @@
 #include "Player/PlayerDebugSystem.h"
 #include "Player/PlayerLook.h"
 #include "Player/PlayerSystem.h"
+#include "Stage/StageBarrier.h"
+#include "Stage/StageCrossing.h"
+#include "Stage/StageSystem.h"
 
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
@@ -171,6 +174,23 @@ struct PlayerLookLate : HIKARI::System {
     void LateUpdate(float dt) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         PlayerLookSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame().fixedInterpolationAlpha, dt);
+    }
+};
+
+// 場の仕掛け（通れない壁・島の渡りの霧）。壁の当たりはプレイヤーが動く前に置き、霧と壁の霞は描く前に出す。
+struct StageLoop : HIKARI::System {
+    HIKARI_SYSTEM(StageLoop)
+    HIKARI_USES(Player, StageBarrier, StageCrossing)
+    HIKARI_AFTER(GameTick)
+
+    void FixedUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        StageSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void PreRender(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        StageSystem::PreRender(world, HIKARI::Extend::CurrentFrame());
     }
 };
 

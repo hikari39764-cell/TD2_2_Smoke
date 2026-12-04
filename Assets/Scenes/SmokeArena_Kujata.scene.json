@@ -51,14 +51,14 @@
           "id": 1,
           "properties": {
             "firstTileX": -1,
-            "firstTileZ": -1,
+            "firstTileZ": -2,
             "heightMin": 3300.0,
             "heightRange": 131.07,
             "islands": true,
             "tileCells": 256,
             "tileSizeMeters": 128.0,
             "tilesX": 2,
-            "tilesZ": 2
+            "tilesZ": 3
           },
           "type": "HIKARI.TerrainKit.Terrain"
         }
@@ -184,7 +184,7 @@
         "position": [
           0.0,
           3400.85009765625,
-          -14.0
+          -205.0
         ],
         "rotationEulerDeg": [
           0.0,
@@ -459,7 +459,7 @@
         "position": [
           0.0,
           3403.0,
-          -20.0
+          -211.0
         ],
         "rotationEulerDeg": [
           16.0,
@@ -611,7 +611,7 @@
         "position": [
           0.6499999761581421,
           3401.39990234375,
-          -14.149999618530273
+          -205.15
         ],
         "rotationEulerDeg": [
           0.0,
@@ -1214,6 +1214,194 @@
           1.0,
           1.0,
           1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {},
+          "type": "TD2_2.StageBarrier"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 980,
+      "name": "Tutorial Gate",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3402.0,
+          -98.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          10.0,
+          4.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "closedAtStart": false,
+            "showWall": false
+          },
+          "type": "TD2_2.StageBarrier"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 981,
+      "name": "Tutorial Back Wall",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3403.5,
+          -73.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          10.0,
+          5.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "backWall": {
+              "$hikariRef": "SceneObject",
+              "id": 981
+            },
+            "fogBox": {
+              "$hikariRef": "SceneObject",
+              "id": 983
+            }
+          },
+          "type": "TD2_2.StageCrossing"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 982,
+      "name": "Tutorial Crossing",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3403.0,
+          -62.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          30.0,
+          10.0,
+          12.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 983,
+      "name": "Tutorial Fog Box",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3380.0,
+          -158.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          130.0,
+          110.0,
+          170.0
         ]
       }
     }
