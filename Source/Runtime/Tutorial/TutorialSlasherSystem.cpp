@@ -29,6 +29,11 @@ constexpr const char* kFlyInput = "input.fly";
 constexpr const char* kImpactInput = "input.impact";
 constexpr const char* kGlowInput = "input.glow";
 constexpr const char* kFaceInput = "input.face";
+// カカシの煙のエフェクトの入力（ボスの胴の煙と同じ契約）。
+constexpr const char* kAmountInput = "input.amount";
+constexpr const char* kArmsInput = "input.arms";
+constexpr const char* kHeatInput = "input.heat";
+constexpr const char* kBurnInput = "input.burn";
 // 噛んだ時の光の膨らみが引くまで (秒)。
 constexpr float kBiteSeconds = 0.14f;
 
@@ -186,23 +191,99 @@ void StepSlash(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scen
     }
 }
 
-void StepSlasher(TutorialSlasher& slasher, Vec3 root, const Scene& scene, const HIKARI::FrameContext& frame) {
-    const float dt = frame.fixedDt;
+bool HasFreeSlot(const TutorialSlasher& slasher) {
+    for (const TutorialSlash& slash : slasher.slashes) {
+        if (slash.phase == Phase::Idle && !slash.handle.IsValid())
+            return true;
+    }
+    return false;
+}
+
+// 撃つ前の回転：置いた時の向きに、上の軸まわりの回転を重ねる（始めと終わりはゆっくり）。
+void SetSpin(HIKARI::ObjectView object, const TutorialSlasher& slasher, float turns) {
+    HIKARI::GameProjectTransform transform{};
+    if (!object.GetWorldTransform(transform))
+        return;
+    const float half = 0.5f * kTau * turns;
+    const Quat yaw{0.0f, std::sin(half), 0.0f, std::cos(half)};
+    transform.rotation = Multiply(yaw, slasher.homeRotation);
+    (void)object.SetWorldTransform(transform);
+}
+
+void StopWindup(HIKARI::ObjectView object, TutorialSlasher& slasher) {
+    if (slasher.windupTime < 0.0f)
+        return;
+    slasher.windupTime = -1.0f;
+    SetSpin(object, slasher, 0.0f);
+}
+
+// 間を置いて回り始め、回り終わった時に斬撃を出す。撃たなくなったら、回っている途中でも元の向きに戻す。
+void StepFiring(HIKARI::ObjectView object, TutorialSlasher& slasher, Vec3 root, const Scene& scene, float dt,
+                uint64_t tick) {
     if (slasher.firing && !slasher.wasFiring)
         slasher.cooldown = slasher.firstDelay;
     slasher.wasFiring = slasher.firing;
     const float distance = std::hypot(scene.playerPosition.x - root.x, scene.playerPosition.z - root.z);
     const bool near = scene.player != nullptr && PlayerRules::IsAlive(*scene.player) &&
                       distance >= slasher.minPlayerDistance && distance <= slasher.maxPlayerDistance;
-    if (slasher.firing && near) {
-        slasher.cooldown -= dt;
-        if (slasher.cooldown <= 0.0f) {
-            Spawn(slasher, root, scene, frame.fixedTickIndex);
-            slasher.cooldown = slasher.interval;
-        }
+    if (!slasher.firing) {
+        StopWindup(object, slasher);
+        return;
     }
+    if (slasher.windupTime < 0.0f) {
+        if (!near)
+            return;
+        slasher.cooldown -= dt;
+        if (slasher.cooldown > 0.0f || !HasFreeSlot(slasher))
+            return;
+        slasher.cooldown = slasher.interval;
+        slasher.windupTime = 0.0f;
+        LogSlash("Windup", slasher, tick);
+    }
+    slasher.cooldown -= dt;
+    slasher.windupTime += dt;
+    const float t = slasher.windupSeconds > 0.0f ? Clamp01(slasher.windupTime / slasher.windupSeconds) : 1.0f;
+    SetSpin(object, slasher, slasher.windupTurns * Smoothstep(t));
+    if (t < 1.0f)
+        return;
+    StopWindup(object, slasher);
+    Spawn(slasher, root, scene, tick);
+}
+
+void StepSlasher(HIKARI::ObjectView object, TutorialSlasher& slasher, const HIKARI::GameProjectTransform& transform,
+                 const Scene& scene, const HIKARI::FrameContext& frame) {
+    if (!slasher.homeSet) {
+        slasher.homeRotation = transform.rotation;
+        slasher.homeSet = true;
+    }
+    StepFiring(object, slasher, transform.position, scene, frame.fixedDt, frame.fixedTickIndex);
     for (TutorialSlash& slash : slasher.slashes)
-        StepSlash(slasher, slash, scene, dt, frame.fixedTickIndex);
+        StepSlash(slasher, slash, scene, frame.fixedDt, frame.fixedTickIndex);
+}
+
+// カカシの黒い煙：足元（物体の原点）に置いて出し続ける。プレイヤーが遠い間は止めて流体域の枠を空ける。
+void ShowSmoke(HIKARI::WorldView& world, HIKARI::ObjectView object, TutorialSlasher& slasher, const Scene& scene) {
+    HIKARI::GameProjectTransform transform{};
+    const bool wanted = slasher.bodySmoke.IsSet() && scene.player != nullptr && object.GetWorldTransform(transform) &&
+                        std::hypot(scene.playerPosition.x - transform.position.x,
+                                   scene.playerPosition.z - transform.position.z) <= slasher.bodySmokeRange;
+    if (!wanted) {
+        if (slasher.smokeHandle.IsValid())
+            (void)world.GetVfx().Stop(slasher.smokeHandle);
+        slasher.smokeHandle = {};
+        return;
+    }
+    if (slasher.smokeHandle.IsValid() && !world.GetVfx().IsActive(slasher.smokeHandle))
+        slasher.smokeHandle = {};
+    HIKARI::GameProjectTransform placed{};
+    placed.position = transform.position;
+    placed.rotation = slasher.homeRotation;
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, kAmountInput, slasher.bodySmokeAmount);
+    VfxParameters::SetFloat(parameters, kArmsInput, slasher.bodySmokeAmount);
+    VfxParameters::SetFloat(parameters, kHeatInput, slasher.bodySmokeHeat);
+    VfxParameters::SetFloat(parameters, kBurnInput, 0.0f);
+    (void)VfxPlayback::PlayOrUpdate(world, slasher.smokeHandle, slasher.bodySmoke, placed, parameters);
 }
 
 // 刃の芯の線は飛ぶ向きを軸にカメラへ向く帯なので、正面から見ると白い筋になる。正面に近いほど薄くする。
@@ -269,14 +350,16 @@ void TutorialSlasherSystem::FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameC
     ComponentLookup::ForEachGame<TutorialSlasher>([&](HIKARI::ObjectView object, TutorialSlasher& slasher) {
         HIKARI::GameProjectTransform transform{};
         if (object.GetWorldTransform(transform))
-            StepSlasher(slasher, transform.position, scene, frame);
+            StepSlasher(object, slasher, transform, scene, frame);
     });
 }
 
 void TutorialSlasherSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
     if (!GameSession::IsPlaying(frame))
         return;
-    ComponentLookup::ForEachGame<TutorialSlasher>([&](HIKARI::ObjectView, TutorialSlasher& slasher) {
+    const Scene scene = FindScene();
+    ComponentLookup::ForEachGame<TutorialSlasher>([&](HIKARI::ObjectView object, TutorialSlasher& slasher) {
+        ShowSmoke(world, object, slasher, scene);
         for (TutorialSlash& slash : slasher.slashes)
             ShowSlash(world, slasher, slash, frame.fixedInterpolationAlpha);
     });
