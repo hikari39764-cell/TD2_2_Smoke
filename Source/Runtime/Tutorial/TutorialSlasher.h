@@ -74,7 +74,7 @@ struct TutorialSlasher : HIKARI::Component {
     FIELD(float, bodySmokeRange, 70.0f, "プレイヤーがこの水平距離の内にいる間だけ煙を出す (m。流体域の枠を空ける)",
           HIKARI::Range(1.0f, 1000.0f), HIKARI::Step(1.0f))
 
-    FIELD(float, windupSeconds, 0.9f, "撃つ前の動きの時間 (秒。溜め＋回転。終わった時に斬撃が出る。0 で動かない)",
+    FIELD(float, windupSeconds, 1.2f, "撃つ前の動きの時間 (秒。溜め＋回転。終わった時に斬撃が出る。0 で動かない)",
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f), HIKARI::Group("撃つ前の動き"))
     FIELD(float, anticipateShare, 0.3f, "そのうち溜めの割合（縮んで少し逆に回る）", HIKARI::Range(0.0f, 0.9f),
           HIKARI::Step(0.05f))
