@@ -25,8 +25,13 @@
 #include "Stage/StageBarrier.h"
 #include "Stage/StageCrossing.h"
 #include "Stage/StageSystem.h"
+#include "Tutorial/TutorialFlow.h"
+#include "Tutorial/TutorialFlowSystem.h"
+#include "Tutorial/TutorialHud.h"
+#include "Tutorial/TutorialHudSystem.h"
 #include "Tutorial/TutorialTarget.h"
 #include "Tutorial/TutorialTargetSystem.h"
+#include "Ui/SpriteFont.h"
 
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
@@ -74,22 +79,25 @@ private:
     Flow fallbackFlow_;
 };
 
-// 練習の的。ロックの入れ切り（GameTick）の後、プレイヤーと砲撃（GameLoop）の前に、ロックと照準の相手をこの的にする。
-// カメラの前（Player の LateUpdate 100 の前）に、ボスの側が入れた見る高さを的の高さへ戻す。
+// チュートリアル。ロックの入れ切り（GameTick）の後、プレイヤーと砲撃（GameLoop）の前に、ロックと照準の相手を練習の的に
+// する。的が当たりを数えた後に、課題の流れが課題の量を数える。カメラの前（Player の LateUpdate 100 の前）に、ボスの側が
+// 入れた見る高さを的の高さへ戻し、課題の文を描く。
 struct TutorialLoop : HIKARI::System {
     HIKARI_SYSTEM(TutorialLoop)
     HIKARI_LATE_ORDER(95)
-    HIKARI_USES(Player, TutorialTarget)
+    HIKARI_USES(Player, Gourd, StageBarrier, TutorialTarget, TutorialFlow, TutorialHud, SpriteFont)
     HIKARI_AFTER(GameTick)
 
     void FixedUpdate(float) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         TutorialTargetSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialFlowSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
     }
 
     void LateUpdate(float) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         TutorialTargetSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialHudSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
     }
 };
 
