@@ -199,25 +199,58 @@ bool HasFreeSlot(const TutorialSlasher& slasher) {
     return false;
 }
 
-// 撃つ前の回転：置いた時の向きに、上の軸まわりの回転を重ねる（始めと終わりはゆっくり）。
-void SetSpin(HIKARI::ObjectView object, const TutorialSlasher& slasher, float turns) {
+// 姿勢を置く：置いた時の向きを自分の Z 軸まわりに傾け、それを上の軸まわりに回す。大きさは縦に伸び縮みさせる。
+// 原点は足元なので、縮んでも伸びても足は地面に付いたまま。
+void SetPose(HIKARI::ObjectView object, const TutorialSlasher& slasher, const TutorialSlashRules::SpinPose& pose) {
     HIKARI::GameProjectTransform transform{};
     if (!object.GetWorldTransform(transform))
         return;
-    const float half = 0.5f * kTau * turns;
-    const Quat yaw{0.0f, std::sin(half), 0.0f, std::cos(half)};
-    transform.rotation = Multiply(yaw, slasher.homeRotation);
+    const float yawHalf = 0.5f * kTau * pose.turns;
+    const Quat yaw{0.0f, std::sin(yawHalf), 0.0f, std::cos(yawHalf)};
+    const float rollHalf = 0.5f * pose.tiltDegrees * kRadiansPerDegree;
+    const Quat roll{0.0f, 0.0f, std::sin(rollHalf), std::cos(rollHalf)};
+    transform.rotation = Multiply(yaw, Multiply(slasher.homeRotation, roll));
+    const Vec3 shape = TutorialSlashRules::StretchScale(pose.stretch);
+    transform.scale = {slasher.homeScale.x * shape.x, slasher.homeScale.y * shape.y, slasher.homeScale.z * shape.z};
     (void)object.SetWorldTransform(transform);
 }
 
-void StopWindup(HIKARI::ObjectView object, TutorialSlasher& slasher) {
-    if (slasher.windupTime < 0.0f)
-        return;
-    slasher.windupTime = -1.0f;
-    SetSpin(object, slasher, 0.0f);
+TutorialSlashRules::WindupShape ShapeOf(const TutorialSlasher& slasher) {
+    TutorialSlashRules::WindupShape shape{};
+    shape.turns = slasher.windupTurns;
+    shape.counterTurns = slasher.counterTurns;
+    shape.anticipateShare = slasher.anticipateShare;
+    shape.tiltDegrees = slasher.windupTiltDegrees;
+    shape.squash = slasher.squash;
+    shape.stretch = slasher.stretch;
+    return shape;
 }
 
-// 間を置いて回り始め、回り終わった時に斬撃を出す。撃たなくなったら、回っている途中でも元の向きに戻す。
+// 動きを止めて元の向き・大きさに戻す。
+void StopMotion(HIKARI::ObjectView object, TutorialSlasher& slasher) {
+    if (slasher.windupTime < 0.0f && slasher.recoverTime < 0.0f)
+        return;
+    slasher.windupTime = -1.0f;
+    slasher.recoverTime = -1.0f;
+    SetPose(object, slasher, {});
+}
+
+// 撃った後：伸びた所から弾みながら元の大きさへ戻る。
+void StepRecover(HIKARI::ObjectView object, TutorialSlasher& slasher, float dt) {
+    if (slasher.recoverTime < 0.0f)
+        return;
+    slasher.recoverTime += dt;
+    if (slasher.recoverTime >= slasher.recoverSeconds) {
+        StopMotion(object, slasher);
+        return;
+    }
+    SetPose(object, slasher,
+            TutorialSlashRules::RecoverPose(slasher.recoverTime, slasher.recoverSeconds, slasher.recoverBounces,
+                                            slasher.stretch));
+}
+
+// 間を置いて動き始め（溜め→大回転）、回り終わった時に斬撃を出して弾んで戻る。撃たなくなったら、動いている途中でも
+// 元の向き・大きさに戻す。
 void StepFiring(HIKARI::ObjectView object, TutorialSlasher& slasher, Vec3 root, const Scene& scene, float dt,
                 uint64_t tick) {
     if (slasher.firing && !slasher.wasFiring)
@@ -227,9 +260,10 @@ void StepFiring(HIKARI::ObjectView object, TutorialSlasher& slasher, Vec3 root, 
     const bool near = scene.player != nullptr && PlayerRules::IsAlive(*scene.player) &&
                       distance >= slasher.minPlayerDistance && distance <= slasher.maxPlayerDistance;
     if (!slasher.firing) {
-        StopWindup(object, slasher);
+        StopMotion(object, slasher);
         return;
     }
+    StepRecover(object, slasher, dt);
     if (slasher.windupTime < 0.0f) {
         if (!near)
             return;
@@ -237,16 +271,21 @@ void StepFiring(HIKARI::ObjectView object, TutorialSlasher& slasher, Vec3 root, 
         if (slasher.cooldown > 0.0f || !HasFreeSlot(slasher))
             return;
         slasher.cooldown = slasher.interval;
+        slasher.recoverTime = -1.0f;
         slasher.windupTime = 0.0f;
         LogSlash("Windup", slasher, tick);
     }
     slasher.cooldown -= dt;
     slasher.windupTime += dt;
     const float t = slasher.windupSeconds > 0.0f ? Clamp01(slasher.windupTime / slasher.windupSeconds) : 1.0f;
-    SetSpin(object, slasher, slasher.windupTurns * Smoothstep(t));
-    if (t < 1.0f)
+    if (t < 1.0f) {
+        SetPose(object, slasher, TutorialSlashRules::WindupPose(t, ShapeOf(slasher)));
         return;
-    StopWindup(object, slasher);
+    }
+    slasher.windupTime = -1.0f;
+    slasher.recoverTime = 0.0f;
+    SetPose(object, slasher,
+            TutorialSlashRules::RecoverPose(0.0f, slasher.recoverSeconds, slasher.recoverBounces, slasher.stretch));
     Spawn(slasher, root, scene, tick);
 }
 
@@ -254,6 +293,7 @@ void StepSlasher(HIKARI::ObjectView object, TutorialSlasher& slasher, const HIKA
                  const Scene& scene, const HIKARI::FrameContext& frame) {
     if (!slasher.homeSet) {
         slasher.homeRotation = transform.rotation;
+        slasher.homeScale = transform.scale;
         slasher.homeSet = true;
     }
     StepFiring(object, slasher, transform.position, scene, frame.fixedDt, frame.fixedTickIndex);

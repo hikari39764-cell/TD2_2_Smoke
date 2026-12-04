@@ -44,7 +44,7 @@ struct TutorialSlash {
 };
 
 // 練習の相手（カカシ）が飛ばす三日月の斬撃波。課題の流れ（TutorialFlow）が firing を入れている間、間を置いて
-// その場で 1 回転し（撃つ前触れ）、回り終わった時にプレイヤーへ水平の斬撃を飛ばす。カカシにはボスと同じ黒い煙を漂わせる。当たると HP が本当に減る（下限より下げない）。回避の無敵で抜けると数え、
+// 溜めて（縮む）から傾きながら大きく回り（伸びる）、回り終わった時にプレイヤーへ水平の斬撃を飛ばし、弾んで戻る。カカシにはボスと同じ黒い煙を漂わせる。当たると HP が本当に減る（下限より下げない）。回避の無敵で抜けると数え、
 // ひょうたんの吸い込みで捕まえると口へ引き込んで煙を足し、数える。見た目はボスの煙の斬撃と同じエフェクト。
 struct TutorialSlasher : HIKARI::Component {
     HIKARI_COMPONENT(TutorialSlasher, "練習の斬撃")
@@ -74,10 +74,22 @@ struct TutorialSlasher : HIKARI::Component {
     FIELD(float, bodySmokeRange, 70.0f, "プレイヤーがこの水平距離の内にいる間だけ煙を出す (m。流体域の枠を空ける)",
           HIKARI::Range(1.0f, 1000.0f), HIKARI::Step(1.0f))
 
-    FIELD(float, windupSeconds, 0.6f, "撃つ前に回る時間 (秒。回り終わった時に斬撃が出る。0 で回らない)",
-          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f), HIKARI::Group("撃つ前の回転"))
-    FIELD(float, windupTurns, 1.0f, "回る量 (回転。始めと終わりはゆっくり)", HIKARI::Range(0.0f, 5.0f),
+    FIELD(float, windupSeconds, 0.9f, "撃つ前の動きの時間 (秒。溜め＋回転。終わった時に斬撃が出る。0 で動かない)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f), HIKARI::Group("撃つ前の動き"))
+    FIELD(float, anticipateShare, 0.3f, "そのうち溜めの割合（縮んで少し逆に回る）", HIKARI::Range(0.0f, 0.9f),
+          HIKARI::Step(0.05f))
+    FIELD(float, windupTurns, 3.0f, "大回転の量 (回転。整数だと元の向きで撃つ)", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Step(0.25f))
+    FIELD(float, counterTurns, 0.12f, "溜めで逆に回る量 (回転)", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
+    FIELD(float, windupTiltDegrees, 25.0f, "回る間に Z 軸まわりへ傾く角度 (度。溜めでは反対へ 3 割傾く)",
+          HIKARI::Range(0.0f, 80.0f), HIKARI::Step(1.0f))
+    FIELD(float, squash, 0.3f, "溜めで縦に縮む量（0.3 で高さ 0.7 倍。横は太る）", HIKARI::Range(0.0f, 0.8f),
+          HIKARI::Step(0.05f))
+    FIELD(float, stretch, 0.35f, "回り終わりに縦に伸びる量（0.35 で高さ 1.35 倍。横は細る）", HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Step(0.05f))
+    FIELD(float, recoverSeconds, 0.5f, "撃った後、弾みながら元の大きさへ戻るまで (秒)", HIKARI::Range(0.0f, 3.0f),
+          HIKARI::Step(0.05f))
+    FIELD(float, recoverBounces, 1.5f, "戻る間に弾む回数", HIKARI::Range(0.0f, 6.0f), HIKARI::Step(0.25f))
 
     FIELD(float, firstDelay, 1.0f, "撃ち始めてから最初の斬撃まで (秒)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f),
           HIKARI::Group("撃ち方"))
@@ -128,8 +140,9 @@ struct TutorialSlasher : HIKARI::Component {
     STATE(bool, firing, false)
     // 次の斬撃までの秒。
     STATE(float, cooldown, 0.0f)
-    // 撃つ前に回り始めてからの秒（回っていない間は負）。
+    // 撃つ前に動き始めてからの秒（動いていない間は負）と、撃ってから弾んで戻る間の秒（戻っていない間は負）。
     STATE(float, windupTime, -1.0f)
+    STATE(float, recoverTime, -1.0f)
     // 回避の無敵で抜けた数・吸い込みで吸った数・当たった数（課題の流れが差を読む）。
     STATE(int, dodged, 0)
     STATE(int, caught, 0)
@@ -139,8 +152,9 @@ struct TutorialSlasher : HIKARI::Component {
     std::array<TutorialSlash, 2> slashes{};
     uint32_t fired = 0;
     bool wasFiring = false;
-    // 置いた時の向き（回り終わったら戻す）と、カカシの煙の再生。
+    // 置いた時の向きと大きさ（動き終わったら戻す）と、カカシの煙の再生。
     HIKARI::GameProjectQuaternion homeRotation{0.0f, 0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 homeScale{1.0f, 1.0f, 1.0f};
     bool homeSet = false;
     HIKARI::GameProjectVfxPlaybackHandle smokeHandle{};
 };

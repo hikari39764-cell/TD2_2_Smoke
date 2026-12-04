@@ -53,4 +53,40 @@ float EdgeOnFace(float angleDegrees, float hideDegrees, float fullDegrees) {
     return Smoothstep((angleDegrees - hideDegrees) / (full - hideDegrees));
 }
 
+SpinPose WindupPose(float t, const WindupShape& shape) {
+    t = Clamp01(t);
+    const float share = std::clamp(shape.anticipateShare, 0.0f, 0.95f);
+    const float backTilt = -0.3f * shape.tiltDegrees;
+    SpinPose pose{};
+    if (share > 0.0f && t < share) {
+        const float e = Smoothstep(t / share);
+        pose.turns = -shape.counterTurns * e;
+        pose.tiltDegrees = backTilt * e;
+        pose.stretch = -shape.squash * e;
+        return pose;
+    }
+    const float u = share < 1.0f ? Clamp01((t - share) / (1.0f - share)) : 1.0f;
+    const float e = Smoothstep(u);
+    pose.turns = Lerp(-shape.counterTurns, shape.turns, e);
+    pose.tiltDegrees = Lerp(backTilt, 0.0f, e) + shape.tiltDegrees * std::sin(kPi * u);
+    pose.stretch = Lerp(-shape.squash, shape.stretch, e);
+    return pose;
+}
+
+SpinPose RecoverPose(float seconds, float recoverSeconds, float bounces, float stretch) {
+    SpinPose pose{};
+    if (recoverSeconds <= 0.0f || seconds >= recoverSeconds)
+        return pose;
+    const float t = std::max(0.0f, seconds) / recoverSeconds;
+    // 終わりで 1% ほどまで減る揺れ。
+    pose.stretch = stretch * std::exp(-4.6f * t) * std::cos(kTau * std::max(0.0f, bounces) * t);
+    return pose;
+}
+
+HIKARI::GameProjectFloat3 StretchScale(float stretch) {
+    const float y = std::max(0.1f, 1.0f + stretch);
+    const float side = 1.0f / std::sqrt(y);
+    return {side, y, side};
+}
+
 } // namespace Project_TD2_2::TutorialSlashRules
