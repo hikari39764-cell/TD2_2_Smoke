@@ -238,7 +238,7 @@
           "transform": {
             "position": [
               0.0,
-              1.6383750200271605,
+              1.6075750660896302,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -267,9 +267,9 @@
           "detailScale": 0.11999999731779099,
           "detailStrength": 0.550000011920929,
           "domainSize": [
-            3.71800012588501,
-            5.164500188827515,
-            3.2010000944137578
+            2.6026000881195066,
+            3.6151501321792603,
+            2.24070006608963
           ],
           "emissionColor": [
             1.0,
@@ -1207,7 +1207,7 @@
           "transform": {
             "position": [
               0.0,
-              0.13350000500679027,
+              0.1642999589443206,
               -0.07087500125169753
             ],
             "rotationEulerDegrees": [
@@ -1769,20 +1769,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.25515000700950624,
-            0.2835000050067901,
-            0.14175000250339506
+            0.20412000560760502,
+            0.2268000040054321,
+            0.11340000200271605
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.6a6a94fe8db01983fa685958e4e69264",
           "radius": {
-            "maximum": 3.8173622703552246,
-            "minimum": 3.8173622703552246,
+            "maximum": 3.0538898162841797,
+            "minimum": 3.0538898162841797,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -2068,7 +2068,7 @@
           "transform": {
             "position": [
               0.0,
-              -0.41932500600814815,
+              -0.3885250520706178,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -2630,20 +2630,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.21,
-            0.21,
-            0.21
+            0.168,
+            0.168,
+            0.168
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.c4c3558cc6fde5a02d2a9714e86e14ac",
           "radius": {
-            "maximum": 0.2976750040054321,
-            "minimum": 0.2976750040054321,
+            "maximum": 0.2381400032043457,
+            "minimum": 0.2381400032043457,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -2929,7 +2929,7 @@
           "transform": {
             "position": [
               0.0,
-              -0.9296250200271605,
+              -0.8988250660896302,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -3491,20 +3491,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.21,
-            0.21,
-            0.21
+            0.168,
+            0.168,
+            0.168
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.0724739b903f207a702c975e71c00228",
           "radius": {
-            "maximum": 0.24097500801086424,
-            "minimum": 0.24097500801086424,
+            "maximum": 0.19278000640869142,
+            "minimum": 0.19278000640869142,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -3790,7 +3790,7 @@
           "transform": {
             "position": [
               0.0,
-              0.587099997997284,
+              0.6178999519348143,
               -0.09922499924898147
             ],
             "rotationEulerDegrees": [
@@ -4352,20 +4352,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.21,
-            0.21,
-            0.21
+            0.168,
+            0.168,
+            0.168
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.b87abf93728d53557e0786cc7b5903c2",
           "radius": {
-            "maximum": 0.11340000450611114,
-            "minimum": 0.11340000450611114,
+            "maximum": 0.09072000360488891,
+            "minimum": 0.09072000360488891,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -4651,7 +4651,7 @@
           "transform": {
             "position": [
               0.55,
-              -0.1383750200271605,
+              -0.10757506608963019,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -5213,20 +5213,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.21,
-            0.21,
-            0.21
+            0.168,
+            0.168,
+            0.168
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.07bbc9a309d552deaf0e1257a9557b90",
           "radius": {
-            "maximum": 0.10631250500679015,
-            "minimum": 0.10631250500679015,
+            "maximum": 0.08505000400543213,
+            "minimum": 0.08505000400543213,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -5512,7 +5512,7 @@
           "transform": {
             "position": [
               -0.55,
-              -0.1383750200271605,
+              -0.10757506608963019,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -6074,20 +6074,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.21,
-            0.21,
-            0.21
+            0.168,
+            0.168,
+            0.168
           ],
           "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 3.355362110137939,
+          "circleInnerRadius": 2.6842896881103515,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.0906ef93d75c59279554191bd0052816",
           "radius": {
-            "maximum": 0.10631250500679015,
-            "minimum": 0.10631250500679015,
+            "maximum": 0.08505000400543213,
+            "minimum": 0.08505000400543213,
             "mode": "Constant",
             "randomGroup": 0
           },
