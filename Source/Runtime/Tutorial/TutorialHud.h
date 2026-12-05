@@ -17,10 +17,10 @@ struct TutorialHud : HIKARI::Component {
     FIELD(std::string, walkGoal, "[左スティック／WASD]　移動", "課題 1：歩く", HIKARI::Group("文"))
     FIELD(std::string, lookGoal, "[右スティック／マウス]　視点", "課題 1：見回す")
     FIELD(std::string, lockGoal, "[R3／Tab]　ロックオン", "課題 2：ロックオン")
-    FIELD(std::string, shotGoal, "[RT／左クリック]　煙を放つ", "課題 3：撃つ（後ろに「1/3」の数が付く）")
+    FIELD(std::string, shotGoal, "[RT／左クリック]　煙を放つ", "課題 3：撃つ")
     FIELD(std::string, absorbGoal, "[LT／右クリック　長押し]　煙を吸う", "課題 4：土の煙を吸う")
-    FIELD(std::string, dodgeGoal, "[B／Space]　斬撃を回避", "課題 5：斬撃を回避（後ろに数が付く）")
-    FIELD(std::string, swallowGoal, "[LT／右クリック　長押し]　斬撃を吸う", "課題 6：斬撃を吸う（後ろに数が付く）")
+    FIELD(std::string, dodgeGoal, "[B／Space]　斬撃を回避", "課題 5：斬撃を回避")
+    FIELD(std::string, swallowGoal, "[LT／右クリック　長押し]　斬撃を吸う", "課題 6：斬撃を吸う")
     FIELD(std::string, healGoal, "[X／R]　回復", "課題 7：回復")
     FIELD(std::string, doneText, "門が開いた", "全部終わった時の文")
 
@@ -45,7 +45,7 @@ struct TutorialHud : HIKARI::Component {
           HIKARI::Step(0.1f))
 
     FIELD(HIKARI::Color, textColor, (HIKARI::Color{0.96f, 0.95f, 0.92f, 1.0f}), "文の色", HIKARI::Group("色"))
-    FIELD(HIKARI::Color, keyColor, (HIKARI::Color{0.78f, 0.77f, 0.74f, 1.0f}), "ボタンの名前と数の色")
+    FIELD(HIKARI::Color, keyColor, (HIKARI::Color{0.78f, 0.77f, 0.74f, 1.0f}), "ボタンの名前の色")
     FIELD(HIKARI::Color, shadowColor, (HIKARI::Color{0.0f, 0.0f, 0.0f, 0.55f}), "字の影の色")
     FIELD(HIKARI::Color, backColor, (HIKARI::Color{0.0f, 0.0f, 0.0f, 0.6f}), "文の後ろの影の色（真ん中の濃さ）")
 };

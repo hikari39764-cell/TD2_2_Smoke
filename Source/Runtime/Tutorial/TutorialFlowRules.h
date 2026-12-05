@@ -20,8 +20,6 @@ inline constexpr int kStepHeal = 6;
 int GoalCount(int step);
 // 課題 step の goal 番目（0 か 1）の目標の量。
 float GoalTarget(const TutorialFlow& flow, int step, int goal);
-// 目標の量が数（当てる数・回避の数・吸った斬撃の数）か。数なら画面に「2/3」と出す。
-bool GoalIsCount(int step, int goal);
 // いまの量。
 float GoalValue(const TutorialFlow& flow, int goal);
 // 目標の進み（0..1）。
