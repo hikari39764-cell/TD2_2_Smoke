@@ -1,0 +1,14 @@
+{
+  "displayName": "Title Smoke Fall",
+  "guid": "dc5772c9deca44f08bc852cb485315cf",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/TitleSmokeFall.hvfx",
+  "type": "VfxEffect"
+}

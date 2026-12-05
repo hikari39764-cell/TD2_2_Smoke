@@ -10,6 +10,7 @@ namespace Project_TD2_2 {
 // 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・やめる）を縦に並べる。
 // 霧と咲は一枚の題字の絵を左右に分けて描く。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の
 // SpriteFont で描く。マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
+// 地は 3D の場面（Title の場面のカメラ・黒い空の環境・流れ落ちる煙の特殊効果）で、この部品はその上に描く。
 struct TitleScreen : HIKARI::Component {
     HIKARI_COMPONENT(TitleScreen, "タイトル画面")
     NOTE("同じ物体の「スプライトフォント」でボタンの字を描きます。ボタンの文を変えて新しい字が要る時は、"
@@ -67,8 +68,8 @@ struct TitleScreen : HIKARI::Component {
     FIELD(float, markGap, 32.0f, "…印と字の間 (px)", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(HIKARI::Color, markColor, (HIKARI::Color{0.788f, 0.655f, 0.486f, 1.0f}), "…印の色")
 
-    FIELD(HIKARI::Color, backColor, (HIKARI::Color{0.039f, 0.039f, 0.047f, 1.0f}), "画面の地の色",
-          HIKARI::Group("地と間"))
+    FIELD(HIKARI::Color, backColor, (HIKARI::Color{0.039f, 0.039f, 0.047f, 0.0f}),
+          "画面の地の色（a が 0 なら塗らずに、後ろの 3D の場面（黒い空と煙）を見せる）", HIKARI::Group("地と間"))
     FIELD(HIKARI::Color, glowColor, (HIKARI::Color{0.15f, 0.15f, 0.17f, 0.8f}),
           "題字の後ろの、ぼけた明るみの色（消すなら a を 0）")
     FIELD(float, glowCenterX, 1460.0f, "…明るみの真ん中の横の位置 (px)", HIKARI::Range(-1920.0f, 3840.0f),
@@ -77,7 +78,11 @@ struct TitleScreen : HIKARI::Component {
           HIKARI::Step(1.0f))
     FIELD(float, glowWidth, 1700.0f, "…明るみの幅 (px)", HIKARI::Range(0.0f, 6000.0f), HIKARI::Step(10.0f))
     FIELD(float, glowHeight, 1600.0f, "…明るみの高さ (px)", HIKARI::Range(0.0f, 6000.0f), HIKARI::Step(10.0f))
-    FIELD(float, fadeInSeconds, 1.2f, "始めに黒から現れる時間 (秒)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(float, blackHoldSeconds, 1.5f,
+          "始めに黒のまま待つ時間（後ろの 3D の煙ができあがるまで。この間はボタンも受けない。秒）",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(float, fadeInSeconds, 1.2f, "黒のまま待った後、黒から現れる時間 (秒)", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Step(0.1f))
     FIELD(float, fadeOutSeconds, 0.8f, "ボタンを押してから黒くなりきるまで (秒)", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Step(0.1f))
 
@@ -88,7 +93,7 @@ struct TitleScreen : HIKARI::Component {
     // 動いている間の状態（保存しない）。
     int selected = 0;
     int chosen = -1;        // 押したボタン（-1 はまだ）
-    float time = 0.0f;      // 現れてから
+    float time = 0.0f;      // 始まってから（1 フレームに数える時間には上限がある）
     float leaveTime = 0.0f; // 押してから
     bool navigateHeld = false;
     bool left = false;

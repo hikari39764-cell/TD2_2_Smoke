@@ -27,6 +27,9 @@ constexpr std::string_view kSubmitAction = "UI.Submit";
 // 上下の倒しを 1 回と数える深さ（倒しきりを 1）と、戻ったと見る深さ。
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
+// 始めの黒の間を数える時、1 フレームに数える時間の上限 (秒)。場面の読み込みで 1 フレームが長くなっても、
+// 黒のまま待つ時間が一気に過ぎて、できかけの煙が見えないようにする。
+constexpr float kMaxStepSeconds = 1.0f / 20.0f;
 // 題字の後ろの明るみを描く楕円の枚数と、1 枚ごとに縮める割合（glowWidth・glowHeight に対して）。
 constexpr int kGlowLayers = 5;
 constexpr float kGlowShrink = 0.15f;
@@ -126,10 +129,11 @@ void TitleScreen::Update(float dt) {
     SpriteFont* font = Get<SpriteFont>();
     if (font == nullptr)
         return;
-    time += dt;
+    time += std::min(dt, kMaxStepSeconds);
 
-    // 選ぶ・押す（押した後は受けない）。
-    if (chosen < 0) {
+    // 選ぶ・押す（押した後と、始めに黒のまま待っている間は受けない）。
+    const bool waiting = time < blackHoldSeconds;
+    if (chosen < 0 && !waiting) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
         if (!navigateHeld && std::abs(vertical) >= kNavigatePress) {
             navigateHeld = true;
@@ -156,12 +160,13 @@ void TitleScreen::Update(float dt) {
             selected = chosen;
             GameLog::InfoBounded<96>("Title", "Choose button=%s", chosen == kStartButton ? "Start" : "Quit");
         }
-    } else {
+    } else if (chosen >= 0) {
         leaveTime += dt;
     }
 
-    // 地と、題字の後ろのぼけた明るみ。
-    Cover(*font, backColor);
+    // 地（a が 0 なら塗らず、後ろの 3D の場面を見せる）と、題字の後ろのぼけた明るみ。
+    if (backColor.a > 0.0f)
+        Cover(*font, backColor);
     // 楕円 1 枚では縁で明るさに段が出るので、大きさを少しずつ縮めた薄い楕円を重ねて、段を細かく散らす。
     if (glowColor.a > 0.0f) {
         const HIKARI::Color layer = Faded(glowColor, 1.0f / static_cast<float>(kGlowLayers));
@@ -202,8 +207,8 @@ void TitleScreen::Update(float dt) {
                isSelected ? selectedColor : textColor, true);
     }
 
-    // 黒から現れ、押した後は黒くなっていく。黒くなりきったら移る。
-    const float fadeIn = 1.0f - Ramp(time, fadeInSeconds);
+    // 始めは黒のまま待ってから黒から現れ、押した後は黒くなっていく。黒くなりきったら移る。
+    const float fadeIn = waiting ? 1.0f : 1.0f - Ramp(time - blackHoldSeconds, fadeInSeconds);
     const float fadeOut = chosen >= 0 ? Ramp(leaveTime, fadeOutSeconds) : 0.0f;
     const float black = std::max(fadeIn, fadeOut);
     if (black > 0.0f)

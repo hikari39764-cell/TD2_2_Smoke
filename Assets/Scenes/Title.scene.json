@@ -29,7 +29,7 @@
       "northYawDegrees": 0.0,
       "utcOffsetHours": 9.0
     },
-    "profile": "engine.environment.default",
+    "profile": "b045deb4f64f4b0c959cf0cc35c64a7f",
     "renderStyle": "engine.style.realistic",
     "time": {
       "day": 21,
@@ -84,6 +84,114 @@
       "transform": {
         "position": [
           0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "enabled": true,
+            "verticalFovDegrees": 40.0
+          },
+          "type": "CameraComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 2,
+      "name": "Title Camera",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          -16.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "enabled": true,
+            "slots": [
+              {
+                "effectAssetGuid": "dc5772c9deca44f08bc852cb485315cf",
+                "enabled": true,
+                "fixedObjectId": {
+                  "$hikariRef": "SceneObject",
+                  "id": 0
+                },
+                "followTarget": true,
+                "id": 1,
+                "loopMode": "ForceLoop",
+                "name": "Title Smoke Fall",
+                "offset": {
+                  "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "rotationEulerDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                },
+                "playOnStart": true,
+                "randomSeed": 3,
+                "retriggerPolicy": "Restart",
+                "spawnTarget": "Owner",
+                "triggerEventId": "",
+                "variableBindings": []
+              }
+            ]
+          },
+          "type": "VfxPlayerComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 3,
+      "name": "Title Smoke",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          -5.0,
           0.0,
           0.0
         ],
