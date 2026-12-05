@@ -1,0 +1,10 @@
+{
+  "displayName": "Title",
+  "guid": "b045deb4f64f4b0c959cf0cc35c64a7f",
+  "importSettings": {},
+  "importerId": "EnvironmentAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Environment/TitleEnvironment.henvironment",
+  "type": "Environment"
+}

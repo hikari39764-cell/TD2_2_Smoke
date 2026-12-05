@@ -6,7 +6,7 @@
 
 namespace Project_TD2_2 {
 
-// チュートリアルの画面の文。同じ物体の TutorialFlow の課題を、同じ物体の SpriteFont（明朝体）で、画面下の中央に
+// チュートリアルの画面の文。同じ物体の TutorialFlow の課題を、同じ物体の SpriteFont（Zen Antique Soft）で、画面下の中央に
 // 文だけで描く（板・帯・札は出さない。読みやすさのため、文の後ろに縁のぼけた薄い影を敷く）。文の中の [ ] で囲んだ
 // 所はボタンの名前で、色を控えめにする。
 struct TutorialHud : HIKARI::Component {

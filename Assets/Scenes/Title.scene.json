@@ -1,0 +1,311 @@
+{
+  "camera": {
+    "defaultCameraObjectId": null
+  },
+  "cinematics": {
+    "defaultSequenceId": 1,
+    "sequences": [
+      {
+        "bindings": [],
+        "durationSeconds": 10.0,
+        "id": 1,
+        "name": "Main Sequence",
+        "screenEffects": [],
+        "tracks": [
+          {
+            "clips": [],
+            "enabled": true,
+            "id": 1,
+            "type": "cameraCut"
+          }
+        ]
+      }
+    ]
+  },
+  "environment": {
+    "location": {
+      "latitudeDegrees": 35.68,
+      "longitudeDegrees": 139.69,
+      "northYawDegrees": 0.0,
+      "utcOffsetHours": 9.0
+    },
+    "profile": "b045deb4f64f4b0c959cf0cc35c64a7f",
+    "renderStyle": "engine.style.realistic",
+    "time": {
+      "day": 21,
+      "localHours": 10.0,
+      "month": 6,
+      "year": 2026
+    },
+    "timeScale": 0.0,
+    "weather": ""
+  },
+  "lightingBake": {
+    "bounceCount": 8,
+    "sampleCount": 256
+  },
+  "objects": [
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "atlas": {
+              "$hikari.assetGuid": "6af4715958571805b6db49d2c307f5ca"
+            },
+            "columns": 16,
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~はじめるや"
+          },
+          "type": "TD2_2.SpriteFont"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "kanjiImage": {
+              "$hikari.assetGuid": "b1c1296f0c1bed187ae180001fec6e7c"
+            },
+            "logoImage": {
+              "$hikari.assetGuid": "8a33f4089e8b51642e3aef612a69dc13"
+            },
+            "startScene": {
+              "$hikari.assetGuid": "0cccb67143b8121c5d32d01d82bebc29"
+            }
+          },
+          "type": "TD2_2.TitleScreen"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 1,
+      "name": "Title Screen",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "enabled": true,
+            "verticalFovDegrees": 40.0
+          },
+          "type": "CameraComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 2,
+      "name": "Title Camera",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          -16.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "enabled": true,
+            "slots": [
+              {
+                "effectAssetGuid": "dc5772c9deca44f08bc852cb485315cf",
+                "enabled": true,
+                "fixedObjectId": {
+                  "$hikariRef": "SceneObject",
+                  "id": 0
+                },
+                "followTarget": true,
+                "id": 1,
+                "loopMode": "ForceLoop",
+                "name": "Title Smoke Fall",
+                "offset": {
+                  "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "rotationEulerDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                },
+                "playOnStart": true,
+                "randomSeed": 3,
+                "retriggerPolicy": "Restart",
+                "spawnTarget": "Owner",
+                "triggerEventId": "",
+                "variableBindings": []
+              }
+            ]
+          },
+          "type": "VfxPlayerComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 3,
+      "name": "Title Smoke",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          -5.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "e1785b337a465f6699bebd58a157f958",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 4,
+      "name": "Title Gourd",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          -3.633805274963379,
+          1.660489797592163,
+          2.0
+        ],
+        "rotationEulerDeg": [
+          -5.688741683959961,
+          25.306886672973633,
+          38.16143798828125
+        ],
+        "scale": [
+          12.030786514282227,
+          12.030787467956543,
+          12.030786514282227
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "angularFalloff": 1.0,
+            "castsShadows": false,
+            "color": [
+              1.0,
+              0.86,
+              0.68
+            ],
+            "enabled": true,
+            "innerConeAngleDegrees": 24.0,
+            "intensity": 800.0,
+            "intensityUnit": "SceneRelative",
+            "outerConeAngleDegrees": 40.0,
+            "priority": 50,
+            "range": 14.0,
+            "sceneRelativeIntensity": 100.0,
+            "sourceRadius": 0.3,
+            "type": "Point"
+          },
+          "type": "LightComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 5,
+      "name": "Title Gourd Light",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          -1.5,
+          4.0,
+          -1.5
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "sceneName": "Title",
+  "systems": [
+    {
+      "enabled": true,
+      "executionOrder": 100,
+      "settings": {},
+      "systemId": "ModelRenderSystem"
+    }
+  ],
+  "version": 10
+}
