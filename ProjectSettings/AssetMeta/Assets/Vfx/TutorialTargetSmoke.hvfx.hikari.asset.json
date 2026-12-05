@@ -1,0 +1,14 @@
+{
+  "displayName": "Tutorial Target Smoke",
+  "guid": "5d993f1556da4752b85a1b2707804e87",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/TutorialTargetSmoke.hvfx",
+  "type": "VfxEffect"
+}

@@ -1,0 +1,171 @@
+#include "SerpentRules.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
+#include "../Common/GameSession.h"
+#include "../Common/TraceInterval.h"
+#include "../Common/VectorMath.h"
+#include "../Gourd/GourdRules.h"
+#include "SerpentAttacks.h"
+#include "SerpentChaseRules.h"
+#include "SerpentMotion.h"
+#include "SerpentPath.h"
+
+namespace Project_TD2_2 {
+namespace {
+
+using Vec3 = HIKARI::GameProjectFloat3;
+
+void LogMode(const Serpent& serpent, SerpentMode from, const char* why, uint64_t tick) {
+    const SerpentState& state = serpent.state;
+    const Vec3& head = state.headPosition;
+    const Vec3& forward = state.headForward;
+    GameLog::InfoBounded<320>(
+        "Serpent",
+        "Mode tick=%llu from=%s to=%s why=%s head=(%.2f,%.2f,%.2f) forward=(%.3f,%.3f,%.3f) speed=%.2f "
+        "length=%.2f script=%.3f",
+        static_cast<unsigned long long>(tick), SerpentRules::ModeName(from), SerpentRules::ModeName(state.mode), why,
+        static_cast<double>(head.x), static_cast<double>(head.y), static_cast<double>(head.z),
+        static_cast<double>(forward.x), static_cast<double>(forward.y), static_cast<double>(forward.z),
+        static_cast<double>(state.speed), static_cast<double>(state.bodyLength),
+        static_cast<double>(serpent.scriptSeconds));
+}
+
+void Trace(const Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
+    if (!TraceInterval::Due(serpent.traceEveryFrames, tick))
+        return;
+    const SerpentState& state = serpent.state;
+    const SerpentChaseRuntime& chase = serpent.chase;
+    const SerpentAttackRuntime& attack = serpent.attack;
+    const float smoke = view.gourd != nullptr ? GourdRules::GetSmoke(*view.gourd) : -1.0f;
+    GameLog::InfoBounded<640>(
+        "Serpent",
+        "Trace tick=%llu mode=%s modeSeconds=%.3f script=%.3f head=(%.2f,%.2f,%.2f) forward=(%.3f,%.3f,%.3f) "
+        "speed=%.2f target=%.2f distance=%.2f returning=%d stage=%d flee=%.2f rail=%d at=(%.2f,%.2f) walls=%d "
+        "playerSpeed=%.2f length=%.2f spine=%zu smoke=%.2f riding=%d boost=%d charge=%.2f presence=%.2f "
+        "bolts=%d/%d mists=%d/%d/%d/%d slow=%.2f force=%d",
+        static_cast<unsigned long long>(tick), SerpentRules::ModeName(state.mode),
+        static_cast<double>(serpent.modeSeconds), static_cast<double>(serpent.scriptSeconds),
+        static_cast<double>(state.headPosition.x), static_cast<double>(state.headPosition.y),
+        static_cast<double>(state.headPosition.z), static_cast<double>(state.headForward.x),
+        static_cast<double>(state.headForward.y), static_cast<double>(state.headForward.z),
+        static_cast<double>(state.speed), static_cast<double>(chase.targetSpeed), static_cast<double>(chase.distance),
+        static_cast<int>(chase.returning), static_cast<int>(chase.stage), static_cast<double>(chase.fleeSpeed),
+        static_cast<int>(chase.railKnown), static_cast<double>(chase.playerX), static_cast<double>(chase.playerY),
+        static_cast<int>(chase.wallsLatched), static_cast<double>(VectorMath::Length(chase.playerVelocity)),
+        static_cast<double>(state.bodyLength), state.spineCount, static_cast<double>(smoke),
+        static_cast<int>(view.riding), static_cast<int>(view.boosting), static_cast<double>(state.charge),
+        static_cast<double>(state.presence), attack.boltsHit, attack.boltsFired, attack.mistsAbsorbed,
+        attack.mistsBurst, attack.mistsFaded, attack.mistsSpawned, static_cast<double>(attack.slowScale),
+        static_cast<int>(chase.forcing));
+}
+
+} // namespace
+
+void SerpentRules::SetStage(Serpent& serpent, Vec3 origin, float yaw) {
+    serpent.stageOrigin = origin;
+    serpent.stageYaw = yaw;
+    serpent.stageKnown = true;
+}
+
+void SerpentRules::BeginScripted(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick) {
+    const SerpentMode from = serpent.state.mode;
+    SerpentPath::Load(world, serpent, tick);
+    SerpentState& state = serpent.state;
+    state = {};
+    state.mode = SerpentMode::Scripted;
+    state.presence = 1.0f;
+    state.bodyRadius = serpent.bodyRadius;
+    const SerpentPath::Sample start = SerpentPath::At(serpent, 0.0f);
+    state.headPosition = start.position;
+    state.headForward = VectorMath::Normalize(start.velocity, {0.0f, 1.0f, 0.0f});
+    // 上の向き：場の内（舞台の +Z）を、前の向きと直角にしたもの。
+    const Vec3 inward = VectorMath::RotateY({0.0f, 0.0f, 1.0f}, serpent.stageYaw);
+    state.headUp = VectorMath::Normalize(
+        VectorMath::Difference(inward,
+                               VectorMath::Scale(state.headForward, VectorMath::Dot(inward, state.headForward))),
+        {0.0f, 1.0f, 0.0f});
+    state.speed = VectorMath::Length(start.velocity);
+    serpent.modeSeconds = 0.0f;
+    serpent.clock = 0.0f;
+    serpent.scriptSeconds = 0.0f;
+    serpent.scriptClockTicks = 0;
+    serpent.scriptClockKnown = false;
+    serpent.lengthCap = serpent.showLength;
+    serpent.chase = {};
+    SerpentAttacks::Reset(serpent);
+    SerpentMotion::ResetTrail(serpent);
+    SerpentMotion::SetHead(serpent, state.headPosition, start.velocity, 0.0f);
+    LogMode(serpent, from, "erupt", tick);
+}
+
+void SerpentRules::Roar(Serpent& serpent, uint64_t tick) {
+    serpent.state.roarSeconds = 0.0f;
+    GameLog::InfoBounded<128>("Serpent", "Roar tick=%llu mode=%s", static_cast<unsigned long long>(tick),
+                              ModeName(serpent.state.mode));
+}
+
+void SerpentRules::BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds) {
+    const SerpentMode from = serpent.state.mode;
+    // 現れる拍を見ずに来た時も、崖の下から現れさせ、決まった道筋を（秒が無ければ表の終わりまで）進めてから。
+    if (from == SerpentMode::Hidden) {
+        BeginScripted(world, serpent, tick);
+        if (jumpSeconds < 0.0f)
+            jumpSeconds = SerpentPath::EndSeconds(serpent);
+    }
+    if (jumpSeconds >= 0.0f)
+        SerpentMotion::JumpScripted(serpent, jumpSeconds);
+    const SerpentPlayerView view = SerpentChaseRules::CollectPlayer(world, serpent, 0.0f);
+    SerpentChaseRules::Begin(serpent, view);
+    serpent.state.mode = SerpentMode::Chase;
+    serpent.modeSeconds = 0.0f;
+    LogMode(serpent, from, jumpSeconds >= 0.0f ? "settle-jump" : "settle", tick);
+    GameLog::InfoBounded<256>("Serpent", "ChaseBegin tick=%llu loopLength=%.1f dir=%d returning=%d distance=%.2f",
+                              static_cast<unsigned long long>(tick), static_cast<double>(serpent.chase.loopLength),
+                              serpent.chase.direction, static_cast<int>(serpent.chase.returning),
+                              static_cast<double>(view.player != nullptr ? VectorMath::Length(VectorMath::Difference(
+                                                                               view.center, serpent.state.headPosition))
+                                                                         : -1.0f));
+}
+
+void SerpentRules::SyncScriptClock(Serpent& serpent, float seconds, float rate) {
+    serpent.scriptTarget = seconds;
+    serpent.scriptRate = std::max(0.0f, rate);
+    serpent.scriptClockTicks = 2;
+}
+
+const char* SerpentRules::ModeName(SerpentMode mode) {
+    switch (mode) {
+    case SerpentMode::Hidden: return "Hidden";
+    case SerpentMode::Scripted: return "Scripted";
+    case SerpentMode::Chase: return "Chase";
+    }
+    return "Unknown";
+}
+
+void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlayingFixed(frame))
+        return;
+    const float dt = frame.fixedDt;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        ++serpent.tick;
+        SerpentState& state = serpent.state;
+        if (state.mode == SerpentMode::Hidden)
+            return;
+        serpent.modeSeconds += dt;
+        serpent.clock += dt;
+        if (state.roarSeconds >= 0.0f)
+            state.roarSeconds += dt;
+        SerpentPlayerView view = SerpentChaseRules::CollectPlayer(world, serpent, dt);
+        if (state.mode == SerpentMode::Scripted)
+            SerpentMotion::StepScripted(serpent, dt);
+        else
+            SerpentChaseRules::Step(serpent, view, dt, frame.fixedTickIndex);
+        Trace(serpent, view, frame.fixedTickIndex);
+    });
+}
+
+} // namespace Project_TD2_2

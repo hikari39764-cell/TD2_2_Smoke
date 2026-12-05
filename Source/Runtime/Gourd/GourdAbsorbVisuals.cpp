@@ -49,15 +49,10 @@ void UpdateEffect(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& go
     transform.scale = {gourd.absorbEffectScale, gourd.absorbEffectScale, gourd.absorbEffectScale};
     HIKARI::GameProjectVfxParameterOverrides parameters{};
     // 口の演出は、実際に吸えている速さで強める。霧の無い所では弱く、満杯で吸えない間は absorbFullEffect まで弱める。
-    // 「入らない」の噴きの間だけは、口の域の霧の筋を blockedPuffEffect まで濃くし、その霧を
-    // GourdAbsorbField::SubmitPushBack の力が口の向く先へ押し戻す（噴きの残りに比例して戻す）。
     const bool blocked = GourdRules::IsBlocked(gourd);
     const float intake = VectorMath::Clamp01(gourd.intakeRate / std::max(0.1f, gourd.absorbFullIntake));
     const float level = gourd.absorbIdleEffect + (1.0f - gourd.absorbIdleEffect) * intake;
-    const float puff = gourd.blockedPuffEffect * static_cast<float>(gourd.blockedPuffLeft) /
-                       static_cast<float>(std::max(1, gourd.blockedPuffFrames));
-    const float blockedLevel = std::max(gourd.absorbFullEffect, puff);
-    VfxParameters::SetFloat(parameters, "input.on", !absorbing ? 0.0f : blocked ? blockedLevel : level);
+    VfxParameters::SetFloat(parameters, "input.on", !absorbing ? 0.0f : blocked ? gourd.absorbFullEffect : level);
     if (gourd.absorbVfx.IsValid() && !vfx.IsActive(gourd.absorbVfx))
         gourd.absorbVfx = {};
     if (!gourd.absorbVfx.IsValid()) {

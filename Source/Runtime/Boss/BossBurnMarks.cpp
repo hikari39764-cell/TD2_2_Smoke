@@ -258,7 +258,6 @@ void BossBurnMarks::ArmWave(const Boss& boss, const BossMove& move, BossWave& wa
         return;
     wave.burnWidth = mark->width;
     wave.burnSeconds = mark->seconds;
-    wave.burnFrom = wave.position;
     // 線は飛んでいる間に少しずつ塗るので、放った時に 1 回だけ知らせる。輪は広がりきった時（RingEnded）に知らせる。
     if (!wave.ring)
         LogPaint(boss, move, strike, *mark, "");

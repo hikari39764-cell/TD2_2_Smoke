@@ -7,10 +7,11 @@
 namespace Project_TD2_2::FluidChannels {
 
 // 流体の通り道（FluidView へ出す時の channels）。受ける域の側は、エフェクト資産の流体域の層の channel で決める。
-// 場の霧（ArenaGroundFog）は Default、場の火（ArenaFireField）は Channel1 で受ける。筋斗雲（NimbusCloud）は Channel2 で
-// 受け、いまはここから出すものは無い（体の障害物・技の力に押されない）。
+// 場の霧（ArenaGroundFog）は Default、場の火（ArenaFireField）は Channel1 で受ける。
 inline constexpr uint32_t kFog = HIKARI::kGameProjectFluidDefaultChannel;
 inline constexpr uint32_t kFire = 1u << 1u;
+// 筋斗雲（NimbusCloud）の域は Channel2 で受ける。コードからは何も送らない（体の障害物・技の力・注ぎ出す煙に
+// 押されず、自分の源だけで形を保つ）。
 // ボスの飛ぶ斬撃のエフェクトの域（BossSlashWave・BossSlashSmoke の Blade Domain）は Channel3 で受ける。場の霧・場の火へ
 // 出す注入や力は届かない（残り煙で刃の形が崩れない・口の吸入が斬撃の霧を「吸った霧」に数えない）。届くのは、捕まえた
 // 斬撃を飲み込む口の力（GourdAbsorbField::SubmitSwallow）だけ。
@@ -19,6 +20,9 @@ inline constexpr uint32_t kSlash = 1u << 3u;
 // （BossIntroStreak。自分の源だけ）は Channel4 で受ける。
 inline constexpr uint32_t kIntroSmoke = 1u << 5u;
 inline constexpr uint32_t kIntroStreak = 1u << 4u;
+// 第 3 段階の大蛇の体の煙の域（SerpentFluidStage・SerpentFluidBody）も Channel5 で受ける。届くのは SerpentFluid の注入と
+// 押しだけ。登場の舞台の域は登場の間だけ闘技場にあり、大蛇のいる所（崖の外と空）には無いので、互いに届かない。
+inline constexpr uint32_t kSerpentBody = kIntroSmoke;
 // 範囲爆発の溜め：左手に付いて動く域（BossHandGatherMist／Fire の Gather Domain）も Channel4 で受け、掌へ渦を巻いて入る
 // 細い注入（BossSmoke）だけが届く。通り道は使い切っているので、登場の地を走る煙と同じ道を使う（登場の間は溜めの域が
 // 無く、戦いの間は登場の域が無いので、互いに届かない）。
@@ -26,6 +30,10 @@ inline constexpr uint32_t kHandGather = kIntroStreak;
 // 登場の、刀の根元の細かい煙の域（BossIntroTipSmoke。剣先の寄りのカットの間だけ置く）と、手を握る拍の細かい煙の域
 // （BossIntroFistSmoke）も Channel4 で受ける（その時、地を走る煙の域はもう止まっている。2 つの拍も重ならない）。
 inline constexpr uint32_t kIntroTip = kIntroStreak;
+// 第 3 段階の入りで筋斗雲を注ぐ所の域（NimbusPour）も Channel4 で受け、届くのは、ひょうたんの口から流す煙
+// （CloudMountPour）だけ。筋斗雲の域とは別の道にする（同じ道だと、口の煙が雲の域にも入り、落ちない煙の塊が
+// ひょうたんに付いて動く）。その時、ボスは崖の下で、登場の域も溜めの域も無いので、互いに届かない。
+inline constexpr uint32_t kNimbusPour = kIntroStreak;
 // ボスの胴の煙の域（BossBodySmoke の Body Domain）は Channel6 で受ける。届くのは、フェーズ 2 の襟と袖口の火の舌の
 // 注入（BossBodyVisuals）だけ（場の霧・場の火・体の障害物・技の力に崩されない）。
 inline constexpr uint32_t kBodyFire = 1u << 6u;

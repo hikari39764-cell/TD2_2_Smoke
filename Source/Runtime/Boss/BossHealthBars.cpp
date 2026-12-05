@@ -75,6 +75,24 @@ bool BossHealthBars::CheckEmptied(Boss& boss, const BossPhaseShift* shift, Damag
     return true;
 }
 
+bool BossHealthBars::CheckFinalEmptied(Boss& boss, Damageable& health, bool finalEnabled, double rawDamage) {
+    if (!finalEnabled || boss.lastPhaseNumber != 2 || health.IsAlive() || boss.state == BossState::Dead)
+        return false;
+    BossMoveExecutor::Interrupt(boss);
+    BossRules::CancelRequest(boss);
+    BossMoveExecutor::EnterIdle(boss);
+    boss.stun = 0.0f;
+    boss.stunPending = false;
+    boss.lastPhaseNumber = 3;
+    boss.phaseShiftLeft = 0;
+    boss.phaseStartSeconds = boss.clockSeconds;
+    health.Refill(kMinBarHealth);
+    GameLog::InfoBounded<200>("Boss", "PhaseChange tick=%llu phase=3 damage=%.3f lastHit=%.3f health=%.3f",
+                              static_cast<unsigned long long>(boss.tick), rawDamage,
+                              static_cast<double>(health.LastDamage()), static_cast<double>(health.Health()));
+    return true;
+}
+
 double BossHealthBars::TotalPercent(const Boss& boss, const Damageable& health) {
     const double first = BarHealth(boss, 1);
     const double second = BarHealth(boss, 2);

@@ -1,0 +1,13 @@
+{
+  "displayName": "BossFinalShow",
+  "guid": "255343d0af844504a4ee09c8976c4b66",
+  "importSettings": {
+    "runtimeLoader": "SequenceAssetStore",
+    "sourceAuthoritative": true
+  },
+  "importerId": "SequenceAssetImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Sequences/BossFinalShow.hsequence",
+  "type": "Sequence"
+}

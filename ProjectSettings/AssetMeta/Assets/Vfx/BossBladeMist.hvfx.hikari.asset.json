@@ -1,0 +1,14 @@
+{
+  "displayName": "BossBladeMist",
+  "guid": "1004939d1fa8d00f23b576c7fea5f79e",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossBladeMist.hvfx",
+  "type": "VfxEffect"
+}

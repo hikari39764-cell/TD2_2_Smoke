@@ -57,8 +57,8 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
         return;
     case BossState::Idle:
         // 戦いが始まるまで（Flow が止めている間）は、歩かず技も出さない。
-        // 登場が済むまでも同じ。
-        if (boss.held || BossIntroRules::Holding(frame.intro)) {
+        // 登場が済むまでも、第 3 段階（体は崖から落ちて大蛇になる）でも同じ。
+        if (boss.held || BossIntroRules::Holding(frame.intro) || boss.lastPhaseNumber >= 3) {
             boss.velocity = {};
             return;
         }

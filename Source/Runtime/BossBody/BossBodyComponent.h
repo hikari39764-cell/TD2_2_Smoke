@@ -133,6 +133,13 @@ struct BossBody : HIKARI::Component {
     FIELD(HIKARI::Vec3, bodyTrailMistColor, (HIKARI::Vec3{0.80f, 1.20f, 2.20f}),
           "刀光：霞の技の色と明るさ（1 を超えると光る）")
     FIELD(HIKARI::Vec3, bodyTrailFireColor, (HIKARI::Vec3{2.40f, 1.00f, 0.30f}), "刀光：刀が燃えている技の色と明るさ")
+    // 刀光の霧の帯（BossBlade.hvfx の Trail Fog・Trail Fog Wall。入力 input.trailFog の RGB＝色、A＝濃さ）：振った跡に残る
+    // 霧（刀が燃えている技では煙）。光る帯（加算）は明るい空の前で消えるので、アルファ合成の帯を重ねて、明るい背景でも暗い
+    // 背景でも、横・正面・後ろ・上のどこから見ても、振った跡が帯に見えるようにする。残る時間と広がり方は資産の中。
+    FIELD(float, bodyTrailFog, 0.55f, "刀光の霧の帯：濃さ（0〜1。0 で出さない）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(HIKARI::Vec3, bodyTrailFogMistColor, (HIKARI::Vec3{0.80f, 0.88f, 1.00f}), "刀光の霧の帯：霞の技の色")
+    FIELD(HIKARI::Vec3, bodyTrailFogFireColor, (HIKARI::Vec3{0.20f, 0.13f, 0.10f}),
+          "刀光の霧の帯：刀が燃えている技の色（煙）")
     // 振りのゆがみ（屈折）の強さ（画面の 6% × この値ずらす。0.3 を超えると段が見える。0 で出さない）。
     // 刀光と同じ間に出し、
     // 刀光の色とは別なので、霞の技でも火の技でも同じ強さ。出たゆがみはエフェクト側の時間（0.4 秒）で消える。
@@ -167,6 +174,19 @@ struct BossBody : HIKARI::Component {
           HIKARI::Range(0.0f, 200.0f))
     FIELD(float, bodyBladeFlameReturnSeconds, 0.35f,
           "…振り終わった後、シェーダーの炎の帯を下げて流体の炎へ渡す時間 (秒)", HIKARI::Range(0.01f, 3.0f))
+    // 刀にまとう霧（刀が燃えていない間＝フェーズ 1）：刃に付いて動く局所空間の流体域を持つエフェクト。両方の刃口と刃の面
+    // から霧が出て、刃の軸のまわりを巻いて流れ、振ると後ろへ引かれて消える。量は 待機の倍率 × 霞の技の前隙〜振りの倍率
+    // （hazeBoost）× 前隙の進み・振っている間の倍率。刀が燃え始めたら量を下げて止め、流体の炎へ渡す。
+    FIELD(HIKARI::VfxAsset, bodyBladeMistEffect, (HIKARI::VfxAsset{"1004939d1fa8d00f23b576c7fea5f79e"}),
+          "刀にまとう霧：流体の霧のエフェクト（刃に付いて動く流体域。空なら出さない）")
+    FIELD(float, bodyBladeMistAmount, 0.7f, "…霧の量（倍率。0 で出さない）", HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, bodyBladeMistWindupAmount, 1.6f,
+          "…刀を振る技の前隙で、構え切った時の霧の量（倍率。前隙の進みにつれて濃くなる。1 で変えない）",
+          HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, bodyBladeMistSwingAmount, 2.0f, "…刀を振っている間の霧の量（倍率。振った跡に霧が残る）",
+          HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, bodyBladeMistGlow, 1.0f, "…刃口のそばの霧の光り方（倍率。0 で光らない）", HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, bodyBladeMistSeconds, 0.3f, "…霧の量が変わる・消える時間 (秒)", HIKARI::Range(0.01f, 3.0f))
     // 目の光：兜に付くエフェクト（頭が動くと尾を引く光・暈・技を出すと決めた瞬間に横へ伸びる閃き）。空なら出さない。
     // 光の位置はエフェクト資産の中（面頬の真ん中の隙間の前の 1 点。make_kasumi.py が出す EYE_POINT と合わせる）。
     FIELD(HIKARI::VfxAsset, bodyEyesEffect, (HIKARI::VfxAsset{"a4f1c8e27b5d4390b61e2c9d3f7a0851"}),
@@ -339,6 +359,17 @@ struct BossBody : HIKARI::Component {
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, animCarryFar, 0.8f, "この距離 (m) 以上で掛けない", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, animCarrySeconds, 0.1f, "掛け具合のならし (秒)", HIKARI::Range(0.0f, 2.0f))
+    // 受けの動きは見た目だけ（気絶の長さ・受けるダメージなどの規則は変えない）。流し終わりは収めのクリップと同じに
+    // Boss の animBodyRecoverIdleSeconds で待機へ混ぜる。
+    FIELD(std::string, animHitClip, "Hit_Stagger", "受けの動き：流すクリップ（模型のクリップ名。空で出さない）",
+          HIKARI::Group("骨格の体：受けの動き"),
+          HIKARI::Tip("ボスが気絶した時に、骨格の体の下の層でこのクリップを 1 度流し、待機の姿へ戻します。"
+                      "クリップの始めと終わりは待機の姿にそろえてあります。"))
+    FIELD(bool, animHitOnStun, true, "気絶した時（気絶値が満ちた・大技が崩れた）に出す")
+    FIELD(bool, animHitOnFlinch, false, "体勢の怯み（Boss の poiseFlinchMove）の時も出す")
+    FIELD(float, animHitCooldownSeconds, 0.0f, "出した後、次に出さない秒数", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, animHitBlendSeconds, 0.1f, "入る時に混ぜる長さ (秒。打ち切った技の層もこの長さで下ろす)",
+          HIKARI::Range(0.0f, 1.0f))
     // 登場の目の光が強まっても露出が跳ねないよう、兜の灯へはその一部だけ足す。
     float helmGlowShare = 0.35f;
 

@@ -194,6 +194,8 @@ struct BossMove {
     // クリップの長さ)。
     std::string clip;
     int clipFrames = 0;
+    // 表に前隙 F・攻撃中 F・後隙 F のどれかが書いてある。クリップで長さが決まる技では効かないので、知らせるのに使う。
+    bool timingWritten = false;
     // クリップの水平の動き（F の順。表に無いクリップは空）。貫通の型が、駆ける速さの曲線と向きに使う。
     std::vector<BossRootSample> rootMotion;
     // 体の回転（表の「体の回転 °」）：攻撃中の振りに合わせて体ごと回る角度 (rad)。正は横斬りの振りと同じ向き

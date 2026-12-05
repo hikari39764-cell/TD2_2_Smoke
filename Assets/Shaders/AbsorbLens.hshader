@@ -1,0 +1,30 @@
+{
+  "schema": "HIKARI.ShaderSource",
+  "version": 2,
+  "programId": "TD2_2.AbsorbLens",
+  "source": "AbsorbLens.hlsl",
+  "engineInterfaceId": "HIKARI.PostEffect.Common",
+  "engineInterfaceVersion": 3,
+  "engineInterfaceHash": "7082edc805606b1a36f367855cb1465cb11c8729fe94937cb376807ab19ca138",
+  "rootLayoutId": "HIKARI.PostQuad.Root",
+  "rootLayoutVersion": 4,
+  "rootLayoutHash": "63634b66c74cb681283e2ff84e2e1ec497d398a84a179e7b4d1b79ba3d8e0756",
+  "requiredCaps": {
+    "minimumShaderModel": 60,
+    "minimumRootSignatureVersion": 10,
+    "requiredFeatureMask": 0
+  },
+  "includeRoots": [
+    "Project",
+    "EngineSdk"
+  ],
+  "defines": [],
+  "entries": [
+    {
+      "id": "Main",
+      "stage": "Pixel",
+      "entry": "main",
+      "profile": "ps_6_0"
+    }
+  ]
+}

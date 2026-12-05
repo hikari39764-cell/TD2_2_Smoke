@@ -1,0 +1,189 @@
+{
+	"asset": {
+		"generator": "Khronos glTF Blender I/O v5.2.41",
+		"version": "2.0"
+	},
+	"scene": 0,
+	"scenes": [
+		{
+			"name": "Scene",
+			"nodes": [
+				0
+			]
+		}
+	],
+	"nodes": [
+		{
+			"mesh": 0,
+			"name": "SerpentEyes"
+		}
+	],
+	"materials": [
+		{
+			"name": "SerpentEye",
+			"doubleSided": false,
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 0
+				},
+				"metallicRoughnessTexture": {
+					"index": 1
+				}
+			},
+			"normalTexture": {
+				"index": 2
+			},
+			"occlusionTexture": {
+				"index": 1
+			},
+			"emissiveFactor": [
+				1.0,
+				1.0,
+				1.0
+			],
+			"emissiveTexture": {
+				"index": 3
+			},
+			"extensions": {
+				"KHR_materials_emissive_strength": {
+					"emissiveStrength": 22000.0
+				}
+			}
+		}
+	],
+	"meshes": [
+		{
+			"name": "Eye_L_low.002",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0,
+						"NORMAL": 1,
+						"TEXCOORD_0": 2
+					},
+					"indices": 3,
+					"material": 0
+				}
+			]
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 1154,
+			"max": [
+				0.7969409227371216,
+				0.48605361580848694,
+				1.215696096420288
+			],
+			"min": [
+				-0.7969409227371216,
+				0.13820084929466248,
+				0.7368099689483643
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5126,
+			"count": 1154,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 1154,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5123,
+			"count": 6624,
+			"type": "SCALAR"
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteLength": 13848,
+			"byteOffset": 0,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 13848,
+			"byteOffset": 13848,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 9232,
+			"byteOffset": 27696,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 13248,
+			"byteOffset": 36928,
+			"target": 34963
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 50176,
+			"uri": "SerpentEyes.bin"
+		}
+	],
+	"samplers": [
+		{
+			"magFilter": 9729,
+			"minFilter": 9987,
+			"wrapS": 10497,
+			"wrapT": 10497
+		}
+	],
+	"images": [
+		{
+			"mimeType": "image/png",
+			"name": "SerpentEye_BaseColor",
+			"uri": "SerpentEye_BaseColor.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "SerpentEye_ORM",
+			"uri": "SerpentEye_ORM.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "SerpentEye_Normal",
+			"uri": "SerpentEye_Normal.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "SerpentEye_Emissive",
+			"uri": "SerpentEye_Emissive.png"
+		}
+	],
+	"textures": [
+		{
+			"sampler": 0,
+			"source": 0
+		},
+		{
+			"sampler": 0,
+			"source": 1
+		},
+		{
+			"sampler": 0,
+			"source": 2
+		},
+		{
+			"sampler": 0,
+			"source": 3
+		}
+	],
+	"extensionsUsed": [
+		"KHR_materials_emissive_strength"
+	]
+}

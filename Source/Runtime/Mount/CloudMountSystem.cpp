@@ -114,6 +114,11 @@ void StartSummon(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount
 void Toggle(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& mount, Player& player, uint64_t tick) {
     const CloudMountState next = CloudMountRules::NextOnToggle(mount.state);
     if (next == CloudMountState::Dismissing) {
+        // 外からの制限（第 3 段階）の間は降りられない。
+        if (mount.external.ticks > 0 && mount.external.blockDismount) {
+            Log(object, mount, "DismountBlocked", tick);
+            return;
+        }
         CloudMountRules::Enter(mount, CloudMountState::Dismissing);
         Log(object, mount, "Dismiss", tick);
         return;
@@ -159,7 +164,8 @@ void StepState(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& 
     HIKARI::GameProjectTransform transform{};
     object.GetWorldTransform(transform);
     // 被弾・死亡で Ride でなくなった：雲は消え、いつもの被弾の動きは PlayerSystem が出す。この後の落下は受け止める。
-    if (CloudMountRules::IsMounted(mount) && !PlayerRules::IsRiding(player)) {
+    // 演出が呼んだ雲が、まだ乗っていないプレイヤーを待っている間は除く。
+    if (CloudMountRules::IsMounted(mount) && !mount.scriptWaiting && !PlayerRules::IsRiding(player)) {
         char extra[64]{};
         std::snprintf(extra, sizeof(extra), "playerState=%d", static_cast<int>(PlayerRules::GetState(player)));
         CloudMountRules::Enter(mount, CloudMountState::None);
@@ -182,7 +188,10 @@ void StepState(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& 
         mount.mountPressed = false;
         Toggle(world, object, mount, player, tick);
     }
-    TryCatch(world, object, mount, player, tick);
+    if (CloudMountRules::IsUsable(mount))
+        TryCatch(world, object, mount, player, tick);
+    // 外からの制限は、入れた側が入れ直さなければ切れる（この tick の飛行までは掛ける）。
+    mount.external.ticks = std::max(0, mount.external.ticks - 1);
 }
 
 void Trace(HIKARI::ObjectView object, const CloudMount& mount, const HIKARI::GameProjectKinematicState& state,
@@ -486,8 +495,10 @@ void CloudMountSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameConte
         return;
     const auto input = world.GetInput();
     ForEachRider([&](HIKARI::ObjectView, CloudMount& mount, Player& player) {
-        // 演出の間（ボスの登場）は乗れない。
-        if (ReadAction(input, "Gameplay.Mount").pressed && !PlayerRules::IsCinematicHeld(player))
+        // 演出の間（ボスの登場・フェーズの演出）は乗れず、飛ぶ入力も読まない。演出が開けるまで使わない場面も乗れない。
+        const bool held = PlayerRules::IsCinematicHeld(player);
+        if (ReadAction(input, "Gameplay.Mount").pressed && !held && CloudMountRules::IsUsable(mount) &&
+            !mount.scriptWaiting)
             mount.mountPressed = true;
         const auto move = ReadAction(input, "Gameplay.Move");
         mount.input.strafe = std::isfinite(move.x) ? move.x : 0.0f;
@@ -495,9 +506,11 @@ void CloudMountSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameConte
         mount.input.ascend = ReadAction(input, "Gameplay.Jump").down != 0u;
         mount.input.descend = ReadAction(input, "Gameplay.Descend").down != 0u;
         mount.input.boost = ReadAction(input, "Gameplay.Sprint").down != 0u;
+        if (held)
+            mount.input = {};
         // 騎乗中のカメラ：上下の遊びを無くして素早く追い、見上げ・見下ろしを広げ、速さで引く・画角・傾きなどの見せ方を
         // 要求する。同じフレームの LateUpdate（PlayerCamera）が使う。降りると要求をやめ、PlayerCamera が普段へ戻す。
-        if (CloudMountRules::IsMounted(mount)) {
+        if (CloudMountRules::IsMounted(mount) && !mount.scriptWaiting) {
             PlayerRules::RequestCamera(player, CloudMountCamera::BuildRequest(mount, std::max(0.0f, frame.unscaledDt)));
         } else {
             CloudMountCamera::Reset(mount);
@@ -532,6 +545,63 @@ void CloudMountSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
         SubmitCameraEffects(world, mount, player, frame);
         SubmitSpeedFx(world, object, mount, player, frame);
     });
+}
+
+bool CloudMountSystem::ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
+                                    float flySeconds, bool pour, uint64_t tick, const CloudScriptPath* path) {
+    const HIKARI::ObjectView object = world.FindObject(playerObject);
+    CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
+    if (mount == nullptr || ComponentLookup::GameOnObject<Player>(object) == nullptr)
+        return false;
+    // もう呼んである・乗っている時は何もしない。
+    if (mount->state != CloudMountState::None)
+        return true;
+    HIKARI::GameProjectTransform transform{};
+    object.GetWorldTransform(transform);
+    CloudMountRules::BeginScriptedSummon(*mount, transform.position.y, flySeconds, pour, path);
+    char extra[64]{};
+    std::snprintf(extra, sizeof(extra), "fly=%.3f pour=%d", static_cast<double>(flySeconds), static_cast<int>(pour));
+    Log(object, *mount, "ScriptSummon", tick, extra);
+    return true;
+}
+
+CloudScriptResult CloudMountSystem::ScriptMount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
+                                                float lift, float liftSeconds, uint64_t tick) {
+    const HIKARI::ObjectView object = world.FindObject(playerObject);
+    CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
+    Player* player = object.IsValid() ? ComponentLookup::GameOnObject<Player>(object) : nullptr;
+    if (mount == nullptr || player == nullptr)
+        return CloudScriptResult::Missing;
+    if (mount->state == CloudMountState::Riding && PlayerRules::IsRiding(*player))
+        return CloudScriptResult::Done;
+    // 演出の止めの間も乗せられる（乗れるのは、プレイヤーが通常の状態で動作の最中でない時）。
+    if (!PlayerRules::IsRiding(*player) && !PlayerRules::BeginRide(*player)) {
+        char extra[64]{};
+        std::snprintf(extra, sizeof(extra), "playerState=%d", static_cast<int>(PlayerRules::GetState(*player)));
+        Log(object, *mount, "ScriptMountWait", tick, extra);
+        return CloudScriptResult::Retry;
+    }
+    HIKARI::GameProjectTransform transform{};
+    object.GetWorldTransform(transform);
+    const int frames = static_cast<int>(std::lround(std::max(0.0f, liftSeconds) * FixedTick::kPerSecond));
+    CloudMountRules::BeginScriptedRide(*mount, transform.position.y, lift, frames);
+    char extra[96]{};
+    std::snprintf(extra, sizeof(extra), "lift=%.3f liftFrames=%d", static_cast<double>(lift), mount->scriptLiftFrames);
+    Log(object, *mount, "ScriptMount", tick, extra);
+    return CloudScriptResult::Done;
+}
+
+bool CloudMountSystem::ScriptDismount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
+                                      const char* why, uint64_t tick) {
+    const HIKARI::ObjectView object = world.FindObject(playerObject);
+    CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
+    if (mount == nullptr || (mount->state != CloudMountState::Riding && mount->state != CloudMountState::Summoning))
+        return false;
+    CloudMountRules::Enter(*mount, CloudMountState::Dismissing);
+    char extra[96]{};
+    std::snprintf(extra, sizeof(extra), "why=%s", why != nullptr ? why : "");
+    Log(object, *mount, "ScriptDismiss", tick, extra);
+    return true;
 }
 
 } // namespace Project_TD2_2

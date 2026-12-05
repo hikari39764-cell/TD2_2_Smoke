@@ -237,7 +237,7 @@
           "id": "module.emitterTransform.9af182afa1b8cbef3590fc9f71a3115e",
           "transform": {
             "position": [
-              1.5,
+              1.0,
               0.0,
               0.0
             ],
@@ -284,7 +284,7 @@
           "emissionIntensity": 0.0,
           "emissionTemperature": 0.05,
           "expansionPerBurn": 0.5,
-          "extinction": 70.0,
+          "extinction": 40.0,
           "fuelPerBurn": 1.0,
           "heatPerBurn": 3.0,
           "id": "module.fluidDomain.9c63e30a11222d6442807e0cc2ae6ea2",
@@ -293,7 +293,7 @@
           "maxSubsteps": 3,
           "multipleScattering": 0.800000011920929,
           "prewarmSeconds": 0.0,
-          "priority": 78,
+          "priority": 90,
           "relativeWind": 0.0,
           "resolution": 88,
           "scatteringColor": [
@@ -305,7 +305,8 @@
           "substepRate": 60.0,
           "temperatureDissipation": 2.5,
           "vorticity": 6.0,
-          "weight": 0.0
+          "weight": 0.0,
+          "channel": "None"
         },
         "forces": {
           "collisionPlaneEnabled": false,
@@ -1117,7 +1118,7 @@
           "id": "module.emitterTransform.0d674b3ca8c339b3471ce48b9a96e5b3",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               1.15,
               0.0
             ],
@@ -1961,7 +1962,7 @@
           "id": "module.emitterTransform.d4efde1407b239c5711cec12fe549f79",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               0.8131727983645296,
               0.8131727983645296
             ],
@@ -2805,7 +2806,7 @@
           "id": "module.emitterTransform.40f6016396666ad2119525e745204341",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               7.04171909509728e-17,
               1.15
             ],
@@ -3649,7 +3650,7 @@
           "id": "module.emitterTransform.505a2e1942ae573476886c66c4a43499",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               -0.8131727983645295,
               0.8131727983645296
             ],
@@ -4493,7 +4494,7 @@
           "id": "module.emitterTransform.6f77b192e194ad7fe510d7fb630571e9",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               -1.15,
               1.408343819019456e-16
             ],
@@ -5337,7 +5338,7 @@
           "id": "module.emitterTransform.454ca16bfd7b9d9235b26239aade1dd1",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               -0.8131727983645298,
               -0.8131727983645295
             ],
@@ -6181,7 +6182,7 @@
           "id": "module.emitterTransform.fb9345028f1ef3bf7132ff3d35211888",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               -2.112515728529184e-16,
               -1.15
             ],
@@ -7025,7 +7026,7 @@
           "id": "module.emitterTransform.dde84b44327e78c4f5bf2395e8c76e4f",
           "transform": {
             "position": [
-              1.0,
+              1.5,
               0.8131727983645294,
               -0.8131727983645298
             ],
@@ -7869,7 +7870,7 @@
           "id": "module.emitterTransform.a96d520dc83bfbd0035983fbed47110b",
           "transform": {
             "position": [
-              -0.30000000000000004,
+              0.2,
               0.43301270189221935,
               0.24999999999999997
             ],
@@ -8713,7 +8714,7 @@
           "id": "module.emitterTransform.40f40da7e603a118ae3df49f5875ea01",
           "transform": {
             "position": [
-              -0.30000000000000004,
+              0.2,
               -0.2499999999999999,
               0.43301270189221935
             ],
@@ -9557,7 +9558,7 @@
           "id": "module.emitterTransform.d8dc3a0c910ee269538cd292649d8925",
           "transform": {
             "position": [
-              -0.30000000000000004,
+              0.2,
               -0.4330127018922193,
               -0.25000000000000006
             ],
@@ -10401,7 +10402,7 @@
           "id": "module.emitterTransform.642896a0f2f66559ec53867ac21d6605",
           "transform": {
             "position": [
-              -0.30000000000000004,
+              0.2,
               0.25000000000000006,
               -0.4330127018922193
             ],
@@ -11233,7 +11234,7 @@
           "id": "module.emitterTransform.06ed17c3c2726cba6818032999d0b47e",
           "transform": {
             "position": [
-              -1.5,
+              -1.0,
               0.0,
               0.0
             ],
@@ -12065,7 +12066,7 @@
           "id": "module.emitterTransform.a5313559fb7f8dfbafb2e811c4da4b11",
           "transform": {
             "position": [
-              -1.5,
+              -1.0,
               0.0,
               0.0
             ],
@@ -12082,7 +12083,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 18.0,
+          "absorption": 45.0,
           "emissionNoise": 0.0,
           "emissionNoiseScale": 1.0,
           "forceMode": "Acceleration",
@@ -12634,8 +12635,8 @@
           "edgeLength": 1.0,
           "id": "module.shape.ea3247f7501c3e856476952806e1bef8",
           "radius": {
-            "maximum": 0.3,
-            "minimum": 0.3,
+            "maximum": 0.5,
+            "minimum": 0.5,
             "mode": "Constant",
             "randomGroup": 0
           },

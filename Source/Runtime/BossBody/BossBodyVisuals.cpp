@@ -24,6 +24,7 @@
 #include "../Common/FluidChannels.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/FieldValues.h"
+#include "../Final/FinalPhaseShow.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -337,10 +338,11 @@ void BossBodyVisuals::NoteTick(Boss& boss, HIKARI::GameProjectFloat3 position) {
 
 void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, BossBody* look,
                              BossIntro* intro, BossPhaseShift* phaseShift, float seconds, float alpha) {
-    // 体の見た目の部品が無い間と、撃破の後に体が縮んで消える間は、体も体に付く効果も出さない。
+    // 体の見た目の部品が無い間と、撃破の後に体が縮んで消える間は、体も体に付く効果も出さない。第 3 段階の入りで体が
+    // 雲の中へ消えた後も同じ（以後出さない）。
     const bool vanishing = boss.state == BossState::Dead && boss.stateFrame > boss.deadVanishDelayFrames;
     HIKARI::GameProjectTransform body{};
-    if (look == nullptr || vanishing || !object.GetWorldTransform(body)) {
+    if (look == nullptr || vanishing || boss.bodyGone || !object.GetWorldTransform(body)) {
         Stop(world, boss, look, phaseShift);
         return;
     }
@@ -357,6 +359,9 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
     const HIKARI::GameProjectTransform shown =
         BossPhaseShiftVisuals::SmokeBody(phaseShift, *look, BossIntroVisuals::BodyTransform(boss, intro, body));
     BossPhaseShiftVisuals::Advance(world, *look, phaseShift, seconds);
+    // 第 3 段階の入りの演出：骨格の体に、資産のクリップの区間（Anim.<クリップ>）を頼む（変わり目の演出の頼みの後）。
+    FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
+    FinalPhaseShow::DriveBoss(*look, final, seconds);
     BossBodyAccents::StepSmoke(boss, *look, seconds);
     StepFire(boss, *look, phaseShift, seconds);
     CarrySmokeTilt(*look, phaseShift, shown);
@@ -374,6 +379,9 @@ void BossBodyVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object
     // 登場の役者が出ている間は、骨格の体を出さない（役者が体を演じる）。
     const bool animated =
         !BossIntroVisuals::Showing(intro) && BossAnimBody::Update(world, boss, *look, body, alpha, seconds);
+    // 崖から落ちる間は、骨格の体を見た目の時計の落下（放物線と後ろへの回転）で置き直す（骨を読む前に）。
+    if (animated)
+        FinalPhaseShow::PlaceFalling(world, boss, *look, final);
     if (animated)
         BossAnimBody::ApplyPose(world, boss, *look, alpha, seconds, pose);
     if (BossIntroVisuals::Showing(intro))

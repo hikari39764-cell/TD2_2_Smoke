@@ -44,6 +44,12 @@
       "id": "input.swirl",
       "name": "swirl",
       "type": "Float"
+    },
+    {
+      "defaultValue": 1.0,
+      "id": "input.form",
+      "name": "form",
+      "type": "Float"
     }
   ],
   "emitters": [
@@ -1822,10 +1828,10 @@
       "id": "emitter.ccd4c43d2fb53ec8f00d784d6693d7c0",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.ccd4c43d2fb53ec8f00d784d6693d7c0.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -0.3333,
+          "id": "emitter.ccd4c43d2fb53ec8f00d784d6693d7c0.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 1.3333,
           "target": {
             "emitterId": "emitter.ccd4c43d2fb53ec8f00d784d6693d7c0",
             "moduleId": "module.spawn.0769eee16385056c1c50510a9c9a70cb",
@@ -2671,10 +2677,10 @@
       "id": "emitter.ba7d2226dc341a805ea728201cbcfc62",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.ba7d2226dc341a805ea728201cbcfc62.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -0.5385,
+          "id": "emitter.ba7d2226dc341a805ea728201cbcfc62.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 1.5385,
           "target": {
             "emitterId": "emitter.ba7d2226dc341a805ea728201cbcfc62",
             "moduleId": "module.spawn.a1764cadbc140eee49e9455d25e08756",
@@ -3520,10 +3526,10 @@
       "id": "emitter.cbcc5f724760ad636513d40f231a40ae",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.cbcc5f724760ad636513d40f231a40ae.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -0.8182,
+          "id": "emitter.cbcc5f724760ad636513d40f231a40ae.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 1.8182,
           "target": {
             "emitterId": "emitter.cbcc5f724760ad636513d40f231a40ae",
             "moduleId": "module.spawn.ae9f8f0cfd0ca31d12fafc9a14150949",
@@ -4369,10 +4375,10 @@
       "id": "emitter.16dfddfcec05c0854e742fceefd5e971",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.16dfddfcec05c0854e742fceefd5e971.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -1.2222,
+          "id": "emitter.16dfddfcec05c0854e742fceefd5e971.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 2.2222,
           "target": {
             "emitterId": "emitter.16dfddfcec05c0854e742fceefd5e971",
             "moduleId": "module.spawn.2f79c2ef0e2e3f857b67387a1307631c",
@@ -5218,10 +5224,10 @@
       "id": "emitter.4d8f49a410120be7e34bcfd6c536f2ae",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.4d8f49a410120be7e34bcfd6c536f2ae.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -0.1364,
+          "id": "emitter.4d8f49a410120be7e34bcfd6c536f2ae.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 1.1364,
           "target": {
             "emitterId": "emitter.4d8f49a410120be7e34bcfd6c536f2ae",
             "moduleId": "module.spawn.175f5c9df7930aa0e432e59f7aef62f5",
@@ -6067,10 +6073,10 @@
       "id": "emitter.9fd777ceea91b710b8ab29f08551f1c1",
       "inputLinks": [
         {
-          "bias": 0.0,
-          "id": "emitter.9fd777ceea91b710b8ab29f08551f1c1.link.input.appear.rateMultiplier",
-          "inputId": "input.appear",
-          "scale": 1.0,
+          "bias": -1.8571,
+          "id": "emitter.9fd777ceea91b710b8ab29f08551f1c1.link.input.form.rateMultiplier",
+          "inputId": "input.form",
+          "scale": 2.8571,
           "target": {
             "emitterId": "emitter.9fd777ceea91b710b8ab29f08551f1c1",
             "moduleId": "module.spawn.a36c66a0559b0b3839688014bdf5bff0",

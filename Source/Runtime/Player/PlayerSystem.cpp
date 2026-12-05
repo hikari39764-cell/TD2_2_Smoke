@@ -260,17 +260,61 @@ float EaseOutStep(int elapsed, int frames, float power) {
            PlayerRules::EaseOutFraction(elapsed, frames, power);
 }
 
-Vec3 StateVelocity(Player& player, float dt) {
-    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed)) {
-        const float speed = player.sprinting ? player.sprintSpeed : player.moveSpeed;
-        return WalkVelocity(player, speed * std::clamp(player.external.moveScale, 0.0f, 1.0f), dt);
+// 通常の歩き・走りと、走りから止まる滑り（stopSlideDistance が 0 なら滑らない）。
+// stopSlideMinSpeed 以上の速さで stopSlideMinRunSeconds 以上押し続けた後、入力を離した tick から stopSlideFrames の間、
+// 体の向きへ stopSlideDistance を初め速くあとゆっくり進む（見た目の止まるクリップの根の動きと同じ形）。滑っている間に
+// 入力が戻ると、その時の速さから歩きへ戻る。外部の動作が歩きを変えている間（撃つ・吸う）と、進む向きが体の向きから
+// stopSlideMaxAngle より開いている時（ロックオン中の横・後ろ）は滑らない。
+Vec3 NormalVelocity(Player& player, float dt) {
+    const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
+    const bool plain = player.actionLockFrames == 0 && !player.external.walkAllowed &&
+                       player.external.moveScale >= 1.0f && player.stopSlideDistance > 0.0f;
+    if (player.stopSlideFrame >= 0) {
+        const int frames = std::max(1, player.stopSlideFrames);
+        if (!pushing && plain && player.stopSlideFrame < frames) {
+            const float distance =
+                player.stopSlideDistance * EaseOutStep(player.stopSlideFrame, frames, player.stopSlideEasePower);
+            ++player.stopSlideFrame;
+            player.moveVelocity = VectorMath::Scale(player.stopSlideDirection, distance / dt);
+            return player.moveVelocity;
+        }
+        // 滑り切った・動かした・撃ち始めた：滑りをやめる（滑り切った時は止まっている）。
+        if (player.stopSlideFrame >= frames)
+            player.moveVelocity = {};
+        player.stopSlideFrame = -1;
+        player.stopRunSeconds = 0.0f;
     }
+    const float speed = std::hypot(player.moveVelocity.x, player.moveVelocity.z);
+    if (pushing) {
+        player.stopRunSeconds = plain && speed >= player.stopSlideMinSpeed ? player.stopRunSeconds + dt : 0.0f;
+    } else if (plain && player.stopRunSeconds >= player.stopSlideMinRunSeconds && speed >= player.stopSlideMinSpeed) {
+        const Vec3 heading = PlayerRules::FlatNormalize(player.moveVelocity);
+        const Vec3 facing = PlayerRules::FlatNormalize(player.facing, heading);
+        const float alignment = heading.x * facing.x + heading.z * facing.z;
+        player.stopRunSeconds = 0.0f;
+        if (alignment >= std::cos(std::clamp(player.stopSlideMaxAngle, 0.0f, 180.0f) * kRadiansPerDegree)) {
+            player.stopSlideDirection = facing;
+            player.stopSlideFrame = 0;
+            return NormalVelocity(player, dt); // 離した tick から滑る
+        }
+    } else {
+        player.stopRunSeconds = 0.0f;
+    }
+    return WalkVelocity(player, PlayerRules::MoveSpeedLimit(player), dt);
+}
+
+Vec3 StateVelocity(Player& player, float dt) {
+    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed))
+        return NormalVelocity(player, dt);
+    // 動作のロック中（通常のままでも）は滑らない。ロックが明けた時に続きから滑らないよう打ち切る。
+    player.stopSlideFrame = -1;
+    player.stopRunSeconds = 0.0f;
     if (player.state == PlayerState::Heal) {
         if (!player.healApplied && player.stateFrame + 1 >= std::min(player.healApplyFrame, player.healFrames)) {
             player.health = std::min(player.maxHealth, player.health + player.healAmount);
             player.healApplied = true;
         }
-        return WalkVelocity(player, player.actionLockFrames == 0 ? player.healMoveSpeed : 0.0f, dt);
+        return WalkVelocity(player, PlayerRules::MoveSpeedLimit(player), dt);
     }
     // 回避・被弾などの動作は決まった距離を進む。終わった後は止まった所から歩き出す。
     player.moveVelocity = {};

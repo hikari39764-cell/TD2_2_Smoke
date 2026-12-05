@@ -1,0 +1,10 @@
+{
+  "displayName": "ArenaOvercastStill",
+  "guid": "aae851df14605d4e33e3e402b611ab49",
+  "importSettings": {},
+  "importerId": "WeatherAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Environment/ArenaOvercastStill.hweather",
+  "type": "Weather"
+}

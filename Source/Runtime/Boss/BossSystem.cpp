@@ -40,6 +40,10 @@
 #include "../BossBody/BossPhaseShiftCamera.h"
 #include "../BossBody/BossPhaseTwoField.h"
 #include "../Combat/Damageable.h"
+#include "../Final/FinalPhaseComponent.h"
+#include "../Final/FinalPhaseRules.h"
+#include "../Final/FinalPhaseShow.h"
+#include "../Final/FinalShowCamera.h"
 #include "../Player/PlayerRules.h"
 
 namespace Project_TD2_2 {
@@ -60,19 +64,21 @@ constexpr float kStandTolerance = 0.02f;
 using GameSession::IsPlaying;
 using namespace BossMath;
 
-// 同じ物体の見た目の部品：登場・変わり目の演出・体の見た目（無ければ nullptr：その見た目を出さない）。
+// 同じ物体の見た目の部品：登場・変わり目の演出・体の見た目・第 3 段階の入りの演出（無ければ nullptr：その見た目を
+// 出さない）。
 struct BossLookParts {
     BossIntro* intro = nullptr;
     BossPhaseShift* shift = nullptr;
     BossBody* body = nullptr;
+    FinalPhase* final = nullptr;
 };
 
 // 同じ物体の見た目の部品を集めて callback(const BossLookParts&) に渡す（参照はコールバックの中だけで使う）。
 template <class Callback>
 void WithLookParts(HIKARI::ObjectView object, Callback&& callback) {
-    callback(BossLookParts{ComponentLookup::GameOnObject<BossIntro>(object),
-                           ComponentLookup::GameOnObject<BossPhaseShift>(object),
-                           ComponentLookup::GameOnObject<BossBody>(object)});
+    callback(BossLookParts{
+        ComponentLookup::GameOnObject<BossIntro>(object), ComponentLookup::GameOnObject<BossPhaseShift>(object),
+        ComponentLookup::GameOnObject<BossBody>(object), ComponentLookup::GameOnObject<FinalPhase>(object)});
 }
 
 bool HasBoss() {
@@ -198,8 +204,12 @@ void PlacePlayerForShift(BossFrame& frame) {
 void PublishFlags(const BossFrame& frame) {
     Boss& boss = frame.boss;
     const BossIntro* intro = frame.intro;
-    boss.shownBar = BossIntroRules::BarShown(intro) ? 1.0f : 0.0f;
-    boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ? 1.0f : 0.0f;
+    // 第 3 段階（体は崖から落ちて大蛇になる）では、ボスの条を出さない。
+    boss.shownBar = BossIntroRules::BarShown(intro) && boss.lastPhaseNumber < 3 ? 1.0f : 0.0f;
+    boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
+                                  FinalPhaseRules::Cinematic(frame.final)
+                              ? 1.0f
+                              : 0.0f;
     if (BossIntroRules::Started(intro)) {
         if (SessionMemory* memory = CurrentSessionMemory())
             memory->bossIntroSeen = true;
@@ -251,6 +261,8 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     }
     BossHealthBars::Step(boss);
     BossPhaseShiftRules::Step(world, boss, frame.shift);
+    // 第 3 段階の入りの演出（2 本目の条が空になった次の tick から。プレイヤーを止めて置き直すのもここ）。
+    FinalPhaseRules::Step(frame, object);
     PlacePlayerForShift(frame);
     PublishFlags(frame);
     BossMoveExecutor::StepFloat(boss);
@@ -277,7 +289,7 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     // 規則の剣の向きは、この tick の状態が決まった後に 1 度だけ求める（見た目・記録が読む）。
     // 状態を進めた直後ではなくここに置く：被弾の処理（気絶・撃破）が状態を変えうるので、それを済ませた向きにする。
     boss.swordPose = BossPose::Target(boss);
-    BossTransform::Apply(object, boss, intro, frame.shift);
+    BossTransform::Apply(object, boss, intro, frame.shift, frame.final);
     Trace(boss, health);
     BossReachProbe::Step(frame);
 }
@@ -301,6 +313,7 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss& boss) {
         BossIntro* intro = ComponentLookup::GameOnObject<BossIntro>(object);
         BossPhaseShift* shift = ComponentLookup::GameOnObject<BossPhaseShift>(object);
+        FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
         if (!boss.initialized)
             Initialize(world, object, boss, intro);
         // 技のクリップの刀の骨を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。体の見た目が
@@ -323,6 +336,7 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
             bossFrame.playerObject = playerObject;
             bossFrame.intro = intro;
             bossFrame.shift = shift;
+            bossFrame.final = final;
             StepBoss(bossFrame, object, ComponentLookup::GameOnObject<Damageable>(object), sight.gear, brain);
         };
         // プレイヤーは 1 人。いなくても体と斬撃は動く（当たる相手がいないだけ）。
@@ -374,6 +388,11 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (BossPhaseShiftRules::Cinematic(shift) && shift->shiftSkippable && !shift->shiftSkipAction.empty() &&
             GameSession::ReadAction(world.GetInput(), shift->shiftSkipAction).pressed)
             shift->state.skipRequested = true;
+        // 第 3 段階の入りの演出（プレイヤーを止めている間だけ。項目で飛ばせなくできる）。
+        FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
+        if (FinalPhaseRules::HoldsPlayer(final) && final->finalSkippable && !final->finalSkipAction.empty() &&
+            GameSession::ReadAction(world.GetInput(), final->finalSkipAction).pressed)
+            final->state.skipRequested = true;
     });
 }
 
@@ -385,8 +404,11 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (!boss.initialized)
             return;
         WithLookParts(object, [&](const BossLookParts& parts) {
-            BossVisuals::Update(world, object, boss, parts.body, parts.shift, frame.gameDt,
-                                frame.fixedInterpolationAlpha);
+            BossVisuals::Update(world, boss, parts.body, parts.shift, frame.gameDt, frame.fixedInterpolationAlpha);
+            // 第 3 段階の入りの演出の時計・最後のカメラの姿勢・プレイヤーのクリップ（体の見た目より先に進める：
+            // 骨格の体のクリップと落下は、体の見た目がこの時計で決める）。
+            if (parts.final != nullptr)
+                FinalPhaseShow::Update(world, *parts.final, frame.gameDt);
             BossBodyVisuals::Update(world, object, boss, parts.body, parts.intro, parts.shift, frame.gameDt,
                                     frame.fixedInterpolationAlpha);
             // フェーズ 2 の場の色・火の粉・焦げた輪（体を出さないフレームも進める）。
@@ -406,6 +428,9 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
             if (parts.shift != nullptr)
                 ComponentLookup::ForEachGame<Player>(
                     [&](HIKARI::ObjectView, Player& player) { BossPhaseShiftCamera::Update(*parts.shift, player); });
+            if (parts.final != nullptr)
+                ComponentLookup::ForEachGame<Player>(
+                    [&](HIKARI::ObjectView, Player& player) { FinalShowCamera::Update(*parts.final, player); });
             demand += BossVisuals::GetFluidDomainDemand(boss, parts.body);
         });
     });
@@ -437,6 +462,8 @@ void OnWorldDetached(HIKARI::WorldView& world) {
             BossBodyVisuals::Stop(world, boss, parts.body, parts.shift);
             if (parts.body != nullptr)
                 BossPhaseTwoField::Stop(world, *parts.body);
+            if (parts.final != nullptr)
+                FinalPhaseShow::Stop(world, *parts.final);
         });
         BossWaves::Clear(boss);
         BossDetonation::Clear(boss);

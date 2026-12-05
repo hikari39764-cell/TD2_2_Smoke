@@ -1,0 +1,10 @@
+{
+  "displayName": "AbsorbLens",
+  "guid": "ef30fa58b6b6ca2335022bb449ef0d3b",
+  "importSettings": {},
+  "importerId": "PostEffectAssetImporter",
+  "importerVersion": 2,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Post/AbsorbLens.hposteffect",
+  "type": "PostEffect"
+}

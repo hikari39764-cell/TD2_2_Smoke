@@ -122,6 +122,25 @@ struct Player : HIKARI::Component {
           HIKARI::Range(0.0f, 89.0f),
           HIKARI::Tip("入力が無く止まっている間だけ、この傾きまでの地面の上では重力で坂を滑り落ちません。"
                       "歩き・ローリング・被弾・押されて動く時の重力はそのままです。"))
+    // 走りから止まる滑り：速く走り続けてから入力を離すと、体の向きへ前へ流れてから止まる。見た目の止まるクリップ
+    // （PlayerLook.stopClip）は、根の動きがこの滑りと同じ長さで終わるよう速さを合わせて流す（足が地面を滑らない）。
+    FIELD(float, stopSlideDistance, 1.22f, "走りから止まる時に滑る距離 (m、0 で滑らない)", HIKARI::Range(0.0f, 5.0f),
+          HIKARI::Group("走りから止まる"),
+          HIKARI::Tip("止まるクリップの根の動き 0.84 m × 模型の大きさ（PlayerLook.bodyScale 1.45）。0 にすると"
+                      "今までどおり moveDecelSeconds ですぐ止まり、止まるクリップはその場で流す（足が滑って"
+                      "見える）。滑っている間に動かすと、すぐ歩き・走りへ戻る。ローリング・被弾などでも打ち切る。"))
+    FIELD(int, stopSlideFrames, 60, "滑る長さ (F)", HIKARI::Range(1, 600),
+          HIKARI::Tip("止まるクリップの根の動きが終わるまで（1 倍で 1.0 秒）。変えると、クリップの再生の速さも合わせて"
+                      "変わる。"))
+    // 進んだ距離 = stopSlideDistance × (1 − (1 − 進み)^stopSlideEasePower)。クリップの根の動きに合わせた値。
+    FIELD(float, stopSlideEasePower, 2.4f, "滑りの減り方（1 は等速、大きいほど初め速くあとゆっくり）",
+          HIKARI::Range(1.0f, 5.0f))
+    FIELD(float, stopSlideMinSpeed, 3.0f, "滑るのは、これより速く走っていた時 (m/s)", HIKARI::Range(0.0f, 50.0f))
+    FIELD(float, stopSlideMinRunSeconds, 0.4f, "滑るのは、これより長く走っていた時 (秒)", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("短く押して離した時は滑らず、moveDecelSeconds で止まる。"))
+    FIELD(float, stopSlideMaxAngle, 45.0f, "滑るのは、進む向きと体の向きの差がこれより小さい時 (度)",
+          HIKARI::Range(0.0f, 180.0f),
+          HIKARI::Tip("ロックオン中に横・後ろへ進んでいて離した時は滑らない（止まるクリップは前へ流れる動きのため）。"))
     FIELD(int, rollFrames, 26, "全体 (F)", HIKARI::Range(1, 600), HIKARI::Group("ローリング"),
           HIKARI::Tip("移動 F は全体 F までに制限します。無敵は 0F から指定した F 数です。"))
     FIELD(int, rollMoveFrames, 22, "移動 (F)", HIKARI::Range(1, 600))
@@ -500,6 +519,10 @@ struct Player : HIKARI::Component {
     HIKARI::GameProjectFloat3 aimTurnDirection{0.0f, 0.0f, 1.0f};
     // いまの歩く速度（歩き出し・止まる時のならし）。
     HIKARI::GameProjectFloat3 moveVelocity{};
+    // 走りから止まる滑り：続けて速く走っている長さ（秒）、滑りの経過（F。負は滑っていない）、滑る向き（水平）。
+    float stopRunSeconds = 0.0f;
+    int stopSlideFrame = -1;
+    HIKARI::GameProjectFloat3 stopSlideDirection{};
     // 描画のフレームで体の位置を補間するための、いまの固定 tick の始めの体の位置（PlayerSystem の PreFixedUpdate が毎
     // tick 書く）。PlayerRules::PresentedPosition が、エンジンが体を描く位置と同じ補間に使う。
     HIKARI::GameProjectFloat3 tickStartPosition{};

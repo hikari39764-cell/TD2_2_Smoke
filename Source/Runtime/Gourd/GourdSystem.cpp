@@ -59,20 +59,24 @@ void FinishAbsorb(Gourd& gourd) {
 // 固定 tick ごとに一度だけ進める。構え → 吸う → 後隙。どの段階も動作ロックは掛けず、歩きを遅くするだけにする
 // （ロックするとローリングで打ち切れない）。ローリング・被弾などで通常の姿勢でなくなったら、後隙なしで打ち切る。
 void StepAbsorb(Gourd& gourd) {
+    // 筋斗雲に乗ったまま吸える（第 3 段階の追跡戦の間だけ、大蛇の規則が開ける）。
+    const bool rideOpen = gourd.rideAbsorbTicks > 0;
+    gourd.rideAbsorbTicks = std::max(0, gourd.rideAbsorbTicks - 1);
     gourd.playerValid = WithPlayer(gourd, [&](HIKARI::ObjectView, Player& player) {
         // ローリングの移動が終わった後なら、吸い込み（押し続け・先行入力）でローリングの残りを打ち切って構えへ移る。
         if (gourd.enabled && gourd.absorbPhase == GourdAbsorbPhase::Idle && GourdRules::WantsAbsorb(gourd))
             PlayerRules::TryEndRollForAction(player);
+        const bool riding = rideOpen && PlayerRules::IsRiding(player);
         // 演出の間（ボスの登場）は使えない。
         const bool usable = gourd.enabled && PlayerRules::IsAlive(player) &&
-                            PlayerRules::GetState(player) == PlayerState::Normal &&
+                            (PlayerRules::GetState(player) == PlayerState::Normal || riding) &&
                             !PlayerRules::IsCinematicHeld(player);
         if (!usable)
             GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
         switch (gourd.absorbPhase) {
         case GourdAbsorbPhase::Idle:
             // 砲撃の後隙などの動作ロック中は始めない。先行入力が残っていれば、ロックが明けた F に始まる。
-            if (usable && GourdRules::WantsAbsorb(gourd) && PlayerRules::CanStartAction(player)) {
+            if (usable && GourdRules::WantsAbsorb(gourd) && (riding || PlayerRules::CanStartAction(player))) {
                 gourd.absorbBuffer = 0;
                 GourdRules::EnterAbsorbPhase(gourd, gourd.absorbWindupFrames > 0 ? GourdAbsorbPhase::Windup
                                                                                  : GourdAbsorbPhase::Absorbing);
@@ -98,7 +102,8 @@ void StepAbsorb(Gourd& gourd) {
                 GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
             break;
         }
-        if (gourd.absorbPhase != GourdAbsorbPhase::Idle) {
+        // 乗っている間の向きと速さは筋斗雲が決める（歩きの倍率と向きの差し替えは出さない）。
+        if (gourd.absorbPhase != GourdAbsorbPhase::Idle && !riding) {
             // 歩きは遅くなるが、入力した方向へ向きは変えられる。吸う向きはこの向きについて行く。
             PlayerRules::SetMovementSpeedScale(player, gourd.absorbMoveScale);
             PlayerRules::SetTurnOverride(player, gourd.absorbTurnSpeed);
@@ -167,11 +172,13 @@ void ApplyDrawTransform(HIKARI::ObjectView object, Gourd& gourd) {
     gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
 }
 
-// 背中に負っている間は、口を体の持つ向きへ向ける（狙いへは向けない）。
+// 体が持っている間は、口の向きを、体の持つ向き（carryAxis）から狙い（drawFreeAim）へ carryAim の割合だけ回した向きに
+// する（背中に負っている間・抱えて休めている間は体の持つ向き、撃つ・吸う間は狙い。替わり目は続けて回る）。
 void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
-    if (!gourd.carryValid || !gourd.carryOnBack)
+    if (!gourd.carryValid)
         return;
-    gourd.drawAimDirection = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    const Vec3 carried = Normalize(GourdSystem::FromCarryAxes(gourd.carryAxis, facing), {0.0f, 1.0f, 0.0f});
+    gourd.drawAimDirection = VectorMath::TurnToward(carried, gourd.drawFreeAim, gourd.carryAim);
     gourd.drawMouthPosition =
         VectorMath::Add(gourd.drawPosition, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f));
 }
@@ -231,6 +238,11 @@ void Follow(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, f
         const Vec3* aimOverride = gourd.aimOverridePending ? &gourd.aimOverrideDirection : nullptr;
         MouthPose(world, gourd, player, playerTransform.position, gourd.drawPosition, facing, camera, aimOverride,
                   gourd.drawSinkPosition, gourd.drawAimDirection, gourd.drawMouthPosition);
+        // 撃つ・吸うが終わった後、口が体の決めた向きへ戻り切るまでは、終わった時の狙いを持ち続ける（終わった途端に
+        // 狙いがカメラの正面へ切り替わって、戻る途中の口が跳ばないように）。
+        const bool live = gourd.absorbPhase != GourdAbsorbPhase::Idle || aimOverride != nullptr;
+        if (live || !gourd.carryValid || gourd.carryAim <= 0.0f)
+            gourd.drawFreeAim = gourd.drawAimDirection;
         ApplyCarryAxis(gourd, facing);
         gourd.drawPulse = GourdAbsorbVisuals::ScalePulse(gourd, dt);
         ApplyDrawTransform(object, gourd);

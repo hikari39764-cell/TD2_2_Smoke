@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentFluidStage",
+  "guid": "5f1aff361a746071bb96e11dfb2f026c",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentFluidStage.hvfx",
+  "type": "VfxEffect"
+}

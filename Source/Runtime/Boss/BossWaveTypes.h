@@ -13,7 +13,7 @@ inline constexpr size_t kBossWaveCapacity = 12;
 inline constexpr size_t kBossBlastCapacity = 6;
 // 斬撃が消えた所などに置く残り煙の枠（爆発の跡の煙も、炎が消えるまで待つ間ここに入る）。
 // 出している枠は 1 つが場の霧の域の干渉を 1 つ使う（BossSmoke の kEmitBudget の中）。
-inline constexpr size_t kBossDepositCapacity = 12;
+inline constexpr size_t kBossDepositCapacity = 20;
 
 // 飛んでいる霞の斬撃（三日月）か投げナイフか、回し蹴りの霞の輪。当たり判定は煙と別に持つので、場の霧を吸われても
 // 斬撃は消えない（吸い込みの扇に入った斬撃・ナイフは、それ自体が吸われて消える）。
@@ -69,13 +69,18 @@ struct BossWave {
     float smokeOwed = 0.0f;
     // 吸い込みで吸ったときにヒョウタンへ入る煙（Boss の waveAbsorbSmoke・knifeAbsorbSmoke）。
     float absorbSmoke = 0.0f;
-    // 地面に残す火（幅 0 は塗らない）。斬撃は、この一撃に「線」が付く時に、放ってから消えるまで飛んだ地面を毎 tick
-    // 塗る。
+    // 地面に残す火（幅 0 は塗らない）。斬撃は、この一撃に「線」が付く時に、放ってから消えるまで、飛んだ地面へ進む向きに
+    // 直交する短い横線を Boss.burnLineStep m ごとに重ねて塗る（長さは火の幅 × burnLineLength の倍）。
     // 回し蹴りの輪は、この一撃に「輪」が付く時に、広がりきった所へ帯を 1 回塗る。
     float burnWidth = 0.0f;
     float burnSeconds = 0.0f;
-    // 線をまだ塗っていない所の始まり。火は刃の後ろ burnLineLag m まで塗り、消える時に残りを塗る。
-    HIKARI::GameProjectFloat3 burnFrom{};
+    // 次の横線を塗る所（放った所から飛んだ m）と、塗った横線の数（横線ごとの乱数の番号）。火は刃の後ろ burnLineLag m
+    // まで塗り、消える時に残りを塗る。
+    float burnNext = 0.0f;
+    uint32_t burnBars = 0;
+    // 次の残り煙の横線を置く所（放った所から飛んだ m）と、置いた横線の数（横線ごとの乱数の番号）。
+    float residueNext = 0.0f;
+    uint32_t residueBars = 0;
     // この一撃に「交差」が付く時：斬撃が狙った所へ届いて爆ぜた時に塗る（放った時には塗らない）。
     // 吸われた斬撃は塗らない。
     bool crossPending = false;
@@ -106,9 +111,10 @@ struct BossBlast {
     // 倍率。
     bool burst = false;
     bool atHand = false;
-    // 炎爆の着弾：叩きつけの爆発の代わりに、着弾の爆発のエフェクト（Boss.fireOrbBurstEffect。空なら burstEffect）を出す。
-    bool orb = false;
     float burstScale = 1.0f;
+    // 炎爆の着弾（小さい火球・火の玉そのもの）：場の火の域の火球（scale。0 なら出さない）を芯にして、着弾の爆発の
+    // エフェクト（Boss.fireRainImpactEffect）を position の真下の地面から effectScale の大きさで重ねる。
+    bool rain = false;
     // 引爆の 1 つ：場の火の域の火球（scale。0 なら出さない）を芯にして、引爆の爆発のエフェクト（Boss.detonateEffect）を
     // position の真下の地面から effectScale の大きさで重ねる。
     bool detonate = false;
@@ -152,6 +158,9 @@ struct BossSmokeDeposit {
     // 注入は、同じ番号の点が動いた線に沿って入るので、球の塊ではなく弧になる。
     HIKARI::GameProjectFloat3 orbitCenter{};
     float orbitStep = 0.0f;
+    // まっすぐ滑らせながら出す時（斬撃の跡の横線）：1 tick に動く量（0 は動かさない）。注入は動いた線に沿って入るので、
+    // 1 tick に 1 m 未満にすると線になる。
+    HIKARI::GameProjectFloat3 slide{};
 };
 
 // 剣を振っている一撃（判定区間ごと）。振り抜いた瞬間に、剣先の霞の弧から斬撃を飛ばす。

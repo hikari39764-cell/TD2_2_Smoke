@@ -27,6 +27,7 @@ using BossVfx::StopHandle;
 
 // エフェクトの入力（資産側の契約）。どれも Color で、0 にするとその飾りが出ない。
 constexpr const char* kTrailInput = "input.trail"; // 刀光の色と明るさ
+constexpr const char* kTrailFogInput = "input.trailFog"; // 刀光の霧の帯（RGB＝色、A＝濃さ）
 constexpr const char* kHeatInput = "input.heat";   // 刀身の炎の明るさ
 constexpr const char* kHazeInput = "input.haze";   // 振りのゆがみ（R が強さ。G・B は 1）
 constexpr const char* kEyesInput = "input.eyes";   // 目の光の色と明るさ
@@ -50,6 +51,11 @@ constexpr std::array<const char*, 5> kBladeFireSegmentInputs = {"input.seg0", "i
 constexpr float kBladeFireAuthoredSpan = 4.5f;
 // 流体の炎を止める熱さ（これより下がったら域ごと止める。燃料は熱さに比例して先に細る）。
 constexpr float kBladeFireStopHeat = 0.02f;
+// 刀にまとう霧のエフェクト（BossBladeMist。刃の長さは流体の炎と同じ）：霧の量（Float。源の量の倍率）、霧の光り方
+// （Float。源の温度の倍率）と、域ごと止める量。
+constexpr const char* kBladeMistAmountInput = "input.amount";
+constexpr const char* kBladeMistGlowInput = "input.glow";
+constexpr float kBladeMistStopGain = 0.02f;
 // 範囲爆発の溜めのエフェクトの入力：集める量（Float 0〜1）、掌の芯の光（Color）、押し縮める瞬間の色（Color）。
 constexpr const char* kGatherInput = "input.gather";
 constexpr const char* kCoreInput = "input.core";
@@ -161,11 +167,18 @@ void SetEdge(HIKARI::GameProjectVfxParameterOverrides& parameters, Boss& boss, B
     VfxParameters::SetColorAlpha(parameters, kEdgeDarkInput, {1.0f, 1.0f, 1.0f}, a.edgeDarkGain);
 }
 
+// 刀にまとう霧を、域ごと止める。
+void StopBladeMist(HIKARI::WorldView& world, BossBodyAccentState& a) {
+    a.bladeMistGain = 0.0f;
+    StopHandle(world, a.bladeMistVfx);
+}
+
 void ActorEdge(HIKARI::WorldView& world, const Boss& boss, BossBody& look, BossIntro& intro) {
     const BossBody& s = look;
     BossBodyAccentState& a = look.state.accents;
     StopHandle(world, a.bladeVfx);
     StopHandle(world, a.bladeFireVfx);
+    StopBladeMist(world, a);
     const Vec3 tint = ToGP(s.bodyGlintMistColor);
     BossIntroActor::SetBladeEdge(world, intro, TintOf(tint), boss.introBladeEdgeGlow * boss.cinematicFxState.bladeEdge);
 }
@@ -272,6 +285,41 @@ void BladeLayers(const Boss& boss, BossBody& look, const BossBodyPose& pose, Tra
         Mul(BladeTint(pose, s.bodyWakeFireColor, s.bodyWakeMistColor), s.bodyWakeGain * a.wakeGain));
 }
 
+// 刀にまとう霧：刀が燃えていない間、刃に付いて動く流体域から霧を出す。量は、霞の技（剣気を飛ばす）の前隙〜振りで
+// 濃くし、振っている間の倍率を掛ける。刀が燃え始めたら量を 0 へ下げ、下がり切ったら域ごと止める（出し続ける流体域の
+// 数を、フェーズ 2 で増やさない）。
+void BladeMist(HIKARI::WorldView& world, const Boss& boss, BossBody& look, const BossBodyPose& pose, float seconds) {
+    const BossBody& s = look;
+    BossBodyAccentState& a = look.state.accents;
+    const bool wanted = !!s.bodyBladeMistEffect.IsSet() && s.bodyBladeMistAmount > 0.0f && !pose.bladeHot &&
+                        !pose.bladeFireOpen && boss.state != BossState::Dead;
+    const float stage = BossBodyAccents::Kind(boss) == BossBodyAccents::BladeKind::Haze ? s.bodyHazeBoost : 1.0f;
+    // 刀を振る技の前隙は、進みにつれて霧が濃くなる（構えで霧が集まる）。振っている間は、その倍率。
+    const BossMove* move = CurrentMove(boss);
+    float swing = 1.0f;
+    if (boss.fx.swordSmoke) {
+        swing = s.bodyBladeMistSwingAmount;
+    } else if (boss.state == BossState::Act && boss.phase == BossActPhase::Pre && move != nullptr &&
+               UsesSword(move->type) && move->pre > 0) {
+        const float progress =
+            std::clamp(static_cast<float>(boss.stateFrame) / static_cast<float>(move->pre), 0.0f, 1.0f);
+        swing = Lerp(1.0f, s.bodyBladeMistWindupAmount, progress);
+    }
+    const float target = wanted ? s.bodyBladeMistAmount * stage * swing : 0.0f;
+    a.bladeMistGain = Lerp(a.bladeMistGain, target, ExpFollow(seconds, s.bodyBladeMistSeconds));
+    if (!wanted && a.bladeMistGain <= kBladeMistStopGain) {
+        StopBladeMist(world, a);
+        return;
+    }
+    HIKARI::GameProjectTransform mist = BladeTransform(boss, look, pose);
+    const float scale = mist.scale.x / kBladeFireAuthoredSpan;
+    mist.scale = {scale, scale, scale};
+    HIKARI::GameProjectVfxParameterOverrides amount{};
+    VfxParameters::SetFloat(amount, kBladeMistAmountInput, a.bladeMistGain);
+    VfxParameters::SetFloat(amount, kBladeMistGlowInput, s.bodyBladeMistGlow);
+    StartOrSend(world, a.bladeMistVfx, VfxPlayback::Reference(s.bodyBladeMistEffect), mist, amount);
+}
+
 // 刀に付くエフェクト：見える刀の刃に付けて出し続け、振っている間は刀光を、刀が燃えている間は刀身の炎を入れる。
 // 刃口の常時の光と暗い縁は、いつも入れる（段階で明るさが変わる）。
 void UpdateBlade(HIKARI::WorldView& world, Boss& boss, BossBody& look, BossIntro* intro, const BossBodyPose& pose,
@@ -286,6 +334,7 @@ void UpdateBlade(HIKARI::WorldView& world, Boss& boss, BossBody& look, BossIntro
     if (!s.bodyBladeEffect.IsSet()) {
         StopHandle(world, a.bladeVfx);
         StopHandle(world, a.bladeFireVfx);
+        StopBladeMist(world, a);
         return;
     }
     const TrailFrame trail = StepTrailHaze(boss, look, pose, seconds);
@@ -296,10 +345,14 @@ void UpdateBlade(HIKARI::WorldView& world, Boss& boss, BossBody& look, BossIntro
     HIKARI::GameProjectVfxParameterOverrides parameters{};
     VfxParameters::SetColor(parameters, kTrailInput,
                             Mul(BladeTint(pose, s.bodyTrailFireColor, s.bodyTrailMistColor), a.trailGain));
+    VfxParameters::SetColorAlpha(parameters, kTrailFogInput,
+                                 BladeTint(pose, s.bodyTrailFogFireColor, s.bodyTrailFogMistColor),
+                                 std::clamp(s.bodyTrailFog * a.trailGain, 0.0f, 1.0f));
     BladeFire(world, boss, look, pose, trail.tipSpeed, seconds, parameters);
     VfxParameters::SetColor(parameters, kHazeInput, {s.bodySwingHaze * a.hazeGain, 1.0f, 1.0f});
     SetEdge(parameters, boss, look, pose, seconds);
     BladeLayers(boss, look, pose, trail, seconds, parameters);
+    BladeMist(world, boss, look, pose, seconds);
     StartOrSend(world, a.bladeVfx, VfxPlayback::Reference(s.bodyBladeEffect), BladeTransform(boss, look, pose),
                 parameters);
 }
@@ -646,12 +699,12 @@ void SendOrLinger(HIKARI::WorldView& world, BossBody& look, const HIKARI::GamePr
     StartOrSend(world, a.gatherVfx, asset, at, parameters);
 }
 
-// 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・落ちている間は 0、火の玉が無ければ -1）。
+// 炎爆の火の玉が生まれるまでの残りの F（集めている間。掲げている・空にある間は 0、火の玉が無ければ -1）。
 // 火の玉そのもののエフェクト（Boss.fireOrbEffect）がある時は、生まれたら集める火を止める（火の玉が引き継ぐ。
 // 集める火の流体が火の玉に付いて飛ぶと、粗い黒い毛のような縁が見え、流体域も 1 つ余計に使う）。
 int FireOrbCountdown(const Boss& boss, const BossMove* move) {
     const BossFireOrbState& orb = boss.fireOrb;
-    if (orb.stage == BossFireOrbStage::Held || orb.stage == BossFireOrbStage::Flying)
+    if (orb.stage == BossFireOrbStage::Held || (orb.stage == BossFireOrbStage::Rain && !orb.landed))
         return boss.fireOrbEffect.IsSet() ? -1 : 0;
     if (orb.stage != BossFireOrbStage::Gather || move == nullptr || move->type != BossMoveType::FireOrb)
         return -1;
@@ -678,7 +731,8 @@ void UpdateGather(HIKARI::WorldView& world, Boss& boss, BossBody& look, const Bo
     const int pinch = std::clamp(s.bodyGatherPinchFrames, 0, lead - 1);
     const int frames = asset.IsEmpty() ? -1 : kicking ? boss.ringCountdown : orbFrames;
     const bool live = frames >= 0 && frames <= lead;
-    const bool orbOut = boss.fireOrb.stage == BossFireOrbStage::Held || boss.fireOrb.stage == BossFireOrbStage::Flying;
+    const bool orbOut = boss.fireOrb.stage == BossFireOrbStage::Held ||
+                        (boss.fireOrb.stage == BossFireOrbStage::Rain && !boss.fireOrb.landed);
     const Vec3 point = orbOut ? boss.fireOrb.position
                               : Add(pose.leftHand.position,
                                     Rotate(pose.leftHand.rotation, Mul(ToGP(s.bodyHandPoint), pose.leftHand.scale)));
@@ -755,6 +809,7 @@ void BossBodyAccents::Stop(HIKARI::WorldView& world, BossBody& look) {
     BossBodyAccentState& a = look.state.accents;
     StopHandle(world, a.bladeVfx);
     StopHandle(world, a.bladeFireVfx);
+    StopBladeMist(world, a);
     StopHandle(world, a.eyesVfx);
     StopHandle(world, a.glintVfx);
     StopHandle(world, a.auraVfx);

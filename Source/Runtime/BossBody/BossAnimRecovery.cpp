@@ -129,6 +129,16 @@ void BossAnimRecovery::StepBase(const HIKARI::AnimationView& animation, uint64_t
 
 void BossAnimRecovery::CancelRelease(BossAnimBodyState& state) { state.releaseClip.clear(); }
 
+void BossAnimRecovery::Hasten(BossAnimBodyState& state, float seconds) {
+    if (state.releaseClip.empty())
+        return;
+    // 下ろす長さだけを替えると重みが跳ぶので、いまの重みを始めの重みにして下ろし直す。
+    const float u = std::min(1.0f, state.releaseElapsed / std::max(1.0e-3f, state.releaseSeconds));
+    state.releaseStartWeight *= 1.0f - BossMath::Smooth(u);
+    state.releaseElapsed = 0.0f;
+    state.releaseSeconds = std::min(state.releaseSeconds, std::max(0.0f, seconds));
+}
+
 void BossAnimRecovery::Reset(BossAnimBodyState& state) {
     state.releaseClip.clear();
     state.recoverClip.clear();

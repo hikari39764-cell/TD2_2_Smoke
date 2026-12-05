@@ -8,6 +8,7 @@
 #include "BossBody/BossBodyVisuals.h"
 #include "Burn/BurnFieldComponent.h"
 #include "Burn/BurnFieldSystem.h"
+#include "Final/SerpentRules.h"
 #include "Flow/FlowComponent.h"
 #include "Flow/FlowSystem.h"
 #include "Gourd/GourdFeedbackSystem.h"
@@ -22,13 +23,25 @@
 #include "Player/PlayerDebugSystem.h"
 #include "Player/PlayerLook.h"
 #include "Player/PlayerSystem.h"
+#include "Stage/StageBarrier.h"
+#include "Stage/StageCrossing.h"
+#include "Stage/StageSystem.h"
+#include "Tutorial/TutorialFlow.h"
+#include "Tutorial/TutorialFlowSystem.h"
+#include "Tutorial/TutorialHud.h"
+#include "Tutorial/TutorialHudSystem.h"
+#include "Tutorial/TutorialSlasher.h"
+#include "Tutorial/TutorialSlasherSystem.h"
+#include "Tutorial/TutorialTarget.h"
+#include "Tutorial/TutorialTargetSystem.h"
+#include "Ui/SpriteFont.h"
 
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
-//            → FlowLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
-//            → AfterPhysics（Boss → BurnField → PlayerDebug → Player → Gourd）
+//            → FlowLoop・TutorialLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
+//            → AfterPhysics（Boss → Serpent → BurnField → PlayerDebug → Player → Gourd）
 // PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss
-// LateUpdate：Flow (80) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
+// LateUpdate：Flow (80) → Tutorial (95) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
 // PreRender：GameLoop (100) → Boss (125) → BurnField (130)
 // Player の要求は固定 tick の最初に消す。CloudMount・GourdShot・Gourd が入れた要求を物理の前に Player が読む。
 // フレームでは、CloudMount が PostUpdate で出したカメラの要求を Player が LateUpdate で読む。
@@ -69,10 +82,35 @@ private:
     Flow fallbackFlow_;
 };
 
+// チュートリアル。ロックの入れ切り（GameTick）の後、プレイヤーと砲撃（GameLoop）の前に、ロックと照準の相手を練習の的に
+// する。的が当たりを数えた後に、課題の流れが課題の量を数えて練習の斬撃を撃たせるかを決め、練習の斬撃が飛んで当たる。カメラの前（Player の LateUpdate 100 の前）に、ボスの側が
+// 入れた見る高さを的の高さへ戻し、課題の文を描く。
+struct TutorialLoop : HIKARI::System {
+    HIKARI_SYSTEM(TutorialLoop)
+    HIKARI_LATE_ORDER(95)
+    HIKARI_USES(Player, Gourd, StageBarrier, TutorialTarget, TutorialSlasher, TutorialFlow, TutorialHud, SpriteFont)
+    HIKARI_AFTER(GameTick)
+
+    void FixedUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        TutorialTargetSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialFlowSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialSlasherSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void LateUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        TutorialTargetSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialFlowSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialSlasherSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+        TutorialHudSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+};
+
 struct GameLoop : HIKARI::System {
     HIKARI_SYSTEM(GameLoop)
     HIKARI_USES(Player, PlayerDebug, CloudMount, Gourd, GourdShot, Boss, Flow, BurnField)
-    HIKARI_AFTER(FlowLoop)
+    HIKARI_AFTER(FlowLoop, TutorialLoop)
 
     void OnStart() override {
         // 物理の後に毎 tick 戻るよう、コルーチンを起動する。
@@ -129,6 +167,8 @@ private:
             HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
             const HIKARI::FrameContext& frame = HIKARI::Extend::CurrentFrame();
             BossSystem::FixedUpdate(world, frame, bossBrains_);
+            // 大蛇はボスの後（第 3 段階の入りの演出の拍が、この tick に段階を切り替える）。
+            SerpentSystem::FixedUpdate(world, frame);
             BurnFieldSystem::FixedUpdate(world, frame);
             PlayerDebugSystem::PostFixedUpdate(frame);
             PlayerSystem::PostFixedUpdate(frame);
@@ -171,6 +211,23 @@ struct PlayerLookLate : HIKARI::System {
     void LateUpdate(float dt) override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         PlayerLookSystem::LateUpdate(world, HIKARI::Extend::CurrentFrame().fixedInterpolationAlpha, dt);
+    }
+};
+
+// 場の仕掛け（通れない壁・島の渡りの霧）。壁の当たりはプレイヤーが動く前に置き、霧と壁の霞は描く前に出す。
+struct StageLoop : HIKARI::System {
+    HIKARI_SYSTEM(StageLoop)
+    HIKARI_USES(Player, StageBarrier, StageCrossing)
+    HIKARI_AFTER(GameTick)
+
+    void FixedUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        StageSystem::FixedUpdate(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void PreRender(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        StageSystem::PreRender(world, HIKARI::Extend::CurrentFrame());
     }
 };
 

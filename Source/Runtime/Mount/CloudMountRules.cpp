@@ -34,6 +34,38 @@ bool HasDirectionalInput(const CloudMountInput& input) {
     return std::hypot(input.strafe, input.forward) > PlayerMotion::kMoveInputDeadZone;
 }
 
+// 外からの制限（第 3 段階の追跡戦）：欲しい速度を倍率で弱める。制限が無ければそのまま。
+Vec3 ApplyExternal(const CloudMount& mount, Vec3 wanted) {
+    const CloudMountExternal& external = mount.external;
+    if (external.ticks <= 0)
+        return wanted;
+    return Scale(wanted, std::clamp(external.speedScale, 0.0f, 1.0f));
+}
+
+// 外からの制限で遅くしている間（第 3 段階の被弾）か。この間は下を向いても急降下で速くしない。
+bool ExternalSlows(const CloudMount& mount) { return mount.external.ticks > 0 && mount.external.speedScale < 1.0f; }
+
+// 外から決めた空気の壁（第 3 段階の追跡戦）：断面の端までの残りで、外向きの速さを弱める（端の上で 0、外では中向き）。
+// 壁に沿う向きと、中へ向かう速さはそのまま。
+void ApplyWalls(CloudMount& mount, Vec3 position) {
+    const CloudMountWalls& walls = mount.external.walls;
+    if (mount.external.ticks <= 0 || !walls.active)
+        return;
+    const float soft = std::max(walls.softMeters, 0.1f);
+    const float back = std::max(walls.returnSpeed, 0.0f);
+    const Vec3 offset{position.x - walls.center.x, position.y - walls.center.y, position.z - walls.center.z};
+    // room m 先に壁がある向きの速さ speed を、許す速さまで下げた分（下げる量。0 以上）。
+    const auto excess = [&](float speed, float room) {
+        return std::max(0.0f, speed - std::max(-back, back * room / soft));
+    };
+    const float across = Dot(offset, walls.right);
+    const float side = Dot(mount.velocity, walls.right);
+    const float sideCut = excess(side, walls.halfWidth - across) - excess(-side, walls.halfWidth + across);
+    mount.velocity = Add(mount.velocity, Scale(walls.right, -sideCut));
+    mount.velocity.y -=
+        excess(mount.velocity.y, walls.up - offset.y) - excess(-mount.velocity.y, walls.down + offset.y);
+}
+
 // 単位ベクトル from を、単位ベクトル to へ最大 maxAngle（ラジアン）回す。真逆なら水平に回す（横へ大回りする）。
 Vec3 RotateToward(Vec3 from, Vec3 to, float maxAngle) {
     const float angle = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
@@ -148,15 +180,20 @@ void SteerVelocity(CloudMount& mount, Vec3 wanted, float dt) {
             turn = std::clamp(-turned / maxAngle, -1.0f, 1.0f);
         }
     }
-    const float dive = mount.state == CloudMountState::Riding ? DiveAmount(mount, direction) : 0.0f;
+    const float dive =
+        mount.state == CloudMountState::Riding && !ExternalSlows(mount) ? DiveAmount(mount, direction) : 0.0f;
     mount.velocity = Scale(direction, StepSpeed(mount, speed, wantedSpeed, dive, dt));
     mount.flight.turn = turn;
     mount.flight.dive = dive;
 }
 
-// 召喚の持ち上げの輪郭：frame F たった時の高さ。出だしが速く、終わりで速さが 0 になる。
-float SummonHeightAt(const CloudMount& mount, int frame) {
-    const int frames = std::max(1, mount.summonFrames);
+// 演出が呼んだ雲が飛んで来る時に、持ち上げの高さをこれ以上にする (m)。持ち上げが無いと、飛んで来る道が下からの
+// 受け止め（落下中の召喚）の道になる。
+constexpr float kScriptedSummonMinLift = 0.01f;
+
+// 召喚の持ち上げの輪郭：frames F で持ち上げる時の、frame F たった時の高さ。出だしが速く、終わりで速さが 0 になる。
+float SummonHeightAt(const CloudMount& mount, int frame, int liftFrames) {
+    const int frames = std::max(1, liftFrames);
     const float share = PlayerMotion::EaseOutPower(static_cast<float>(frame) / static_cast<float>(frames),
                                                    std::max(mount.summonEasePower, 0.01f));
     return mount.summonStartY + (mount.summonTargetY - mount.summonStartY) * share;
@@ -168,6 +205,8 @@ void CloudMountRules::Enter(CloudMount& mount, CloudMountState state) {
     mount.state = state;
     mount.stateFrame = 0;
     mount.catching = false;
+    mount.scriptWaiting = false;
+    mount.scriptLiftFrames = 0;
 }
 
 CloudMountState CloudMountRules::NextOnToggle(CloudMountState state) {
@@ -181,7 +220,8 @@ CloudMountState CloudMountRules::NextOnToggle(CloudMountState state) {
 }
 
 CloudMountState CloudMountRules::TimedNext(const CloudMount& mount) {
-    if (mount.state == CloudMountState::Summoning && mount.stateFrame >= std::max(1, mount.summonFrames))
+    if (mount.state == CloudMountState::Summoning && !mount.scriptWaiting &&
+        mount.stateFrame >= std::max(1, mount.summonFrames))
         return CloudMountState::Riding;
     if (mount.state == CloudMountState::Dismissing && mount.stateFrame >= std::max(0, mount.dismissFrames))
         return CloudMountState::None;
@@ -205,7 +245,8 @@ void CloudMountRules::BeginSummon(CloudMount& mount, float startY, bool hasGroun
 float CloudMountRules::SummonVerticalSpeed(const CloudMount& mount, float dt) {
     if (dt <= 0.0f)
         return 0.0f;
-    return (SummonHeightAt(mount, mount.stateFrame + 1) - SummonHeightAt(mount, mount.stateFrame)) / dt;
+    const int frames = mount.state == CloudMountState::Riding ? mount.scriptLiftFrames : mount.summonFrames;
+    return (SummonHeightAt(mount, mount.stateFrame + 1, frames) - SummonHeightAt(mount, mount.stateFrame, frames)) / dt;
 }
 
 Vec3 CloudMountRules::WantedVelocity(const CloudMount& mount, Vec3 cameraLook) {
@@ -258,7 +299,7 @@ void CloudMountRules::StepFlight(CloudMount& mount, Vec3 cameraLook, Vec3 positi
     // 受け止めのならしの間、縦は下のならしで決める。横の速さは、縦を除いて寄せる。
     if (catching)
         mount.velocity.y = 0.0f;
-    const Vec3 wanted = WantedVelocity(mount, cameraLook);
+    const Vec3 wanted = ApplyExternal(mount, WantedVelocity(mount, cameraLook));
     // 前後左右の入力が無い（止まる・上昇と下降だけ）時は 3 次元で寄せる。旋回と急降下は前後左右の入力の間だけ。
     if (!HasDirectionalInput(mount.input) || Length(wanted) <= 0.0f || dt <= 0.0f)
         BrakeVelocity(mount, wanted, dt);
@@ -271,6 +312,7 @@ void CloudMountRules::StepFlight(CloudMount& mount, Vec3 cameraLook, Vec3 positi
         mount.catchBrakeLeft = std::max(0.0f, mount.catchBrakeLeft - dt);
     }
     ApplyBounds(mount, position);
+    ApplyWalls(mount, position);
     const float speed = Length(mount.velocity);
     const float limit = std::max(mount.maxFlightSpeed, 0.0f);
     if (speed > limit && speed > 0.0f)
@@ -365,8 +407,32 @@ void CloudMountRules::OnDismounted(CloudMount& mount, float y, bool deliberate) 
 }
 
 float CloudMountRules::VerticalSpeed(const CloudMount& mount, float dt) {
-    return mount.state == CloudMountState::Summoning && !mount.catching ? SummonVerticalSpeed(mount, dt)
-                                                                        : mount.velocity.y;
+    const bool lifting = (mount.state == CloudMountState::Summoning && !mount.catching) ||
+                         (mount.state == CloudMountState::Riding && mount.stateFrame < mount.scriptLiftFrames);
+    return lifting ? SummonVerticalSpeed(mount, dt) : mount.velocity.y;
+}
+
+void CloudMountRules::BeginScriptedSummon(CloudMount& mount, float y, float flySeconds, bool pour,
+                                          const CloudScriptPath* path) {
+    mount.summonStartY = y;
+    mount.summonTargetY = y + std::max(mount.rideHeight, kScriptedSummonMinLift);
+    mount.velocity = {};
+    Enter(mount, CloudMountState::Summoning);
+    mount.scriptWaiting = true;
+    mount.scriptFlySeconds = flySeconds;
+    mount.scriptPour = pour;
+    mount.scriptPath = path != nullptr;
+    if (path != nullptr)
+        mount.scriptRoute = *path;
+}
+
+void CloudMountRules::BeginScriptedRide(CloudMount& mount, float y, float lift, int liftFrames) {
+    mount.scriptOpen = true;
+    mount.velocity = {};
+    mount.summonStartY = y;
+    mount.summonTargetY = y + std::max(0.0f, lift);
+    Enter(mount, CloudMountState::Riding);
+    mount.scriptLiftFrames = lift > 0.0f ? std::max(1, liftFrames) : 0;
 }
 
 float CloudMountRules::GravityForVerticalSpeed(float wanted, float baseVertical, float dt) {

@@ -34,3 +34,7 @@ Atk_Pierce2,238,3.967
 Atk_SpinCombo,600,10
 Atk_Evade1_Rec,90,1.5
 Atk_SpinCombo_Rec,178,2.967
+Fall_Air,48,0.8
+Fall_Cliff,230,3.833
+Hit_Stagger,104,1.733
+Hit_StaggerFull,178,2.967

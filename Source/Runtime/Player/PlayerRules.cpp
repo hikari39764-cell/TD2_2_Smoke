@@ -70,6 +70,9 @@ void PlayerRules::EnterState(Player& player, PlayerState state) {
     player.state = state;
     player.stateFrame = 0;
     player.advanceStateNextTick = false;
+    // 走りから止まる滑りは、ほかの状態に入ったら打ち切る（通常へ戻った時も、続きから滑らない）。
+    player.stopSlideFrame = -1;
+    player.stopRunSeconds = 0.0f;
 }
 
 bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectFloat3 direction, PlayerDamageKind kind,
@@ -106,6 +109,18 @@ bool PlayerRules::ApplyDamageOverTime(Player& player, float amount) {
     if (!IsAlive(player) || !std::isfinite(amount) || amount <= 0.0f)
         return false;
     player.health = std::max(0.0f, player.health - amount);
+    if (player.health <= 0.0f)
+        EnterDeath(player);
+    return true;
+}
+
+bool PlayerRules::ApplyRideDamage(Player& player, float amount) {
+    Initialize(player);
+    if (!IsAlive(player) || IsInvulnerable(player) || !std::isfinite(amount) || amount <= 0.0f)
+        return false;
+    player.health = std::max(0.0f, player.health - amount);
+    player.pendingHitFeedback = true;
+    player.pendingHitFeedbackKnockback = false;
     if (player.health <= 0.0f)
         EnterDeath(player);
     return true;
@@ -316,6 +331,20 @@ void PlayerRules::HoldForCinematic(Player& player, int ticks) {
 
 bool PlayerRules::IsCinematicHeld(const Player& player) { return player.cinematicHold > 0; }
 
+void PlayerRules::SettleForCinematic(Player& player) {
+    Initialize(player);
+    if (!IsAlive(player) || player.state == PlayerState::Ride)
+        return;
+    if (player.state != PlayerState::Normal)
+        EnterState(player, PlayerState::Normal);
+    player.stopSlideFrame = -1;
+    player.stopRunSeconds = 0.0f;
+    player.rollBuffer = 0;
+    player.healBuffer = 0;
+    player.recoilFramesLeft = 0;
+    player.moveVelocity = {};
+}
+
 void PlayerRules::PassThrough(Player& player, uint64_t objectHandle, int ticks) {
     player.passThroughObject = objectHandle;
     player.passThroughTicks = std::max(player.passThroughTicks, ticks);
@@ -353,6 +382,16 @@ uint32_t PlayerRules::GetBurnEndings(const Player& player) { return player.burnE
 PlayerBurnEnd PlayerRules::GetBurnEndReason(const Player& player) { return player.burnEndReason; }
 
 HIKARI::GameProjectFloat3 PlayerRules::GetFacing(const Player& player) { return player.facing; }
+
+float PlayerRules::MoveSpeedLimit(const Player& player) {
+    if (player.state == PlayerState::Normal && (player.actionLockFrames == 0 || player.external.walkAllowed)) {
+        const float speed = player.sprinting ? player.sprintSpeed : player.moveSpeed;
+        return speed * std::clamp(player.external.moveScale, 0.0f, 1.0f);
+    }
+    if (player.state == PlayerState::Heal && player.actionLockFrames == 0)
+        return player.healMoveSpeed;
+    return 0.0f;
+}
 
 HIKARI::GameProjectFloat3 PlayerRules::PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                          float alpha) {

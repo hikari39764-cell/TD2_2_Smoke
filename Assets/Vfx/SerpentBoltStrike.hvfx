@@ -1,0 +1,6005 @@
+{
+  "durationSeconds": 1.6,
+  "emitters": [
+    {
+      "activeDuration": 0.22,
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "animationTiming": {
+        "offset": 0.0,
+        "rate": 1.0,
+        "sourceDuration": 0.0
+      },
+      "connectTarget": {
+        "endOffset": 0.0,
+        "lengthScale": 1.0,
+        "localPosition": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode": "None",
+        "orient": true,
+        "pivot": 0.5,
+        "startOffset": 0.0,
+        "stretch": true,
+        "targetLayerId": ""
+      },
+      "effects": [],
+      "history": {
+        "breakDistance": 2.5,
+        "duration": 0.20000000298023224,
+        "fadePower": 1.0,
+        "mode": "None",
+        "samples": 12,
+        "tailColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tailWidth": 1.0
+      },
+      "id": "emitter.839da29dce39baa29d85f78406ffa30f",
+      "inputLinks": [],
+      "kind": "Shape",
+      "matte": {
+        "inverted": false,
+        "luminance": false,
+        "sourceLayerId": "",
+        "sourceOnly": false
+      },
+      "meshOutput": {
+        "castShadows": false,
+        "enabled": false,
+        "meshAssetGuid": "",
+        "receiveShadow": false
+      },
+      "modules": {
+        "attachment": {
+          "follow": "None",
+          "id": "module.attachment.0870b197a3fe32d562f9f8c13f2abb41",
+          "mode": "World",
+          "offset": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "socketName": ""
+        },
+        "basic": {
+          "enabled": true,
+          "id": "module.basic.1be36766255e21914e61fae1b9f6baae",
+          "lifetime": {
+            "maximum": 0.22,
+            "minimum": 0.22,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "localSimulation": false
+        },
+        "color": {
+          "id": "module.color.56a61cbedd4156d7918fcff88efbb08e",
+          "value": {
+            "curve": {
+              "a": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.74f05a0f478e174a5778a558461f8359",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.add759632a8f50543effdf177c6d58ac",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.11999999731779099,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.576abe7360cacf96182b9d32e67a27ef",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8199999928474426,
+                    "value": 0.800000011920929
+                  },
+                  {
+                    "id": "emitter.2e95b703197e60a5d731260b321508cd",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "b": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.bcb84f566a1fdefe011e417a46cb8566",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 5.0
+                  },
+                  {
+                    "id": "emitter.47c3e3c002737d381f6f99282965a028",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 5.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "g": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.d90bea5ae8c279eda1dd892e4a9bfb8b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 4.199999809265137
+                  },
+                  {
+                    "id": "emitter.04e7b316c7f1c240d2ded409dedc1c5c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 4.199999809265137
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "r": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.804268835af95a8d37fdd4fafc781d0a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 2.5
+                  },
+                  {
+                    "id": "emitter.a7c15df3f7a4fa049a3dfada09c6a44c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 2.5
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.62,
+                0.82,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                0.62,
+                0.82,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "gradient": {
+              "stops": [
+                {
+                  "color": [
+                    9.0,
+                    11.0,
+                    14.0,
+                    1.0
+                  ],
+                  "id": "emitter.839da29dce39baa29d85f78406ffa30f.c0",
+                  "time": 0.0
+                },
+                {
+                  "color": [
+                    4.95,
+                    6.050000000000001,
+                    7.700000000000001,
+                    0.7
+                  ],
+                  "id": "emitter.839da29dce39baa29d85f78406ffa30f.c1",
+                  "time": 0.15
+                },
+                {
+                  "color": [
+                    1.8,
+                    2.2,
+                    2.8000000000000003,
+                    0.3
+                  ],
+                  "id": "emitter.839da29dce39baa29d85f78406ffa30f.c2",
+                  "time": 0.5
+                },
+                {
+                  "color": [
+                    0.72,
+                    0.88,
+                    1.12,
+                    0.0
+                  ],
+                  "id": "emitter.839da29dce39baa29d85f78406ffa30f.c3",
+                  "time": 1.0
+                }
+              ]
+            },
+            "mode": "Gradient"
+          }
+        },
+        "emitterTransform": {
+          "id": "module.emitterTransform.6848515284b2adbcc7688f3c26bba68b",
+          "transform": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "forces": {
+          "collisionPlaneEnabled": false,
+          "collisionPlaneHeight": 0.0,
+          "drag": 0.0,
+          "field": {
+            "attraction": 0.0,
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "evolution": 0.30000001192092896,
+            "frequency": 1.0,
+            "radius": 0.0,
+            "turbulence": 0.0,
+            "vortex": 0.0
+          },
+          "friction": 0.20000000298023224,
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "id": "module.forces.e2b2f68b1e7a72e9e60c70b839e26d8e",
+          "restitution": 0.3499999940395355
+        },
+        "position": {
+          "id": "module.position.8425acaf62a5a6f20871e18ef3b0c099",
+          "orientAlongPath": false,
+          "radialSpeed": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Fixed",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "renderCommon": {
+          "blendMode": "Additive",
+          "colorTextureAssetGuid": "engine.vfx.texture.soft_disc",
+          "depthBias": 0.0003499999875202775,
+          "depthMode": "WorldOccluded",
+          "detailNoiseTextureAssetGuid": "",
+          "flipbookColumns": 1,
+          "flipbookFrameCount": 1,
+          "flipbookFramesPerSecond": 0.0,
+          "flipbookLoop": true,
+          "flipbookRandomStart": false,
+          "flipbookRows": 1,
+          "flowMapTextureAssetGuid": "",
+          "id": "module.renderCommon.6c3ab5f0f8616973dea0a669d47bfbd2",
+          "maskTextureAssetGuid": "",
+          "materialAssetGuid": "",
+          "materialMode": "StandardUnlit",
+          "noiseTextureAssetGuid": "",
+          "postProcessMode": "Scene",
+          "softIntersectionDistance": 2.0
+        },
+        "renderShape": {
+          "bendAmount": 0.0,
+          "billboardAxis": "LocalX",
+          "billboardMode": "RotatedBillboard",
+          "capsuleRadius": 0.3499999940395355,
+          "coneBaseRadius": 0.5,
+          "cylinderBottomRadius": 0.5,
+          "cylinderTopRadius": 0.5,
+          "id": "module.renderShape.1874885813e62ded44d8acf51accfff6",
+          "ribbonSegmentCount": 48,
+          "ribbonWidth": 0.10000000149011612,
+          "ringEndAngleDegrees": 360.0,
+          "ringInnerRadius": 0.5,
+          "ringOuterRadius": 1.0,
+          "ringSegmentCount": 64,
+          "ringStartAngleDegrees": 0.0,
+          "taperEnd": 1.0,
+          "taperStart": 1.0,
+          "torusMajorRadius": 0.4000000059604645,
+          "torusMinorRadius": 0.11999999731779099,
+          "twistDegrees": 0.0,
+          "type": "Sprite",
+          "uvMode": "Parameter",
+          "uvRotationDegrees": 0.0,
+          "uvSwapAxes": false,
+          "uvTileLength": 1.0,
+          "uvTilingU": 1.0,
+          "uvTilingV": 1.0
+        },
+        "rotation": {
+          "eulerDegrees": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.8ccc7386f84effb7f8c0ceecda1ebf35",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0ab92b2a13db3851b4d009be918573f0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f7be06c6e0d5501fef5be94d38699de0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.2bf4a6e2551f93f49f0e3848c703333b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.73c412f491b9250e3494b555b4f85879",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.359e960e10d19becf4183b3e0a3bed76",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.41f57af111f51ea88710b15e1c69ae0a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.bbcbae73fa56b6b9c48698069ca51f54",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7ecdfb9beb1a90d4404542de1242bee9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.345e3b8bcc23f81609517760ca95e841",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7254e112937b73c890c706abe58a3149",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.810e9011ed4adfb73cf1fabeba833c9a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.5f0d9b5cfef0fdcb6e5b31f63ad41ff4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ee9487d35f5fcd1e27dae065a3d103de",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3e507f56ef68a2255a0ee0863168a2ff",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4858fa3ef29dfb2284760e57f0fc8a39",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.544a25688aca3d95995c4dba1e8f1316",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a07791e547b75628879c4b0604149961",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.1a6b70b2825aae48bff9525af84307bc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.d534a18ca51c12d0e04c2bc97b9662d5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.caab0d3df329767388bf3f9ac74c78ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.e9ccaa07dfb87f904250366bf86c6b46",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fdea481331c0be491666b83e4d38952d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3cd8da61b06429aa92079901a80034c9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.becb7aaaa7b4bfd35a250161811c7c23",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0ba972257ea68ae2793286792fcb9078",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a8deeec4a04c83d6fa37aaf2e4ba7bb5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3b6da84f0c8354bf60d8b1b4a3b9fcb8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.2d60eb57fb8e0567b09c070f22a683e9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c3d4f583e66b3760478eb6cbe71d7dd2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.66324607685e3e24aaa73bbd4d7e52b2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.76c89e1d97aa8f5aa6824e10baa687b6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c0f2c7a1a0b0446bef48a9bf829b7cf0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.51b2001617c045a8e2c648390f392a95",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ec0dcab535b926a5d742b07198124858",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9177838f3c1c92c697a3617519ecc554",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4dae35c91edef0216ce0c8cf2861936d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.44c033b9c0f23ecb683efef2e7ce7787",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a8b50ee8afcad1369f1e3b0c9f5c05a1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.de568383ac562715c0cccdaadf7b2a9e",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7ba3644e1f25adbc051c4078ced69e44",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.42d1a5a6af2b09a5de74b51d422c7533",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.210f5ce217dad6353e2928380d591e1c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.6660adebda5254f6113260d4c34d1f5a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.46b56221c407a8975f7da15e7fdf7858",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f64b40074f995e6f2b0937f510a4ea60",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c44874f4437a2b6b07ad714111087cba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.1fa39e60d42d9f725cacb00b130ab22c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.e5d7eb6ccac198373d1b2a95d7bb613a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.22a5f90ecad30a7636674aa305c96b43",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.35eeb4df0dfa4c770d41d4fd3c771bd2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9f199abb9aad9d62538054654b7aed78",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c6ab57e217de28103a1076c41c7ede8d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7565dfe717e82840e758a859cbba4bf7",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a892e75994a66e266be6299db9fc7ffb",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c17b4b185e74ea98cb7f1811d369a45f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f64fde1f617aab5b3c04afef5b01033f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4bfcac9e2454f995e30663743f4117c8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4769ea58affb8d4ed617169e47556f4c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ca8c39de7203698612f9fb1a59ff5a30",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.6e3ca3a7cd37562f099115660521fdc9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3435aae9d45a46079513cc81bbff064d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fac8058e41972039cee788321c33409b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.aad0642a1f8eb11f83bd62c7485918d6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b9f93c8ea4d4bdab3c565798b57a83ba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ac12fd60f82dfc73e831569f1a9ffa75",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c3680e6b8a3cae15c03a44f44614324a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.d7e45a6ab0c8e5377d0e14a3b30f286d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0c925fe57b25687317290a4581994526",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.082038046c0162608a9fcce916385bd1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.97ed487d2fdf2debf0c8decf2ef98c68",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a971bff5a58bdbeee5a5d669eff33af6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a0d706d4d53bad1923b3c7fe2011abba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.484b3a8e1487f28ab9d1d7f676871991",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b9e3b9bed36cbd47f667a5b07c41aa69",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.48f77d91a045117e36e0c8b1e15ff967",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f797e043a3a9679068f4d84a018e288e",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.8d20a0676f9455f28ebfecf72527d467",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3d33c3f4d1c5fb10fb2da06aede13aee",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.32432e19437ab6ac1b9b9a1d87998142",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.67187248ae2dfadd1adb0669f6e55fc3",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b3b1b14068d1437e00fa1e28056a9376",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.591428c0d02d50652015ae1ff8ea70b0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.77d98280e168c6ab1b6413dc500cfb2a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.21b2c9fc41815ca10bd358e6883f095a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.59e4f16a746d996bb1fc791eb793c1f4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f8c302ad885893e0bee909734b2bedc2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.831983331c6be11d07fe1cf1f2fc73ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9f4fd61c9d6040a126a094c2ce3fc035",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.5c8ac94ea7495328790e01108572484d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.90ad3038de1dc86c45551196d739fe91",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9897ba5d7db282715c951ff131b45371",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.eea0fefccbe8c8bb9a6d3c2b8ad67311",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.85bcb65d2a54c2f9ec694fb5f7d9ebf9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.970196cddc1c9d8c45813310ed1765c2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fd76106a0e235d8f09617ea499ee97c6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.eda622d67b0ee50849942a4650bb347d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.aacf9a3a76e978b0f6290c8073a03994",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.a4def84f894571f0c2be1fbfc8cc1795",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": -155.0
+                  },
+                  {
+                    "id": "emitter.038df5b51ebb6abdc1ffda24e5386683",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": -153.00108337402344
+                  },
+                  {
+                    "id": "emitter.e13839a825c99358bfddcdeee9d59c9d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": -148.05087280273438
+                  },
+                  {
+                    "id": "emitter.38468e460140e3207f6c09884f73d214",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": -141.71920776367188
+                  },
+                  {
+                    "id": "emitter.929f3205984f5b1e612e77500b1e3a40",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": -135.57591247558594
+                  },
+                  {
+                    "id": "emitter.8fe5fcf67f07ed8b49e4cd4dd4181161",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": -131.1908416748047
+                  },
+                  {
+                    "id": "emitter.ca9ba688a732c2f8acd5284a2b94986a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": -129.89129638671875
+                  },
+                  {
+                    "id": "emitter.d45309179693b64c7731409f3610f063",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": -127.24390411376953
+                  },
+                  {
+                    "id": "emitter.993025dc79c834ea77b3d6bfb12f48dc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": -121.48147583007812
+                  },
+                  {
+                    "id": "emitter.8c614e93e786ec1e4d3feeeb3ec2ae20",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": -113.17247009277344
+                  },
+                  {
+                    "id": "emitter.8dcfdbfd20fad087aa745d25be4367b1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": -102.88529968261719
+                  },
+                  {
+                    "id": "emitter.5557561e07070ac437110c4f7a43b0ae",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": -91.18840026855469
+                  },
+                  {
+                    "id": "emitter.15fd6fd0474a6180d171aa3622957850",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": -78.65023803710938
+                  },
+                  {
+                    "id": "emitter.5f08f3b55c2f187b58754b94245aa4ac",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": -65.8392105102539
+                  },
+                  {
+                    "id": "emitter.b406f316ce7b84119ed442deba1ce068",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": -53.32379150390625
+                  },
+                  {
+                    "id": "emitter.6dd41df5ac8d7dd3a84c60bd0e38a79f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": -41.67236328125
+                  },
+                  {
+                    "id": "emitter.2142dca9bef708f7fa512ca846b54a8d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": -31.453407287597656
+                  },
+                  {
+                    "id": "emitter.07b3291a982a37833d02b6473491c0a5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": -23.2353515625
+                  },
+                  {
+                    "id": "emitter.0482e112c8dbcf9039145fd0492a421a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": -17.58661651611328
+                  },
+                  {
+                    "id": "emitter.7c934553f0c7c1de3b174b4c283090fb",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": -15.075645446777344
+                  },
+                  {
+                    "id": "emitter.891421e37783d28f5b649f05c3ee9e57",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": -14.071123123168945
+                  },
+                  {
+                    "id": "emitter.f4f0adbd30be7225158ae45e7f7d9327",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": -10.540449142456055
+                  },
+                  {
+                    "id": "emitter.1011c494b5590c3529698c569e4b59be",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": -4.796730041503906
+                  },
+                  {
+                    "id": "emitter.020067c738bd7b8fe01f970a8a13bf45",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 2.7102184295654297
+                  },
+                  {
+                    "id": "emitter.04aaddc7c72142e184adccbd5eb07f2b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 11.530607223510742
+                  },
+                  {
+                    "id": "emitter.6c9a61b1dade74adf15327a6c7870857",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 21.214614868164062
+                  },
+                  {
+                    "id": "emitter.8649efb69c3d4d4b182007889afb70df",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 31.312469482421875
+                  },
+                  {
+                    "id": "emitter.f37de9466fdb7ed11a484e47f95a6ecf",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 41.37430953979492
+                  },
+                  {
+                    "id": "emitter.50f3f432533bc2d85b62b70c1fa581a1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 50.95036315917969
+                  },
+                  {
+                    "id": "emitter.e25e376e5ef6c1914db77dc8c15b2767",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 59.590843200683594
+                  },
+                  {
+                    "id": "emitter.c50b20bc3e277988c8bc8e00ad264c69",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 66.84590148925781
+                  },
+                  {
+                    "id": "emitter.daa7851349aa794d652642be7649c764",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 72.26575469970703
+                  },
+                  {
+                    "id": "emitter.20af0fcf55df51e894c88ee57c2aa649",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 75.4006118774414
+                  },
+                  {
+                    "id": "emitter.9599b7d0adaba8e9f2a988970f2e63dc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 76.0438003540039
+                  },
+                  {
+                    "id": "emitter.aaa549ad67a1a74de9b4c49e003b5f85",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 76.59752655029297
+                  },
+                  {
+                    "id": "emitter.54073e0480938412459c729bb3a017ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 77.71630859375
+                  },
+                  {
+                    "id": "emitter.1af208e29a7ce26e8e67a9c579e0d70c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 79.31072998046875
+                  },
+                  {
+                    "id": "emitter.8bd38691dc832666ea468ceb8e1db648",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 81.29138946533203
+                  },
+                  {
+                    "id": "emitter.83f014e3fac2fc68a6cdfe777866942b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 83.56888580322266
+                  },
+                  {
+                    "id": "emitter.a1f78613b2daf421c660be0abf8da195",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 86.05380249023438
+                  },
+                  {
+                    "id": "emitter.0a5d66d1f98c8640615b894d8b867dd4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 88.65673828125
+                  },
+                  {
+                    "id": "emitter.f5be93bd13361b3b43afa48c72c29e31",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 91.28828430175781
+                  },
+                  {
+                    "id": "emitter.821ca4c85aa219ba8f47c91b2a933826",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 93.8590316772461
+                  },
+                  {
+                    "id": "emitter.143c18ab52b688b4df9306d948353ca7",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 96.27957153320312
+                  },
+                  {
+                    "id": "emitter.1ce00b73660ed8e8abf4ed09aaa3ddbd",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 98.46051025390625
+                  },
+                  {
+                    "id": "emitter.4521beb6ccb40729838f0e90764291d4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 100.31242370605469
+                  },
+                  {
+                    "id": "emitter.1c3fa2ca7f85a24c68f24173540df4a8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 101.74591827392578
+                  },
+                  {
+                    "id": "emitter.ba3b876408399fca454f76889568bb76",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 102.67157745361328
+                  },
+                  {
+                    "id": "emitter.460b980ca5f8f339413b1e290dac8fdf",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 103.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Fixed",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          },
+          "id": "module.rotation.d3be12a67f834f8fc4e43ef02dc4785c"
+        },
+        "scale": {
+          "id": "module.scale.bf61853e84a4090b3016eff74a863e2f",
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sx.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 10.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sx.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2,
+                    "value": 20.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sx.2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 15.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sy.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 10.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sy.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2,
+                    "value": 20.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sy.2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 15.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sz.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 10.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sz.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2,
+                    "value": 20.0
+                  },
+                  {
+                    "id": "emitter.839da29dce39baa29d85f78406ffa30f.sz.2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 15.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Curve",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "shape": {
+          "boxHalfExtents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "circleArcDegrees": 360.0,
+          "circleEmitOnEdge": false,
+          "circleInnerRadius": 0.0,
+          "coneAngleDegrees": 30.0,
+          "cylinderHeight": 1.0,
+          "edgeLength": 1.0,
+          "id": "module.shape.152f515dde7759b525c456ca63682174",
+          "radius": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "type": "Point"
+        },
+        "spawn": {
+          "burstTimeline": [],
+          "capacityMode": "Automatic",
+          "id": "module.spawn.74ee7bd10a497076ab12b40b10f490c3",
+          "maximumParticles": 1,
+          "ratePerSecond": 0.0
+        }
+      },
+      "name": "Flash",
+      "order": 0,
+      "parameterTracks": [],
+      "parentEmitterId": "",
+      "specialOutputs": [
+        {
+          "enabled": true,
+          "id": "emitter.839da29dce39baa29d85f78406ffa30f.light",
+          "light": {
+            "castsShadows": false,
+            "color": [
+              0.66,
+              0.8,
+              1.0,
+              1.0
+            ],
+            "flickerAmplitude": 0.4,
+            "flickerFrequency": 45.0,
+            "followFluidGlow": false,
+            "glowShare": 0.3,
+            "luminousFlux": 40000000.0,
+            "priority": 3,
+            "range": 200.0,
+            "sourceRadius": 3.0
+          },
+          "screenImpulse": {
+            "chromaticAberration": 0.0024999999441206455,
+            "color": [
+              1.0,
+              0.7,
+              0.4,
+              1.0
+            ],
+            "distortion": 0.045,
+            "durationSeconds": 0.3199999928474426,
+            "flash": 0.1,
+            "intensity": 1.0,
+            "maxRadius": 0.6,
+            "ringThickness": 0.09000000357627869,
+            "waveAmplitude": 0.8999999761581421,
+            "waveCount": 1,
+            "waveDamping": 1.0,
+            "waveFrequency": 1.0
+          },
+          "skinnedAfterimage": {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dissolve": 0.10000000149011612,
+            "fresnel": 0.5,
+            "intensity": 1.0,
+            "lifetimeSeconds": 0.23999999463558197,
+            "opacity": 1.0,
+            "sampleCount": 4,
+            "shellOffset": 0.0
+          },
+          "type": "Light",
+          "weaponPathDistortion": {
+            "blur": 0.05000000074505806,
+            "bodyColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "distortion": 1.0,
+            "edgeColor": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ],
+            "emissive": 1.0,
+            "flow": 1.0,
+            "lifetimeSeconds": 0.11999999731779099,
+            "opacity": 1.0,
+            "width": 0.15000000596046448
+          }
+        },
+        {
+          "enabled": true,
+          "id": "emitter.839da29dce39baa29d85f78406ffa30f.screen",
+          "light": {
+            "castsShadows": false,
+            "color": [
+              0.11999999731779099,
+              0.47999998927116394,
+              1.0,
+              1.0
+            ],
+            "flickerAmplitude": 0.0,
+            "flickerFrequency": 0.0,
+            "followFluidGlow": false,
+            "glowShare": 0.30000001192092896,
+            "luminousFlux": 12000.0,
+            "priority": 0,
+            "range": 3.5,
+            "sourceRadius": 0.05000000074505806
+          },
+          "screenImpulse": {
+            "chromaticAberration": 0.004,
+            "color": [
+              0.7,
+              0.85,
+              1.0,
+              1.0
+            ],
+            "distortion": 0.03,
+            "durationSeconds": 0.35,
+            "flash": 0.3,
+            "intensity": 1.0,
+            "maxRadius": 0.8,
+            "ringThickness": 0.12,
+            "waveAmplitude": 0.8999999761581421,
+            "waveCount": 1,
+            "waveDamping": 1.0,
+            "waveFrequency": 1.0
+          },
+          "skinnedAfterimage": {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dissolve": 0.10000000149011612,
+            "fresnel": 0.5,
+            "intensity": 1.0,
+            "lifetimeSeconds": 0.23999999463558197,
+            "opacity": 1.0,
+            "sampleCount": 4,
+            "shellOffset": 0.0
+          },
+          "type": "ScreenImpulse",
+          "weaponPathDistortion": {
+            "blur": 0.05000000074505806,
+            "bodyColor": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "distortion": 1.0,
+            "edgeColor": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ],
+            "emissive": 1.0,
+            "flow": 1.0,
+            "lifetimeSeconds": 0.11999999731779099,
+            "opacity": 1.0,
+            "width": 0.15000000596046448
+          }
+        }
+      ],
+      "startDelay": 0.0
+    },
+    {
+      "activeDuration": 0.3,
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "animationTiming": {
+        "offset": 0.0,
+        "rate": 1.0,
+        "sourceDuration": 0.0
+      },
+      "connectTarget": {
+        "endOffset": 0.0,
+        "lengthScale": 1.0,
+        "localPosition": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode": "None",
+        "orient": true,
+        "pivot": 0.5,
+        "startOffset": 0.0,
+        "stretch": true,
+        "targetLayerId": ""
+      },
+      "effects": [],
+      "history": {
+        "breakDistance": 2.5,
+        "duration": 0.20000000298023224,
+        "fadePower": 1.0,
+        "mode": "None",
+        "samples": 12,
+        "tailColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tailWidth": 1.0
+      },
+      "id": "emitter.170445a84450ff3f58887fd02a9c4f6e",
+      "inputLinks": [],
+      "kind": "Shape",
+      "matte": {
+        "inverted": false,
+        "luminance": false,
+        "sourceLayerId": "",
+        "sourceOnly": false
+      },
+      "meshOutput": {
+        "castShadows": false,
+        "enabled": false,
+        "meshAssetGuid": "",
+        "receiveShadow": false
+      },
+      "modules": {
+        "attachment": {
+          "follow": "None",
+          "id": "module.attachment.d76e826aa388aa691fb641165e5a8d8d",
+          "mode": "World",
+          "offset": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "socketName": ""
+        },
+        "basic": {
+          "enabled": true,
+          "id": "module.basic.c0b45fe0b536116e34911c0b64632f54",
+          "lifetime": {
+            "maximum": 0.3,
+            "minimum": 0.3,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "localSimulation": false
+        },
+        "color": {
+          "id": "module.color.9244240d59cb66474ce6dd7776422d6b",
+          "value": {
+            "curve": {
+              "a": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.74f05a0f478e174a5778a558461f8359",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.add759632a8f50543effdf177c6d58ac",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.11999999731779099,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.576abe7360cacf96182b9d32e67a27ef",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8199999928474426,
+                    "value": 0.800000011920929
+                  },
+                  {
+                    "id": "emitter.2e95b703197e60a5d731260b321508cd",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "b": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.bcb84f566a1fdefe011e417a46cb8566",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 5.0
+                  },
+                  {
+                    "id": "emitter.47c3e3c002737d381f6f99282965a028",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 5.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "g": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.d90bea5ae8c279eda1dd892e4a9bfb8b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 4.199999809265137
+                  },
+                  {
+                    "id": "emitter.04e7b316c7f1c240d2ded409dedc1c5c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 4.199999809265137
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "r": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.804268835af95a8d37fdd4fafc781d0a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 2.5
+                  },
+                  {
+                    "id": "emitter.a7c15df3f7a4fa049a3dfada09c6a44c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 2.5
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.62,
+                0.82,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                0.62,
+                0.82,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "gradient": {
+              "stops": [
+                {
+                  "color": [
+                    0.9,
+                    0.0,
+                    0.0,
+                    0.8
+                  ],
+                  "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.c0",
+                  "time": 0.0
+                },
+                {
+                  "color": [
+                    0.9,
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.c1",
+                  "time": 0.25
+                },
+                {
+                  "color": [
+                    0.9,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.c2",
+                  "time": 1.0
+                }
+              ]
+            },
+            "mode": "Gradient"
+          }
+        },
+        "emitterTransform": {
+          "id": "module.emitterTransform.21f3af7193c1c2c27e10626bc0334e5e",
+          "transform": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "forces": {
+          "collisionPlaneEnabled": false,
+          "collisionPlaneHeight": 0.0,
+          "drag": 0.0,
+          "field": {
+            "attraction": 0.0,
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "evolution": 0.30000001192092896,
+            "frequency": 1.0,
+            "radius": 0.0,
+            "turbulence": 0.0,
+            "vortex": 0.0
+          },
+          "friction": 0.20000000298023224,
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "id": "module.forces.a18ef2d2eba9f41fc02c2865ef2ca4f2",
+          "restitution": 0.3499999940395355
+        },
+        "position": {
+          "id": "module.position.10ce37b940431a9df56508af6e2b3943",
+          "orientAlongPath": false,
+          "radialSpeed": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Fixed",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "renderCommon": {
+          "blendMode": "Distortion",
+          "colorTextureAssetGuid": "engine.vfx.texture.glow_halo",
+          "depthBias": 0.0003499999875202775,
+          "depthMode": "WorldOccluded",
+          "detailNoiseTextureAssetGuid": "",
+          "flipbookColumns": 1,
+          "flipbookFrameCount": 1,
+          "flipbookFramesPerSecond": 0.0,
+          "flipbookLoop": true,
+          "flipbookRandomStart": false,
+          "flipbookRows": 1,
+          "flowMapTextureAssetGuid": "",
+          "id": "module.renderCommon.4407ddb20187610bddf66144e400b3e6",
+          "maskTextureAssetGuid": "",
+          "materialAssetGuid": "",
+          "materialMode": "StandardUnlit",
+          "noiseTextureAssetGuid": "",
+          "postProcessMode": "Scene",
+          "softIntersectionDistance": 0.3
+        },
+        "renderShape": {
+          "bendAmount": 0.0,
+          "billboardAxis": "LocalX",
+          "billboardMode": "RotatedBillboard",
+          "capsuleRadius": 0.3499999940395355,
+          "coneBaseRadius": 0.5,
+          "cylinderBottomRadius": 0.5,
+          "cylinderTopRadius": 0.5,
+          "id": "module.renderShape.fb31419061a87537ee1325962781db66",
+          "ribbonSegmentCount": 48,
+          "ribbonWidth": 0.10000000149011612,
+          "ringEndAngleDegrees": 360.0,
+          "ringInnerRadius": 0.5,
+          "ringOuterRadius": 1.0,
+          "ringSegmentCount": 64,
+          "ringStartAngleDegrees": 0.0,
+          "taperEnd": 1.0,
+          "taperStart": 1.0,
+          "torusMajorRadius": 0.4000000059604645,
+          "torusMinorRadius": 0.11999999731779099,
+          "twistDegrees": 0.0,
+          "type": "Sprite",
+          "uvMode": "Parameter",
+          "uvRotationDegrees": 0.0,
+          "uvSwapAxes": false,
+          "uvTileLength": 1.0,
+          "uvTilingU": 1.0,
+          "uvTilingV": 1.0
+        },
+        "rotation": {
+          "eulerDegrees": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.8ccc7386f84effb7f8c0ceecda1ebf35",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0ab92b2a13db3851b4d009be918573f0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f7be06c6e0d5501fef5be94d38699de0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.2bf4a6e2551f93f49f0e3848c703333b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.73c412f491b9250e3494b555b4f85879",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.359e960e10d19becf4183b3e0a3bed76",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.41f57af111f51ea88710b15e1c69ae0a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.bbcbae73fa56b6b9c48698069ca51f54",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7ecdfb9beb1a90d4404542de1242bee9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.345e3b8bcc23f81609517760ca95e841",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7254e112937b73c890c706abe58a3149",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.810e9011ed4adfb73cf1fabeba833c9a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.5f0d9b5cfef0fdcb6e5b31f63ad41ff4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ee9487d35f5fcd1e27dae065a3d103de",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3e507f56ef68a2255a0ee0863168a2ff",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4858fa3ef29dfb2284760e57f0fc8a39",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.544a25688aca3d95995c4dba1e8f1316",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a07791e547b75628879c4b0604149961",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.1a6b70b2825aae48bff9525af84307bc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.d534a18ca51c12d0e04c2bc97b9662d5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.caab0d3df329767388bf3f9ac74c78ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.e9ccaa07dfb87f904250366bf86c6b46",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fdea481331c0be491666b83e4d38952d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3cd8da61b06429aa92079901a80034c9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.becb7aaaa7b4bfd35a250161811c7c23",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0ba972257ea68ae2793286792fcb9078",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a8deeec4a04c83d6fa37aaf2e4ba7bb5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3b6da84f0c8354bf60d8b1b4a3b9fcb8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.2d60eb57fb8e0567b09c070f22a683e9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c3d4f583e66b3760478eb6cbe71d7dd2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.66324607685e3e24aaa73bbd4d7e52b2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.76c89e1d97aa8f5aa6824e10baa687b6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c0f2c7a1a0b0446bef48a9bf829b7cf0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.51b2001617c045a8e2c648390f392a95",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ec0dcab535b926a5d742b07198124858",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9177838f3c1c92c697a3617519ecc554",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4dae35c91edef0216ce0c8cf2861936d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.44c033b9c0f23ecb683efef2e7ce7787",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a8b50ee8afcad1369f1e3b0c9f5c05a1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.de568383ac562715c0cccdaadf7b2a9e",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7ba3644e1f25adbc051c4078ced69e44",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.42d1a5a6af2b09a5de74b51d422c7533",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.210f5ce217dad6353e2928380d591e1c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.6660adebda5254f6113260d4c34d1f5a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.46b56221c407a8975f7da15e7fdf7858",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f64b40074f995e6f2b0937f510a4ea60",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c44874f4437a2b6b07ad714111087cba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.1fa39e60d42d9f725cacb00b130ab22c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.e5d7eb6ccac198373d1b2a95d7bb613a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.22a5f90ecad30a7636674aa305c96b43",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.35eeb4df0dfa4c770d41d4fd3c771bd2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9f199abb9aad9d62538054654b7aed78",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c6ab57e217de28103a1076c41c7ede8d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.7565dfe717e82840e758a859cbba4bf7",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a892e75994a66e266be6299db9fc7ffb",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c17b4b185e74ea98cb7f1811d369a45f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f64fde1f617aab5b3c04afef5b01033f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4bfcac9e2454f995e30663743f4117c8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.4769ea58affb8d4ed617169e47556f4c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ca8c39de7203698612f9fb1a59ff5a30",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.6e3ca3a7cd37562f099115660521fdc9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3435aae9d45a46079513cc81bbff064d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fac8058e41972039cee788321c33409b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.aad0642a1f8eb11f83bd62c7485918d6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b9f93c8ea4d4bdab3c565798b57a83ba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.ac12fd60f82dfc73e831569f1a9ffa75",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.c3680e6b8a3cae15c03a44f44614324a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.d7e45a6ab0c8e5377d0e14a3b30f286d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.0c925fe57b25687317290a4581994526",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.082038046c0162608a9fcce916385bd1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.97ed487d2fdf2debf0c8decf2ef98c68",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a971bff5a58bdbeee5a5d669eff33af6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.a0d706d4d53bad1923b3c7fe2011abba",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.484b3a8e1487f28ab9d1d7f676871991",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b9e3b9bed36cbd47f667a5b07c41aa69",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.48f77d91a045117e36e0c8b1e15ff967",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f797e043a3a9679068f4d84a018e288e",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.8d20a0676f9455f28ebfecf72527d467",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.3d33c3f4d1c5fb10fb2da06aede13aee",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.32432e19437ab6ac1b9b9a1d87998142",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.67187248ae2dfadd1adb0669f6e55fc3",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.b3b1b14068d1437e00fa1e28056a9376",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.591428c0d02d50652015ae1ff8ea70b0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.77d98280e168c6ab1b6413dc500cfb2a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.21b2c9fc41815ca10bd358e6883f095a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.59e4f16a746d996bb1fc791eb793c1f4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.f8c302ad885893e0bee909734b2bedc2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.831983331c6be11d07fe1cf1f2fc73ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9f4fd61c9d6040a126a094c2ce3fc035",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.5c8ac94ea7495328790e01108572484d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.90ad3038de1dc86c45551196d739fe91",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.9897ba5d7db282715c951ff131b45371",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.eea0fefccbe8c8bb9a6d3c2b8ad67311",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.85bcb65d2a54c2f9ec694fb5f7d9ebf9",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.970196cddc1c9d8c45813310ed1765c2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.fd76106a0e235d8f09617ea499ee97c6",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.eda622d67b0ee50849942a4650bb347d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 0.0
+                  },
+                  {
+                    "id": "emitter.aacf9a3a76e978b0f6290c8073a03994",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.a4def84f894571f0c2be1fbfc8cc1795",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": -155.0
+                  },
+                  {
+                    "id": "emitter.038df5b51ebb6abdc1ffda24e5386683",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.02083333395421505,
+                    "value": -153.00108337402344
+                  },
+                  {
+                    "id": "emitter.e13839a825c99358bfddcdeee9d59c9d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0416666679084301,
+                    "value": -148.05087280273438
+                  },
+                  {
+                    "id": "emitter.38468e460140e3207f6c09884f73d214",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0625,
+                    "value": -141.71920776367188
+                  },
+                  {
+                    "id": "emitter.929f3205984f5b1e612e77500b1e3a40",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0833333358168602,
+                    "value": -135.57591247558594
+                  },
+                  {
+                    "id": "emitter.8fe5fcf67f07ed8b49e4cd4dd4181161",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1041666641831398,
+                    "value": -131.1908416748047
+                  },
+                  {
+                    "id": "emitter.ca9ba688a732c2f8acd5284a2b94986a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.125,
+                    "value": -129.89129638671875
+                  },
+                  {
+                    "id": "emitter.d45309179693b64c7731409f3610f063",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1458333283662796,
+                    "value": -127.24390411376953
+                  },
+                  {
+                    "id": "emitter.993025dc79c834ea77b3d6bfb12f48dc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1666666716337204,
+                    "value": -121.48147583007812
+                  },
+                  {
+                    "id": "emitter.8c614e93e786ec1e4d3feeeb3ec2ae20",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.1875,
+                    "value": -113.17247009277344
+                  },
+                  {
+                    "id": "emitter.8dcfdbfd20fad087aa745d25be4367b1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2083333283662796,
+                    "value": -102.88529968261719
+                  },
+                  {
+                    "id": "emitter.5557561e07070ac437110c4f7a43b0ae",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2291666716337204,
+                    "value": -91.18840026855469
+                  },
+                  {
+                    "id": "emitter.15fd6fd0474a6180d171aa3622957850",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": -78.65023803710938
+                  },
+                  {
+                    "id": "emitter.5f08f3b55c2f187b58754b94245aa4ac",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2708333432674408,
+                    "value": -65.8392105102539
+                  },
+                  {
+                    "id": "emitter.b406f316ce7b84119ed442deba1ce068",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.2916666567325592,
+                    "value": -53.32379150390625
+                  },
+                  {
+                    "id": "emitter.6dd41df5ac8d7dd3a84c60bd0e38a79f",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3125,
+                    "value": -41.67236328125
+                  },
+                  {
+                    "id": "emitter.2142dca9bef708f7fa512ca846b54a8d",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3333333432674408,
+                    "value": -31.453407287597656
+                  },
+                  {
+                    "id": "emitter.07b3291a982a37833d02b6473491c0a5",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3541666567325592,
+                    "value": -23.2353515625
+                  },
+                  {
+                    "id": "emitter.0482e112c8dbcf9039145fd0492a421a",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.375,
+                    "value": -17.58661651611328
+                  },
+                  {
+                    "id": "emitter.7c934553f0c7c1de3b174b4c283090fb",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.3958333432674408,
+                    "value": -15.075645446777344
+                  },
+                  {
+                    "id": "emitter.891421e37783d28f5b649f05c3ee9e57",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4166666567325592,
+                    "value": -14.071123123168945
+                  },
+                  {
+                    "id": "emitter.f4f0adbd30be7225158ae45e7f7d9327",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4375,
+                    "value": -10.540449142456055
+                  },
+                  {
+                    "id": "emitter.1011c494b5590c3529698c569e4b59be",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4583333432674408,
+                    "value": -4.796730041503906
+                  },
+                  {
+                    "id": "emitter.020067c738bd7b8fe01f970a8a13bf45",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.4791666567325592,
+                    "value": 2.7102184295654297
+                  },
+                  {
+                    "id": "emitter.04aaddc7c72142e184adccbd5eb07f2b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5,
+                    "value": 11.530607223510742
+                  },
+                  {
+                    "id": "emitter.6c9a61b1dade74adf15327a6c7870857",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5208333134651184,
+                    "value": 21.214614868164062
+                  },
+                  {
+                    "id": "emitter.8649efb69c3d4d4b182007889afb70df",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5416666865348816,
+                    "value": 31.312469482421875
+                  },
+                  {
+                    "id": "emitter.f37de9466fdb7ed11a484e47f95a6ecf",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5625,
+                    "value": 41.37430953979492
+                  },
+                  {
+                    "id": "emitter.50f3f432533bc2d85b62b70c1fa581a1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.5833333134651184,
+                    "value": 50.95036315917969
+                  },
+                  {
+                    "id": "emitter.e25e376e5ef6c1914db77dc8c15b2767",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6041666865348816,
+                    "value": 59.590843200683594
+                  },
+                  {
+                    "id": "emitter.c50b20bc3e277988c8bc8e00ad264c69",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.625,
+                    "value": 66.84590148925781
+                  },
+                  {
+                    "id": "emitter.daa7851349aa794d652642be7649c764",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6458333134651184,
+                    "value": 72.26575469970703
+                  },
+                  {
+                    "id": "emitter.20af0fcf55df51e894c88ee57c2aa649",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6666666865348816,
+                    "value": 75.4006118774414
+                  },
+                  {
+                    "id": "emitter.9599b7d0adaba8e9f2a988970f2e63dc",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.6875,
+                    "value": 76.0438003540039
+                  },
+                  {
+                    "id": "emitter.aaa549ad67a1a74de9b4c49e003b5f85",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7083333134651184,
+                    "value": 76.59752655029297
+                  },
+                  {
+                    "id": "emitter.54073e0480938412459c729bb3a017ab",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7291666865348816,
+                    "value": 77.71630859375
+                  },
+                  {
+                    "id": "emitter.1af208e29a7ce26e8e67a9c579e0d70c",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.75,
+                    "value": 79.31072998046875
+                  },
+                  {
+                    "id": "emitter.8bd38691dc832666ea468ceb8e1db648",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7708333134651184,
+                    "value": 81.29138946533203
+                  },
+                  {
+                    "id": "emitter.83f014e3fac2fc68a6cdfe777866942b",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.7916666865348816,
+                    "value": 83.56888580322266
+                  },
+                  {
+                    "id": "emitter.a1f78613b2daf421c660be0abf8da195",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8125,
+                    "value": 86.05380249023438
+                  },
+                  {
+                    "id": "emitter.0a5d66d1f98c8640615b894d8b867dd4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8333333134651184,
+                    "value": 88.65673828125
+                  },
+                  {
+                    "id": "emitter.f5be93bd13361b3b43afa48c72c29e31",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8541666865348816,
+                    "value": 91.28828430175781
+                  },
+                  {
+                    "id": "emitter.821ca4c85aa219ba8f47c91b2a933826",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.875,
+                    "value": 93.8590316772461
+                  },
+                  {
+                    "id": "emitter.143c18ab52b688b4df9306d948353ca7",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.8958333134651184,
+                    "value": 96.27957153320312
+                  },
+                  {
+                    "id": "emitter.1ce00b73660ed8e8abf4ed09aaa3ddbd",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9166666865348816,
+                    "value": 98.46051025390625
+                  },
+                  {
+                    "id": "emitter.4521beb6ccb40729838f0e90764291d4",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9375,
+                    "value": 100.31242370605469
+                  },
+                  {
+                    "id": "emitter.1c3fa2ca7f85a24c68f24173540df4a8",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9583333134651184,
+                    "value": 101.74591827392578
+                  },
+                  {
+                    "id": "emitter.ba3b876408399fca454f76889568bb76",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.9791666865348816,
+                    "value": 102.67157745361328
+                  },
+                  {
+                    "id": "emitter.460b980ca5f8f339413b1e290dac8fdf",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 103.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Fixed",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          },
+          "id": "module.rotation.78b6c2e8ac5299ad245bb70923a4f082"
+        },
+        "scale": {
+          "id": "module.scale.4d931dbf036b8589f100df5e437a8418",
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sx.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 3.0
+                  },
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sx.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 26.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sy.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 3.0
+                  },
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sy.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 26.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sz.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 3.0
+                  },
+                  {
+                    "id": "emitter.170445a84450ff3f58887fd02a9c4f6e.sz.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 26.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Curve",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "shape": {
+          "boxHalfExtents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "circleArcDegrees": 360.0,
+          "circleEmitOnEdge": false,
+          "circleInnerRadius": 0.0,
+          "coneAngleDegrees": 30.0,
+          "cylinderHeight": 1.0,
+          "edgeLength": 1.0,
+          "id": "module.shape.d659ac99f22ccbab65ec33c84b6374d5",
+          "radius": {
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "mode": "Constant",
+            "randomGroup": 0
+          },
+          "type": "Point"
+        },
+        "spawn": {
+          "burstTimeline": [],
+          "capacityMode": "Automatic",
+          "id": "module.spawn.2758fe1238f8ee2b746410efc1212cc0",
+          "maximumParticles": 1,
+          "ratePerSecond": 0.0
+        }
+      },
+      "name": "Shock",
+      "order": 1,
+      "parameterTracks": [],
+      "parentEmitterId": "",
+      "specialOutputs": [],
+      "startDelay": 0.0
+    },
+    {
+      "activeDuration": 0.0,
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "animationTiming": {
+        "offset": 0.0,
+        "rate": 1.0,
+        "sourceDuration": 0.0
+      },
+      "connectTarget": {
+        "endOffset": 0.0,
+        "lengthScale": 1.0,
+        "localPosition": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode": "None",
+        "orient": true,
+        "pivot": 0.5,
+        "startOffset": 0.0,
+        "stretch": true,
+        "targetLayerId": ""
+      },
+      "effects": [],
+      "history": {
+        "breakDistance": 2.5,
+        "duration": 0.20000000298023224,
+        "fadePower": 1.0,
+        "mode": "None",
+        "samples": 12,
+        "tailColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tailWidth": 1.0
+      },
+      "id": "emitter.74a420ab3d6f368de5e6eda19df636a0",
+      "inputLinks": [],
+      "kind": "Particles",
+      "matte": {
+        "inverted": false,
+        "luminance": false,
+        "sourceLayerId": "",
+        "sourceOnly": false
+      },
+      "meshOutput": {
+        "castShadows": false,
+        "enabled": false,
+        "meshAssetGuid": "",
+        "receiveShadow": false
+      },
+      "modules": {
+        "attachment": {
+          "follow": "None",
+          "id": "module.attachment.be21f1e3fb7bede032d2cb23d2138784",
+          "mode": "World",
+          "offset": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "socketName": ""
+        },
+        "basic": {
+          "enabled": true,
+          "id": "module.basic.724cbf2edd3b1a6c39da832e3ecce9dc",
+          "lifetime": {
+            "maximum": 0.8,
+            "minimum": 0.25,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "localSimulation": false
+        },
+        "color": {
+          "id": "module.color.aedabbec907d57df5a1b107524460f4b",
+          "value": {
+            "curve": {
+              "a": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "b": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.b.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.11999999731779099
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.b.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.11999999731779099
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "g": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.g.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.8500000238418579
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.g.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.8500000238418579
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "r": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.r.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 3.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.r.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 3.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "gradient": {
+              "stops": [
+                {
+                  "color": [
+                    0.85,
+                    0.95,
+                    1.0,
+                    3.0
+                  ],
+                  "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.c0",
+                  "time": 0.0
+                },
+                {
+                  "color": [
+                    0.45,
+                    0.7,
+                    1.0,
+                    2.0
+                  ],
+                  "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.c1",
+                  "time": 0.5
+                },
+                {
+                  "color": [
+                    0.2,
+                    0.35,
+                    0.8,
+                    0.0
+                  ],
+                  "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.c2",
+                  "time": 1.0
+                }
+              ]
+            },
+            "mode": "Gradient"
+          }
+        },
+        "emitterTransform": {
+          "id": "module.emitterTransform.b58479ba112e2bc1061720a232d29ebd",
+          "transform": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "forces": {
+          "collisionPlaneEnabled": false,
+          "collisionPlaneHeight": 0.0,
+          "collisionThickness": 0.4000000059604645,
+          "drag": 1.6,
+          "field": {
+            "attraction": 0.0,
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "evolution": 0.4,
+            "frequency": 1.0,
+            "radius": 0.0,
+            "turbulence": 0.0,
+            "vortex": 0.0
+          },
+          "fluidCoupling": 0.0,
+          "fluidFollow": 0.0,
+          "fluidRadius": 0.15000000596046448,
+          "fluidSmoke": 0.0,
+          "fluidTemperature": 0.0,
+          "friction": 0.4000000059604645,
+          "gravity": [
+            0.0,
+            -12.0,
+            0.0
+          ],
+          "id": "module.forces.19e2a4eae5648302c9a175ce2e529398",
+          "restitution": 0.30000001192092896,
+          "sceneDepthCollision": true
+        },
+        "position": {
+          "id": "module.position.63e065b963be6e7e1df2eea5b5eed0a4",
+          "orientAlongPath": false,
+          "radialSpeed": {
+            "maximum": 46.0,
+            "minimum": 14.0,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Pva",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "renderCommon": {
+          "blendMode": "Additive",
+          "colorTextureAssetGuid": "engine.vfx.texture.soft_line",
+          "depthBias": 0.0003499999875202775,
+          "depthMode": "WorldOccluded",
+          "detailNoiseTextureAssetGuid": "",
+          "flipbookColumns": 1,
+          "flipbookFrameCount": 1,
+          "flipbookFramesPerSecond": 0.0,
+          "flipbookLoop": true,
+          "flipbookRandomStart": false,
+          "flipbookRows": 1,
+          "flowMapTextureAssetGuid": "",
+          "id": "module.renderCommon.f8bf6d0a7edf601f6e93dc29b7fefbeb",
+          "maskTextureAssetGuid": "",
+          "materialAssetGuid": "",
+          "materialMode": "StandardUnlit",
+          "noiseTextureAssetGuid": "",
+          "postProcessMode": "Scene",
+          "softIntersectionDistance": 0.25
+        },
+        "renderShape": {
+          "bendAmount": 0.0,
+          "billboardAxis": "LocalX",
+          "billboardMode": "DirectionalBillboard",
+          "capsuleRadius": 0.3499999940395355,
+          "coneBaseRadius": 0.5,
+          "cylinderBottomRadius": 0.5,
+          "cylinderTopRadius": 0.5,
+          "id": "module.renderShape.9db87f313373b00aa4c83e97f4e702da",
+          "ribbonSegmentCount": 48,
+          "ribbonWidth": 0.10000000149011612,
+          "ringEndAngleDegrees": 360.0,
+          "ringInnerRadius": 0.5,
+          "ringOuterRadius": 1.0,
+          "ringSegmentCount": 64,
+          "ringStartAngleDegrees": 0.0,
+          "taperEnd": 1.0,
+          "taperStart": 1.0,
+          "torusMajorRadius": 0.4000000059604645,
+          "torusMinorRadius": 0.11999999731779099,
+          "twistDegrees": 0.0,
+          "type": "Sprite",
+          "uvMode": "Parameter",
+          "uvRotationDegrees": 0.0,
+          "uvSwapAxes": false,
+          "uvTileLength": 1.0,
+          "uvTilingU": 1.0,
+          "uvTilingV": 1.0
+        },
+        "rotation": {
+          "eulerDegrees": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Pva",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          },
+          "id": "module.rotation.eca32a20751f4fa662223a12ebb8292b"
+        },
+        "scale": {
+          "id": "module.scale.48e688c0e40c204204db9e5c6d91785f",
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sx.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.14
+                  },
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sx.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.03
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sy.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 1.6
+                  },
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sy.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.4
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sz.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.14
+                  },
+                  {
+                    "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sz.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.03
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Curve",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "shape": {
+          "boxHalfExtents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "circleArcDegrees": 360.0,
+          "circleEmitOnEdge": false,
+          "circleInnerRadius": 0.0,
+          "coneAngleDegrees": 30.0,
+          "cylinderHeight": 1.0,
+          "edgeLength": 1.0,
+          "id": "module.shape.8da48a1edc1067b6facc8bcd20454831",
+          "radius": {
+            "maximum": 1.5,
+            "minimum": 0.3,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "type": "Sphere"
+        },
+        "spawn": {
+          "burstTimeline": [
+            {
+              "count": 48,
+              "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.burst0",
+              "time": 0.0
+            }
+          ],
+          "capacityMode": "Fixed",
+          "eventKind": "Collision",
+          "eventSourceLayerId": "",
+          "id": "module.spawn.dc41310431e3d8982f2b4ad2eecb0313",
+          "inheritVelocity": 0.30000001192092896,
+          "maximumParticles": 56,
+          "minimumImpactSpeed": 1.0,
+          "particlesPerEvent": 4,
+          "ratePerSecond": 0.0
+        }
+      },
+      "name": "Sparks",
+      "order": 2,
+      "parameterTracks": [],
+      "parentEmitterId": "",
+      "specialOutputs": [],
+      "startDelay": 0.0
+    },
+    {
+      "activeDuration": 0.0,
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "animationTiming": {
+        "offset": 0.0,
+        "rate": 1.0,
+        "sourceDuration": 0.0
+      },
+      "connectTarget": {
+        "endOffset": 0.0,
+        "lengthScale": 1.0,
+        "localPosition": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mode": "None",
+        "orient": true,
+        "pivot": 0.5,
+        "startOffset": 0.0,
+        "stretch": true,
+        "targetLayerId": ""
+      },
+      "effects": [],
+      "history": {
+        "breakDistance": 2.5,
+        "duration": 0.20000000298023224,
+        "fadePower": 1.0,
+        "mode": "None",
+        "samples": 12,
+        "tailColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tailWidth": 1.0
+      },
+      "id": "emitter.3beee98588694059402a6da7ba1d9c14",
+      "inputLinks": [],
+      "kind": "Particles",
+      "matte": {
+        "inverted": false,
+        "luminance": false,
+        "sourceLayerId": "",
+        "sourceOnly": false
+      },
+      "meshOutput": {
+        "castShadows": false,
+        "enabled": false,
+        "meshAssetGuid": "",
+        "receiveShadow": false
+      },
+      "modules": {
+        "attachment": {
+          "follow": "None",
+          "id": "module.attachment.90c0658050889e9c19fcf6d1965b87c8",
+          "mode": "World",
+          "offset": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "socketName": ""
+        },
+        "basic": {
+          "enabled": true,
+          "id": "module.basic.a4cddd47a6cab88e2bdff0e261c2ee7e",
+          "lifetime": {
+            "maximum": 1.4,
+            "minimum": 0.5,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "localSimulation": false
+        },
+        "color": {
+          "id": "module.color.8be22cb7b726b5e422e1d78efcc44bfd",
+          "value": {
+            "curve": {
+              "a": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.25,
+                    "value": 1.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.a.2",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "b": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.b.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.11999999731779099
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.b.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.11999999731779099
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "g": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.g.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.8500000238418579
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.g.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.8500000238418579
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "r": {
+                "interpolation": "Linear",
+                "keys": [
+                  {
+                    "id": "emitter.main.Ballistic sparks.r.start",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 3.0
+                  },
+                  {
+                    "id": "emitter.main.Ballistic sparks.r.end",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 3.0
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "gradient": {
+              "stops": [
+                {
+                  "color": [
+                    0.8,
+                    0.92,
+                    1.0,
+                    2.4
+                  ],
+                  "id": "emitter.3beee98588694059402a6da7ba1d9c14.c0",
+                  "time": 0.0
+                },
+                {
+                  "color": [
+                    0.5,
+                    0.72,
+                    1.0,
+                    1.2
+                  ],
+                  "id": "emitter.3beee98588694059402a6da7ba1d9c14.c1",
+                  "time": 0.6
+                },
+                {
+                  "color": [
+                    0.3,
+                    0.5,
+                    0.9,
+                    0.0
+                  ],
+                  "id": "emitter.3beee98588694059402a6da7ba1d9c14.c2",
+                  "time": 1.0
+                }
+              ]
+            },
+            "mode": "Gradient"
+          }
+        },
+        "emitterTransform": {
+          "id": "module.emitterTransform.a7fab2e360ecc55dccdbc7e44e65da43",
+          "transform": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotationEulerDegrees": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "forces": {
+          "collisionPlaneEnabled": false,
+          "collisionPlaneHeight": 0.0,
+          "collisionThickness": 0.4000000059604645,
+          "drag": 2.0,
+          "field": {
+            "attraction": 0.0,
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "evolution": 0.4,
+            "frequency": 1.0,
+            "radius": 0.0,
+            "turbulence": 3.0,
+            "vortex": 0.0
+          },
+          "fluidCoupling": 0.0,
+          "fluidFollow": 0.0,
+          "fluidRadius": 0.15000000596046448,
+          "fluidSmoke": 0.0,
+          "fluidTemperature": 0.0,
+          "friction": 0.4000000059604645,
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "id": "module.forces.a02a925d0198f4785d3715c163a34277",
+          "restitution": 0.30000001192092896,
+          "sceneDepthCollision": true
+        },
+        "position": {
+          "id": "module.position.a7d549ea8ddb2cbcbaba93ee972ae224",
+          "orientAlongPath": false,
+          "radialSpeed": {
+            "maximum": 8.0,
+            "minimum": 2.0,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Pva",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "renderCommon": {
+          "blendMode": "Additive",
+          "colorTextureAssetGuid": "engine.vfx.texture.spark_dot",
+          "depthBias": 0.0003499999875202775,
+          "depthMode": "WorldOccluded",
+          "detailNoiseTextureAssetGuid": "",
+          "flipbookColumns": 1,
+          "flipbookFrameCount": 1,
+          "flipbookFramesPerSecond": 0.0,
+          "flipbookLoop": true,
+          "flipbookRandomStart": false,
+          "flipbookRows": 1,
+          "flowMapTextureAssetGuid": "",
+          "id": "module.renderCommon.cbeeebec10e63dd0835c21e38f06f1b5",
+          "maskTextureAssetGuid": "",
+          "materialAssetGuid": "",
+          "materialMode": "StandardUnlit",
+          "noiseTextureAssetGuid": "",
+          "postProcessMode": "Scene",
+          "softIntersectionDistance": 0.25
+        },
+        "renderShape": {
+          "bendAmount": 0.0,
+          "billboardAxis": "LocalX",
+          "billboardMode": "RotatedBillboard",
+          "capsuleRadius": 0.3499999940395355,
+          "coneBaseRadius": 0.5,
+          "cylinderBottomRadius": 0.5,
+          "cylinderTopRadius": 0.5,
+          "id": "module.renderShape.172911d6c225aabaebdb34c4f2862e3c",
+          "ribbonSegmentCount": 48,
+          "ribbonWidth": 0.10000000149011612,
+          "ringEndAngleDegrees": 360.0,
+          "ringInnerRadius": 0.5,
+          "ringOuterRadius": 1.0,
+          "ringSegmentCount": 64,
+          "ringStartAngleDegrees": 0.0,
+          "taperEnd": 1.0,
+          "taperStart": 1.0,
+          "torusMajorRadius": 0.4000000059604645,
+          "torusMinorRadius": 0.11999999731779099,
+          "twistDegrees": 0.0,
+          "type": "Sprite",
+          "uvMode": "Parameter",
+          "uvRotationDegrees": 0.0,
+          "uvSwapAxes": false,
+          "uvTileLength": 1.0,
+          "uvTilingU": 1.0,
+          "uvTilingV": 1.0
+        },
+        "rotation": {
+          "eulerDegrees": {
+            "curve": {
+              "x": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Linear",
+                "keys": [],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "minimum": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Pva",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  360.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "RandomRange",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          },
+          "id": "module.rotation.fb3810031371bb3d83a07b3cf29b81c9"
+        },
+        "scale": {
+          "id": "module.scale.caa8f4ae1fa0f4969a97d606515547bc",
+          "value": {
+            "curve": {
+              "x": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sx.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.12
+                  },
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sx.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.02
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "y": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sy.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.12
+                  },
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sy.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.02
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              },
+              "z": {
+                "interpolation": "Smooth",
+                "keys": [
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sz.0",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 0.0,
+                    "value": 0.12
+                  },
+                  {
+                    "id": "emitter.3beee98588694059402a6da7ba1d9c14.sz.1",
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                    "time": 1.0,
+                    "value": 0.02
+                  }
+                ],
+                "randomOffset": {
+                  "maximum": 0.0,
+                  "minimum": 0.0,
+                  "mode": "Constant",
+                  "randomGroup": 0
+                }
+              }
+            },
+            "easing": {
+              "end": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "function": "EaseInOut",
+              "middle": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "start": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "useMiddle": false
+            },
+            "fixed": {
+              "maximum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "minimum": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "mode": "Constant",
+              "randomGroup": 0
+            },
+            "mode": "Curve",
+            "pva": {
+              "acceleration": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "initial": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              },
+              "velocity": {
+                "maximum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "minimum": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "mode": "Constant",
+                "randomGroup": 0
+              }
+            }
+          }
+        },
+        "shape": {
+          "boxHalfExtents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "circleArcDegrees": 360.0,
+          "circleEmitOnEdge": false,
+          "circleInnerRadius": 0.0,
+          "coneAngleDegrees": 30.0,
+          "cylinderHeight": 1.0,
+          "edgeLength": 1.0,
+          "id": "module.shape.2e686cee6212711c8812d971a086107f",
+          "radius": {
+            "maximum": 3.0,
+            "minimum": 0.5,
+            "mode": "RandomRange",
+            "randomGroup": 0
+          },
+          "type": "Sphere"
+        },
+        "spawn": {
+          "burstTimeline": [
+            {
+              "count": 30,
+              "id": "emitter.3beee98588694059402a6da7ba1d9c14.burst0",
+              "time": 0.02
+            }
+          ],
+          "capacityMode": "Fixed",
+          "eventKind": "Collision",
+          "eventSourceLayerId": "",
+          "id": "module.spawn.11947f020ddc5503223e3407ee0e16b1",
+          "inheritVelocity": 0.30000001192092896,
+          "maximumParticles": 38,
+          "minimumImpactSpeed": 1.0,
+          "particlesPerEvent": 4,
+          "ratePerSecond": 0.0
+        }
+      },
+      "name": "Motes",
+      "order": 3,
+      "parameterTracks": [],
+      "parentEmitterId": "",
+      "specialOutputs": [],
+      "startDelay": 0.0
+    }
+  ],
+  "inputs": [],
+  "loop": false,
+  "name": "Serpent Bolt Strike",
+  "version": 15
+}

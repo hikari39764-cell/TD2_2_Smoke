@@ -45,7 +45,11 @@ int BossRules::GetChain(const Boss& boss) { return boss.chain; }
 
 bool BossRules::IsPhaseShifting(const Boss& boss) { return boss.phaseShiftLeft > 0; }
 
+int BossRules::GetPhaseNumber(const Boss& boss) { return std::clamp(boss.lastPhaseNumber, 1, 3); }
+
 bool BossRules::IsBladeLit(const Boss& boss) {
+    if (boss.bodyGone || boss.bladeQuenched)
+        return false;
     const bool acting = boss.state == BossState::Act;
     return (boss.bladeLit && acting) ||
            (boss.lastPhaseNumber >= 2 && (acting || boss.state == BossState::Idle) && !boss.phaseTwoLookPending);

@@ -6,6 +6,7 @@
 
 #include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
+#include "BossAnimHitReact.h"
 #include "BossAnimRecovery.h"
 #include "BossBodyComponent.h"
 #include "BossBodyMath.h"
@@ -89,8 +90,9 @@ Vec3 BladeDirection(Quat rotation) {
     return BossMath::Normalize(BossMath::Rotate(BossMath::Multiply(rotation, kSwordAxes), {0.0f, 0.0f, 1.0f}));
 }
 
-// 見えている骨格の骨（世界）。骨は模型の空間で読み（1 フレーム前に描いた姿）、いまの置き場所（足元・向き・大きさ）を
-// 掛ける：体が動く・回る時に 1 フレーム遅れて跳ばない。
+// 見えている骨格の骨（世界）。骨は模型の空間で読み（このフレームに描く姿。LateUpdate では、エンジンの動画がこのフレームの
+// Update で、前のフレームに頼んだ層の時刻から作った姿が読める）、いまの置き場所（足元・向き・大きさ）を掛ける：体が
+// 動く・回る時に 1 フレーム遅れて跳ばない。
 struct Bones {
     HIKARI::GameProjectTransform chest, head, sword, rightArm, rightFore, rightHand, leftArm, leftFore, leftHand;
 };
@@ -405,6 +407,8 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
             return false;
         }
     }
+    // 受けの動きは収めのクリップと同じに下の層で流すので、待機の流し直しより前に始める。
+    BossAnimHitReact::Step(animation, handle, boss, look, state, moveClip != nullptr);
     if (state.shown != 1)
         (void)animation.SetEvaluationEnabled(handle, 1u);
     bool startedNow = false;
@@ -685,7 +689,10 @@ bool ReadVisibleBones(HIKARI::WorldView& world, const Boss& boss, BossAnimBodySt
 
 void StepTipSpeed(const Boss& boss, BossAnimBodyState& state, const BossMove* move, bool swordSeen, float reach,
                   float alpha, float seconds, BossBodyPose& pose) {
-    // クリップの刀で当たる技（層が重なり切った後）：刀は規則の時計の時刻のクリップの刀（当たり・斬撃と同じ）。
+    // 刀に付く効果は、いつもこのフレームに描く刀（骨）に付ける。クリップの刀で当たる技（層が重なり切った後）は、剣先の
+    // 速さだけ規則の時計の時刻のクリップの刀（当たり・斬撃と同じ）から取る。規則の時計の刀は、描く刀より 1 フレーム先に
+    // ある（技の層の時刻はこの LateUpdate で頼み、エンジンの動画が次のフレームの Update で姿にする）うえ、担いだ刀の偏移も
+    // 入っていないので、置き場所に使うと、速く振る所で刀光・刃口の光が刀から離れる。
     if (move == nullptr || !BossAnimBody::ClipMove(boss, *move) || state.layerWeight < 0.999f) {
         if (!swordSeen)
             return;
@@ -709,12 +716,20 @@ void StepTipSpeed(const Boss& boss, BossAnimBodyState& state, const BossMove* mo
         out.rotation = BossMath::Multiply(BossMath::Multiply(body, sword.rotation), kSwordAxes);
         return BossMath::Add(out.position, BossMath::Mul(BossMath::Rotate(out.rotation, {0.0f, 0.0f, 1.0f}), reach));
     };
-    const Vec3 tip = place(SampleTrack(track, frame), pose.sword);
+    BossBodyPlacement rules = pose.sword;
+    const Vec3 tip = place(SampleTrack(track, frame), rules);
     BossBodyPlacement later = pose.sword;
     const Vec3 tipLater = place(SampleTrack(track, frame + 1.0f), later);
-    pose.swordTipClearance = tip.y - boss.ground.y;
+    // 骨を読めなかったフレームだけ、クリップの刀に置く。
+    if (!swordSeen)
+        pose.sword = rules;
+    const Vec3 shown =
+        swordSeen ? BossMath::Add(pose.sword.position,
+                                  BossMath::Mul(BossMath::Rotate(pose.sword.rotation, {0.0f, 0.0f, 1.0f}), reach))
+                  : tip;
+    pose.swordTipClearance = shown.y - boss.ground.y;
     state.tipSpeed = BossMath::Length(BossMath::Sub(tipLater, tip)) / kSecondsPerFrame;
-    state.lastTip = tip;
+    state.lastTip = shown;
     state.lastTipValid = true;
 }
 

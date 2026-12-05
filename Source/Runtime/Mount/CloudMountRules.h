@@ -30,8 +30,8 @@ public:
     // 精力が尽きた：この tick まではブーストし、入力を離すまでブーストしない。
     static void ExhaustBoost(CloudMount& mount);
     // 飛行の速度の 1 固定 tick。入力があれば向きを旋回の速さで回し、速さを寄せる（弾き出し・急降下・速い分の戻り）。
-    // 入力が無ければ accelSeconds・brakeSeconds で止める。受け止めのならし、範囲、上限の速さを掛け、flight の値を書く。
-    // position は今の体の中心。
+    // 入力が無ければ accelSeconds・brakeSeconds で止める。受け止めのならし、範囲、外から決めた空気の壁
+    // （external.walls。第 3 段階の追跡戦）、上限の速さを掛け、flight の値を書く。position は今の体の中心。
     static void StepFlight(CloudMount& mount, HIKARI::GameProjectFloat3 cameraLook, HIKARI::GameProjectFloat3 position,
                            float dt);
     // 範囲：境界の手前 boundsSoftMeters から外向きの速さを弱め、境界の上で 0、外にいれば内へ戻す。
@@ -67,6 +67,18 @@ public:
                                                 float degreesPerSecond, float dt);
     static bool IsMounted(const CloudMount& mount);
     static const char* StateName(CloudMountState state);
+    // 使えるか（waitForScript の場面では、演出が開けた後だけ）。使えない間は乗る入力も落下の受け止めもしない。
+    static bool IsUsable(const CloudMount& mount) { return !mount.waitForScript || mount.scriptOpen; }
+    // 演出が雲を呼ぶ（プレイヤーはまだ乗らない）：雲は flySeconds 秒（0 以下は項目どおり）で飛んで来て、足元で待つ
+    // （召喚の段のまま。時間では騎乗へ進まない）。y は今の体の中心の高さ。乗せるのは BeginScriptedRide。
+    // pour なら、雲は飛んで来ない：flySeconds の間、ひょうたんの口から煙が流れ落ちて足元に溜まり、終わりにかけて
+    // 足元で雲の本体が湧く（CloudMountPour）。
+    // path があれば、飛んで来る道（足元から見た、飛び始めの点 from と曲がりを決める点 bend）を演出が決める。
+    static void BeginScriptedSummon(CloudMount& mount, float y, float flySeconds, bool pour,
+                                    const CloudScriptPath* path);
+    // 演出がプレイヤーを雲に乗せる：その場で騎乗にし、体の中心を lift m だけ liftFrames F で持ち上げる（位置は跳ば
+    // ない）。waitForScript の場面を開ける。
+    static void BeginScriptedRide(CloudMount& mount, float y, float lift, int liftFrames);
 };
 
 } // namespace Project_TD2_2

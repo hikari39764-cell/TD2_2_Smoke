@@ -1,0 +1,14 @@
+{
+  "displayName": "Tutorial Field Fog",
+  "guid": "2a942df1c51a45ce9ce7d240824190f7",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/TutorialFieldFog.hvfx",
+  "type": "VfxEffect"
+}

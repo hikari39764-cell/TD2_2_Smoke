@@ -16,6 +16,9 @@ struct BossBodyAccentState {
     // 燃える刀身の流体の炎の再生（刀が燃えている間だけ）と、速く振る間にシェーダーの炎の帯を戻している割合（0〜1）。
     HIKARI::GameProjectVfxPlaybackHandle bladeFireVfx{};
     float bladeFlameFast = 0.0f;
+    // 刀にまとう霧（流体）の再生と、いまの量（倍率。0 へ下がり切ったら域ごと止める）。
+    HIKARI::GameProjectVfxPlaybackHandle bladeMistVfx{};
+    float bladeMistGain = 0.0f;
     // 刀光を出し続ける残り時間 (秒)、刀光の明るさ（0〜1）、刀身の炎の明るさ（0〜1）。
     float trailHold = 0.0f;
     float trailGain = 0.0f;

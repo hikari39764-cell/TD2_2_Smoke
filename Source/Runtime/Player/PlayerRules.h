@@ -22,6 +22,10 @@ public:
     // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。
     static bool ApplyDamageOverTime(Player& player, float amount);
+    // 筋斗雲に乗ったまま受ける当たり（第 3 段階の大蛇の雷・霧）。HP を減らし、食らった時の揺れ・振動・ぼかしを出すが、
+    // 状態（騎乗）は変えず、止め・向きの変化も起こさない（雲から落とさない）。無敵・死亡・無効な量で false。HP が 0 に
+    // なれば死亡にする。
+    static bool ApplyRideDamage(Player& player, float amount);
     static bool IsPlayerOnFire(const Player& player);
     // 炎上を付ける。燃えていなければ点け（BurnStart を記録）、燃えていれば残りを満タンに戻すだけ。死亡中は何もしない。
     // tick はログに書く固定 tick の番号。
@@ -74,6 +78,9 @@ public:
     // 止まる・跳ぶを繰り返してがくつく）。tick の始めを知らない時と、瞬間移動（大きく離れた）の時は current のまま。
     static HIKARI::GameProjectFloat3 PresentedPosition(const Player& player, HIKARI::GameProjectFloat3 current,
                                                        float alpha);
+    // 移動の入力をいっぱいに倒した時に目指す水平の速さ（m/s）。歩けない状態では 0。移動の決め方（PlayerSystem）と、
+    // 動きのクリップの選び方（PlayerLook）で同じ値を使う。
+    static float MoveSpeedLimit(const Player& player);
     static HIKARI::GameProjectObjectHandle GetLockTarget(const Player& player);
     // ロックオンを押した時に狙う相手（場面で指定した物体。いなければ空）。ロックしていない時の照準補助も同じ相手を
     // 見る。
@@ -111,6 +118,9 @@ public:
     // 演出の間、入力を止めて無敵にする（ticks 固定 tick の間。長い方が残る。PlayerSystem が tick ごとに減らす）。
     static void HoldForCinematic(Player& player, int ticks);
     static bool IsCinematicHeld(const Player& player);
+    // 演出が位置を決めて立たせる時に呼ぶ：回避・のけぞり・吹っ飛び・起き上がり・回復の途中なら打ち切って通常へ戻し、
+    // 残っている押し戻し・滑り・速さも捨てる（演出の間に、決めた位置から流れて行かないように）。死亡・騎乗の時は何もしない。
+    static void SettleForCinematic(Player& player);
     // 物体 objectHandle と、ticks 固定 tick の間ぶつからない（突き抜ける技の間。長い方が残る。頼む側が毎 tick
     // 入れ直す）。
     static void PassThrough(Player& player, uint64_t objectHandle, int ticks);

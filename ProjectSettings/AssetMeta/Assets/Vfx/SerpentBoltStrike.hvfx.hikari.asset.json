@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentBoltStrike",
+  "guid": "a164a5a4a92c96785088782bf8dc3ddf",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentBoltStrike.hvfx",
+  "type": "VfxEffect"
+}
