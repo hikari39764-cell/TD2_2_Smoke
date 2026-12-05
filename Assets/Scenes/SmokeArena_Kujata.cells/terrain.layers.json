@@ -391,7 +391,403 @@
         ],
         "wetMeters": 6.0
       }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 5,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Tutorial Island",
+      "noise": {
+        "amplitudeMeters": 0.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 0.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              0.0,
+              3400.0,
+              -103.0
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -22.712,
+              3400.0,
+              -118.854
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -41.942,
+              3400.0,
+              -144.883
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -37.947,
+              3400.0,
+              -183.201
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -24.687,
+              3400.0,
+              -215.159
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -0.0,
+              3400.0,
+              -220.8
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              25.674,
+              3400.0,
+              -217.165
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              38.746,
+              3400.0,
+              -183.584
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              39.944,
+              3400.0,
+              -145.841
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              23.206,
+              3400.0,
+              -117.85
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 4.0,
+        "surface": 1,
+        "thicknessMeters": 45.0,
+        "undersideNoiseMeters": 5.0,
+        "undersideTaper": 2.5,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 6,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Tutorial Start",
+      "noise": {
+        "amplitudeMeters": 0.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": false,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 2.0,
+        "edgeSurface": 7,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "road",
+        "paint": true,
+        "points": [
+          {
+            "position": [
+              0.0,
+              3400.0,
+              -205.0
+            ],
+            "widthMeters": 12.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 2.0,
+        "surface": 8,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 7,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Tutorial Plaza",
+      "noise": {
+        "amplitudeMeters": 0.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": false,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 2.0,
+        "edgeSurface": 7,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "road",
+        "paint": true,
+        "points": [
+          {
+            "position": [
+              0.0,
+              3400.0,
+              -160.0
+            ],
+            "widthMeters": 28.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 2.0,
+        "surface": 8,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "max",
+      "enabled": true,
+      "id": 8,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Tutorial Bridge",
+      "noise": {
+        "amplitudeMeters": 0.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 1.0,
+        "edgeSurface": 7,
+        "falloffMeters": 3.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "road",
+        "paint": true,
+        "points": [
+          {
+            "position": [
+              0.0,
+              3400.0,
+              -114.0
+            ],
+            "widthMeters": 6.0
+          },
+          {
+            "position": [
+              0.0,
+              3402.0,
+              -72.0
+            ],
+            "widthMeters": 6.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 2.0,
+        "surface": 7,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
     }
   ],
-  "nextLayerId": 5
+  "nextLayerId": 9
 }

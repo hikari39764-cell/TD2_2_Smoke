@@ -1,0 +1,269 @@
+#include "TutorialFlowSystem.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "HIKARI/Extend/World.h"
+#include "../Common/ComponentLookup.h"
+#include "../Common/GameLog.h"
+#include "../Common/GameSession.h"
+#include "../Common/SessionMemory.h"
+#include "../Common/VfxParameters.h"
+#include "../Common/VfxPlayback.h"
+#include "../Gourd/GourdComponent.h"
+#include "../Gourd/GourdRules.h"
+#include "../Player/Player.h"
+#include "../Player/PlayerRules.h"
+#include "../Stage/StageBarrier.h"
+#include "TutorialFlow.h"
+#include "TutorialFlowRules.h"
+#include "TutorialSlasher.h"
+#include "TutorialTarget.h"
+
+namespace Project_TD2_2 {
+namespace {
+
+using namespace TutorialFlowRules;
+
+// 土の煙を吸う課題の始めに、ひょうたんの空きを、溜める量のこの倍は作っておく（満杯だと吸っても増えない）。
+constexpr float kAbsorbRoomScale = 1.5f;
+// やり直しで終わった所から始める時の「終わってからの秒」（終わりの文を出し終えた後にしておく）。
+constexpr float kSkippedDoneTime = 1.0e6f;
+
+struct PlayerRef {
+    Player* player = nullptr;
+    HIKARI::GameProjectFloat3 position{};
+    Gourd* gourd = nullptr;
+};
+
+PlayerRef FindPlayer() {
+    PlayerRef found{};
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        HIKARI::GameProjectTransform transform{};
+        if (found.player == nullptr && object.GetWorldTransform(transform)) {
+            found.player = &player;
+            found.position = transform.position;
+        }
+    });
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        if (found.gourd == nullptr)
+            found.gourd = &gourd;
+    });
+    return found;
+}
+
+int TargetHits(const TutorialFlow& flow) {
+    const TutorialTarget* target = flow.target.Get<TutorialTarget>();
+    return target != nullptr ? target->hits : 0;
+}
+
+TutorialSlasher* Slasher(const TutorialFlow& flow) { return flow.target.Get<TutorialSlasher>(); }
+
+float Smoke(const PlayerRef& ref) { return ref.gourd != nullptr ? GourdRules::GetSmoke(*ref.gourd) : 0.0f; }
+
+bool LockedOnTarget(const TutorialFlow& flow, const Player& player) {
+    if (!player.lockedOn || !flow.target.IsAlive())
+        return false;
+    return PlayerRules::GetLockTarget(player).value == HIKARI::Extend::HandleOf(flow.target).value;
+}
+
+void LogStep(const char* what, const TutorialFlow& flow, uint64_t tick) {
+    GameLog::InfoBounded<160>("Tutorial", "%s step=%d tick=%llu", what, flow.step + 1,
+                              static_cast<unsigned long long>(tick));
+}
+
+void Remember(TutorialFlow& flow, const PlayerRef& ref) {
+    flow.lastPosition = ref.position;
+    flow.lastForward = ref.player->moveForward;
+    flow.lastState = ref.player->state;
+    flow.seenHits = TargetHits(flow);
+    flow.lastSmoke = Smoke(ref);
+    if (const TutorialSlasher* slasher = Slasher(flow)) {
+        flow.seenDodged = slasher->dodged;
+        flow.seenCaught = slasher->caught;
+    }
+}
+
+// いまの課題の量を、前の tick からの差で足す。
+void Measure(TutorialFlow& flow, const PlayerRef& ref) {
+    const Player& player = *ref.player;
+    const TutorialSlasher* slasher = Slasher(flow);
+    switch (flow.step) {
+    case kStepWalk:
+        if (player.state == PlayerState::Normal)
+            flow.goalA += WalkedDistance(flow.lastPosition, ref.position, flow.moveTeleportMeters);
+        flow.goalB += TurnedDegrees(flow.lastForward, player.moveForward);
+        break;
+    case kStepLock:
+        if (LockedOnTarget(flow, player))
+            flow.goalA = 1.0f;
+        break;
+    case kStepShoot: flow.goalA += static_cast<float>(std::max(0, TargetHits(flow) - flow.seenHits)); break;
+    case kStepAbsorb: flow.goalA += std::max(0.0f, Smoke(ref) - flow.lastSmoke); break;
+    case kStepDodge:
+        if (slasher != nullptr)
+            flow.goalA += static_cast<float>(std::max(0, slasher->dodged - flow.seenDodged));
+        break;
+    case kStepSwallow:
+        if (slasher != nullptr)
+            flow.goalA += static_cast<float>(std::max(0, slasher->caught - flow.seenCaught));
+        break;
+    case kStepHeal:
+        if (player.state == PlayerState::Heal)
+            flow.healSeen = true;
+        else if (flow.healSeen)
+            flow.goalA = 1.0f;
+        break;
+    default: break;
+    }
+}
+
+// 練習の斬撃を撃たせるか：回避と斬撃を吸う課題の間。回復の課題では、HP が満タン（回復できない）の間だけ撃たせる。
+void DriveSlasher(const TutorialFlow& flow, const Player& player) {
+    TutorialSlasher* slasher = Slasher(flow);
+    if (slasher == nullptr)
+        return;
+    bool firing = flow.step < kStepCount && flow.clearTime < 0.0f && StepUsesSlashes(flow.step);
+    if (firing && flow.step == kStepHeal)
+        firing = !flow.healSeen && PlayerRules::GetHealth(player) >= PlayerRules::GetMaxHealth(player);
+    slasher->firing = firing;
+}
+
+void OpenGate(const TutorialFlow& flow) {
+    if (StageBarrier* barrier = flow.gate.Get<StageBarrier>())
+        barrier->closed = false;
+}
+
+// この Play でもうチュートリアルを終えた（または島を渡った）か。やり直しでは課題を出さない。
+bool AlreadyDone() {
+    const SessionMemory* memory = CurrentSessionMemory();
+    return memory != nullptr && (memory->tutorialDone || !memory->crossedStage.empty());
+}
+
+// 課題が始まる時の支度（土の煙を吸う課題はひょうたんに空きを作り、回復の課題は回復の回数を 1 は残す）。
+void BeginStep(TutorialFlow& flow, const PlayerRef& ref, uint64_t tick) {
+    Player& player = *ref.player;
+    flow.goalA = 0.0f;
+    flow.goalB = 0.0f;
+    flow.stepTime = 0.0f;
+    flow.clearTime = -1.0f;
+    flow.healSeen = false;
+    if (flow.step >= kStepCount) {
+        flow.doneTime = 0.0f;
+        OpenGate(flow);
+        if (SessionMemory* memory = CurrentSessionMemory())
+            memory->tutorialDone = true;
+        LogStep("Done", flow, tick);
+        return;
+    }
+    if (flow.step == kStepAbsorb && ref.gourd != nullptr) {
+        Gourd& gourd = *ref.gourd;
+        const float room = flow.absorbSmoke * kAbsorbRoomScale;
+        if (GourdRules::GetCapacity(gourd) - GourdRules::GetSmoke(gourd) < room)
+            gourd.storedSmoke = std::max(0.0f, GourdRules::GetCapacity(gourd) - room);
+    }
+    if (flow.step == kStepHeal && player.healCharges <= 0)
+        player.healCharges = 1;
+    LogStep("Step", flow, tick);
+}
+
+// 課題ができた時の後始末（回復の課題の後は、HP と回復の回数を満たす）。
+void FinishStep(TutorialFlow& flow, Player& player, uint64_t tick) {
+    flow.clearTime = 0.0f;
+    if (flow.step == kStepHeal && flow.restoreAfterHeal && PlayerRules::IsAlive(player)) {
+        player.health = player.maxHealth;
+        player.healCharges = player.maxHealCharges;
+    }
+    LogStep("Clear", flow, tick);
+}
+
+void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& frame) {
+    Player& player = *ref.player;
+    const float dt = frame.fixedDt;
+    if (!flow.started) {
+        flow.started = true;
+        Remember(flow, ref);
+        if (AlreadyDone()) {
+            // やり直し：終わった所から（終わりの文も出さない）。
+            flow.step = kStepCount;
+            flow.doneTime = kSkippedDoneTime;
+            LogStep("Skip", flow, frame.fixedTickIndex);
+        } else {
+            BeginStep(flow, ref, frame.fixedTickIndex);
+        }
+        DriveSlasher(flow, player);
+        return;
+    }
+    if (flow.step >= kStepCount) {
+        flow.doneTime += dt;
+        // 壁は始めの tick に closedAtStart から決まるので、終わった後は毎 tick 開けておく。
+        OpenGate(flow);
+        DriveSlasher(flow, player);
+        return;
+    }
+    flow.stepTime += dt;
+    if (flow.clearTime >= 0.0f) {
+        flow.clearTime += dt;
+        if (flow.clearTime >= flow.clearSeconds) {
+            ++flow.step;
+            BeginStep(flow, ref, frame.fixedTickIndex);
+        }
+    } else {
+        Measure(flow, ref);
+        if (StepDone(flow))
+            FinishStep(flow, player, frame.fixedTickIndex);
+    }
+    Remember(flow, ref);
+    DriveSlasher(flow, player);
+}
+
+// 土の場の煙：始めから出しておき、全部終わった後、プレイヤーが離れたら止める（流体域の枠を空ける）。
+void ShowFieldFog(HIKARI::WorldView& world, TutorialFlow& flow, const PlayerRef& ref) {
+    if (!flow.fieldFog.IsSet() || flow.fieldFogStopped)
+        return;
+    const HIKARI::Entity at = flow.fieldFogAt.IsAlive() ? flow.fieldFogAt : flow.target;
+    HIKARI::GameProjectTransform transform{};
+    if (!at.IsAlive() || !HIKARI::Extend::ObjectOf(at).GetWorldTransform(transform))
+        return;
+    const float distance =
+        ref.player != nullptr ? std::hypot(ref.position.x - transform.position.x, ref.position.z - transform.position.z)
+                              : 0.0f;
+    if (flow.step >= kStepCount && distance > flow.fieldFogStopDistance) {
+        if (flow.fieldFogHandle.IsValid())
+            (void)world.GetVfx().Stop(flow.fieldFogHandle);
+        flow.fieldFogHandle = {};
+        flow.fieldFogStopped = true;
+        GameLog::InfoBounded<120>("Tutorial", "FieldFogStop");
+        return;
+    }
+    if (flow.fieldFogHandle.IsValid() && world.GetVfx().IsActive(flow.fieldFogHandle))
+        return;
+    HIKARI::GameProjectVfxPlayRequest play{};
+    play.asset = VfxPlayback::Reference(flow.fieldFog);
+    play.transform.position = transform.position;
+    play.loopMode = HIKARI::GameProjectVfxLoopMode::Loop;
+    VfxParameters::SetFloat(play.parameters, "input.amount", flow.fieldFogAmount);
+    flow.fieldFogHandle = world.GetVfx().Play(play);
+}
+
+} // namespace
+
+void TutorialFlowSystem::FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlayingFixed(frame))
+        return;
+    const PlayerRef player = FindPlayer();
+    if (player.player == nullptr || !player.player->initialized)
+        return;
+    ComponentLookup::ForEachGame<TutorialFlow>(
+        [&](HIKARI::ObjectView, TutorialFlow& flow) { Step(flow, player, frame); });
+}
+
+void TutorialFlowSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
+    if (!GameSession::IsPlaying(frame))
+        return;
+    const PlayerRef player = FindPlayer();
+    ComponentLookup::ForEachGame<TutorialFlow>(
+        [&](HIKARI::ObjectView, TutorialFlow& flow) { ShowFieldFog(world, flow, player); });
+}
+
+} // namespace Project_TD2_2
