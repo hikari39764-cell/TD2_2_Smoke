@@ -27,11 +27,11 @@ struct TutorialFlow : HIKARI::Component {
           HIKARI::Group("課題の量"))
     FIELD(float, lookDegrees, 180.0f, "見回す課題：カメラを回す角度の合計 (度)", HIKARI::Range(0.0f, 3600.0f),
           HIKARI::Step(5.0f))
-    FIELD(int, shotHits, 3, "撃つ課題：的に当てる数", HIKARI::Range(0, 100))
+    FIELD(int, shotHits, 1, "撃つ課題：的に当てる数", HIKARI::Range(0, 100))
     FIELD(float, absorbSmoke, 20.0f, "土の煙を吸う課題：ひょうたんに溜める煙の量（容量は 100）",
           HIKARI::Range(0.0f, 100.0f), HIKARI::Step(1.0f))
-    FIELD(int, dodgeCount, 3, "斬撃を回避する課題：回避の無敵で斬撃を抜ける数", HIKARI::Range(0, 20))
-    FIELD(int, swallowCount, 2, "斬撃を吸う課題：吸い込みで斬撃を吸う数", HIKARI::Range(0, 20))
+    FIELD(int, dodgeCount, 1, "斬撃を回避する課題：回避の無敵で斬撃を抜ける数", HIKARI::Range(0, 20))
+    FIELD(int, swallowCount, 1, "斬撃を吸う課題：吸い込みで斬撃を吸う数", HIKARI::Range(0, 20))
     FIELD(bool, restoreAfterHeal, true, "回復の課題の後で、HP と回復の回数を満たす（ボス戦へ持ち越さない）")
     FIELD(float, clearSeconds, 1.2f, "課題ができてから次の課題へ移るまで (秒。この間に文が薄れて消える)",
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f), HIKARI::Group("間"))

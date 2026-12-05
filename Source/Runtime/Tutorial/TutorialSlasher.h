@@ -96,7 +96,7 @@ struct TutorialSlasher : HIKARI::Component {
     FIELD(float, interval, 2.6f, "斬撃の間隔 (秒。回り始めから次に回り始めるまで)", HIKARI::Range(0.3f, 20.0f),
           HIKARI::Step(0.1f))
     FIELD(float, speed, 14.0f, "飛ぶ速さ (m/s)", HIKARI::Range(1.0f, 100.0f), HIKARI::Step(0.5f))
-    FIELD(float, width, 2.0f, "刃の幅 (m)", HIKARI::Range(0.5f, 30.0f), HIKARI::Step(0.5f))
+    FIELD(float, width, 6.0f, "刃の幅 (m)", HIKARI::Range(0.5f, 30.0f), HIKARI::Step(0.5f))
     FIELD(float, thickness, 0.5f, "刃の厚み (m。当たりの太さ)", HIKARI::Range(0.05f, 5.0f), HIKARI::Step(0.05f))
     FIELD(float, range, 30.0f, "飛ぶ距離 (m。ここで消える)", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, spawnForward, 1.2f, "斬撃が生まれる所（カカシからプレイヤーの方へ、m）", HIKARI::Range(0.0f, 10.0f),

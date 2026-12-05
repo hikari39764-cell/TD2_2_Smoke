@@ -24,8 +24,6 @@ float GoalTarget(const TutorialFlow& flow, int step, int goal) {
     }
 }
 
-bool GoalIsCount(int step, int) { return step == kStepShoot || step == kStepDodge || step == kStepSwallow; }
-
 float GoalValue(const TutorialFlow& flow, int goal) { return goal == 0 ? flow.goalA : flow.goalB; }
 
 float GoalFraction(const TutorialFlow& flow, int goal) {

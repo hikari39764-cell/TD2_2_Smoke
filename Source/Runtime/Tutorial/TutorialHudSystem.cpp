@@ -1,7 +1,6 @@
 #include "TutorialHudSystem.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 
 #include "HIKARI/Extend/World.h"
@@ -37,18 +36,6 @@ const std::string& GoalText(const TutorialHud& hud, int step, int goal) {
     case kStepSwallow: return hud.swallowGoal;
     default: return hud.healGoal;
     }
-}
-
-// 数の目標は「 1/3」を足す（[ ] で囲み、ボタンの名前と同じ控えめな色にする）。
-std::string LineText(const TutorialHud& hud, const TutorialFlow& flow, int goal) {
-    const std::string& text = GoalText(hud, flow.step, goal);
-    if (!GoalIsCount(flow.step, goal))
-        return text;
-    const float target = GoalTarget(flow, flow.step, goal);
-    char suffix[32]{};
-    std::snprintf(suffix, sizeof(suffix), "　[%d/%d]", static_cast<int>(std::min(GoalValue(flow, goal), target)),
-                  static_cast<int>(target));
-    return text + suffix;
 }
 
 SpriteText::CapStyle KeyStyle() {
@@ -106,7 +93,7 @@ void DrawStep(SpriteFont& font, const TutorialHud& hud, const TutorialFlow& flow
     std::string lines[kMaxLines];
     float alphas[kMaxLines]{};
     for (int goal = 0; goal < goals; ++goal) {
-        lines[goal] = LineText(hud, flow, goal);
+        lines[goal] = GoalText(hud, flow.step, goal);
         alphas[goal] = GoalFraction(flow, goal) >= 1.0f ? hud.doneDim : 1.0f;
     }
     DrawBlock(font, hud, lines, alphas, goals, alpha);
