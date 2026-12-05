@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "name": "AbsorbLens",
+  "passes": [{"name": "Absorb Lens", "shaderAssetGuid": "759b2463a1ca6dd02f0f142b031fbf6c", "entryId": "Main"}],
+  "params": [
+    {"key": "hold", "label": "寄り（吸っている間 1。斬撃を引き込む間は 1 を超える。Gourd が毎フレーム送る）", "type": "Float", "ref": {"slot": 8, "channel": 0}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [4.0, 0, 0, 0], "speed": 0.01},
+    {"key": "gulp", "label": "一拍（呑み込んだ・噛んだ瞬間に立って引く。Gourd が送る）", "type": "Float", "ref": {"slot": 8, "channel": 1}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [4.0, 0, 0, 0], "speed": 0.01},
+    {"key": "mouth", "label": "口の UV（ヒョウタンの口を画面へ写した点。Gourd が送る）", "type": "Float2", "ref": {"slot": 8, "channel": 2}, "defaultValues": [0.5, 0.6, 0, 0], "minValues": [-2, -2, 0, 0], "maxValues": [3, 3, 0, 0], "speed": 0.01},
+    {"key": "ringRadius", "label": "すぼまる輪の半径（画面の高さを 1。Gourd が送る）", "type": "Float", "ref": {"slot": 9, "channel": 0}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [2.0, 0, 0, 0], "speed": 0.01},
+    {"key": "ringStrength", "label": "すぼまる輪の強さ（Gourd が送る）", "type": "Float", "ref": {"slot": 9, "channel": 1}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [4.0, 0, 0, 0], "speed": 0.01},
+    {"key": "breathWave", "label": "息づかいの波（-1〜1。霧を運ぶ脈に合わせて Gourd が送る）", "type": "Float", "ref": {"slot": 9, "channel": 2}, "defaultValues": [0.0, 0, 0, 0], "minValues": [-1.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01},
+    {"key": "pinch", "label": "寄りの量（画面の高さを 1。寄り 1 の山の所で）", "type": "Float", "ref": {"slot": 10, "channel": 0}, "defaultValues": [0.016, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [0.05, 0, 0, 0], "speed": 0.0005},
+    {"key": "coreRadius", "label": "口のまわりの動かさない半径（口から、画面の高さを 1）", "type": "Float", "ref": {"slot": 10, "channel": 1}, "defaultValues": [0.05, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [0.5, 0, 0, 0], "speed": 0.005},
+    {"key": "peakRadius", "label": "寄りが最大になる半径（口から）", "type": "Float", "ref": {"slot": 10, "channel": 2}, "defaultValues": [0.22, 0, 0, 0], "minValues": [0.01, 0, 0, 0], "maxValues": [1.5, 0, 0, 0], "speed": 0.01},
+    {"key": "outerRadius", "label": "寄りが 0 になる半径（口から）", "type": "Float", "ref": {"slot": 10, "channel": 3}, "defaultValues": [0.8, 0, 0, 0], "minValues": [0.02, 0, 0, 0], "maxValues": [3.0, 0, 0, 0], "speed": 0.01},
+    {"key": "chromaticAberration", "label": "色ずれ（1080p の画素。寄り 1 の山の所で）", "type": "Float", "ref": {"slot": 11, "channel": 0}, "defaultValues": [2.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [12.0, 0, 0, 0], "speed": 0.05},
+    {"key": "vignette", "label": "縁の減光（寄り 1 の隅で）", "type": "Float", "ref": {"slot": 11, "channel": 1}, "defaultValues": [0.2, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01},
+    {"key": "vignetteStart", "label": "減光と色落としの始まり（画面の中心 0〜隅 1）", "type": "Float", "ref": {"slot": 11, "channel": 2}, "defaultValues": [0.55, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01},
+    {"key": "desaturate", "label": "縁の色落とし（寄り 1 の隅で）", "type": "Float", "ref": {"slot": 11, "channel": 3}, "defaultValues": [0.12, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01},
+    {"key": "gulpPinch", "label": "一拍の寄りの量（画面の高さを 1。輪の山と、一拍 1 の寄りの山の所で）", "type": "Float", "ref": {"slot": 12, "channel": 0}, "defaultValues": [0.024, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [0.15, 0, 0, 0], "speed": 0.001},
+    {"key": "gulpWidth", "label": "すぼまる輪の幅（画面の高さを 1）", "type": "Float", "ref": {"slot": 12, "channel": 1}, "defaultValues": [0.09, 0, 0, 0], "minValues": [0.01, 0, 0, 0], "maxValues": [0.5, 0, 0, 0], "speed": 0.005},
+    {"key": "gulpChromaticAberration", "label": "一拍の色ずれ（1080p の画素）", "type": "Float", "ref": {"slot": 12, "channel": 2}, "defaultValues": [2.5, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [24.0, 0, 0, 0], "speed": 0.05},
+    {"key": "breath", "label": "息づかいの幅（寄りに対する割合）", "type": "Float", "ref": {"slot": 12, "channel": 3}, "defaultValues": [0.15, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01}
+  ]
+}

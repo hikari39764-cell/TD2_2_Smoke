@@ -42,11 +42,6 @@ struct BossSlashEffect {
     // 刃の霧の源の量（1＝飛んでいる時。引き込みの間は弱める）と、幅のほかの向きを細くする倍率（1＝そのまま）。
     float fly = 1.0f;
     float pinch = 1.0f;
-    // 引き込みの進み（0〜1。入りきった後は 1）と、捕まった時の幅の向き・幅（域に残った両翼の霧を口へ押し寄せるのに
-    // 使う）。
-    float pullProgress = 0.0f;
-    HIKARI::GameProjectFloat3 pullAcross{1.0f, 0.0f, 0.0f};
-    float pullWidth = 0.0f;
     float fadeSeconds = 0.0f;
     float impactSeconds = 0.0f;
     // 光の層の大きさ（1＝出ている、0＝消えた）。刃を出すのをやめたら数フレームで 0 へ縮める。
@@ -66,21 +61,17 @@ struct BossSlashEffect {
 };
 
 // 霧の弾 1 発の本体のエフェクト。弾ごとに、付いて動く細かい流体域を 1 つ持つ（域は後ろへ長く、弾の頭の源から出た煙は、
-// その場に残って尾になる）。飛んでいる間はエフェクト側の速度で進み、捕まった後は規則の位置へ毎フレーム置く。
-// 弾が消えたら、煙を出すのをやめて、域に残った煙が消えるまでその場で待ってから止める（域ごと急に消さない）。
+// その場に残って尾になる）。飛んでいる間はエフェクト側の速度で進む。弾が消えた・吸い込みに捕まったら、その場に止めて
+// 煙を出すのをやめ、域に残った煙が消えるまで待ってから止める（域ごと急に消さない・口へは引き寄せない）。
 struct BossMistShotEffect {
     HIKARI::GameProjectVfxPlaybackHandle handle{};
     uint64_t waveId = 0;
     bool flying = false;
-    bool captured = false;
     // 煙を出す量（1＝飛んでいる時）と、頭の光の大きさ（1＝出ている、0＝消えた）。
     float fly = 1.0f;
     float glow = 1.0f;
     float fadeSeconds = 0.0f;
     float travelled = 0.0f;
-    float scale = 1.0f;
-    HIKARI::GameProjectFloat3 position{};
-    HIKARI::GameProjectQuaternion rotation{0.0f, 0.0f, 0.0f, 1.0f};
 };
 
 // ボスの煙とエフェクトの見せ方の状態（Boss::fx）。剣・胴の煙の位置と量は固定 tick で決め、エフェクトの再生は描画の

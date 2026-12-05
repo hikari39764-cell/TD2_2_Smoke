@@ -196,7 +196,7 @@ void GourdAbsorbField::SubmitPushBack(HIKARI::WorldView& world, HIKARI::ObjectVi
         gourd.blockedPuffStrength * static_cast<float>(gourd.blockedPuffLeft) / static_cast<float>(frames);
     if (!(strength > 0.0f) || !(gourd.blockedPuffRadius > 0.0f))
         return;
-    // 場の霧と口のエフェクトの霧を、一緒に口の前へ押し戻す。
+    // 場の霧を、口の前へ押し戻す（口のエフェクトの域は場の注入と力を受けないので、押すのは場の霧だけ）。
     const Vec3 position = Add(gourd.drawMouthPosition, Scale(gourd.drawAimDirection, gourd.blockedPuffReach));
     const auto push = FluidSubmit::Push(Kind::Force, position, gourd.blockedPuffRadius, gourd.drawAimDirection,
                                         strength, FluidChannels::kFog);

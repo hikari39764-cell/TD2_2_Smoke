@@ -14,6 +14,7 @@
 #include "GourdCatchFeedback.h"
 #include "GourdComponent.h"
 #include "GourdRules.h"
+#include "GourdScreenFx.h"
 #include "GourdShotComponent.h"
 #include "GourdShotVisuals.h"
 
@@ -157,8 +158,10 @@ void GourdFeedbackSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::Fra
         StepFireStart(object, shot);
         StepFeedback(world, object, shot, frame);
     });
-    ComponentLookup::ForEachGame<Gourd>(
-        [&](HIKARI::ObjectView object, Gourd& gourd) { GourdCatchFeedback::Update(world, object, gourd, frame); });
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
+        GourdCatchFeedback::Update(world, object, gourd, frame);
+        GourdScreenFx::Update(world, object, gourd, frame);
+    });
 }
 
 } // namespace Project_TD2_2

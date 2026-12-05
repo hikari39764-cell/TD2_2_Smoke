@@ -1,0 +1,10 @@
+{
+  "displayName": "AbsorbLens",
+  "guid": "759b2463a1ca6dd02f0f142b031fbf6c",
+  "importSettings": {},
+  "importerId": "ShaderImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Shaders/AbsorbLens.hshader",
+  "type": "Shader"
+}

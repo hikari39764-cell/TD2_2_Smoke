@@ -573,6 +573,9 @@
               "id": 2
             },
             "radius": 0.25,
+            "screenFxProfile": {
+              "$hikari.assetGuid": "f1b3745bb78d96d40105becb8a2f7e34"
+            },
             "shoulderOffset": [
               0.0,
               0.2,

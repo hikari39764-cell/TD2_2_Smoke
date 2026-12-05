@@ -26,6 +26,10 @@ inline constexpr const char* kGlowInput = "input.glow";
 // 刃の芯の線と面に貼った層（Blade Core・Edge Hard・膜・刃口の線）の明るさ（Color。層の色の倍率につなぐので色の
 // 入力。飛んで来る刃を正面から見る時に 0 へ下げる）。
 inline constexpr const char* kFaceInput = "input.face";
+// 吸い込みに捕まった刃の、域に残った霧を消す層を働かせる（Bool）。eat＝翼を消す箱（Wing Eat Upper・Lower。捕まって
+// から、エフェクトが消えるまで）、clear＝域の全体を消す箱（Swallow Clear。入りきってから、エフェクトが消えるまで）。
+inline constexpr const char* kEatInput = "input.eat";
+inline constexpr const char* kClearInput = "input.clear";
 // 炎の輪のシェーダーの層の明るさ（Color。輪が消える時に 0 へ下げる）。
 inline constexpr const char* kFadeInput = "input.fade";
 
@@ -98,6 +102,8 @@ inline HIKARI::GameProjectVfxParameterOverrides SlashParameters(const BossSlashE
     VfxParameters::SetFloat(parameters, kImpactInput, effect.impactSeconds > 0.0f ? 1.0f : 0.0f);
     VfxParameters::SetFloat(parameters, kGlowInput, effect.glow * (1.0f + effect.bite));
     VfxParameters::SetColorAlpha(parameters, kFaceInput, {effect.face, effect.face, effect.face}, effect.face);
+    VfxParameters::SetBool(parameters, kEatInput, effect.captured);
+    VfxParameters::SetBool(parameters, kClearInput, effect.captured && !effect.flying);
     return parameters;
 }
 

@@ -298,10 +298,11 @@ void PushRing(Emitter& emitter, Boss& boss) {
 
 void PartWaveMist(Emitter& emitter, const Boss& boss) {
     // 斬撃が場の霧を割る：刃の真下の霧を、飛ぶ向きの左右へ毎フレーム 1 回ずつ押す（通った跡に溝が残り、
-    // 霧が戻って埋まる）。
+    // 霧が戻って埋まる）。吸い込みに捕まった斬撃は割らない（口へ引き込まれる刃に付いて行くと、吸い寄せている足元の
+    // 霧を、プレイヤーの所まで押し散らし続ける）。
     for (size_t i = 0; i < boss.waves.size() && boss.wavePartPush > 0.0f && boss.wavePartRadius > 0.0f; ++i) {
         const auto& wave = boss.waves[i];
-        if (!wave.active || wave.knife || wave.ring)
+        if (!wave.active || wave.knife || wave.ring || wave.captured)
             continue;
         const Vec3 forward = FlatNormalize(wave.direction, {0.0f, 0.0f, 1.0f});
         const Vec3 side = VectorMath::FlatLeft(forward);

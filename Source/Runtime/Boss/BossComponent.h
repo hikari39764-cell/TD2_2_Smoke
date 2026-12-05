@@ -248,12 +248,15 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 4.0f))
     FIELD(float, absorbPullPinch, 0.45f, "引き込み：入りきる時の刃の細さ（厚み・前後の倍率。1 はそのまま）",
           HIKARI::Range(0.05f, 1.0f))
+    // 入りきった後、エフェクトを止めるまで。域に残った霧は、斬撃のエフェクトの資産の層が消す：引き込みの間は「Wing Eat
+    // Upper・Lower」（捕まっている間だけ働く、吸収だけの箱）が、刃が細るのに合わせて翼を端から消し、入りきった後は
+    // 「Swallow Clear」が域の全体を消す。消す速さは層の吸収、翼を消し始める所（刃の端からの余裕）は層の位置で決める。
     FIELD(float, absorbPullFadeSeconds, 0.3f, "引き込み：入りきった後、残った霧と光が消えるまで (秒)",
-          HIKARI::Range(0.0f, 2.0f))
-    // 域に残った三日月の両翼の霧を、刃の中心（口）へ押し寄せる力の強さ (m/s²) と半径 (m)。引き込みが進むほど強くなる。
-    FIELD(float, absorbPullSqueeze, 700.0f, "引き込み：残った両翼の霧を口へ押し寄せる強さ (m/s²。0 は押さない)",
-          HIKARI::Range(0.0f, 5000.0f))
-    FIELD(float, absorbPullSqueezeRadius, 3.5f, "…その力の半径 (m)", HIKARI::Range(0.1f, 20.0f))
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip("域に残った霧は、斬撃のエフェクト（BossSlashSmoke・BossSlashWave）の層が消します：引き込みの間は"
+                      "「Wing Eat Upper・Lower」が両翼を端から、入りきった後は「Swallow Clear」が全体を消します。消す"
+                      "速さは層の吸収、翼を消し始める位置は Wing Eat の層の位置で調整します。この秒は、Swallow Clear が"
+                      "消し切るより長くします（短いと、残った霧がエフェクトと一緒に急に消えます）。"))
     // 噛む：吸い込みに捕まった瞬間、刃の光の層を膨らませる量（光の層の大きさに足す）と、引くまで（秒）。
     FIELD(float, absorbBiteGlow, 0.9f, "噛む：捕まった瞬間に、刃の光の層を膨らませる量（0 は膨らませない）",
           HIKARI::Range(0.0f, 4.0f))

@@ -13,8 +13,6 @@
 #include "BossVfx.h"
 #include "../BossBody/BossAnimBody.h"
 #include "../Burn/BurnField.h"
-#include "../Common/FluidChannels.h"
-#include "../Common/FluidSubmit.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/VfxPlayback.h"
 #include "../Common/FieldValues.h"
@@ -54,27 +52,17 @@ const BossWave* FindKnife(const Boss& boss, uint64_t id) {
     return nullptr;
 }
 
-// 引き込まれる斬撃の両翼を押し寄せる力の提出 ID（斬撃のエフェクトの枠 1 つに 2 個。ほかのボスの提出と重ねない）と、
-// 力を置く所（刃の中心から、捕まった時の幅のこの割合だけ外）。
-constexpr uint64_t kSqueezeBase = 1300;
-constexpr float kSqueezeReachShare = 0.3f;
-
-// 引き込みの間、域に残った三日月の両翼の霧を、刃の中心（口へ向かっている）へ押し寄せる。域は根と一緒に動くが、
-// 中の霧は捕まった時の幅のまま残るので、押さないと、口の左右に大きな翼が残る。斬撃のエフェクトの域だけに届く。
-void Squeeze(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossSlashEffect& effect,
-             size_t slot) {
-    if (!(boss.absorbPullSqueeze > 0.0f) || !(boss.absorbPullSqueezeRadius > 0.0f) || !(effect.pullWidth > 0.0f))
-        return;
-    const float ramp = Smooth(effect.pullProgress);
-    for (uint64_t wing = 0; wing < 2; ++wing) {
-        const float sign = wing == 0 ? 1.0f : -1.0f;
-        const Vec3 position =
-            Add(effect.position, Mul(effect.pullAcross, sign * effect.pullWidth * kSqueezeReachShare));
-        const auto force =
-            FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force, position, boss.absorbPullSqueezeRadius,
-                              Mul(effect.pullAcross, -sign), boss.absorbPullSqueeze * ramp, FluidChannels::kSlash);
-        FluidSubmit::Send(world, object.GetHandle(), kSqueezeBase + slot * 2 + wing, force, boss.fluidAccepted);
-    }
+// 描画のフレームでの刃の位置。規則は固定 tick で進めるので、前の tick の位置との間を alpha で補う：tick の位置のまま
+// 置くと、描画と tick の数が合わないフレームで刃の進みが 1 tick ぶんと 2 tick ぶんを行き来し、刃ががたついて、速い
+// フレームは流体の域が瞬間移動と見なす（霧が域に付いて行き、流れが更新されない）。飛んでいる刃はまっすぐ一定の速さで
+// 進むので、前の tick の位置は、飛ぶ向きへ 1 tick ぶん戻した所（放った tick は、進んだ分だけ）。
+Vec3 DrawnPosition(const BossWave& wave, float alpha) {
+    const float back = 1.0f - std::clamp(alpha, 0.0f, 1.0f);
+    if (wave.captured)
+        return Lerp(wave.position, wave.previousPosition, back);
+    if (!wave.active)
+        return wave.position;
+    return Sub(wave.position, Mul(wave.direction, std::min(wave.travelled, wave.speed * back / kFramesPerSecond)));
 }
 
 // 引き込みの尾：捕まった刃に付いて行き、刃の幅に沿って、通った所に光の粒を残す。amount は出す量（入り切ったら 0）。
@@ -111,23 +99,22 @@ Effect* FindEmptyOrStop(HIKARI::WorldView& world, std::array<Effect, Count>& eff
 }
 
 void FollowWave(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, const BossWave& wave, float alpha) {
-    effect.position = wave.position;
+    effect.position = DrawnPosition(wave, alpha);
     effect.scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
     effect.travelled = wave.travelled;
     if (wave.captured) {
         // 吸い込みに捕まった：規則が口へ引き込む位置・向き・幅へ、根ごと付いて行く（域も一緒に動く）。刃の霧は
         // 弱めて出し続け（すぐ止めると何も見えなくなる）、幅のほかの向きを細くして、筋になって入るように見せる。
-        // 入りきった後は、口の所で短く消える（元の速さで後ろへ飛んで行かない）。
+        // 域の中の霧は捕まった時の幅のまま残るので、資産の「翼を消す箱」（Wing Eat。刃の両端のすぐ外から外側を覆う、
+        // 吸収だけの源）が働く（SlashParameters の eat）：源は根の大きさで縮むので、刃が細るのに合わせて箱の内側の面が
+        // 中心へ寄り、残った翼を端から消していく。入りきった後は、口の所で短く消える（元の速さで後ろへ飛んで行かない。
+        // 域に残った霧は、資産の「Swallow Clear」が消す：残したままエフェクトを止めると、域ごと 1 フレームで消える）。
         const float progress = Share(wave.pullFrame, wave.pullFrames);
         // 噛まれた瞬間：刃の光の層を一度膨らませる。
         if (!effect.captured)
             effect.bite = boss.absorbBiteGlow;
         effect.captured = true;
-        effect.pullProgress = progress;
-        effect.pullAcross = wave.pullAcross;
-        effect.pullWidth = wave.pullWidth;
         effect.velocity = {};
-        effect.position = Lerp(wave.previousPosition, wave.position, std::clamp(alpha, 0.0f, 1.0f));
         effect.rotation = BasisRotation(wave.direction, wave.across);
         // 霧の源は、入りきる時に 0 になるように絞っていく（終わりまで出し続けると、端の霧が口へ届く前に補われる）。
         effect.fly = boss.absorbPullFly * (1.0f - progress);
@@ -147,7 +134,6 @@ bool FadeOut(HIKARI::WorldView& world, Boss& boss, BossSlashEffect& effect, floa
     if (effect.flying) {
         effect.flying = false;
         effect.fadeSeconds = effect.captured ? boss.absorbPullFadeSeconds : boss.slashFadeSeconds;
-        effect.pullProgress = 1.0f;
     }
     effect.fadeSeconds -= seconds;
     if (effect.fadeSeconds <= 0.0f) {
@@ -180,7 +166,7 @@ float SlashFace(HIKARI::WorldView& world, const Boss& boss, const BossSlashEffec
     return VectorMath::Smoothstep((angle - hide) / (full - hide));
 }
 
-void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
+void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss, float alpha) {
     if (!boss.slashEffect.IsSet())
         return;
     for (size_t i = 0; i < boss.waves.size(); ++i) {
@@ -196,7 +182,7 @@ void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
         *slot = {};
         slot->waveId = wave.id;
         slot->flying = true;
-        slot->position = wave.position;
+        slot->position = DrawnPosition(wave, alpha);
         slot->velocity = Mul(wave.direction, wave.speed);
         slot->rotation = BasisRotation(wave.direction, wave.across);
         slot->scale = wave.width / std::max(0.01f, boss.slashEffectWidth);
@@ -205,7 +191,7 @@ void SpawnSlashEffects(HIKARI::WorldView& world, Boss& boss) {
     }
 }
 
-void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, float seconds, float alpha) {
+void UpdateSlashes(HIKARI::WorldView& world, Boss& boss, float seconds, float alpha) {
     const auto vfx = world.GetVfx();
     for (auto& effect : boss.fx.slashEffects) {
         if (!effect.handle.IsValid())
@@ -227,10 +213,8 @@ void UpdateSlashes(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& bo
         effect.impactSeconds = std::max(0.0f, effect.impactSeconds - seconds);
         effect.face = SlashFace(world, boss, effect);
         SendSlash(world, effect);
-        if (effect.captured)
-            Squeeze(world, object, boss, effect, static_cast<size_t>(&effect - boss.fx.slashEffects.data()));
     }
-    SpawnSlashEffects(world, boss);
+    SpawnSlashEffects(world, boss, alpha);
 }
 
 // 回し蹴りの霞の輪：広がる炎の輪のエフェクトを 1 つ出し、輪の半径に合わせて根の大きさを変える。
@@ -383,20 +367,20 @@ bool StartMistShot(HIKARI::WorldView& world, Boss& boss, const BossWave& wave) {
     *slot = {};
     slot->waveId = wave.id;
     slot->flying = true;
-    slot->position = wave.position;
-    slot->rotation = BasisRotation(wave.direction, wave.across);
     HIKARI::GameProjectVfxPlayRequest play{};
     play.asset = VfxPlayback::Reference(boss.mistShotEffect);
-    play.transform = Placed(slot->position, boss.mistShotScale, slot->rotation);
+    play.transform = Placed(wave.position, boss.mistShotScale, BasisRotation(wave.direction, wave.across));
     play.randomSeed = static_cast<uint32_t>(wave.id);
     play.parameters = MistShotParameters(*slot);
     slot->handle = StartMoving(world, play, Mul(wave.direction, wave.speed));
     return true;
 }
 
-// 出ている霧の弾の本体を進める。飛んでいる間はエフェクト側の速度に任せ（何も送らない）、捕まったら規則の位置へ
-// 毎フレーム置いて細らせ、弾が消えたら煙を出すのをやめ、その場で尾が消えるのを待ってから止める。
-void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float alpha) {
+// 出ている霧の弾の本体を進める。飛んでいる間はエフェクト側の速度に任せる（何も送らない）。弾が消えた・吸い込みに
+// 捕まったら、その場に止めて煙を出すのをやめ、尾が消えるのを待ってから止める。捕まった弾を口へ引き寄せない：域は
+// 後ろへ長い細い筒で、尾の煙は世界に残る作りなので、筒を横へ動かすと、尾が筒の面で平らに切れる（域は根の大きさでは
+// 縮まない）。口へ入る様子は、噛んだ所へ走る線と呑み込みの手応えが見せる。
+void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds) {
     const auto vfx = world.GetVfx();
     for (auto& shot : boss.fx.mistShots) {
         if (!shot.handle.IsValid())
@@ -407,39 +391,27 @@ void UpdateMistShots(HIKARI::WorldView& world, Boss& boss, float seconds, float 
         }
         const BossWave* wave = shot.flying ? FindKnife(boss, shot.waveId) : nullptr;
         if (wave != nullptr && !wave->captured) {
-            shot.position = wave->position;
             shot.travelled = wave->travelled;
             continue;
         }
-        if (wave != nullptr) {
-            // 吸い込みに捕まった：細くしながら口へ引き込む。煙は、入りきる時に 0 になるように絞る。
-            const float progress = Share(wave->pullFrame, wave->pullFrames);
-            if (!shot.captured)
-                (void)vfx.SetVelocity(shot.handle, {});
-            shot.captured = true;
-            // 向きは放った時のまま（口へ向けて回さない）：尾の煙は域の格子の中に残っているので、域を回すと、
-            // 尾が棒のように振り回されて見える。位置だけ口へ寄せ、細らせる（域ごと縮むので、尾が口へ吸い寄せられて
-            // 見える）。
-            shot.position = Lerp(wave->previousPosition, wave->position, std::clamp(alpha, 0.0f, 1.0f));
-            shot.scale = Lerp(1.0f, std::clamp(boss.absorbPullEndScale, 0.01f, 1.0f), progress);
-            shot.fly = 1.0f - progress;
-        } else {
-            if (shot.flying) {
-                shot.flying = false;
-                shot.fly = 0.0f;
-                shot.fadeSeconds = shot.captured ? boss.absorbPullFadeSeconds : boss.mistShotFadeSeconds;
-                (void)vfx.SetVelocity(shot.handle, {});
-            }
-            shot.fadeSeconds -= seconds;
-            if (shot.fadeSeconds <= 0.0f) {
-                StopHandle(world, shot.handle);
-                shot = {};
-                continue;
-            }
-            shot.glow = std::max(0.0f, shot.glow - seconds / std::max(0.001f, boss.mistShotGlowFadeSeconds));
+        if (shot.flying) {
+            shot.flying = false;
+            shot.fly = 0.0f;
+            shot.fadeSeconds = boss.mistShotFadeSeconds;
+            (void)vfx.SetVelocity(shot.handle, {});
         }
-        Send(world, shot.handle, Placed(shot.position, boss.mistShotScale * shot.scale, shot.rotation),
-             MistShotParameters(shot));
+        shot.fadeSeconds -= seconds;
+        if (shot.fadeSeconds <= 0.0f) {
+            StopHandle(world, shot.handle);
+            shot = {};
+            continue;
+        }
+        shot.glow = std::max(0.0f, shot.glow - seconds / std::max(0.001f, boss.mistShotGlowFadeSeconds));
+        // 入力だけを送る：根は、速度を止めた所から動かさない（位置を送り直すと、域が 1 フレームで跳ねて尾がずれる）。
+        HIKARI::GameProjectVfxUpdateRequest update{};
+        update.updateParameters = 1u;
+        update.parameters = MistShotParameters(shot);
+        (void)vfx.Update(shot.handle, update);
     }
 }
 
@@ -756,14 +728,14 @@ size_t BossVisuals::GetFluidDomainDemand(const Boss& boss, const BossBody* look)
            (look != nullptr && look->state.accents.gatherVfx.IsValid() ? 1 : 0);
 }
 
-void BossVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody* look,
-                         BossPhaseShift* phaseShift, float seconds, float alpha) {
+void BossVisuals::Update(HIKARI::WorldView& world, Boss& boss, const BossBody* look, BossPhaseShift* phaseShift,
+                         float seconds, float alpha) {
     WarmUp(world, boss);
-    UpdateSlashes(world, object, boss, seconds, alpha);
+    UpdateSlashes(world, boss, seconds, alpha);
     UpdateRing(world, boss, seconds);
     PlayBlasts(world, boss, look);
     UpdateKnives(world, boss, alpha);
-    UpdateMistShots(world, boss, seconds, alpha);
+    UpdateMistShots(world, boss, seconds);
     UpdateSwordHaze(world, boss, look, phaseShift);
     UpdateFireOrb(world, boss, alpha);
     UpdateFireRain(world, boss, alpha);

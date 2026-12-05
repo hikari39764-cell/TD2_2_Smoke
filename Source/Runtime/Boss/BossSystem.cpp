@@ -404,8 +404,7 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (!boss.initialized)
             return;
         WithLookParts(object, [&](const BossLookParts& parts) {
-            BossVisuals::Update(world, object, boss, parts.body, parts.shift, frame.gameDt,
-                                frame.fixedInterpolationAlpha);
+            BossVisuals::Update(world, boss, parts.body, parts.shift, frame.gameDt, frame.fixedInterpolationAlpha);
             // 第 3 段階の入りの演出の時計・最後のカメラの姿勢・プレイヤーのクリップ（体の見た目より先に進める：
             // 骨格の体のクリップと落下は、体の見た目がこの時計で決める）。
             if (parts.final != nullptr)
