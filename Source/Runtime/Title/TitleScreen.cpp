@@ -27,6 +27,9 @@ constexpr std::string_view kSubmitAction = "UI.Submit";
 // 上下の倒しを 1 回と数える深さ（倒しきりを 1）と、戻ったと見る深さ。
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
+// 題字の後ろの明るみを描く楕円の枚数と、1 枚ごとに縮める割合（glowWidth・glowHeight に対して）。
+constexpr int kGlowLayers = 5;
+constexpr float kGlowShrink = 0.15f;
 
 HIKARI::Color Faded(HIKARI::Color color, float alpha) {
     color.a *= alpha;
@@ -64,14 +67,20 @@ float Spaced(SpriteFont& font, std::string_view text, float x, float y, float si
     return advance;
 }
 
+// 絵の横 u0..u1 の所を、真ん中 (centerX, centerY)・大きさ width × height で描く。rotation（ラジアン）で真ん中を軸に回す。
 void DrawImage(const HIKARI::Texture& texture, float centerX, float centerY, float width, float height,
-               HIKARI::Color color) {
-    if (!texture.IsSet() || color.a <= 0.0f)
+               HIKARI::Color color, float u0 = 0.0f, float u1 = 1.0f, float rotation = 0.0f) {
+    if (!texture.IsSet() || color.a <= 0.0f || width <= 0.0f || height <= 0.0f)
         return;
     HIKARI::Ui::ImageStyle style{};
     style.tint = color;
+    style.u0 = u0;
+    style.u1 = u1;
+    style.rotation = rotation;
     (void)HIKARI::Ui::Image(texture, centerX - width * 0.5f, centerY - height * 0.5f, width, height, style);
 }
+
+float ButtonTextX(const TitleScreen& title) { return title.buttonLeftX + title.markWidth + title.markGap; }
 
 const std::string& ButtonText(const TitleScreen& title, int button) {
     return button == kStartButton ? title.startText : title.quitText;
@@ -118,7 +127,6 @@ void TitleScreen::Update(float dt) {
     if (font == nullptr)
         return;
     time += dt;
-    const float centerX = kScreenWidth * 0.5f;
 
     // 選ぶ・押す（押した後は受けない）。
     if (chosen < 0) {
@@ -133,7 +141,7 @@ void TitleScreen::Update(float dt) {
         float pointerX = 0.0f, pointerY = 0.0f;
         const bool hasPointer = PointerAt(pointerX, pointerY);
         for (int button = 0; button < kButtonCount; ++button) {
-            const float boxLeft = centerX - buttonWidth * 0.5f;
+            const float boxLeft = buttonLeftX;
             const float boxTop = ButtonCenterY(*this, button) - buttonHeight * 0.5f;
             if (hasPointer && pointerX >= boxLeft && pointerX <= boxLeft + buttonWidth && pointerY >= boxTop &&
                 pointerY <= boxTop + buttonHeight)
@@ -152,28 +160,45 @@ void TitleScreen::Update(float dt) {
         leaveTime += dt;
     }
 
-    // 地と、真ん中のぼけた明るみ。
+    // 地と、題字の後ろのぼけた明るみ。
     Cover(*font, backColor);
-    SpriteText::Soft(*font, centerX - kScreenWidth * 0.55f, kScreenHeight * 0.5f - kScreenHeight * 0.6f,
-                     kScreenWidth * 1.1f, kScreenHeight * 1.2f, glowColor);
+    // 楕円 1 枚では縁で明るさに段が出るので、大きさを少しずつ縮めた薄い楕円を重ねて、段を細かく散らす。
+    if (glowColor.a > 0.0f) {
+        const HIKARI::Color layer = Faded(glowColor, 1.0f / static_cast<float>(kGlowLayers));
+        for (int i = 0; i < kGlowLayers; ++i) {
+            const float scale = 1.0f - kGlowShrink * static_cast<float>(i);
+            const float width = glowWidth * scale, height = glowHeight * scale;
+            SpriteText::Soft(*font, glowCenterX - width * 0.5f, glowCenterY - height * 0.5f, width, height, layer);
+        }
+    }
 
-    // 題字：後ろに薄い漢字、手前に英字。
-    DrawImage(kanjiImage, centerX, kanjiCenterY, kanjiHeight * kanjiAspect, kanjiHeight, kanjiColor);
-    DrawImage(logoImage, centerX, logoCenterY, logoWidth, logoWidth / std::max(logoAspect, 0.01f), logoColor);
+    // 漢字の題字：一枚の絵を左右に分け、霧の下に咲を重ねる。霧の上には、画面の上から吊るす線。
+    const float split = std::clamp(kanjiSplit, 0.0f, 1.0f);
+    const float fullWidth = kanjiHeight * kanjiAspect;
+    const float upperMiddle = kanjiTopY + kanjiHeight * 0.5f;
+    const float lowerMiddle = upperMiddle + kanjiHeight + kanjiGap;
+    if (threadWidth > 0.0f && threadColor.a > 0.0f) {
+        // 窓が 16:9 より縦に長い時も切れて見えないよう、論理の画面の上より外から引く。
+        const float threadBottom = kanjiTopY - threadGap;
+        SpriteText::Box(*font, kanjiCenterX - threadWidth * 0.5f, -kScreenHeight, threadWidth,
+                        std::max(0.0f, threadBottom + kScreenHeight), threadColor);
+    }
+    DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanjiColor, 0.0f, split);
+    DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanjiColor, split, 1.0f);
 
-    // ボタンの字。選んでいるボタンには、後ろに縁のぼけた影を敷く。
+    // 英字の題字：真ん中を軸に回して縦向きにする。
+    constexpr float kDegreesToRadians = 3.14159265f / 180.0f;
+    DrawImage(logoImage, logoCenterX, logoCenterY, logoLength, logoLength / std::max(logoAspect, 0.01f), logoColor,
+              0.0f, 1.0f, logoRotation * kDegreesToRadians);
+
+    // ボタンの字（左揃え）。選んでいるボタンは明るい字にし、字の左に縦の棒を立てる。
     const float spacing = textSize * letterSpacing;
     for (int button = 0; button < kButtonCount; ++button) {
-        const std::string& text = ButtonText(*this, button);
-        const float width = Spaced(*font, text, 0.0f, 0.0f, textSize, spacing, {}, false);
         const float middle = ButtonCenterY(*this, button);
         const bool isSelected = button == selected;
-        if (isSelected && selectedBackColor.a > 0.0f) {
-            const float backWidth = width * selectedBackWidth, backHeight = textSize * selectedBackHeight;
-            SpriteText::Soft(*font, centerX - backWidth * 0.5f, middle - backHeight * 0.5f, backWidth, backHeight,
-                             selectedBackColor);
-        }
-        Spaced(*font, text, centerX - width * 0.5f, middle - textSize * 0.5f, textSize, spacing,
+        if (isSelected && markWidth > 0.0f && markColor.a > 0.0f)
+            SpriteText::Box(*font, buttonLeftX, middle - markHeight * 0.5f, markWidth, markHeight, markColor);
+        Spaced(*font, ButtonText(*this, button), ButtonTextX(*this), middle - textSize * 0.5f, textSize, spacing,
                isSelected ? selectedColor : textColor, true);
     }
 

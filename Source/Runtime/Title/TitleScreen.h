@@ -6,53 +6,77 @@
 
 namespace Project_TD2_2 {
 
-// タイトル画面。暗い地に、大きく薄い漢字の題字（霧咲）を敷き、その手前に英字の題字（KIRISAKI）、その下にボタン
-// （はじめる・やめる）を出す。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の SpriteFont で描く。
-// マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
+// タイトル画面（配置は「縦に吊るす」）。暗い地の右寄りに、漢字の題字の「霧」と「咲」を縦に重ね、上から細い線で
+// 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・やめる）を縦に並べる。
+// 霧と咲は一枚の題字の絵を左右に分けて描く。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の
+// SpriteFont で描く。マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
 struct TitleScreen : HIKARI::Component {
     HIKARI_COMPONENT(TitleScreen, "タイトル画面")
     NOTE("同じ物体の「スプライトフォント」でボタンの字を描きます。ボタンの文を変えて新しい字が要る時は、"
          "Tools/SpriteFont/TitleFont.chars.txt に字を足してツールを流し直してください（字が無いと描かれません）。"
          "画面は 1920 × 1080 の論理ピクセルで置きます。")
-    FIELD(HIKARI::Texture, kanjiImage, {}, "後ろに薄く敷く漢字の題字（霧咲）", HIKARI::Group("題字"))
-    FIELD(float, kanjiHeight, 760.0f, "漢字の題字の高さ (px)", HIKARI::Range(10.0f, 2000.0f), HIKARI::Step(1.0f))
-    FIELD(float, kanjiAspect, 2.115f, "漢字の題字の絵の 横 ÷ 縦（絵を替えたら合わせる。今の絵は 495 × 234）",
+    FIELD(HIKARI::Texture, kanjiImage, {}, "漢字の題字（霧咲、横に 2 字並んだ絵）", HIKARI::Group("漢字の題字"))
+    FIELD(float, kanjiHeight, 340.0f, "1 字の高さ (px)", HIKARI::Range(10.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(float, kanjiAspect, 2.115f, "絵の 横 ÷ 縦（絵を替えたら合わせる。今の絵は 495 × 234）",
           HIKARI::Range(0.05f, 20.0f), HIKARI::Step(0.001f))
-    FIELD(float, kanjiCenterY, 470.0f, "漢字の題字の真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, kanjiSplit, 0.51f, "絵の中で霧と咲を分ける横の位置（左端 0、右端 1。字の間の空きに合わせる）",
+          HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.005f))
+    FIELD(float, kanjiCenterX, 1440.0f, "縦に重ねた字の真ん中の横の位置 (px)", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
-    FIELD(HIKARI::Color, kanjiColor, (HIKARI::Color{0.55f, 0.55f, 0.56f, 0.14f}), "漢字の題字の色（薄さは a）")
-    FIELD(HIKARI::Texture, logoImage, {}, "手前の英字の題字（KIRISAKI）")
-    FIELD(float, logoWidth, 900.0f, "英字の題字の幅 (px)", HIKARI::Range(10.0f, 1920.0f), HIKARI::Step(1.0f))
-    FIELD(float, logoAspect, 6.281f, "英字の題字の絵の 横 ÷ 縦（絵を替えたら合わせる。今の絵は 1206 × 192）",
+    FIELD(float, kanjiTopY, 176.0f, "霧の上端の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(float, kanjiGap, 8.0f, "霧と咲の間 (px)", HIKARI::Range(-200.0f, 400.0f), HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color, kanjiColor, (HIKARI::Color{0.95f, 0.94f, 0.91f, 0.94f}), "漢字の題字の色（薄さは a）")
+    FIELD(float, threadWidth, 2.0f, "吊るす線の太さ（0 で消す、px）", HIKARI::Range(0.0f, 20.0f), HIKARI::Step(0.5f))
+    FIELD(float, threadGap, 36.0f, "吊るす線の下端と霧の上端の間 (px)", HIKARI::Range(0.0f, 1080.0f),
+          HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color, threadColor, (HIKARI::Color{0.353f, 0.337f, 0.302f, 1.0f}), "吊るす線の色")
+
+    FIELD(HIKARI::Texture, logoImage, {}, "英字の題字（KIRISAKI）", HIKARI::Group("英字の題字"))
+    FIELD(float, logoLength, 504.0f, "英字の題字の長さ（回す前の幅、px）", HIKARI::Range(10.0f, 1920.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, logoAspect, 6.281f, "絵の 横 ÷ 縦（絵を替えたら合わせる。今の絵は 1206 × 192）",
           HIKARI::Range(0.05f, 50.0f), HIKARI::Step(0.001f))
-    FIELD(float, logoCenterY, 450.0f, "英字の題字の真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, logoCenterX, 1144.0f, "英字の題字の真ん中の横の位置 (px)", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
-    FIELD(HIKARI::Color, logoColor, (HIKARI::Color{0.93f, 0.91f, 0.86f, 1.0f}), "英字の題字の色")
+    FIELD(float, logoCenterY, 452.0f, "英字の題字の真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, logoRotation, 90.0f, "英字の題字の回し（度。90 で上から下へ読む縦向き、0 で横向き）",
+          HIKARI::Range(-180.0f, 180.0f), HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color, logoColor, (HIKARI::Color{0.93f, 0.91f, 0.86f, 0.55f}), "英字の題字の色（薄さは a）")
 
     FIELD(std::string, startText, "はじめる", "はじめるボタンの文", HIKARI::Group("ボタン"))
     FIELD(std::string, quitText, "やめる", "やめるボタンの文")
     FIELD(HIKARI::SceneAsset, startScene, {}, "はじめるで移る場面")
-    FIELD(float, buttonTopY, 720.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, buttonLeftX, 160.0f, "ボタンの左端（選んでいる印の棒の位置、px）", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
-    FIELD(float, buttonGap, 76.0f, "ボタンとボタンの間（真ん中から真ん中まで、px）", HIKARI::Range(0.0f, 500.0f),
+    FIELD(float, buttonTopY, 812.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
           HIKARI::Step(1.0f))
-    FIELD(float, textSize, 36.0f, "ボタンの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
-    FIELD(float, buttonWidth, 320.0f, "ボタンの押せる幅 (px)", HIKARI::Range(10.0f, 1920.0f), HIKARI::Step(1.0f))
-    FIELD(float, buttonHeight, 60.0f, "ボタンの押せる高さ (px)", HIKARI::Range(10.0f, 500.0f), HIKARI::Step(1.0f))
-    FIELD(float, letterSpacing, 0.3f, "字の間に足す空き（字の大きさに対する割合）", HIKARI::Range(0.0f, 2.0f),
-          HIKARI::Step(0.05f))
-    FIELD(HIKARI::Color, textColor, (HIKARI::Color{0.62f, 0.6f, 0.56f, 1.0f}), "選んでいないボタンの字の色")
-    FIELD(HIKARI::Color, selectedColor, (HIKARI::Color{0.96f, 0.93f, 0.86f, 1.0f}), "選んでいるボタンの字の色")
-    FIELD(HIKARI::Color, selectedBackColor, (HIKARI::Color{0.42f, 0.3f, 0.2f, 0.55f}),
-          "選んでいるボタンの後ろの、縁のぼけた影の色")
-    FIELD(float, selectedBackWidth, 1.9f, "…影の幅（文の幅に対する倍率）", HIKARI::Range(0.0f, 5.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, selectedBackHeight, 1.5f, "…影の高さ（字の大きさに対する倍率）", HIKARI::Range(0.0f, 5.0f),
-          HIKARI::Step(0.05f))
+    FIELD(float, buttonGap, 96.0f, "ボタンとボタンの間（真ん中から真ん中まで、px）", HIKARI::Range(0.0f, 500.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, textSize, 38.0f, "ボタンの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(float, letterSpacing, 0.32f, "字の間に足す空き（字の大きさに対する割合）", HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Step(0.01f))
+    FIELD(float, buttonWidth, 360.0f, "ボタンの押せる幅（左端から、px）", HIKARI::Range(10.0f, 1920.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, buttonHeight, 88.0f, "ボタンの押せる高さ (px)", HIKARI::Range(10.0f, 500.0f), HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color, textColor, (HIKARI::Color{0.62f, 0.604f, 0.561f, 1.0f}), "選んでいないボタンの字の色")
+    FIELD(HIKARI::Color, selectedColor, (HIKARI::Color{0.961f, 0.933f, 0.863f, 1.0f}), "選んでいるボタンの字の色")
+    FIELD(float, markWidth, 4.0f, "選んでいる印（字の左の縦の棒）の太さ (px)", HIKARI::Range(0.0f, 40.0f),
+          HIKARI::Step(0.5f))
+    FIELD(float, markHeight, 40.0f, "…印の高さ (px)", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(float, markGap, 32.0f, "…印と字の間 (px)", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color, markColor, (HIKARI::Color{0.788f, 0.655f, 0.486f, 1.0f}), "…印の色")
 
-    FIELD(HIKARI::Color, backColor, (HIKARI::Color{0.035f, 0.035f, 0.04f, 1.0f}), "画面の地の色",
+    FIELD(HIKARI::Color, backColor, (HIKARI::Color{0.039f, 0.039f, 0.047f, 1.0f}), "画面の地の色",
           HIKARI::Group("地と間"))
-    FIELD(HIKARI::Color, glowColor, (HIKARI::Color{0.16f, 0.16f, 0.17f, 0.5f}), "画面の真ん中の、ぼけた明るみの色")
+    FIELD(HIKARI::Color, glowColor, (HIKARI::Color{0.15f, 0.15f, 0.17f, 0.8f}),
+          "題字の後ろの、ぼけた明るみの色（消すなら a を 0）")
+    FIELD(float, glowCenterX, 1460.0f, "…明るみの真ん中の横の位置 (px)", HIKARI::Range(-1920.0f, 3840.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, glowCenterY, 540.0f, "…明るみの真ん中の縦の位置 (px)", HIKARI::Range(-1080.0f, 2160.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, glowWidth, 1700.0f, "…明るみの幅 (px)", HIKARI::Range(0.0f, 6000.0f), HIKARI::Step(10.0f))
+    FIELD(float, glowHeight, 1600.0f, "…明るみの高さ (px)", HIKARI::Range(0.0f, 6000.0f), HIKARI::Step(10.0f))
     FIELD(float, fadeInSeconds, 1.2f, "始めに黒から現れる時間 (秒)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
     FIELD(float, fadeOutSeconds, 0.8f, "ボタンを押してから黒くなりきるまで (秒)", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Step(0.1f))
