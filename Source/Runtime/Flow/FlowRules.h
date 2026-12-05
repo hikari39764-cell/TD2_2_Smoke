@@ -12,6 +12,8 @@ struct FlowObservation {
     float playerHeight = 0.0f;
     // 筋斗雲に乗っている（飛んでいる間は、始めの高さより下へ行っても落ちたと見ない）。
     bool playerRiding = false;
+    // 足が地面に着いている（落ちている・跳んでいる・筋斗雲に乗っている間は着いていない）。読めなければ着いているとする。
+    bool playerGrounded = true;
     // プレイヤーとボスの水平の距離 (m)。どちらかがいなければ負。
     float distanceToBoss = -1.0f;
     bool bossPresent = false;

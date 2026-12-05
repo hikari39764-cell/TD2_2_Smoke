@@ -9,6 +9,7 @@
 #include "BossMoveExecutor.h"
 #include "BossWaves.h"
 #include "../Common/FieldValues.h"
+#include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -51,6 +52,60 @@ int FramesToRing(const Boss& boss, const BossMove& move) {
     return -1;
 }
 
+// 範囲爆発の跳び込み：輪を放つ（叩きつける）burstLeapFrames F 前に飛び上がり、跳んだ瞬間のプレイヤーの所
+// （burstLeapStop m 手前、burstLeapMax m まで）へ弧を描いて降り、輪を放つ tick（ringCountdown が 0）に着地する。
+// 着地した所で SpinAct が輪を放つ。輪ごと（二連撃なら 2 回）に跳ぶ。跳んでいる間は向きをプレイヤーへ寄せる。
+void BurstLeap(BossFrame& frame, const BossMove& move) {
+    Boss& boss = frame.boss;
+    const int left = boss.ringCountdown;
+    if (!boss.burstLeap || !BossAnimBody::ClipMove(boss, move) || left < 0)
+        return;
+    if (!boss.dashStarted) {
+        if (left <= 0 || left > boss.burstLeapFrames)
+            return;
+        boss.dashStarted = true;
+        boss.leapTotal = left;
+        boss.dashFrom = boss.ground;
+        Vec3 to = boss.ground;
+        if (frame.player != nullptr) {
+            const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
+            const float length = std::clamp(FlatLength(offset) - boss.burstLeapStop, 0.0f, boss.burstLeapMax);
+            to = Add(boss.ground, Mul(FlatNormalize(offset, Forward(boss.yaw)), length));
+        }
+        BossMoveExecutor::ClampToArena(boss, to);
+        boss.dashTo = to;
+        GameLog::InfoBounded<160>("Boss", "BurstLeap tick=%llu frames=%d distance=%.3f",
+                                  static_cast<unsigned long long>(boss.tick), left,
+                                  static_cast<double>(FlatLength(Sub(to, boss.dashFrom))));
+    }
+    const float k = 1.0f - static_cast<float>(std::max(0, left)) / static_cast<float>(std::max(1, boss.leapTotal));
+    boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(k));
+    boss.height = boss.burstLeapHeight * 4.0f * k * (1.0f - k);
+    BossMoveExecutor::FaceRate(frame, boss.preTurnRate);
+    if (left <= 0) {
+        boss.dashStarted = false;
+        boss.height = 0.0f;
+    }
+}
+
+// 範囲爆発の跳び込みの着地：着地した瞬間に、半径（表の判定サイズ。輪の最大の半径と同じ）の円の中にいるプレイヤーへ
+// 1 回だけ当てる。広がる霞の輪は見た目だけにする（縁が通る時には当てない）。避けるには、跳んだのを見て円の外へ
+// 離れるか、着地の瞬間に転がる。
+void SlamHit(BossFrame& frame, const BossMove& move, int hitIndex, uint64_t ringId) {
+    Boss& boss = frame.boss;
+    for (auto& wave : boss.waves) {
+        if (wave.active && wave.id == ringId)
+            wave.done = true;
+    }
+    if (frame.player == nullptr)
+        return;
+    const BossStrikeData& strike = BossMoveTable::Strike(move, hitIndex);
+    const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
+    const float radius = std::max(strike.size, boss.kickRingStartRadius) + boss.playerHitRadius;
+    if (FlatLength(offset) <= radius)
+        BossWaves::HitPlayer(frame, strike.damage, offset, strike.blow, boss.move, hitIndex, "slam", boss.bladeLit);
+}
+
 // 回転斬り：捻り込んだ所から振りの速さの曲線で一気に回り（刀は横なぎの型で払う）、回りの進みが
 // spinRingShare を過ぎた所で霞の輪を出す。刀そのものの当たり（1 回だけ）も見る。
 void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& g) {
@@ -66,7 +121,9 @@ void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& 
     if (ringDue) {
         boss.spinRingOut = true;
         boss.spinRingHit = g.hitIndex;
-        BossWaves::SpawnRing(frame, boss.move);
+        const uint64_t ring = BossWaves::SpawnRing(frame, boss.move, 0, boss.ground);
+        if (clip && boss.burstLeap)
+            SlamHit(frame, move, g.hitIndex, ring);
         // 叩きつけの爆発：エフェクトがあるシーンでは、叩きつけの爆発を出して足元の霧を押す。無ければ
         // 今までの小さな爆ぜ。
         const bool burst = !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
@@ -117,6 +174,7 @@ void BossSpecialMoves::Pre(BossFrame& frame, const BossMove& move, float progres
     }
     case BossMoveType::Kick: {
         boss.ringCountdown = FramesToRing(boss, move);
+        BurstLeap(frame, move);
         // 回転斬り：刀を引きながら体を逆へ捻り込み、沈んで溜める（溜めの揺らぎで止まっている間もそのまま）。
         if (BossAnimBody::ClipMove(boss, move))
             break;
@@ -131,6 +189,8 @@ void BossSpecialMoves::Pre(BossFrame& frame, const BossMove& move, float progres
 void BossSpecialMoves::Act(BossFrame& frame, const BossMove& move, const BossSegmentProgress& g, float progress) {
     switch (move.type) {
     case BossMoveType::Kick:
+        frame.boss.ringCountdown = FramesToRing(frame.boss, move);
+        BurstLeap(frame, move);
         SpinAct(frame, move, g);
         frame.boss.ringCountdown = FramesToRing(frame.boss, move);
         break;

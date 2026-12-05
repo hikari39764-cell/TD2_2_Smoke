@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 // Play の間、シーンの読み直し（やり直し）をまたいで覚えておくこと。シーンと一緒に消える部品・システムには置けないので、
 // シーンをまたぐシステム（HIKARI_PERSIST。SessionMemory.cpp）が持つ。
 namespace Project_TD2_2 {
@@ -7,6 +9,10 @@ namespace Project_TD2_2 {
 struct SessionMemory {
     // ボスの登場を、この Play でもう始めたか（やり直しでは、初めから組み上がって立っている）。
     bool bossIntroSeen = false;
+    // チュートリアルを終えたか（やり直しでは課題を出さず、門を開けておく）。
+    bool tutorialDone = false;
+    // 最後に渡り終えた島の渡りの物体の名前（やり直しでは、その渡りの戻り場所から始める。空なら初めの所から）。
+    std::string crossedStage;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。

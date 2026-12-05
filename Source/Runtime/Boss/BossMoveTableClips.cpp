@@ -137,6 +137,10 @@ void BossMoveTable::ApplyClips(std::string_view clipsCsv, std::string_view segme
             move.act += segment.length;
         move.post = clipFrames - own.back().end;
         move.clipFrames = clipFrames;
+        if (move.timingWritten)
+            warnings.push_back("技「" + move.name +
+                               "」はクリップと区間の表で長さが決まるので、技の表の前隙 F・攻撃中 F・" +
+                               "後隙 F は効きません（空にする）");
     }
 }
 

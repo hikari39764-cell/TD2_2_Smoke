@@ -52,7 +52,8 @@ public:
     // orbitStep が 0 でなければ、出している間、orbitCenter の周りを 1 tick に orbitStep (rad) ずつ回る（弧の形に
     // 入る）。
     static void AddDeposit(Boss& boss, HIKARI::GameProjectFloat3 position, float smoke, float radius, int frames,
-                           int waitFrames = 0, HIKARI::GameProjectFloat3 orbitCenter = {}, float orbitStep = 0.0f);
+                           int waitFrames = 0, HIKARI::GameProjectFloat3 orbitCenter = {}, float orbitStep = 0.0f,
+                           HIKARI::GameProjectFloat3 slide = {});
     // 爆発の枠へ 1 つ入れる。枠は輪で使い回し、埋まっていれば一番古いものを上書きする。
     // 爆発の跡に残す煙（blast.leavesFog）は、ここで置く（枠が上書きされても煙は残る）。
     static void AddBlast(Boss& boss, const BossBlast& blast);

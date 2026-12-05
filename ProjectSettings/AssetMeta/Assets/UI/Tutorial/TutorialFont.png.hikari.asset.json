@@ -1,0 +1,21 @@
+{
+  "displayName": "TutorialFont",
+  "guid": "b7a441d2ca6bef0ce6e60484b8b5c816",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Srgb",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Auto"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/UI/Tutorial/TutorialFont.png",
+  "type": "Texture"
+}

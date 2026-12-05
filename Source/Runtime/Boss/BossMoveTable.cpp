@@ -297,6 +297,8 @@ struct Parsed {
     };
     std::vector<Strike> strikes;
     std::vector<int> strikeDamage;
+    // 威力の列に「11/8/18」のように一撃ごとに並べた値（1 つだけなら全部の一撃が同じ）。空は式で決める。
+    std::vector<int> damageList;
     bool hasReference = false;
 };
 
@@ -504,6 +506,35 @@ void ParseHitWindows(const RawMove& raw, const BossTypeDefaults& defaults, const
         move.segments.push_back({static_cast<int>(parts[k]), k % 2 == 0, static_cast<int>(k / 2), false, 0, 0});
 }
 
+bool IsFrameNumber(std::string_view token) {
+    if (token.empty())
+        return false;
+    for (const char c : token) {
+        if (c < '0' || c > '9')
+            return false;
+    }
+    return true;
+}
+
+// 連撃を F 数だけで書いた時（「22/12/22/44/22」＝振り/間/振り…）：振りの長さも書いた数。一撃ごとの威力の式には、
+// 書いた間を使う。
+void ParseNumericString(const RawMove& raw, const BossTypeDefaults& defaults, const std::string& actText,
+                        Parsed& parsed) {
+    BossMove& move = parsed.move;
+    ParseHitWindows(raw, defaults, actText, move);
+    int gap = -1;
+    for (const BossSegment& segment : move.segments) {
+        if (!segment.hit) {
+            gap = segment.length;
+            continue;
+        }
+        Parsed::Strike strike;
+        strike.gap = gap;
+        parsed.strikes.push_back(strike);
+        gap = -1;
+    }
+}
+
 double ParseActSegments(const RawMove& raw, const BossTypeDefaults& defaults, const BossTiming& timing, int self,
                         const std::vector<Parsed>* references, Parsed& parsed, double pre) {
     BossMove& move = parsed.move;
@@ -511,9 +542,14 @@ double ParseActSegments(const RawMove& raw, const BossTypeDefaults& defaults, co
 
     const auto rawTokens = Split(actText, true);
     bool allDirections = rawTokens.size() > 1;
-    for (const auto& token : rawTokens)
+    bool allNumbers = !rawTokens.empty();
+    for (const auto& token : rawTokens) {
         allDirections = allDirections && DirectionOf(ReadStrikeToken(token).body).has_value();
-    if (move.type == BossMoveType::String || allDirections) {
+        allNumbers = allNumbers && IsFrameNumber(token);
+    }
+    if (move.type == BossMoveType::String && allNumbers) {
+        ParseNumericString(raw, defaults, actText, parsed);
+    } else if (move.type == BossMoveType::String || allDirections) {
         ParseStrikeString(rawTokens, self, references, parsed);
         pre = BuildStringSegments(raw, timing, references, parsed, pre);
     } else if (BossMoveTable::IsMoveType(move.type)) {
@@ -567,7 +603,13 @@ void ComputeDamage(const RawMove& raw, const BossTiming& timing, const std::vect
         return std::max(1, RoundHalfUp(timing.damageBase + gap * static_cast<double>(timing.damagePerFrame)));
     };
     // 威力が空欄なら「隙が小さいほど低い」：基本＋（前隙＋後隙）×係数。連撃は一撃ごとに前の構え、ナイフは 1 本あたり。
-    const auto damage = NumberOf(raw[Column::Damage]);
+    // 「11/8/18」のように並べると一撃ごとの威力（並びより一撃が多ければ最後の値）。
+    for (const auto& part : Split(raw[Column::Damage], false)) {
+        if (const auto value = NumberOf(part))
+            parsed.damageList.push_back(RoundHalfUp(*value));
+    }
+    const std::optional<double> damage =
+        parsed.damageList.empty() ? std::nullopt : std::optional<double>(parsed.damageList.front());
     move.damageAuto = !damage.has_value();
     const size_t strikeCount = std::max<size_t>(1, parsed.strikes.size());
     if (damage) {
@@ -587,11 +629,14 @@ void ComputeDamage(const RawMove& raw, const BossTiming& timing, const std::vect
             const Parsed& ref = (*references)[static_cast<size_t>(strike.ref)];
             parsed.strikeDamage.push_back(ref.strikeDamage.empty() ? ref.move.damage : ref.strikeDamage[0]);
         } else if (move.damageAuto) {
-            const double gap = (k > 0 ? SizeGap(strike.size, timing) + (strike.feint ? timing.feintFrames : 0) : pre) +
+            // 一撃の前の間：書いた F（「22/12/22」の 12）があればそれ、無ければ小中大の構え。
+            const int before =
+                strike.gap >= 0 ? std::max(strike.gap, kMinimumWrittenGap) : SizeGap(strike.size, timing);
+            const double gap = (k > 0 ? before + (strike.feint ? timing.feintFrames : 0) : pre) +
                                (k + 1 == parsed.strikes.size() ? post : 0.0);
             parsed.strikeDamage.push_back(autoDamage(gap));
         } else {
-            parsed.strikeDamage.push_back(move.damage);
+            parsed.strikeDamage.push_back(parsed.damageList[std::min(k, parsed.damageList.size() - 1)]);
         }
     }
 }
@@ -640,6 +685,7 @@ Parsed ParseMove(const RawMove& raw, const BossTypeDefaults* types, const BossTi
     const BossTypeDefaults& defaults = types[ReadType(raw, types, move)];
     double pre = NumberOf(raw[Column::Pre]).value_or(defaults.pre);
     const double post = NumberOf(raw[Column::Post]).value_or(defaults.post);
+    move.timingWritten = !raw[Column::Pre].empty() || !raw[Column::Act].empty() || !raw[Column::Post].empty();
     pre = ParseActSegments(raw, defaults, timing, self, references, parsed, pre);
     ReadMoveConditions(raw, defaults, move);
     move.pre = static_cast<int>(pre);
@@ -693,6 +739,9 @@ void BuildStrikes(Parsed& parsed, const std::vector<Parsed>& first) {
                 data.knockDistance = ref.knockDistance;
             }
         }
+        // 威力を一撃ごとに並べた時は、連撃でない型（攻撃中を「当たり/間/当たり」で書く型）も当たりの順に配る。
+        if (!parsed.damageList.empty())
+            data.damage = parsed.damageList[std::min(static_cast<size_t>(hitIndex), parsed.damageList.size() - 1)];
         move.strikes.push_back(data);
         ++hitIndex;
     }
