@@ -1,5 +1,7 @@
 #include "FinalPhaseShow.h"
 
+#include "FinalPhaseLens.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -128,6 +130,8 @@ void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
     default: break;
     }
     BossCinematicShared::KeepFilmPose(world, state, state.beat == FinalBeat::Show && !state.skipped);
+    // レンズの効果（黒帯・ピント・動きのぼかし）：演技の間だけ。渡しの段で引っ込める。
+    FinalPhaseLens::Submit(world, final, state.showSeconds, state.beat == FinalBeat::Show && !state.skipped, dt);
     if (state.beat != FinalBeat::Done || final.testFaceSerpent)
         state.focus = Focus(final);
     // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（変わり目の演出と同じ）。

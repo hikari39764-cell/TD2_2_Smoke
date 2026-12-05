@@ -27,9 +27,8 @@ enum class FinalCue {
     Roar,    // 大蛇の目が光り、吠える（roarSeconds を 0 から数える）
     Coil,    // 場の上を回る（見た目の拍）
     Flee,    // 逃げる（見た目の拍）
-    Look,    // プレイヤーへ切り替える：プレイヤーのクリップ（PlayerAnim.<クリップ>）を流し始める
-    Summon,  // プレイヤーがしゃがんで雲を呼ぶ：筋斗雲が遠くから飛んで来る（まだ乗らない）
-    Mount,   // 跳んで雲に乗る：ここからプレイヤーは Ride、筋斗雲は Riding（位置は跳ばない）
+    Summon,  // 筋斗雲が遠くから飛んで来る（まだ乗らない）
+    Mount,   // 雲が足元に着いて乗る：ここからプレイヤーは Ride、筋斗雲は Riding（位置は跳ばない）
     Settle,  // カメラをゲーム（騎乗）のカメラへ戻し始め、止めていた操作を返し、大蛇を追跡戦へ
     Count
 };
@@ -55,6 +54,22 @@ struct FinalClipCues {
     size_t count = 0;
 };
 
+// レンズの効果の区間（演出の資産のイベント区間 Focus:…・Blur:…）。
+struct FinalLensClip {
+    float start = 0.0f;
+    float length = 0.0f;
+    // ピント：a0 → a1 が距離 (m)、b0 が強さ（ぼかしの倍率）。ぼかし：a0 がシャッター角 (度)、b0 が長さの上限 (画素)。
+    float a0 = 0.0f;
+    float a1 = 0.0f;
+    float b0 = 0.0f;
+    bool blur = false;
+};
+inline constexpr size_t kFinalLensClipCapacity = 64;
+struct FinalLensClips {
+    std::array<FinalLensClip, kFinalLensClipCapacity> items{};
+    size_t count = 0;
+};
+
 // 第 3 段階の入りの演出の実行時の状態（保存しない）。
 struct FinalPhaseState {
     FinalBeat beat = FinalBeat::None;
@@ -67,6 +82,12 @@ struct FinalPhaseState {
     // 演出の資産：流している手綱、イベント区間（拍ごと）、クリップの区間、演技の長さの上限 (tick)。
     HIKARI::GameProjectSequencePlaybackHandle sequence{};
     std::array<FinalCueTime, kFinalCueCount> cues{};
+    // レンズの効果：資産から読んだ区間と、いま掛けている強さ（黒帯・ピント・動きのぼかし。実時間で寄せる）。
+    FinalLensClips lens;
+    float lensBars = 0.0f;
+    float lensFocusWeight = 0.0f;
+    float lensShutter = -1.0f;
+    float lensPixels = -1.0f;
     FinalClipCues bossClips;
     FinalClipCues playerClips;
     int showTicks = 0;

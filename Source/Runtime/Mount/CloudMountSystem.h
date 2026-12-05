@@ -5,6 +5,8 @@
 
 namespace Project_TD2_2 {
 
+struct CloudScriptPath;
+
 // 演出がプレイヤーを雲に乗せた結果：乗せた（もう乗っていた）・乗せられない状態なので次の tick にまた試す・
 // プレイヤーに筋斗雲が無い。
 enum class CloudScriptResult { Done, Retry, Missing };
@@ -21,9 +23,11 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 // 演出から使う入口（演出の止め HoldForCinematic の間も使える。固定 tick の中で呼ぶ。tick は記録に出すだけ）。
 // 雲を呼ぶ：プレイヤーはまだ乗らず、雲が flySeconds 秒（0 以下は項目どおり）で飛んで来て足元で待つ。playerObject に
 // 筋斗雲と Player が無ければ false。もう呼んである・乗っている時は何もせず true。
-// pour なら、雲は飛んで来ずに、プレイヤーの持つひょうたんの口の先で flySeconds 秒かけて湧く。
+// pour なら、雲は飛んで来ない：flySeconds 秒の間、プレイヤーの持つひょうたんの口から煙が流れ落ちて足元に溜まり、
+// 終わりにかけて、足元（乗る所）で雲の本体が湧く。
+// path があれば、飛んで来る道を演出が決める（無ければ、項目どおり後ろから）。
 bool ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, float flySeconds, bool pour,
-                  uint64_t tick);
+                  uint64_t tick, const CloudScriptPath* path = nullptr);
 // プレイヤーを雲に乗せる：その場で Ride・騎乗にし、体の中心を lift m だけ liftSeconds 秒で持ち上げる（位置は跳ばない）。
 // waitForScript の場面はここから使えるようになる。
 CloudScriptResult ScriptMount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, float lift,

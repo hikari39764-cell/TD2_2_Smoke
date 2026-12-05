@@ -114,6 +114,11 @@ void StartSummon(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount
 void Toggle(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& mount, Player& player, uint64_t tick) {
     const CloudMountState next = CloudMountRules::NextOnToggle(mount.state);
     if (next == CloudMountState::Dismissing) {
+        // 外からの制限（第 3 段階）の間は降りられない。
+        if (mount.external.ticks > 0 && mount.external.blockDismount) {
+            Log(object, mount, "DismountBlocked", tick);
+            return;
+        }
         CloudMountRules::Enter(mount, CloudMountState::Dismissing);
         Log(object, mount, "Dismiss", tick);
         return;
@@ -543,7 +548,7 @@ void CloudMountSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
 }
 
 bool CloudMountSystem::ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
-                                    float flySeconds, bool pour, uint64_t tick) {
+                                    float flySeconds, bool pour, uint64_t tick, const CloudScriptPath* path) {
     const HIKARI::ObjectView object = world.FindObject(playerObject);
     CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
     if (mount == nullptr || ComponentLookup::GameOnObject<Player>(object) == nullptr)
@@ -553,7 +558,7 @@ bool CloudMountSystem::ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjec
         return true;
     HIKARI::GameProjectTransform transform{};
     object.GetWorldTransform(transform);
-    CloudMountRules::BeginScriptedSummon(*mount, transform.position.y, flySeconds, pour);
+    CloudMountRules::BeginScriptedSummon(*mount, transform.position.y, flySeconds, pour, path);
     char extra[64]{};
     std::snprintf(extra, sizeof(extra), "fly=%.3f pour=%d", static_cast<double>(flySeconds), static_cast<int>(pour));
     Log(object, *mount, "ScriptSummon", tick, extra);

@@ -120,6 +120,8 @@ void ApplyLimits(Serpent& serpent, SerpentPlayerView& view, float dt) {
         return;
     CloudMountExternal external;
     external.speedScale = attack.slowScale;
+    // 第 3 段階の間は、雲から降りられない。
+    external.blockDismount = true;
     external.ticks = kLimitTicks;
     if (chase.railKnown && chase.wallsLatched) {
         const SerpentRail::Frame frame = SerpentRail::At(serpent, chase.playerArc);

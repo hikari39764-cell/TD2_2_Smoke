@@ -412,7 +412,8 @@ float CloudMountRules::VerticalSpeed(const CloudMount& mount, float dt) {
     return lifting ? SummonVerticalSpeed(mount, dt) : mount.velocity.y;
 }
 
-void CloudMountRules::BeginScriptedSummon(CloudMount& mount, float y, float flySeconds, bool pour) {
+void CloudMountRules::BeginScriptedSummon(CloudMount& mount, float y, float flySeconds, bool pour,
+                                          const CloudScriptPath* path) {
     mount.summonStartY = y;
     mount.summonTargetY = y + std::max(mount.rideHeight, kScriptedSummonMinLift);
     mount.velocity = {};
@@ -420,6 +421,9 @@ void CloudMountRules::BeginScriptedSummon(CloudMount& mount, float y, float flyS
     mount.scriptWaiting = true;
     mount.scriptFlySeconds = flySeconds;
     mount.scriptPour = pour;
+    mount.scriptPath = path != nullptr;
+    if (path != nullptr)
+        mount.scriptRoute = *path;
 }
 
 void CloudMountRules::BeginScriptedRide(CloudMount& mount, float y, float lift, int liftFrames) {

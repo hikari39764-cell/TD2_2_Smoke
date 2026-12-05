@@ -39,9 +39,17 @@ void CloudMountArrival::Begin(const CloudMount& mount, CloudMountArrivalState& s
     if (mount.scriptWaiting && mount.scriptFlySeconds > 0.0f)
         state.flySeconds = std::max(kMinimumFlySeconds, mount.scriptFlySeconds);
     // 道の長さの見積もり（弦と、曲がりの点を通る折れ線の平均）。出だしの速さは 平均 × 進みの曲線の傾き（ease の冪）。
+    // 演出が道を決めた時は、その道と長さのまま（縮めない）。
+    const bool scripted = mount.scriptWaiting && mount.scriptPath;
+    if (scripted) {
+        from = mount.scriptRoute.from;
+        bend = mount.scriptRoute.bend;
+    }
+    state.showAmount = scripted ? std::max(0.0f, mount.scriptRoute.amount) : 1.0f;
+    state.showTrail = scripted ? std::max(0.0f, mount.scriptRoute.trail) : 1.0f;
     const float length = 0.5f * (Length(from) + Length(Difference(from, bend)) + Length(bend));
     const float peak = std::max(1.0f, mount.summonFlyEasePower) * length / state.flySeconds;
-    if (mount.summonFlySpeedLimit > 0.0f && peak > mount.summonFlySpeedLimit) {
+    if (!scripted && mount.summonFlySpeedLimit > 0.0f && peak > mount.summonFlySpeedLimit) {
         const float shrink = mount.summonFlySpeedLimit / peak;
         from = Scale(from, shrink);
         bend = Scale(bend, shrink);

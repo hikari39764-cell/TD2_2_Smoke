@@ -1,0 +1,14 @@
+{
+  "displayName": "NimbusPour",
+  "guid": "d52f929aae8d4649f4b2ae348109dfb5",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/NimbusPour.hvfx",
+  "type": "VfxEffect"
+}

@@ -176,6 +176,9 @@
           "id": 10,
           "properties": {
             "boundsRadius": 450.0,
+            "pourEffect": {
+              "$hikari.assetGuid": "d52f929aae8d4649f4b2ae348109dfb5"
+            },
             "waitForScript": true
           },
           "type": "TD2_2.CloudMount"

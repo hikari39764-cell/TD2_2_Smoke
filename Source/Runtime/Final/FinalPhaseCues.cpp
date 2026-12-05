@@ -10,6 +10,7 @@
 #include "../Gourd/GourdRules.h"
 #include "../Gourd/GourdShotComponent.h"
 #include "../Gourd/GourdShotVisuals.h"
+#include "../Mount/CloudMountComponent.h"
 #include "../Mount/CloudMountSystem.h"
 #include "FinalPhaseRules.h"
 #include "SerpentPath.h"
@@ -60,7 +61,7 @@ void Hit(const FinalPhase& final) {
     });
 }
 
-// 雲が出て来る（ひょうたんから注ぎ出す・飛んで来る）長さ：資産の Final.Summon から Final.Mount まで（流す速さで割る）。
+// 雲が出て来る（飛んで来る・ひょうたんから注ぎ出す）長さ：資産の Final.Summon から Final.Mount まで（流す速さで割る）。
 // 無ければ項目の値。
 float SummonSeconds(const FinalPhase& final) {
     if (final.state.skipped)
@@ -82,6 +83,20 @@ float JumpSeconds(const FinalPhase& final, const Serpent& serpent) {
     if (erupt.start >= 0.0f && settle.start >= erupt.start)
         return settle.start - erupt.start;
     return SerpentPath::EndSeconds(serpent);
+}
+
+// 雲が飛んで来る道（足元から見た位置）：前＝舞台の外向き（崖の先。大蛇の飛び去った方）の高い空から、足元の手前で
+// 回り込んで滑り込む。
+CloudScriptPath CloudPath(const FinalPhase& final) {
+    const Vec3 forward = FinalPhaseRules::StageDirection(final, {0.0f, 0.0f, -1.0f});
+    const Vec3 right = VectorMath::Normalize(VectorMath::Cross(forward, {0.0f, 1.0f, 0.0f}), {-1.0f, 0.0f, 0.0f});
+    const auto at = [&](float ahead, float side, float height) {
+        return VectorMath::Add(VectorMath::Add(VectorMath::Scale(forward, ahead), VectorMath::Scale(right, side)),
+                               Vec3{0.0f, height, 0.0f});
+    };
+    return {at(final.finalCloudFromAhead, final.finalCloudFromSide, final.finalCloudFromHeight),
+            at(final.finalCloudBendAhead, final.finalCloudBendSide, final.finalCloudBendHeight), final.finalCloudAmount,
+            final.finalCloudTrail};
 }
 
 template <class Callback>
@@ -124,11 +139,13 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
         WithSerpent([&](Serpent& serpent) { SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick); });
         break;
     case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
-    case FinalCue::Summon:
+    case FinalCue::Summon: {
+        const CloudScriptPath path = CloudPath(final);
         state.cloudSummoned =
             CloudMountSystem::ScriptSummon(frame.world, frame.playerObject, SummonSeconds(final),
-                                           final.finalSummonPour && !state.skipped, frame.boss.tick);
+                                           final.finalSummonPour && !state.skipped, frame.boss.tick, &path);
         break;
+    }
     case FinalCue::Mount:
         if (!Mount(frame, final))
             return false;

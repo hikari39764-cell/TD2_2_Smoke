@@ -1,5 +1,7 @@
 #include "FinalPhaseRules.h"
 
+#include "FinalPhaseLens.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -34,8 +36,8 @@ constexpr float kGoneScale = 0.001f;
 
 // イベント区間の名前 → 拍。
 constexpr std::array<std::string_view, kFinalCueCount> kCueNames{
-    "Final.Stagger", "Final.Shot", "Final.Impact", "Final.Tip",  "Final.Gone",   "Final.Rumble", "Final.Erupt",
-    "Final.Roar",    "Final.Coil", "Final.Flee",   "Final.Look", "Final.Summon", "Final.Mount",  "Final.Settle"};
+    "Final.Stagger", "Final.Shot", "Final.Impact", "Final.Tip",    "Final.Gone",  "Final.Rumble", "Final.Erupt",
+    "Final.Roar",    "Final.Coil", "Final.Flee",   "Final.Summon", "Final.Mount", "Final.Settle"};
 constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 
@@ -222,6 +224,9 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
     }
     if (HoldsPlayer(final) && frame.player != nullptr)
         PlayerRules::HoldForCinematic(*frame.player, kHoldTicks);
+    // 体は崖から落ちて消えるので、ロックオンは外しておく（カメラが、落ちた体を追って崖の下を向かない）。
+    if (frame.player != nullptr)
+        PlayerRules::ReleaseLock(*frame.player);
     FinalPhaseStage::PlacePlayer(frame, *final);
     if (state.skipRequested && HoldsPlayer(final)) {
         Skip(frame, bossObject, *final);
@@ -309,6 +314,7 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
     state.cues.fill({});
     state.bossClips = {};
     state.playerClips = {};
+    state.lens = {};
     std::array<HIKARI::GameProjectSequenceEventClip, HIKARI::kGameProjectSequenceMaximumEventClips> clips{};
     const uint32_t total = world.GetSequence().GetEventClips(handle, clips.data(), static_cast<uint32_t>(clips.size()));
     const size_t count = std::min(static_cast<size_t>(total), clips.size());
@@ -322,6 +328,8 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
             AddClip(state.playerClips, name.substr(kPlayerClipPrefix.size()), clips[k]);
             continue;
         }
+        if (FinalPhaseLens::AddClip(state, name, clips[k].startSeconds, clips[k].durationSeconds))
+            continue;
         for (size_t c = 0; c < kFinalCueCount; ++c) {
             if (name == kCueNames[c] && state.cues[c].start < 0.0f)
                 state.cues[c] = {clips[k].startSeconds, std::max(0.0f, clips[k].durationSeconds)};

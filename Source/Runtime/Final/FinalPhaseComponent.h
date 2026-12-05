@@ -47,12 +47,48 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalMountLiftSeconds, 0.4f, "…持ち上げる長さ (秒)", HIKARI::Range(0.05f, 3.0f))
     FIELD(float, finalSummonFallbackSeconds, 1.5f, "雲が出て来る長さ（資産に Final.Mount が無い時。秒）",
           HIKARI::Range(0.1f, 10.0f))
+    FIELD(float, finalCloudFromAhead, 6.0f,
+          "雲が飛んで来る道：飛び始めの、前への距離 (m。前＝肩越しのカメラが向いている向き＝大蛇の飛び去った方)",
+          HIKARI::Range(-200.0f, 200.0f))
+    FIELD(float, finalCloudFromSide, -46.0f, "…右への距離 (m。負で左)", HIKARI::Range(-200.0f, 200.0f))
+    FIELD(float, finalCloudFromHeight, 19.0f, "…足元からの高さ (m)", HIKARI::Range(-50.0f, 200.0f))
+    FIELD(float, finalCloudBendAhead, 3.0f, "…足元の手前で回り込む所：前への距離 (m)", HIKARI::Range(-50.0f, 50.0f))
+    FIELD(float, finalCloudBendSide, -9.0f, "…右への距離 (m。負で左から回り込む)", HIKARI::Range(-50.0f, 50.0f))
+    FIELD(float, finalCloudBendHeight, 0.8f, "…足元からの高さ (m)", HIKARI::Range(-10.0f, 50.0f))
+    FIELD(float, finalCloudAmount, 1.8f, "飛んで来る間の雲の量の倍率（筋斗雲の「飛んで来る間の雲の量」に掛ける）",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, finalCloudTrail, 2.5f, "飛んで来る間の軌跡の帯の明るさの倍率", HIKARI::Range(0.0f, 8.0f))
     FIELD(bool, finalSummonPour, true, "雲をひょうたんから注ぎ出す（切ると、遠くから飛んで来る）",
-          HIKARI::Tip("入れると、Final.Summon から Final.Mount までの間、プレイヤーが右手に持ったひょうたんの口の先で雲が"
-                      "少しずつ湧きます。湧き方と口からの霧は、プレイヤーの CloudMount の「注ぐ」の項目で決めます。"))
+          HIKARI::Tip("入れると、Final.Summon から Final.Mount までの間、プレイヤーが右手に持ったひょうたんの口から煙が"
+                      "流れ落ちて足元に溜まり、終わりにかけて足元で雲が湧きます。口からの煙・足元に溜まる煙・雲の"
+                      "湧き方は、プレイヤーの CloudMount の「注ぐ」の項目で決めます。"))
     FIELD(float, finalPourTilt, 0.55f, "注ぐ：ひょうたんの口を下へ傾ける量（0 で水平。1 で斜め 45 度）",
           HIKARI::Range(-2.0f, 4.0f))
     FIELD(float, finalClipBlendOutSeconds, 0.3f, "演出のクリップを外す時に、ふだんの姿へ混ぜる長さ (秒)",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(
+        float, finalBarsAspect, 2.39f, "レンズ：演技の間の上下の黒帯の横縦比（0 で出さない。2.39 が映画の横長）",
+        HIKARI::Range(0.0f, 4.0f),
+        HIKARI::Tip("ピントの距離・ぼかしの強さ・動きのぼかしの強い所は、演出の資産のイベント区間（Focus:…・Blur:…）で"
+                    "カットごとに決めています。ここは、全体に掛かる倍率と、既定の値です。"))
+    FIELD(float, finalBarsFadeSeconds, 0.6f, "レンズ：黒帯が出る・引っ込む長さ (秒)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, finalFocusNearBlurPixels, 9.0f, "レンズ：手前のぼけの大きさ（1080p の画素。資産の強さ 1 の時）",
+          HIKARI::Range(0.0f, 64.0f))
+    FIELD(float, finalFocusFarBlurPixels, 12.0f, "レンズ：奥のぼけの大きさ（1080p の画素。資産の強さ 1 の時）",
+          HIKARI::Range(0.0f, 64.0f))
+    FIELD(float, finalFocusRangeShare, 0.18f, "レンズ：はっきり写る奥行き（ピントの距離に対する割合）",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, finalFocusNearShare, 0.45f, "レンズ：手前がぼけ切るまでの奥行き（ピントの距離に対する割合）",
+          HIKARI::Range(0.01f, 2.0f))
+    FIELD(float, finalFocusFarShare, 1.2f, "レンズ：奥がぼけ切るまでの奥行き（ピントの距離に対する割合）",
+          HIKARI::Range(0.01f, 8.0f))
+    FIELD(float, finalFocusFadeSeconds, 0.25f, "レンズ：ピントの効果が出る・引っ込む長さ (秒)",
+          HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, finalMotionBlurShutter, 200.0f, "レンズ：演技の間の動きのぼかし（シャッター角 度。0 で無し）",
+          HIKARI::Range(0.0f, 720.0f))
+    FIELD(float, finalMotionBlurMaxPixels, 28.0f, "レンズ：動きのぼかしの長さの上限（1080p の画素）",
+          HIKARI::Range(0.0f, 128.0f))
+    FIELD(float, finalMotionBlurBlendSeconds, 0.12f, "レンズ：動きのぼかしの強さを変える長さ (秒)",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, finalSettleSeconds, 1.4f, "渡し：最後のカメラからゲーム（騎乗）のカメラへ混ぜる長さ (秒)",
           HIKARI::Range(0.0f, 5.0f))
