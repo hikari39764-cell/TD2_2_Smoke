@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentBodyChunk",
+  "guid": "962e9223a47dbd980af311850c1773eb",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentBodyChunk.hvfx",
+  "type": "VfxEffect"
+}

@@ -43,24 +43,24 @@ void Trace(const Serpent& serpent, const SerpentPlayerView& view, uint64_t tick)
     const float smoke = view.gourd != nullptr ? GourdRules::GetSmoke(*view.gourd) : -1.0f;
     GameLog::InfoBounded<640>(
         "Serpent",
-        "Trace tick=%llu mode=%s modeSeconds=%.3f script=%.3f scriptTarget=%.3f head=(%.2f,%.2f,%.2f) "
-        "forward=(%.3f,%.3f,%.3f) up=(%.3f,%.3f,%.3f) speed=%.2f target=%.2f distance=%.2f playerSpeed=%.2f "
-        "returning=%d length=%.2f cap=%.2f spine=%zu smoke=%.2f empty=%d riding=%d charge=%.2f roar=%.3f "
-        "bolts=%d/%d mists=%d/%d/%d/%d slow=%.2f",
+        "Trace tick=%llu mode=%s modeSeconds=%.3f script=%.3f head=(%.2f,%.2f,%.2f) forward=(%.3f,%.3f,%.3f) "
+        "speed=%.2f target=%.2f distance=%.2f returning=%d stage=%d flee=%.2f rail=%d at=(%.2f,%.2f) walls=%d "
+        "playerSpeed=%.2f length=%.2f spine=%zu smoke=%.2f riding=%d boost=%d charge=%.2f presence=%.2f "
+        "bolts=%d/%d mists=%d/%d/%d/%d slow=%.2f force=%d",
         static_cast<unsigned long long>(tick), SerpentRules::ModeName(state.mode),
         static_cast<double>(serpent.modeSeconds), static_cast<double>(serpent.scriptSeconds),
-        static_cast<double>(serpent.scriptTarget), static_cast<double>(state.headPosition.x),
-        static_cast<double>(state.headPosition.y), static_cast<double>(state.headPosition.z),
-        static_cast<double>(state.headForward.x), static_cast<double>(state.headForward.y),
-        static_cast<double>(state.headForward.z), static_cast<double>(state.headUp.x),
-        static_cast<double>(state.headUp.y), static_cast<double>(state.headUp.z), static_cast<double>(state.speed),
-        static_cast<double>(chase.targetSpeed), static_cast<double>(chase.distance),
-        static_cast<double>(VectorMath::Length(view.velocity)), static_cast<int>(chase.returning),
-        static_cast<double>(state.bodyLength), static_cast<double>(serpent.lengthCap), state.spineCount,
-        static_cast<double>(smoke), static_cast<int>(serpent.smoke.empty), static_cast<int>(view.riding),
-        static_cast<double>(state.charge), static_cast<double>(state.roarSeconds), attack.boltsHit, attack.boltsFired,
-        attack.mistsAbsorbed, attack.mistsBurst, attack.mistsFaded, attack.mistsSpawned,
-        static_cast<double>(attack.slowScale));
+        static_cast<double>(state.headPosition.x), static_cast<double>(state.headPosition.y),
+        static_cast<double>(state.headPosition.z), static_cast<double>(state.headForward.x),
+        static_cast<double>(state.headForward.y), static_cast<double>(state.headForward.z),
+        static_cast<double>(state.speed), static_cast<double>(chase.targetSpeed), static_cast<double>(chase.distance),
+        static_cast<int>(chase.returning), static_cast<int>(chase.stage), static_cast<double>(chase.fleeSpeed),
+        static_cast<int>(chase.railKnown), static_cast<double>(chase.playerX), static_cast<double>(chase.playerY),
+        static_cast<int>(chase.wallsLatched), static_cast<double>(VectorMath::Length(chase.playerVelocity)),
+        static_cast<double>(state.bodyLength), state.spineCount, static_cast<double>(smoke),
+        static_cast<int>(view.riding), static_cast<int>(view.boosting), static_cast<double>(state.charge),
+        static_cast<double>(state.presence), attack.boltsHit, attack.boltsFired, attack.mistsAbsorbed,
+        attack.mistsBurst, attack.mistsFaded, attack.mistsSpawned, static_cast<double>(attack.slowScale),
+        static_cast<int>(chase.forcing));
 }
 
 } // namespace
@@ -97,7 +97,6 @@ void SerpentRules::BeginScripted(HIKARI::WorldView& world, Serpent& serpent, uin
     serpent.lengthCap = serpent.showLength;
     serpent.chase = {};
     SerpentAttacks::Reset(serpent);
-    serpent.smoke = {};
     SerpentMotion::ResetTrail(serpent);
     SerpentMotion::SetHead(serpent, state.headPosition, start.velocity, 0.0f);
     LogMode(serpent, from, "erupt", tick);
@@ -164,7 +163,7 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
         if (state.mode == SerpentMode::Scripted)
             SerpentMotion::StepScripted(serpent, dt);
         else
-            SerpentChaseRules::Step(world, serpent, view, dt, frame.fixedTickIndex);
+            SerpentChaseRules::Step(serpent, view, dt, frame.fixedTickIndex);
         Trace(serpent, view, frame.fixedTickIndex);
     });
 }

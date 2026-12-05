@@ -12,10 +12,13 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
+#include "../Combat/Damageable.h"
 #include "../Common/VectorMath.h"
+#include "../Gourd/GourdRules.h"
 #include "../Player/PlayerRules.h"
 #include "FinalPhaseCues.h"
 #include "FinalPhaseStage.h"
+#include "SerpentChaseRules.h"
 #include "SerpentRules.h"
 
 namespace Project_TD2_2 {
@@ -155,6 +158,29 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
     Enter(frame.boss, final, FinalBeat::Settle);
 }
 
+// 追跡戦で大蛇の頭に追い付いたら、少し置いて撃破にする：第 3 段階の間は当たらないボスの HP を、ここで空にする
+// （次の tick にボスが撃破になり、戦いの流れが勝ちにする）。
+void WinWhenCaught(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    if (state.won)
+        return;
+    float caught = -1.0f;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        caught = std::max(caught, SerpentChaseRules::CaughtSeconds(serpent));
+    });
+    if (caught < 0.0f || caught < final.finalWinDelaySeconds)
+        return;
+    state.won = true;
+    ComponentLookup::ForEachOnObject<Damageable>(bossObject, [&](HIKARI::ObjectView, Damageable& health) {
+        health.invulnerable = false;
+        health.incomingScale = 1.0f;
+        const bool applied = health.Apply(health.Health(), {0.0f, -1.0f, 0.0f});
+        GameLog::InfoBounded<160>("Boss", "FinalWin tick=%llu caught=%.3f applied=%d health=%.3f",
+                                  static_cast<unsigned long long>(frame.boss.tick), static_cast<double>(caught),
+                                  static_cast<int>(applied), static_cast<double>(health.Health()));
+    });
+}
+
 } // namespace
 
 void FinalPhaseRules::Begin(Boss& boss, FinalPhase& final) {
@@ -169,6 +195,13 @@ void FinalPhaseRules::Begin(Boss& boss, FinalPhase& final) {
     boss.aimTwistTarget = 0.0f;
     Enter(boss, final, FinalBeat::Begin);
     Log(boss, final, "Begin", "");
+    // 追跡戦は筋斗雲が霧を使い続ける。少ない霧で入るとすぐ雲を降ろされるので、入る時に満たす。
+    if (final.finalRefillSmoke)
+        ComponentLookup::ForEachGame<Gourd>([](HIKARI::ObjectView, Gourd& gourd) {
+            const float added = GourdRules::AddSmoke(gourd, GourdRules::GetCapacity(gourd));
+            GameLog::InfoBounded<96>("Boss", "FinalRefill added=%.2f smoke=%.2f", static_cast<double>(added),
+                                     static_cast<double>(GourdRules::GetSmoke(gourd)));
+        });
     // 確かめ用：演出を飛ばして追跡戦から始める（次の tick に飛ばす。押した時と同じ道）。
     if (final.testStartChase)
         state.skipRequested = true;
@@ -184,6 +217,7 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         // 雲に乗せられないまま済みへ来た時は、乗せられるまで試し続ける。
         if (!AllActed(*final))
             ActCues(frame, *final, -1.0f);
+        WinWhenCaught(frame, bossObject, *final);
         return;
     }
     if (HoldsPlayer(final) && frame.player != nullptr)

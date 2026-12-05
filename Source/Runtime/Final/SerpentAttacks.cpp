@@ -9,7 +9,9 @@
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/PlayerRules.h"
+#include "SerpentChaseRules.h"
 #include "SerpentMotion.h"
+#include "SerpentRail.h"
 
 namespace Project_TD2_2::SerpentAttacks {
 namespace {
@@ -17,15 +19,48 @@ namespace {
 using Vec3 = HIKARI::GameProjectFloat3;
 using VectorMath::Add;
 using VectorMath::Difference;
+using VectorMath::Dot;
 using VectorMath::Length;
 using VectorMath::Scale;
 
-enum class Kind { None = 0, Bolt = 1, Mist = 2 };
+// 攻撃の種類（SerpentAttackRuntime::lastPattern に番号で覚える）。
+enum class Pattern {
+    Curtain, // 幕：縦の雷で何列かを同時に塞ぐ（空いた列へ移る）
+    Bars,    // 横の雷：何段かを同時に通す（空いた段へ移る）
+    Sweep,   // 続けて来る幕：空いた列が 1 つずつずれていく
+    Cross,   // 幕と横の雷が同時
+    Aimed,   // プレイヤーの所へ縦の雷が続けて落ちる（止まらずに動く）
+    Mist,    // 黒い霧の塊を吐く
+};
+// 追い上げの段：序盤・中盤・終盤。
+enum class Tier { Far, Mid, Near };
 
-// 雷が出る体の所：頭からこの長さより後ろ、体の長さのこの割合より前。
-constexpr float kBoltMinArc = 6.0f;
-constexpr float kBoltMaxShare = 0.85f;
+// 同じ幕の雷が 2 本当たらないように、当たった後この秒は次の雷を当てない。
+constexpr float kHitGuardSeconds = 0.3f;
+// 雷・霧で倒れない設定の間、雲の上のプレイヤーに残す HP。
+constexpr float kRideSpareHealth = 1.0f;
+// 枠の前の向きを、プレイヤーの飛ぶ向きから取る速さの下限 (m/秒。これより遅ければ、大蛇の道筋の向き)。
+constexpr float kHeadingSpeed = 4.0f;
+// 落ちた tick に、雷の断面から前後へこれより離れていれば当たらない (m。予兆の間に断面が追い切れなかった時)。
+constexpr float kStrikeDepth = 8.0f;
+// 霧の塊を吐く所の、プレイヤーの前への長さの下限 (m。大蛇がこれより近い・横や後ろにいる時は、前のこの所から来る)。
+constexpr float kMistMinAhead = 40.0f;
+// 霧の塊を吐いた後、中盤からはこの割合で、この秒の後に横の雷を足す（吸いながらよける）。
+constexpr float kMistBarsChance = 0.5f;
+constexpr float kMistBarsDelay = 1.0f;
+// 続けて来る幕・追う雷の数（中盤・終盤）。
+constexpr int kRepeatMid = 3;
+constexpr int kRepeatNear = 4;
+// 追い付いた時に頭へ落ちる雷（見た目だけ）：数、最初の雷までの秒、続く雷の間の秒、空の出る所の高さと左右の間 (m)、
+// 落ちた所で弾ける放電の大きさ（体の太さに対する倍率）。
+constexpr int kCaughtBolts = 3;
+constexpr float kCaughtFirstSeconds = 0.12f;
+constexpr float kCaughtGapSeconds = 0.22f;
+constexpr float kCaughtHeight = 85.0f;
+constexpr float kCaughtSpread = 26.0f;
+constexpr float kCaughtBurstScale = 2.5f;
 constexpr float kTiny = 1e-4f;
+const Vec3 kUp{0.0f, 1.0f, 0.0f};
 
 float Random01(SerpentAttackRuntime& attack) {
     uint32_t& s = attack.random;
@@ -37,17 +72,29 @@ float Random01(SerpentAttackRuntime& attack) {
     return static_cast<float>(s >> 8) * (1.0f / 16777216.0f);
 }
 
+// 0 以上 count 未満の整数。
+int RandomInt(SerpentAttackRuntime& attack, int count) {
+    const int limit = std::max(count, 1);
+    return std::min(limit - 1, static_cast<int>(Random01(attack) * static_cast<float>(limit)));
+}
+
 void Log(const char* what, uint64_t tick, uint32_t serial, Vec3 at, const char* extra) {
     GameLog::InfoBounded<320>("Serpent", "%s tick=%llu serial=%u at=(%.2f,%.2f,%.2f) %s", what,
                               static_cast<unsigned long long>(tick), serial, static_cast<double>(at.x),
                               static_cast<double>(at.y), static_cast<double>(at.z), extra);
 }
 
+const char* AxisName(SerpentBoltAxis axis) { return axis == SerpentBoltAxis::Vertical ? "V" : "H"; }
+
 // 当たった：乗っていれば雲の上のまま HP を減らし、乗っていなければのけぞる。雲を少し遅くする。当たりが通ったか。
+// 追跡戦は仕上げの見せ場なので、chaseHitsCanKill を入れない限り、雲の上では HP を kRideSpareHealth 残す（残りが
+// それ以下なら、当たりは通らない）。
 bool HitPlayer(Serpent& serpent, SerpentPlayerView& view, float damage, Vec3 from, float slowSeconds, float slowScale) {
     if (view.player == nullptr)
         return false;
-    const bool applied = view.riding ? PlayerRules::ApplyRideDamage(*view.player, damage)
+    const float rideDamage =
+        serpent.chaseHitsCanKill ? damage : std::min(damage, PlayerRules::GetHealth(*view.player) - kRideSpareHealth);
+    const bool applied = view.riding ? PlayerRules::ApplyRideDamage(*view.player, rideDamage)
                                      : PlayerRules::ApplyDamage(*view.player, damage, Difference(view.center, from),
                                                                 PlayerDamageKind::Stagger);
     if (!applied)
@@ -58,56 +105,139 @@ bool HitPlayer(Serpent& serpent, SerpentPlayerView& view, float damage, Vec3 fro
     return true;
 }
 
-// ---- 雷 ----
-
-bool BoltCharging(const SerpentState& state) {
-    return std::any_of(std::begin(state.bolts), std::end(state.bolts),
-                       [](const SerpentBolt& bolt) { return bolt.phase == SerpentBoltPhase::Charge; });
+Tier TierOf(const Serpent& serpent) {
+    const float progress = SerpentChaseRules::Progress(serpent);
+    if (progress >= serpent.attackNearProgress)
+        return Tier::Near;
+    return progress >= serpent.attackMidProgress ? Tier::Mid : Tier::Far;
 }
 
-void StartBolts(Serpent& serpent, const SerpentPlayerView& view, int count, uint64_t tick) {
+// ---- 枠と、列・段
+
+// 今のプレイヤーの所と飛んでいる水平の向きで、攻撃を置く枠を取る。ほとんど止まっている時は、大蛇の道筋の向き。
+SerpentStrikeFrame FrameNow(const Serpent& serpent) {
+    const SerpentChaseRuntime& chase = serpent.chase;
+    SerpentStrikeFrame frame;
+    frame.origin = chase.lastPlayer;
+    const Vec3 flat{chase.playerVelocity.x, 0.0f, chase.playerVelocity.z};
+    const Vec3 along = SerpentRail::At(serpent, chase.playerArc).forward;
+    frame.forward = Length(flat) >= kHeadingSpeed ? VectorMath::Normalize(flat, {0.0f, 0.0f, 1.0f})
+                                                  : VectorMath::Normalize({along.x, 0.0f, along.z}, {0.0f, 0.0f, 1.0f});
+    // 右＝前 × 上（カメラの画面の右と同じ取り方）。
+    frame.right = VectorMath::Normalize(VectorMath::Cross(frame.forward, kUp), {-1.0f, 0.0f, 0.0f});
+    return frame;
+}
+
+// 枠の中のプレイヤーの位置：前（origin から前へ m）・右・上。
+Vec3 InFrame(const SerpentStrikeFrame& frame, Vec3 world) {
+    const Vec3 offset = Difference(world, frame.origin);
+    return {Dot(offset, frame.right), offset.y, Dot(offset, frame.forward)};
+}
+
+int Lanes(const Serpent& serpent) { return std::max(3, serpent.boltLanes | 1); }
+int Levels(const Serpent& serpent) { return std::max(3, serpent.boltLevels | 1); }
+// 列 lane・段 level の、枠の真ん中（プレイヤーの所）からの位置 (m)。
+float LaneX(const Serpent& serpent, int lane) {
+    return static_cast<float>(lane - Lanes(serpent) / 2) * serpent.boltLaneSpacing;
+}
+float LevelY(const Serpent& serpent, int level) {
+    return static_cast<float>(level - Levels(serpent) / 2) * serpent.boltLevelSpacing;
+}
+
+// ---- 雷
+
+// 予兆の雷を、落ちる時刻にプレイヤーがいる断面へ置く（落ちる boltLockSeconds 前からは動かさない）。左右・上下は
+// 枠のまま動かさない。枠の無い雷（追い付いた時に頭へ落ちる雷）は、頭に合わせて動かす。
+void PlaceBolt(Serpent& serpent, size_t slot) {
+    SerpentBolt& bolt = serpent.state.bolts[slot];
+    SerpentBoltPlan& plan = serpent.attack.boltPlan[slot];
+    if (plan.axis == SerpentBoltAxis::None) {
+        const Vec3 moved = Difference(serpent.state.headPosition, bolt.target);
+        bolt.target = serpent.state.headPosition;
+        bolt.origin = Add(bolt.origin, moved);
+        return;
+    }
+    const SerpentChaseRuntime& chase = serpent.chase;
+    const SerpentStrikeFrame& frame = plan.frame;
+    const float left = std::max(0.0f, bolt.phaseLength - bolt.phaseSeconds);
+    if (chase.lastPlayerKnown && (left > serpent.boltLockSeconds || bolt.phaseSeconds <= 0.0f))
+        plan.depth =
+            InFrame(frame, chase.lastPlayer).z + std::max(Dot(chase.playerVelocity, frame.forward), 0.0f) * left;
+    const Vec3 at = Add(frame.origin, Scale(frame.forward, plan.depth));
+    if (plan.axis == SerpentBoltAxis::Vertical) {
+        const Vec3 foot = Add(at, Scale(frame.right, plan.offset));
+        bolt.origin = Add(foot, Scale(kUp, serpent.boltAboveMeters));
+        bolt.target = Add(foot, Scale(kUp, -serpent.boltBelowMeters));
+        bolt.mark = serpent.boltAboveMeters / std::max(serpent.boltAboveMeters + serpent.boltBelowMeters, 1.0f);
+        return;
+    }
+    bolt.mark = 0.5f;
+    const Vec3 middle = Add(at, Scale(kUp, plan.offset));
+    // 出る側を雷ごとに替える（左から・右から）。
+    const float side = (bolt.serial & 1u) != 0u ? 1.0f : -1.0f;
+    bolt.origin = Add(middle, Scale(frame.right, -side * serpent.boltSideMeters));
+    bolt.target = Add(middle, Scale(frame.right, side * serpent.boltSideMeters));
+}
+
+void StartBolt(Serpent& serpent, const SerpentStrikeFrame& frame, SerpentBoltAxis axis, float offset, float charge,
+               uint64_t tick) {
     SerpentState& state = serpent.state;
     SerpentAttackRuntime& attack = serpent.attack;
-    int started = 0;
-    for (size_t slot = 0; slot < kSerpentBoltCapacity && started < count; ++slot) {
+    for (size_t slot = 0; slot < kSerpentBoltCapacity; ++slot) {
         SerpentBolt& bolt = state.bolts[slot];
         if (bolt.phase != SerpentBoltPhase::None)
             continue;
-        const float gap = static_cast<float>(started) * serpent.boltTripleGapSeconds;
         bolt = {};
         bolt.phase = SerpentBoltPhase::Charge;
-        bolt.phaseLength = serpent.boltChargeSeconds + gap;
-        // 落ちる所：プレイヤーがまっすぐ飛び続けた時に、落ちる時刻にいる所。
-        bolt.target = Add(view.center, Scale(view.velocity, serpent.boltLeadSeconds + gap));
-        bolt.radius = serpent.boltRadius;
+        bolt.phaseLength = std::max(charge, 0.05f);
+        bolt.radius = axis == SerpentBoltAxis::Vertical ? serpent.boltHalfWidth : serpent.boltHalfHeight;
+        bolt.line = true;
         bolt.serial = ++attack.serial;
-        const float longest = std::max(kBoltMinArc, state.bodyLength * kBoltMaxShare);
-        attack.boltArc[slot] = std::clamp(SerpentMotion::BodyNearestArc(state, bolt.target), kBoltMinArc, longest);
-        bolt.origin = SerpentMotion::BodyPoint(state, attack.boltArc[slot]);
+        attack.boltPlan[slot] = {axis, offset, frame, 0.0f};
+        PlaceBolt(serpent, slot);
         ++attack.boltsFired;
-        ++started;
         char extra[160]{};
-        std::snprintf(extra, sizeof(extra), "strikeIn=%.3f arc=%.2f player=(%.2f,%.2f,%.2f)",
-                      static_cast<double>(bolt.phaseLength), static_cast<double>(attack.boltArc[slot]),
-                      static_cast<double>(view.center.x), static_cast<double>(view.center.y),
-                      static_cast<double>(view.center.z));
-        Log("BoltCharge", tick, bolt.serial, bolt.target, extra);
+        std::snprintf(extra, sizeof(extra), "axis=%s offset=%.2f strikeIn=%.3f", AxisName(axis),
+                      static_cast<double>(offset), static_cast<double>(bolt.phaseLength));
+        Log("BoltCharge", tick, bolt.serial, bolt.origin, extra);
+        return;
     }
 }
 
-// 落ちた tick の当たり（1 度だけ）：プレイヤーの体の中心が、落ちる所から半径の中にいれば当たり。
-void Strike(Serpent& serpent, SerpentBolt& bolt, SerpentPlayerView& view, uint64_t tick) {
-    const float miss = view.player != nullptr ? Length(Difference(view.center, bolt.target)) : -1.0f;
-    bolt.hit = view.player != nullptr && miss <= bolt.radius &&
+// 落ちた tick の当たり（1 度だけ）：枠の中のプレイヤーが、線から半分の幅の中（線の長さの中）にいれば当たり。
+void Strike(Serpent& serpent, size_t slot, SerpentPlayerView& view, uint64_t tick) {
+    SerpentBolt& bolt = serpent.state.bolts[slot];
+    const SerpentBoltPlan& plan = serpent.attack.boltPlan[slot];
+    SerpentChaseRuntime& chase = serpent.chase;
+    SerpentAttackRuntime& attack = serpent.attack;
+    // 枠の無い雷（追い付いた時に頭へ落ちる雷）は、見た目だけ。
+    if (plan.axis == SerpentBoltAxis::None)
+        return;
+    const bool vertical = plan.axis == SerpentBoltAxis::Vertical;
+    const Vec3 at = InFrame(plan.frame, view.center);
+    // 線からの距離（縦は左右、横は上下）と、線に沿った位置（縦は上下、横は左右）が線の長さの中か。
+    const float miss = view.player != nullptr ? std::fabs((vertical ? at.x : at.y) - plan.offset) : -1.0f;
+    const bool along = vertical ? at.y <= serpent.boltAboveMeters && at.y >= -serpent.boltBelowMeters
+                                : std::fabs(at.x) <= serpent.boltSideMeters;
+    const bool near = std::fabs(at.z - plan.depth) <= kStrikeDepth;
+    const bool guarded = chase.seconds - attack.lastHitSeconds < kHitGuardSeconds;
+    bolt.hit = view.player != nullptr && !guarded && along && near && miss <= bolt.radius &&
                HitPlayer(serpent, view, serpent.boltDamage, bolt.origin, serpent.boltHitSlowSeconds,
                          serpent.boltHitSpeedScale);
-    if (bolt.hit)
-        ++serpent.attack.boltsHit;
-    char extra[160]{};
-    std::snprintf(extra, sizeof(extra), "hit=%d miss=%.2f radius=%.2f health=%.2f", static_cast<int>(bolt.hit),
-                  static_cast<double>(miss), static_cast<double>(bolt.radius),
-                  static_cast<double>(view.player != nullptr ? PlayerRules::GetHealth(*view.player) : -1.0f));
-    Log("BoltStrike", tick, bolt.serial, bolt.target, extra);
+    if (bolt.hit) {
+        ++attack.boltsHit;
+        attack.lastHitSeconds = chase.seconds;
+        // 当てると、大蛇の逃げる速さの上限が boltRecoverSpeed だけ戻る（追い付くのが遅れる）。
+        chase.fleeSpeed = std::min(chase.fleeSpeed + serpent.boltRecoverSpeed, serpent.chaseFleeSpeedStart);
+    }
+    char extra[220]{};
+    std::snprintf(extra, sizeof(extra),
+                  "axis=%s offset=%.2f hit=%d miss=%.2f half=%.2f depthOff=%.2f health=%.2f distance=%.2f flee=%.2f",
+                  AxisName(plan.axis), static_cast<double>(plan.offset), static_cast<int>(bolt.hit),
+                  static_cast<double>(miss), static_cast<double>(bolt.radius), static_cast<double>(at.z - plan.depth),
+                  static_cast<double>(view.player != nullptr ? PlayerRules::GetHealth(*view.player) : -1.0f),
+                  static_cast<double>(chase.distance), static_cast<double>(chase.fleeSpeed));
+    Log("BoltStrike", tick, bolt.serial, bolt.origin, extra);
 }
 
 void StepBolts(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
@@ -119,14 +249,13 @@ void StepBolts(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tic
         bolt.phaseSeconds += dt;
         switch (bolt.phase) {
         case SerpentBoltPhase::Charge:
-            // 予兆の間、出る所は体の同じ所に付いて動く。
-            bolt.origin = SerpentMotion::BodyPoint(state, serpent.attack.boltArc[slot]);
+            PlaceBolt(serpent, slot);
             if (bolt.phaseSeconds + kTiny < bolt.phaseLength)
                 break;
             bolt.phase = SerpentBoltPhase::Strike;
             bolt.phaseSeconds = 0.0f;
             bolt.phaseLength = std::max(serpent.boltStrikeSeconds, dt);
-            Strike(serpent, bolt, view, tick);
+            Strike(serpent, slot, view, tick);
             break;
         case SerpentBoltPhase::Strike:
             if (bolt.phaseSeconds + kTiny < bolt.phaseLength)
@@ -152,8 +281,7 @@ void StepCharge(Serpent& serpent, float dt) {
     float charging = -1.0f;
     for (const SerpentBolt& bolt : serpent.state.bolts) {
         if (bolt.phase == SerpentBoltPhase::Charge)
-            charging =
-                std::max(charging, VectorMath::Clamp01(bolt.phaseSeconds / std::max(serpent.boltChargeSeconds, kTiny)));
+            charging = std::max(charging, VectorMath::Clamp01(bolt.phaseSeconds / std::max(bolt.phaseLength, kTiny)));
     }
     if (charging >= 0.0f)
         attack.chargeLevel = charging;
@@ -164,64 +292,180 @@ void StepCharge(Serpent& serpent, float dt) {
     serpent.state.charge = attack.chargeLevel;
 }
 
-// ---- 霧の塊 ----
+// 雷の幕を 1 組、delay 秒後に出すよう予約する。frame が nullptr なら、出す時に枠を取り直す（追う雷）。
+// 予約の枠が無ければ予約しない。
+void Queue(Serpent& serpent, float delay, uint32_t lanes, uint32_t levels, const SerpentStrikeFrame* frame,
+           float charge) {
+    for (SerpentVolley& volley : serpent.attack.volleys) {
+        if (volley.pending)
+            continue;
+        volley = {};
+        volley.pending = true;
+        volley.atSeconds = serpent.chase.seconds + std::max(0.0f, delay);
+        volley.chargeSeconds = charge;
+        volley.lanes = lanes;
+        volley.levels = levels;
+        volley.ownFrame = frame == nullptr;
+        if (frame != nullptr)
+            volley.frame = *frame;
+        return;
+    }
+}
+
+// 予約の時刻が来た幕を出す。
+void FireVolleys(Serpent& serpent, uint64_t tick) {
+    const SerpentChaseRuntime& chase = serpent.chase;
+    for (SerpentVolley& volley : serpent.attack.volleys) {
+        if (!volley.pending || chase.seconds < volley.atSeconds)
+            continue;
+        volley.pending = false;
+        if (!chase.lastPlayerKnown)
+            continue;
+        const SerpentStrikeFrame frame = volley.ownFrame ? FrameNow(serpent) : volley.frame;
+        for (int lane = 0; lane < Lanes(serpent); ++lane)
+            if ((volley.lanes >> lane & 1u) != 0u)
+                StartBolt(serpent, frame, SerpentBoltAxis::Vertical, LaneX(serpent, lane), volley.chargeSeconds, tick);
+        for (int level = 0; level < Levels(serpent); ++level)
+            if ((volley.levels >> level & 1u) != 0u)
+                StartBolt(serpent, frame, SerpentBoltAxis::Horizontal, LevelY(serpent, level), volley.chargeSeconds,
+                          tick);
+    }
+}
+
+// 全部の列・段の印。
+uint32_t AllBits(int count) { return (1u << static_cast<uint32_t>(std::clamp(count, 1, 31))) - 1u; }
+
+// 列 from から、1〜2 列離れた列（必ず動かす。端なら内側へ）。
+int LaneAway(Serpent& serpent, int from) {
+    const int lanes = Lanes(serpent);
+    const int step = 1 + RandomInt(serpent.attack, 2);
+    const bool right = Random01(serpent.attack) < 0.5f;
+    int lane = from + (right ? step : -step);
+    if (lane < 0 || lane >= lanes)
+        lane = from + (right ? -step : step);
+    return std::clamp(lane, 0, lanes - 1);
+}
+
+// 幕の、塞ぐ列：真ん中の列（プレイヤーの所）は必ず塞ぎ、1〜2 列離れた列を空ける。open が 2 なら、もう 1 列空ける。
+uint32_t CurtainLanes(Serpent& serpent, int open) {
+    const int lanes = Lanes(serpent);
+    const int mine = lanes / 2;
+    const int safe = LaneAway(serpent, mine);
+    uint32_t mask = AllBits(lanes) & ~(1u << safe);
+    if (open < 2)
+        return mask;
+    // もう 1 列：プレイヤーの列でも、もう空けた列でもない列。
+    int other = RandomInt(serpent.attack, lanes - 2);
+    for (int lane = 0; lane < lanes; ++lane) {
+        if (lane == mine || lane == safe)
+            continue;
+        if (other-- == 0)
+            mask &= ~(1u << lane);
+    }
+    return mask;
+}
+
+// 横の雷の、通す段：真ん中の段（プレイヤーの高さ）は必ず通す。count が 2 なら、もう 1 段。
+uint32_t BarLevels(Serpent& serpent, int count) {
+    const int levels = Levels(serpent);
+    const int mine = levels / 2;
+    uint32_t mask = 1u << mine;
+    if (count < 2)
+        return mask;
+    int other = RandomInt(serpent.attack, levels - 1);
+    for (int level = 0; level < levels; ++level) {
+        if (level == mine)
+            continue;
+        if (other-- == 0)
+            mask |= 1u << level;
+    }
+    return mask;
+}
+
+// 続けて来る幕：同じ枠の中で、空いた列が 1 つずつ同じ向きへずれていく（端で折り返す）。出し終わるまでの秒を返す。
+float QueueSweep(Serpent& serpent, const SerpentStrikeFrame& frame, int count, float charge) {
+    const int lanes = Lanes(serpent);
+    int safe = LaneAway(serpent, lanes / 2);
+    int step = safe > lanes / 2 ? 1 : -1;
+    for (int index = 0; index < count; ++index) {
+        Queue(serpent, static_cast<float>(index) * serpent.boltSweepGapSeconds, AllBits(lanes) & ~(1u << safe), 0u,
+              &frame, charge);
+        if (safe + step < 0 || safe + step >= lanes)
+            step = -step;
+        safe += step;
+    }
+    return static_cast<float>(count - 1) * serpent.boltSweepGapSeconds;
+}
+
+// ---- 霧の塊
 
 size_t FreeMists(const SerpentState& state) {
     return static_cast<size_t>(std::count_if(std::begin(state.mists), std::end(state.mists),
                                              [](const SerpentMist& m) { return m.phase == SerpentMistPhase::None; }));
 }
 
-// 吐く体の所：プレイヤーにいちばん近い所。それが近すぎる（プレイヤーが体に触れている）時は、頭の方へずらした所。
-Vec3 MistBodyPoint(const Serpent& serpent, Vec3 player) {
-    const SerpentState& state = serpent.state;
-    constexpr float kStep = 2.0f;
-    float arc = SerpentMotion::BodyNearestArc(state, player);
-    Vec3 body = SerpentMotion::BodyPoint(state, arc);
-    while (arc > 0.0f && Length(Difference(body, player)) < serpent.mistMinSpawnDistance) {
-        arc = std::max(0.0f, arc - kStep);
-        body = SerpentMotion::BodyPoint(state, arc);
-    }
-    return body;
+// 霧の塊の、今の世界の位置（枠の中で、プレイヤーの前 ahead m の断面の中）。
+Vec3 MistPosition(const Serpent& serpent, const SerpentMistPlan& plan) {
+    const SerpentStrikeFrame& frame = plan.frame;
+    const float travelled = plan.aheadFrom > kTiny ? 1.0f - plan.ahead / plan.aheadFrom : 1.0f;
+    const float settle = VectorMath::Smoothstep(travelled / std::max(serpent.mistSettleShare, 0.01f));
+    const float depth = InFrame(frame, serpent.chase.lastPlayer).z + plan.ahead;
+    return Add(Add(Add(frame.origin, Scale(frame.forward, depth)),
+                   Scale(frame.right, VectorMath::Lerp(plan.fromX, plan.toX, settle))),
+               Scale(kUp, VectorMath::Lerp(plan.fromY, plan.toY, settle)));
 }
 
-void StartMists(Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
+// 霧の塊を吐く：プレイヤーの飛ぶ線から 1〜2 列離れた列から、外へ 1 列ずつ並べる（横へ動きながら吸っていく）。
+void StartMists(Serpent& serpent, const SerpentStrikeFrame& frame, uint64_t tick) {
     SerpentState& state = serpent.state;
     SerpentAttackRuntime& attack = serpent.attack;
     const int low = std::max(1, std::min(serpent.mistCountMin, serpent.mistCountMax));
     const int high = std::max(low, std::max(serpent.mistCountMin, serpent.mistCountMax));
-    const int wanted =
-        low + std::min(high - low, static_cast<int>(Random01(attack) * static_cast<float>(high - low + 1)));
-    const int count = std::min(wanted, static_cast<int>(FreeMists(state)));
-    // 吐く所：体の、プレイヤーに近い所の、プレイヤーの側の表。
-    const Vec3 body = MistBodyPoint(serpent, view.center);
-    const Vec3 toPlayer = VectorMath::Normalize(Difference(view.center, body), state.headForward);
-    const Vec3 mouth = Add(body, Scale(toPlayer, state.bodyRadius + serpent.mistRadius));
-    const Vec3 travel = VectorMath::Normalize({view.velocity.x, 0.0f, view.velocity.z}, {toPlayer.x, 0.0f, toPlayer.z});
-    const Vec3 side = VectorMath::FlatLeft(travel);
+    const int count = std::min(low + RandomInt(attack, high - low + 1), static_cast<int>(FreeMists(state)));
+    const int lanes = Lanes(serpent);
+    int lane = LaneAway(serpent, lanes / 2);
+    const int step = lane > lanes / 2 ? 1 : -1;
+    // 吐く所：プレイヤーの前にある体の点のうち、いちばん先の所（遠すぎない所）の背の上。枠の中のその位置から、
+    // すれ違う列・段へ寄って来る。前に体が無い時（大蛇が横や後ろにいる）は、前の決まった所から来る。
+    const float far = std::max(serpent.mistSpawnAheadMax, kMistMinAhead);
+    Vec3 back{0.0f, 0.0f, kMistMinAhead};
+    bool found = false;
+    for (size_t index = 0; index < state.spineCount; ++index) {
+        const Vec3 at = InFrame(frame, state.spine[index].position);
+        if (at.z >= kMistMinAhead && at.z <= far && (!found || at.z > back.z)) {
+            back = at;
+            found = true;
+        }
+    }
+    const float ahead = back.z;
     int made = 0;
-    for (SerpentMist& mist : state.mists) {
-        if (made >= count)
-            break;
+    for (size_t slot = 0; slot < kSerpentMistCapacity && made < count; ++slot) {
+        SerpentMist& mist = state.mists[slot];
         if (mist.phase != SerpentMistPhase::None)
             continue;
-        // まっすぐ飛び続けるプレイヤーと、meet 秒後に横へずらした所で出会う速度（プレイヤーより遅く漂う）。
         const float meet =
             std::max(0.1f, serpent.mistMeetSeconds + static_cast<float>(made) * serpent.mistMeetStepSeconds);
-        const float offset =
-            (static_cast<float>(made) - 0.5f * static_cast<float>(count - 1)) * serpent.mistSpreadMeters;
-        const Vec3 meetAt = Add(Add(view.center, Scale(view.velocity, meet)), Scale(side, offset));
+        SerpentMistPlan& plan = attack.mistPlan[slot];
+        plan = {};
+        plan.frame = frame;
+        plan.ahead = plan.aheadFrom = ahead;
+        plan.aheadSpeed = ahead / meet;
+        plan.fromX = back.x;
+        plan.fromY = found ? back.y + state.bodyRadius + serpent.mistRadius : 0.0f;
+        plan.toX = LaneX(serpent, std::clamp(lane, 0, lanes - 1));
+        plan.toY = LevelY(serpent, RandomInt(attack, Levels(serpent)));
         mist = {};
         mist.phase = SerpentMistPhase::Fly;
-        mist.position = Add(mouth, Scale(side, offset * 0.25f));
-        mist.velocity = Scale(Difference(meetAt, mist.position), 1.0f / meet);
+        mist.position = MistPosition(serpent, plan);
         mist.radius = serpent.mistRadius;
         mist.serial = ++attack.serial;
         ++attack.mistsSpawned;
         ++made;
         char extra[160]{};
-        std::snprintf(extra, sizeof(extra), "meet=%.2f speed=%.2f count=%d", static_cast<double>(meet),
-                      static_cast<double>(Length(mist.velocity)), count);
+        std::snprintf(extra, sizeof(extra), "meet=%.2f ahead=%.1f to=(%.2f,%.2f) count=%d", static_cast<double>(meet),
+                      static_cast<double>(ahead), static_cast<double>(plan.toX), static_cast<double>(plan.toY), count);
         Log("MistSpawn", tick, mist.serial, mist.position, extra);
+        lane += step;
     }
 }
 
@@ -238,7 +482,7 @@ bool InFan(const Serpent& serpent, const Gourd& gourd, Vec3 position) {
     const float aim = Length(flatAim);
     if (reach <= std::max(serpent.mistCatchOverheadMeters, kTiny) || aim <= kTiny)
         return true;
-    const float cosine = VectorMath::Dot(flatTo, flatAim) / (reach * aim);
+    const float cosine = Dot(flatTo, flatAim) / (reach * aim);
     return cosine >= std::cos(serpent.mistCatchFanDegrees * VectorMath::kRadiansPerDegree);
 }
 
@@ -247,32 +491,24 @@ void EnterMist(SerpentMist& mist, SerpentMistPhase phase) {
     mist.phaseSeconds = 0.0f;
 }
 
-// 漂う塊の向きを、プレイヤーの先回りの所（今の所＋速度×届くまでの秒）へ、決まった角速度まで寄せる。速さは変えない。
-void SteerMist(const Serpent& serpent, SerpentMist& mist, const SerpentPlayerView& view, float dt) {
-    if (view.player == nullptr || serpent.mistHomingDegreesPerSecond <= 0.0f)
-        return;
-    const float speed = Length(mist.velocity);
-    if (speed <= kTiny)
-        return;
-    const float reach = std::min(Length(Difference(view.center, mist.position)) / speed, serpent.mistMeetSeconds);
-    const Vec3 aim = Add(view.center, Scale(view.velocity, reach));
-    const Vec3 from = Scale(mist.velocity, 1.0f / speed);
-    const Vec3 to = VectorMath::Normalize(Difference(aim, mist.position), from);
-    const float angle = std::acos(std::clamp(VectorMath::Dot(from, to), -1.0f, 1.0f));
-    const float turn = serpent.mistHomingDegreesPerSecond * VectorMath::kRadiansPerDegree * dt;
-    const Vec3 direction = angle <= turn || angle <= kTiny ? to : VectorMath::TurnToward(from, to, turn / angle);
-    mist.velocity = Scale(direction, speed);
-}
-
-// 漂う塊の 1 tick：吸い込みに捕まる・プレイヤーに当たって弾ける・寿命で薄れる。
-void StepFlying(Serpent& serpent, SerpentMist& mist, SerpentPlayerView& view, float& room, uint64_t tick) {
+// 飛ぶ塊の 1 tick：枠の中の位置を進め、吸い込みに捕まる・プレイヤーに当たって弾ける・後ろへ過ぎて薄れる。
+void StepFlying(Serpent& serpent, size_t slot, SerpentPlayerView& view, float dt, uint64_t tick) {
+    SerpentMist& mist = serpent.state.mists[slot];
+    SerpentMistPlan& plan = serpent.attack.mistPlan[slot];
     SerpentAttackRuntime& attack = serpent.attack;
-    if (view.gourd != nullptr && GourdRules::IsAbsorbing(*view.gourd) && GourdRules::IsRoomLeft(room) &&
-        InFan(serpent, *view.gourd, mist.position)) {
+    plan.ahead -= plan.aheadSpeed * dt;
+    // プレイヤーがいない間は、今の速度のまま漂わせる。
+    const Vec3 before = mist.position;
+    const bool known = serpent.chase.lastPlayerKnown;
+    mist.position = known ? MistPosition(serpent, plan) : Add(mist.position, Scale(mist.velocity, dt));
+    if (known && dt > 0.0f)
+        mist.velocity = Scale(Difference(mist.position, before), 1.0f / dt);
+    // ひょうたんが満ちていても吸える（霧は増えないが、大蛇へは近づく。満ちている間だけ塊が素通りすると、吸えるのか
+    // 分からなくなる）。
+    if (view.gourd != nullptr && GourdRules::IsAbsorbing(*view.gourd) && InFan(serpent, *view.gourd, mist.position)) {
         EnterMist(mist, SerpentMistPhase::Pulled);
         mist.pull = 0.0f;
         mist.pullFrom = mist.position;
-        room -= serpent.mistSmoke;
         Log("MistPulled", tick, mist.serial, mist.position, "");
         return;
     }
@@ -289,14 +525,15 @@ void StepFlying(Serpent& serpent, SerpentMist& mist, SerpentPlayerView& view, fl
         Log("MistBurst", tick, mist.serial, mist.position, extra);
         return;
     }
-    if (mist.phaseSeconds >= serpent.mistLifeSeconds) {
+    if (plan.ahead <= -serpent.mistPassMeters) {
         EnterMist(mist, SerpentMistPhase::Fade);
         ++attack.mistsFaded;
         Log("MistFade", tick, mist.serial, mist.position, "");
     }
 }
 
-// 引き込まれる塊の 1 tick：引き込み始めの所から、ひょうたんの口へ。入りきったら霧を足す。
+// 引き込まれる塊の 1 tick：引き込み始めの所から、ひょうたんの口へ。入りきったら霧を足し、大蛇の逃げる速さの上限を
+// 下げる。
 void StepPulled(Serpent& serpent, SerpentMist& mist, SerpentPlayerView& view, float dt, uint64_t tick) {
     if (view.gourd == nullptr) {
         EnterMist(mist, SerpentMistPhase::Fade);
@@ -316,21 +553,20 @@ void StepPulled(Serpent& serpent, SerpentMist& mist, SerpentPlayerView& view, fl
     GourdRules::NotifyCatch(gourd, 1, false, false);
     EnterMist(mist, SerpentMistPhase::Absorbed);
     ++serpent.attack.mistsAbsorbed;
-    char extra[96]{};
-    std::snprintf(extra, sizeof(extra), "added=%.2f smoke=%.2f", static_cast<double>(added),
-                  static_cast<double>(GourdRules::GetSmoke(gourd)));
+    SerpentChaseRuntime& chase = serpent.chase;
+    chase.fleeSpeed = std::max(chase.fleeSpeed - serpent.mistTireSpeed,
+                               std::min(serpent.chaseFleeSpeedEnd, serpent.chaseFleeSpeedStart));
+    char extra[120]{};
+    std::snprintf(extra, sizeof(extra), "added=%.2f smoke=%.2f distance=%.2f flee=%.2f", static_cast<double>(added),
+                  static_cast<double>(GourdRules::GetSmoke(gourd)), static_cast<double>(chase.distance),
+                  static_cast<double>(chase.fleeSpeed));
     Log("MistAbsorbed", tick, mist.serial, mist.position, extra);
 }
 
 void StepMists(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
     SerpentState& state = serpent.state;
-    // 吸い込みがあと取り込める量（引き込み中の塊が入りきった時に足す分を先に引く）。
-    float room = view.gourd != nullptr ? GourdRules::GetCatchRoom(*view.gourd) : 0.0f;
-    for (const SerpentMist& mist : state.mists) {
-        if (mist.phase == SerpentMistPhase::Pulled)
-            room -= serpent.mistSmoke;
-    }
-    for (SerpentMist& mist : state.mists) {
+    for (size_t slot = 0; slot < kSerpentMistCapacity; ++slot) {
+        SerpentMist& mist = state.mists[slot];
         if (mist.phase == SerpentMistPhase::None)
             continue;
         // 入りきった塊は、その tick だけ見せて消す。
@@ -340,11 +576,7 @@ void StepMists(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tic
         }
         mist.phaseSeconds += dt;
         switch (mist.phase) {
-        case SerpentMistPhase::Fly:
-            SteerMist(serpent, mist, view, dt);
-            mist.position = Add(mist.position, Scale(mist.velocity, dt));
-            StepFlying(serpent, mist, view, room, tick);
-            break;
+        case SerpentMistPhase::Fly: StepFlying(serpent, slot, view, dt, tick); break;
         case SerpentMistPhase::Pulled: StepPulled(serpent, mist, view, dt, tick); break;
         case SerpentMistPhase::Burst:
         case SerpentMistPhase::Fade: {
@@ -360,56 +592,123 @@ void StepMists(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tic
     }
 }
 
-// ---- 選び方 ----
+// ---- 選び方
 
-// 次の攻撃：確かめ用の指定 → 霧が少なければ霧 → 前と違う方（交互の強さ）→ 雷の割合。
-Kind Choose(Serpent& serpent, const SerpentPlayerView& view) {
-    SerpentAttackRuntime& attack = serpent.attack;
-    if (serpent.testAttack == "Mist")
-        return Kind::Mist;
-    if (serpent.testAttack == "Bolt" || serpent.testAttack == "Bolt3")
-        return Kind::Bolt;
-    if (view.gourd != nullptr) {
-        const float capacity = GourdRules::GetCapacity(*view.gourd);
-        if (capacity > 0.0f && GourdRules::GetSmoke(*view.gourd) < serpent.attackMistGuaranteeFraction * capacity)
-            return Kind::Mist;
-    }
-    const Kind last = static_cast<Kind>(attack.lastKind);
-    if (last != Kind::None && Random01(attack) < serpent.attackAlternateChance)
-        return last == Kind::Bolt ? Kind::Mist : Kind::Bolt;
-    return Random01(attack) < serpent.attackBoltWeight ? Kind::Bolt : Kind::Mist;
+struct PatternName {
+    const char* name;
+    Pattern pattern;
+};
+constexpr PatternName kPatternNames[] = {{"Curtain", Pattern::Curtain}, {"Bars", Pattern::Bars},
+                                         {"Sweep", Pattern::Sweep},     {"Cross", Pattern::Cross},
+                                         {"Aimed", Pattern::Aimed},     {"Mist", Pattern::Mist}};
+
+const char* NameOf(Pattern pattern) {
+    for (const PatternName& entry : kPatternNames)
+        if (entry.pattern == pattern)
+            return entry.name;
+    return "Unknown";
 }
 
-int BoltCount(Serpent& serpent) {
-    if (serpent.testAttack == "Bolt3")
-        return 3;
-    if (serpent.testAttack == "Bolt")
-        return 1;
-    return Random01(serpent.attack) < serpent.boltTripleChance ? 3 : 1;
+// 確かめ用の指定（testAttack）があれば、その攻撃。
+bool Named(const Serpent& serpent, Pattern& out) {
+    for (const PatternName& entry : kPatternNames) {
+        if (serpent.testAttack == entry.name) {
+            out = entry.pattern;
+            return true;
+        }
+    }
+    return false;
+}
+
+// 雷の攻撃を、追い上げの段ごとの割合で選ぶ。
+Pattern ChooseBolt(Serpent& serpent, Tier tier) {
+    const float roll = Random01(serpent.attack);
+    switch (tier) {
+    case Tier::Far: return roll < 0.6f ? Pattern::Curtain : Pattern::Bars;
+    case Tier::Mid:
+        if (roll < 0.3f)
+            return Pattern::Curtain;
+        if (roll < 0.5f)
+            return Pattern::Bars;
+        return roll < 0.75f ? Pattern::Sweep : Pattern::Aimed;
+    case Tier::Near:
+        if (roll < 0.35f)
+            return Pattern::Cross;
+        if (roll < 0.7f)
+            return Pattern::Sweep;
+        return roll < 0.85f ? Pattern::Aimed : Pattern::Curtain;
+    }
+    return Pattern::Curtain;
+}
+
+// 次の攻撃：確かめ用の指定 → 霧が少なければ霧 → 霧の割合（続けては選ばない）→ 雷（前と同じなら 1 度だけ選び直す）。
+Pattern Choose(Serpent& serpent, const SerpentPlayerView& view, Tier tier) {
+    SerpentAttackRuntime& attack = serpent.attack;
+    Pattern pattern = Pattern::Curtain;
+    if (Named(serpent, pattern))
+        return pattern;
+    const bool lastMist = attack.lastPattern == static_cast<int>(Pattern::Mist);
+    if (!lastMist && view.gourd != nullptr) {
+        const float capacity = GourdRules::GetCapacity(*view.gourd);
+        if (capacity > 0.0f && GourdRules::GetSmoke(*view.gourd) < serpent.attackMistGuaranteeFraction * capacity)
+            return Pattern::Mist;
+    }
+    if (!lastMist && Random01(attack) < serpent.attackMistChance)
+        return Pattern::Mist;
+    pattern = ChooseBolt(serpent, tier);
+    if (static_cast<int>(pattern) == attack.lastPattern)
+        pattern = ChooseBolt(serpent, tier);
+    return pattern;
+}
+
+// 攻撃を出す。出し終わるまでの秒（続けて来る幕・追う雷の分）を返す。
+float Launch(Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
+    SerpentAttackRuntime& attack = serpent.attack;
+    const Tier tier = TierOf(serpent);
+    const float progress = SerpentChaseRules::Progress(serpent);
+    const float charge = VectorMath::Lerp(serpent.boltChargeSeconds, serpent.boltChargeNearSeconds, progress);
+    Pattern pattern = Choose(serpent, view, tier);
+    if (pattern == Pattern::Mist && FreeMists(serpent.state) == 0)
+        pattern = Pattern::Curtain;
+    // 攻撃の始めに吠える（見た目が頭の光に使う）。
+    serpent.state.roarSeconds = 0.0f;
+    attack.lastPattern = static_cast<int>(pattern);
+    GameLog::InfoBounded<240>(
+        "Serpent", "Attack tick=%llu pattern=%s tier=%d progress=%.2f seconds=%.3f distance=%.2f flee=%.2f charge=%.2f",
+        static_cast<unsigned long long>(tick), NameOf(pattern), static_cast<int>(tier), static_cast<double>(progress),
+        static_cast<double>(serpent.chase.seconds), static_cast<double>(serpent.chase.distance),
+        static_cast<double>(serpent.chase.fleeSpeed), static_cast<double>(charge));
+    const SerpentStrikeFrame frame = FrameNow(serpent);
+    const int repeat = tier == Tier::Near ? kRepeatNear : kRepeatMid;
+    switch (pattern) {
+    case Pattern::Curtain:
+        Queue(serpent, 0.0f, CurtainLanes(serpent, tier == Tier::Far ? 2 : 1), 0u, &frame, charge);
+        return 0.0f;
+    case Pattern::Bars:
+        Queue(serpent, 0.0f, 0u, BarLevels(serpent, tier == Tier::Far ? 1 : 2), &frame, charge);
+        return 0.0f;
+    case Pattern::Sweep: return QueueSweep(serpent, frame, repeat, charge);
+    case Pattern::Cross:
+        Queue(serpent, 0.0f, CurtainLanes(serpent, 2), BarLevels(serpent, 1), &frame, charge);
+        return 0.0f;
+    case Pattern::Aimed:
+        // 出すたびに枠を取り直すので、その時のプレイヤーの所（真ん中の列）へ落ちる。
+        for (int index = 0; index < repeat; ++index)
+            Queue(serpent, static_cast<float>(index) * serpent.boltSweepGapSeconds, 1u << (Lanes(serpent) / 2), 0u,
+                  nullptr, charge);
+        return static_cast<float>(repeat - 1) * serpent.boltSweepGapSeconds;
+    case Pattern::Mist:
+        StartMists(serpent, frame, tick);
+        if (tier != Tier::Far && Random01(attack) < kMistBarsChance)
+            Queue(serpent, kMistBarsDelay, 0u, BarLevels(serpent, 1), nullptr, charge);
+        return 0.0f;
+    }
+    return 0.0f;
 }
 
 void Schedule(Serpent& serpent, float delay) {
     serpent.attack.nextSeconds = serpent.chase.seconds + std::max(0.0f, delay);
     serpent.attack.scheduled = true;
-}
-
-void Launch(Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
-    SerpentAttackRuntime& attack = serpent.attack;
-    Kind kind = Choose(serpent, view);
-    if (kind == Kind::Mist && FreeMists(serpent.state) == 0)
-        kind = Kind::Bolt;
-    const int bolts = kind == Kind::Bolt ? BoltCount(serpent) : 0;
-    // 攻撃の始めに吠える（見た目が頭の光と口の開きに使う）。
-    serpent.state.roarSeconds = 0.0f;
-    attack.lastKind = static_cast<int>(kind);
-    GameLog::InfoBounded<200>("Serpent", "Attack tick=%llu kind=%s bolts=%d seconds=%.3f distance=%.2f smoke=%.2f",
-                              static_cast<unsigned long long>(tick), kind == Kind::Bolt ? "Bolt" : "Mist", bolts,
-                              static_cast<double>(serpent.chase.seconds), static_cast<double>(serpent.chase.distance),
-                              static_cast<double>(view.gourd != nullptr ? GourdRules::GetSmoke(*view.gourd) : -1.0f));
-    if (kind == Kind::Bolt)
-        StartBolts(serpent, view, bolts, tick);
-    else
-        StartMists(serpent, view, tick);
 }
 
 } // namespace
@@ -424,22 +723,52 @@ void Reset(Serpent& serpent) {
     serpent.state.charge = 0.0f;
 }
 
+void StrikeHead(Serpent& serpent, uint64_t tick) {
+    SerpentState& state = serpent.state;
+    SerpentAttackRuntime& attack = serpent.attack;
+    const Vec3 side = VectorMath::Normalize(VectorMath::Cross(state.headForward, kUp), {1.0f, 0.0f, 0.0f});
+    int made = 0;
+    for (size_t slot = 0; slot < kSerpentBoltCapacity && made < kCaughtBolts; ++slot) {
+        SerpentBolt& bolt = state.bolts[slot];
+        if (bolt.phase != SerpentBoltPhase::None)
+            continue;
+        // 空の別々の所から、頭へ集まって落ちる。予兆を少しずつずらして、続けて落とす。
+        const float spread = (static_cast<float>(made) - 0.5f * static_cast<float>(kCaughtBolts - 1)) * kCaughtSpread;
+        bolt = {};
+        bolt.phase = SerpentBoltPhase::Charge;
+        bolt.phaseLength = kCaughtFirstSeconds + static_cast<float>(made) * kCaughtGapSeconds;
+        bolt.target = state.headPosition;
+        bolt.origin = Add(Add(state.headPosition, Scale(side, spread)), Vec3{0.0f, kCaughtHeight, 0.0f});
+        bolt.radius = state.bodyRadius * kCaughtBurstScale;
+        bolt.serial = ++attack.serial;
+        attack.boltPlan[slot] = {};
+        ++made;
+        Log("CaughtBolt", tick, bolt.serial, bolt.target, "");
+    }
+}
+
 void Step(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
     SerpentAttackRuntime& attack = serpent.attack;
-    if (!attack.scheduled)
-        Schedule(serpent, serpent.chaseFirstAttackSeconds);
+    const SerpentChaseRuntime& chase = serpent.chase;
+    FireVolleys(serpent, tick);
     StepBolts(serpent, view, dt, tick);
     StepMists(serpent, view, dt, tick);
     StepCharge(serpent, dt);
-    // 乗って追って来ていて、近く、予兆の雷が無い時だけ出す（来ていなければ間合いが来たまま待つ）。
-    const bool ready = view.player != nullptr && view.riding && serpent.chase.distance >= 0.0f &&
-                       serpent.chase.distance <= serpent.attackMaxDistance && !BoltCharging(serpent.state);
-    if (serpent.chase.seconds < attack.nextSeconds || !ready)
+    // 追う段で、雲に乗って付いて来ている間だけ出す（来ていなければ、間合いが来たまま待つ）。大蛇の方から向かって
+    // 来る間は、新しい攻撃を出さない（出ている雷・霧は、そのまま終わらせる）。
+    if (chase.stage != SerpentChaseStage::Running) {
+        attack.scheduled = false;
         return;
-    Launch(serpent, view, tick);
-    const float low = std::min(serpent.attackIntervalMin, serpent.attackIntervalMax);
-    const float high = std::max(serpent.attackIntervalMin, serpent.attackIntervalMax);
-    Schedule(serpent, VectorMath::Lerp(low, high, Random01(attack)));
+    }
+    if (!attack.scheduled)
+        Schedule(serpent, serpent.chaseFirstAttackSeconds);
+    if (chase.forcing || chase.seconds < attack.nextSeconds || !SerpentChaseRules::Following(serpent, view))
+        return;
+    const float busy = Launch(serpent, view, tick);
+    const float interval =
+        VectorMath::Lerp(serpent.attackIntervalFar, serpent.attackIntervalNear, SerpentChaseRules::Progress(serpent));
+    const float jitter = std::clamp(serpent.attackIntervalJitter, 0.0f, 0.9f);
+    Schedule(serpent, busy + interval * (1.0f + jitter * (2.0f * Random01(attack) - 1.0f)));
     // 確かめ用の数を 1 行で残す（攻撃のたび）。
     GameLog::InfoBounded<200>("Serpent",
                               "AttackCount tick=%llu boltsFired=%d boltsHit=%d mists=%d absorbed=%d burst=%d faded=%d "

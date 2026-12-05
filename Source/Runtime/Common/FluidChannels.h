@@ -7,10 +7,12 @@
 namespace Project_TD2_2::FluidChannels {
 
 // 流体の通り道（FluidView へ出す時の channels）。受ける域の側は、エフェクト資産の流体域の層の channel で決める。
-// 場の霧（ArenaGroundFog）は Default、場の火（ArenaFireField）は Channel1 で受ける。筋斗雲（NimbusCloud）は Channel2 で
-// 受け、いまはここから出すものは無い（体の障害物・技の力に押されない）。
+// 場の霧（ArenaGroundFog）は Default、場の火（ArenaFireField）は Channel1 で受ける。
 inline constexpr uint32_t kFog = HIKARI::kGameProjectFluidDefaultChannel;
 inline constexpr uint32_t kFire = 1u << 1u;
+// 筋斗雲（NimbusCloud）の域は Channel2 で受ける。届くのは、演出でひょうたんの口から注ぎ出す霧（CloudMountPour）だけ
+// （体の障害物・技の力に押されない）。
+inline constexpr uint32_t kNimbus = 1u << 2u;
 // ボスの飛ぶ斬撃のエフェクトの域（BossSlashWave・BossSlashSmoke の Blade Domain）は Channel3 で受ける。場の霧・場の火へ
 // 出す注入や力は届かない（残り煙で刃の形が崩れない・口の吸入が斬撃の霧を「吸った霧」に数えない）。届くのは、捕まえた
 // 斬撃を飲み込む口の力（GourdAbsorbField::SubmitSwallow）だけ。
@@ -19,6 +21,9 @@ inline constexpr uint32_t kSlash = 1u << 3u;
 // （BossIntroStreak。自分の源だけ）は Channel4 で受ける。
 inline constexpr uint32_t kIntroSmoke = 1u << 5u;
 inline constexpr uint32_t kIntroStreak = 1u << 4u;
+// 第 3 段階の大蛇の体の煙の域（SerpentFluidStage・SerpentFluidBody）も Channel5 で受ける。届くのは SerpentFluid の注入と
+// 押しだけ。登場の舞台の域は登場の間だけ闘技場にあり、大蛇のいる所（崖の外と空）には無いので、互いに届かない。
+inline constexpr uint32_t kSerpentBody = kIntroSmoke;
 // 範囲爆発の溜め：左手に付いて動く域（BossHandGatherMist／Fire の Gather Domain）も Channel4 で受け、掌へ渦を巻いて入る
 // 細い注入（BossSmoke）だけが届く。通り道は使い切っているので、登場の地を走る煙と同じ道を使う（登場の間は溜めの域が
 // 無く、戦いの間は登場の域が無いので、互いに届かない）。

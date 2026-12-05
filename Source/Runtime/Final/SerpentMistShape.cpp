@@ -3,6 +3,7 @@
 
 #include "../Common/VectorMath.h"
 #include "SerpentBodyShape.h"
+#include "SerpentMistFluid.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -79,6 +80,8 @@ void SerpentMistShape::Build(const SerpentState& serpent, const SerpentLook& loo
         }
         default: break;
         }
+        // 流体の煙の域の中では、流体の煙の玉が見せる（煙の管の塊は、域の外でだけ出す）。
+        puff.presence *= 1.0f - SerpentMistFluid::Cover(look, mist.position);
         puff.radius = mist.radius * look.mistRadiusScale * swell;
         puff.color = look.mistColor;
         puff.density = look.mistDensity;

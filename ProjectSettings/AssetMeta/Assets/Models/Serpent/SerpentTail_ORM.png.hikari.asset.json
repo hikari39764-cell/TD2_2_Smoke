@@ -1,0 +1,21 @@
+{
+  "displayName": "SerpentTail_ORM",
+  "guid": "30a9be371c20c906731a3284f93da0cf",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Serpent/SerpentTail_ORM.png",
+  "type": "Texture"
+}

@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentHeadSmoke",
+  "guid": "693eadc9efdf7dd6d5d3846e266ea48a",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentHeadSmoke.hvfx",
+  "type": "VfxEffect"
+}

@@ -1,0 +1,178 @@
+{
+	"asset": {
+		"generator": "Khronos glTF Blender I/O v5.2.41",
+		"version": "2.0"
+	},
+	"scene": 0,
+	"scenes": [
+		{
+			"name": "Scene",
+			"nodes": [
+				0
+			]
+		}
+	],
+	"nodes": [
+		{
+			"mesh": 0,
+			"name": "SerpentTail2"
+		}
+	],
+	"materials": [
+		{
+			"name": "SerpentTail",
+			"doubleSided": true,
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 0
+				},
+				"metallicRoughnessTexture": {
+					"index": 1
+				},
+				"baseColorFactor": [
+					0.06,
+					0.06,
+					0.06,
+					1.0
+				]
+			},
+			"normalTexture": {
+				"index": 2
+			},
+			"occlusionTexture": {
+				"index": 1
+			},
+			"extensions": {
+				"KHR_materials_specular": {
+					"specularFactor": 0.1
+				}
+			}
+		}
+	],
+	"meshes": [
+		{
+			"name": "Tail_low.004",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0,
+						"NORMAL": 1,
+						"TEXCOORD_0": 2
+					},
+					"indices": 3,
+					"material": 0
+				}
+			]
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 2600,
+			"max": [
+				0.7670470476150513,
+				0.6662641763687134,
+				0.9739899635314941
+			],
+			"min": [
+				-0.7819705605506897,
+				-0.5327736735343933,
+				-0.9739894866943359
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5126,
+			"count": 2600,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 2600,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5123,
+			"count": 14976,
+			"type": "SCALAR"
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteLength": 31200,
+			"byteOffset": 0,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 31200,
+			"byteOffset": 31200,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20800,
+			"byteOffset": 62400,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 29952,
+			"byteOffset": 83200,
+			"target": 34963
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 113152,
+			"uri": "SerpentTail2.bin"
+		}
+	],
+	"samplers": [
+		{
+			"magFilter": 9729,
+			"minFilter": 9987,
+			"wrapS": 10497,
+			"wrapT": 10497
+		}
+	],
+	"images": [
+		{
+			"mimeType": "image/png",
+			"name": "SerpentTail_BaseColor",
+			"uri": "SerpentTail_BaseColor.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "SerpentTail_ORM",
+			"uri": "SerpentTail_ORM.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "SerpentTail_Normal",
+			"uri": "SerpentTail_Normal.png"
+		}
+	],
+	"textures": [
+		{
+			"sampler": 0,
+			"source": 0
+		},
+		{
+			"sampler": 0,
+			"source": 1
+		},
+		{
+			"sampler": 0,
+			"source": 2
+		}
+	],
+	"extensionsUsed": [
+		"KHR_materials_specular"
+	]
+}

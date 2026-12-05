@@ -41,7 +41,8 @@ HIKARI_SURFACE_CONSTANTS_END
 //   row[2] xyz 目 A の向く先（外）、w 目の伸び（長い方 ÷ 短い方）
 //   row[3] xyz 目 B の向く先、      w 体の中の光が閃く割合（0〜1）
 //   row[4] xyz 目 A の長い方の向き、w 光がまたたく速さ（回/秒）
-//   row[5] xyz 目 B の長い方の向き、w 目の窪みの広がり（奥行き 1 m あたりの広がり m）
+//   row[5] xyz 目 B の長い方の向き、w 目の窪みの広がり（奥行き 1 m あたりの広がり m）。負の時は、頭のモデルがある：
+//          窪みは空けず、目の中点から尾の方へ「目の半径 × (−この値)」までは煙を置かない（下の kSerpentHeadRamp）
 
 // 節の形（SerpentBodyRender.cpp の頂点の並びと合わせる）：筒の側面（輪 × 17）、頭側のふた（中心 + 17）、
 // 尾側のふた（中心 + 17）。
@@ -50,6 +51,10 @@ static const uint kSerpentRingVertices = 17u;
 static const float kSerpentNoiseLayers = 32.0f;
 static const float kSerpentTwoPi = 6.2831853f;
 static const int kSerpentMaxSamples = 48;
+// 頭のモデルがある時：煙を置かない所の後ろで、元の濃さへ戻すまでの長さと、この扱いをする頭の先からの長さの上限
+// （どちらも、目の半径に対する倍率）。上限より後ろの体は、頭のそばを通っていても煙を消さない。
+static const float kSerpentHeadRamp = 7.0f;
+static const float kSerpentHeadZone = 40.0f;
 
 struct SerpentVertex
 {
@@ -422,6 +427,13 @@ float4 SurfaceDepthAwarePS(SerpentVertex input) : SV_TARGET
         eyeAmountB = SerpentEyeAmount(camera, ray, values.row[1].xyz, values.row[5].xyz, eyeSqueeze, eyeRadius, from,
                                       to, eyeCenterB);
     }
+    // 頭のモデルがある時：目の光は、目が向いている側（前と外）から見た時だけ描く。後ろや反対側からは、頭に隠れる
+    // （頭を流体の煙で作っている時は、煙の管の煙が無いので、こうしないと頭の後ろから目の光が透けて見える）。
+    if (eyed && eyeWiden < 0.0f)
+    {
+        eyeAmountA *= smoothstep(-0.2f, 0.25f, dot(-ray, values.row[2].xyz));
+        eyeAmountB *= smoothstep(-0.2f, 0.25f, dot(-ray, values.row[3].xyz));
+    }
     float eyeClearA = 1.0f;
     float eyeClearB = 1.0f;
 
@@ -448,7 +460,17 @@ float4 SurfaceDepthAwarePS(SerpentVertex input) : SV_TARGET
             density *= smoothstep(nearFade * 0.25f, nearFade, distance);
         float haloA = 0.0f;
         float haloB = 0.0f;
-        if (eyed && density > 0.0f)
+        if (eyed && density > 0.0f && eyeWiden < 0.0f)
+        {
+            // 頭のモデルがある時：モデルの頭が出ている所には、煙を置かない（薄い煙の層が、頭の上に縞になって透けて
+            // 見える）。目の光は、煙が無くても描く。
+            if (frame.arc < kSerpentHeadZone * eyeRadius)
+            {
+                const float behind = dot(position - 0.5f * (values.row[0].xyz + values.row[1].xyz), frame.tangent);
+                density *= smoothstep(-eyeWiden * eyeRadius, (kSerpentHeadRamp - eyeWiden) * eyeRadius, behind);
+            }
+        }
+        else if (eyed && density > 0.0f)
         {
             density *= SerpentSocket(position, values.row[0].xyz, values.row[2].xyz, values.row[4].xyz, eyeSqueeze,
                                      eyeRadius, eyeWiden) *

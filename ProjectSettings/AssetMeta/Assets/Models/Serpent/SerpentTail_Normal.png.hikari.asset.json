@@ -1,0 +1,21 @@
+{
+  "displayName": "SerpentTail_Normal",
+  "guid": "31427525603e3e3dcedc10bad69df54b",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Serpent/SerpentTail_Normal.png",
+  "type": "Texture"
+}

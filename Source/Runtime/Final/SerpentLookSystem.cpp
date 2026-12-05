@@ -9,9 +9,12 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "FinalPhaseComponent.h"
+#include "SerpentBodyModels.h"
 #include "SerpentBodyRender.h"
 #include "SerpentBodyShape.h"
 #include "SerpentComponent.h"
+#include "SerpentFluid.h"
+#include "SerpentMistFluid.h"
 #include "SerpentLookComponent.h"
 
 namespace Project_TD2_2 {
@@ -46,6 +49,7 @@ std::string FindShader(const HIKARI::WorldView& world, std::u8string_view shader
 } // namespace
 
 // 大蛇の見た目。描画の面（SerpentBodyRender）を世界に登録し、毎フレーム、煙の管（体・霧の塊）と雷の折れ線を作って渡す。
+// 中の実体のモデルと、流体の煙も、ここから毎フレーム出す。
 // 物理の姿勢の補間（120）とボス（125）の後。
 struct SerpentLookLate : HIKARI::System {
     HIKARI_SYSTEM(SerpentLookLate)
@@ -69,19 +73,22 @@ struct SerpentLookLate : HIKARI::System {
         frame_->ringCount = 0;
         frame_->boltPointCount = 0;
         bool found = false;
-        ComponentLookup::ForEachGame<SerpentLook>([&](HIKARI::ObjectView, SerpentLook& look) {
+        ComponentLookup::ForEachGame<SerpentLook>([&](HIKARI::ObjectView object, SerpentLook& look) {
             if (found)
                 return;
             found = true;
             SerpentBodyShape::Advance(look, dt);
             // 確認用の動きが入っていれば、それを描く。無ければ、規則の部品（Serpent）の状態を描く。
             const SerpentState* serpent = nullptr;
+            const Serpent* rulesPart = nullptr;
             if (SerpentPreview::Step(look, dt)) {
                 serpent = &look.state.preview;
             } else {
                 ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& rules) {
-                    if (serpent == nullptr)
+                    if (serpent == nullptr) {
                         serpent = &rules.state;
+                        rulesPart = &rules;
+                    }
                 });
             }
             const FinalPhase* final = nullptr;
@@ -94,8 +101,15 @@ struct SerpentLookLate : HIKARI::System {
                 SerpentMistShape::Build(*serpent, look, *frame_);
                 SerpentBoltShape::Build(*serpent, look, *frame_);
             }
+            // 中の実体（頭・体・尾のモデル）。頭の上の向きは、煙の管が決めた物を使う。
+            SerpentBodyModels::Step(world, object, serpent, look);
             // 入りの演出だけの見た目（最後の一発の光の筋は、大蛇が現れる前に出る）。
             FinalShowShape::Build(serpent, final, look, dt, *frame_);
+            // 体の流体の煙（雲海を破った時刻を使うので、演出の見た目の後）。
+            SerpentFluid::Step(world, object, rulesPart, serpent, look, dt);
+            // 霧の塊の流体の煙（プレイヤーに付いて動く域）。
+            SerpentMistFluid::Step(world, object, serpent, look, dt);
+            SerpentBoltEffects::Step(world, serpent, look, dt);
         });
         if (found && !shaderSearched_) {
             // 大蛇のいる場面でだけ、シェーダーを探して先に作っておく（初めて描くフレームで止まらないように）。

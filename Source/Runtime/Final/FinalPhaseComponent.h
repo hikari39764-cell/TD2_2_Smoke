@@ -45,8 +45,13 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalMountLift, 1.2f, "雲に乗った時に持ち上げる高さ (m。0 でその場の高さのまま)",
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, finalMountLiftSeconds, 0.4f, "…持ち上げる長さ (秒)", HIKARI::Range(0.05f, 3.0f))
-    FIELD(float, finalSummonFallbackSeconds, 1.5f, "雲が飛んで来る長さ（資産に Final.Mount が無い時。秒）",
+    FIELD(float, finalSummonFallbackSeconds, 1.5f, "雲が出て来る長さ（資産に Final.Mount が無い時。秒）",
           HIKARI::Range(0.1f, 10.0f))
+    FIELD(bool, finalSummonPour, true, "雲をひょうたんから注ぎ出す（切ると、遠くから飛んで来る）",
+          HIKARI::Tip("入れると、Final.Summon から Final.Mount までの間、プレイヤーが右手に持ったひょうたんの口の先で雲が"
+                      "少しずつ湧きます。湧き方と口からの霧は、プレイヤーの CloudMount の「注ぐ」の項目で決めます。"))
+    FIELD(float, finalPourTilt, 0.55f, "注ぐ：ひょうたんの口を下へ傾ける量（0 で水平。1 で斜め 45 度）",
+          HIKARI::Range(-2.0f, 4.0f))
     FIELD(float, finalClipBlendOutSeconds, 0.3f, "演出のクリップを外す時に、ふだんの姿へ混ぜる長さ (秒)",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, finalSettleSeconds, 1.4f, "渡し：最後のカメラからゲーム（騎乗）のカメラへ混ぜる長さ (秒)",
@@ -54,6 +59,9 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalCameraFocusDistance, 30.0f,
           "渡し：大蛇がいない時にゲームのカメラが向いておく所（プレイヤーの前のこの距離 m）",
           HIKARI::Range(1.0f, 300.0f))
+    FIELD(bool, finalRefillSmoke, true, "第 3 段階へ入る時に、ひょうたんの霧を満たす（追跡戦を満杯から始める）")
+    FIELD(float, finalWinDelaySeconds, 1.2f, "追跡戦：大蛇の頭に追い付いてから、撃破にするまでの秒",
+          HIKARI::Range(0.0f, 10.0f))
     FIELD(bool, finalSkippable, true, "飛ばせる")
     FIELD(std::string, finalSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
     FIELD(

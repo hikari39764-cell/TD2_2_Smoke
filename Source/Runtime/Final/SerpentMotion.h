@@ -22,14 +22,25 @@ void JumpScripted(Serpent& serpent, float seconds);
 // 追跡戦の輪を作り、輪を回る向きと、始めの速さ・体の長さを決める（位置・向き・速さは今のまま続ける）。player は
 // プレイヤーの体の中心（いなければ hasPlayer を偽）。
 void BeginChase(Serpent& serpent, HIKARI::GameProjectFloat3 player, bool hasPlayer);
-// 追跡戦の 1 tick：プレイヤーとの距離で速さを決め、輪の上の先の点（遠すぎる間はプレイヤーの前の輪の点）へ頭を回す。
-void StepChase(Serpent& serpent, HIKARI::GameProjectFloat3 player, HIKARI::GameProjectFloat3 playerVelocity, float dt,
-               uint64_t tick);
+// 追跡戦の 1 tick：プレイヤーとの距離を保つ速さ（逃げる速さの上限 chase.fleeSpeed まで）を決め、輪の上の先の点
+// （遠すぎる間はプレイヤーの前の輪の点）へ頭を回す。プレイヤーが進む先へ回り込んだら向きを変え、近くへ寄られたら
+// 反対側へよける（どちらも、疲れるほどしなくなる）。chase.forcing の間は輪を離れ、決めた速さでプレイヤーの少し上へ
+// 向かう。player はプレイヤーの体の中心（いなければ、頭の後ろの点を渡す）。
+void StepChase(Serpent& serpent, HIKARI::GameProjectFloat3 player, float dt, uint64_t tick);
+// 疲れの進み（0 が追い始め、1 が疲れ切った。逃げる速さの上限から）。
+float FleeProgress(const Serpent& serpent);
+// 今、大蛇がプレイヤーとの間に保とうとする距離 (m。疲れるほど短い)。
+float KeepDistance(const Serpent& serpent);
 
 // 輪の上の、輪の始めから arc m の点（輪の長さで回る）。輪が無ければ原点。
 HIKARI::GameProjectFloat3 LoopPoint(const SerpentChaseRuntime& chase, float arc);
 // 輪の上の、point にいちばん近い点の、輪の始めからの長さ (m)。
 float LoopNearestArc(const SerpentChaseRuntime& chase, HIKARI::GameProjectFloat3 point);
+// 同じだが、輪の長さ around の前後 window m の中だけを探す（輪の反対側へ跳ばない）。
+float LoopNearestArcAround(const SerpentChaseRuntime& chase, HIKARI::GameProjectFloat3 point, float around,
+                           float window);
+// 輪の上の、輪の始めから arc m の所の、輪の向き（長さ 1。輪の始めから先へ進む向き）。
+HIKARI::GameProjectFloat3 LoopTangent(const SerpentChaseRuntime& chase, float arc);
 // 体の上の、頭から arc m の点（背骨の点の間は直線。体の長さを超えれば尾）。
 HIKARI::GameProjectFloat3 BodyPoint(const SerpentState& state, float arc);
 // 体の上の、point にいちばん近い点の、頭からの長さ (m)。

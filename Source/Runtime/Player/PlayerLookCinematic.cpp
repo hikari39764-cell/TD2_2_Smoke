@@ -34,4 +34,40 @@ bool Step(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& l
     return true;
 }
 
+bool StepCarry(PlayerLook& look, float dt) {
+    const auto ramp = [](float x, float a, float b) {
+        return b <= a ? (x >= a ? 1.0f : 0.0f) : VectorMath::Clamp01((x - a) / (b - a));
+    };
+    const float time = VectorMath::Clamp01(look.cinematicNormalized);
+    look.carryDriven = false;
+    look.aiming = false;
+    float right = 0.0f;
+    bool holding = false;
+    if (look.cinematicClip == look.attackClip || look.cinematicClip == look.absorbClip) {
+        holding = true;
+        look.aiming = look.cinematicAim;
+    } else if (look.cinematicClip == look.sheatheClip) {
+        look.carryDriven = true;
+        look.carryTarget = 1.0f - ramp(time, look.sheatheReleaseTime,
+                                       look.sheatheReleaseTime + std::max(0.0f, look.healCarryWidth));
+        right = ramp(time, look.sheatheOneHandFrom, look.sheatheOneHandFrom + std::max(0.0f, look.handShiftWidth));
+        holding = look.carryTarget > 0.0f;
+    } else if (!look.pourClip.empty() && look.cinematicClip == look.pourClip) {
+        // 右手で背中から取り、口を下へ向けて注ぎ、跳ぶ手前で背中へ戻す。
+        const float width = std::max(0.0f, look.pourCarryWidth);
+        look.carryDriven = true;
+        look.carryTarget = ramp(time, look.pourGrabTime, look.pourGrabTime + width) *
+                           (1.0f - ramp(time, look.pourStowTime, look.pourStowTime + width));
+        right = 1.0f;
+        holding = look.carryTarget > 0.0f;
+        look.aiming = look.cinematicAim && holding;
+    }
+    // 右手だけに置く度合いは、手に見えている間は gourdCarrySeconds で寄せる（背中にある間はすぐ合わせる）。
+    const float step = look.gourdCarrySeconds > 0.0f ? dt / look.gourdCarrySeconds : 1.0f;
+    look.rightHand = look.carry <= 0.0f      ? right
+                     : look.rightHand < right ? std::min(right, look.rightHand + step)
+                                              : std::max(right, look.rightHand - step);
+    return holding;
+}
+
 } // namespace Project_TD2_2::PlayerLookCinematic

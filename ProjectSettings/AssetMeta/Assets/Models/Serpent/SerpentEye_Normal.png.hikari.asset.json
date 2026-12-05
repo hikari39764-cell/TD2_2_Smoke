@@ -1,0 +1,21 @@
+{
+  "displayName": "SerpentEye_Normal",
+  "guid": "5f7fde8be6a3864e11da469445d79c0d",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Normal"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Serpent/SerpentEye_Normal.png",
+  "type": "Texture"
+}

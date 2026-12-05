@@ -96,6 +96,8 @@ struct FinalPhaseState {
     // 飛ばす：押された・飛ばした。
     bool skipRequested = false;
     bool skipped = false;
+    // 追跡戦で大蛇の頭に追い付いて、撃破にした。
+    bool won = false;
     // 渡し：演出の資産が最後に見せたカメラの姿勢、混ぜ始めてからの秒、ゲームのカメラが向いておく点。
     bool filmValid = false;
     HIKARI::GameProjectFloat3 filmEye{};

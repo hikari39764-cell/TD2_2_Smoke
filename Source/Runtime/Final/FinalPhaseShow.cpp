@@ -10,6 +10,9 @@
 #include "../BossBody/BossBodyComponent.h"
 #include "../BossBody/BossCinematicShared.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/VectorMath.h"
+#include "../Gourd/GourdComponent.h"
+#include "../Gourd/GourdRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerLook.h"
 #include "../Player/PlayerRules.h"
@@ -56,6 +59,25 @@ Vec3 Focus(const FinalPhase& final) {
     return focus;
 }
 
+// 演出のクリップの間、手に持ったひょうたんの口を向ける先を頼む（向けるのは PlayerLook。手に持っていない間は効かない）：
+// 注ぐクリップでは、体から見てひょうたんのある側の地面（finalPourTilt だけ下）、ほかはボスの胸（最後の一発）。
+void AimGourd(const FinalPhase& final, const PlayerLook& look, HIKARI::ObjectView player) {
+    HIKARI::GameProjectTransform body{};
+    if (!player.GetWorldTransform(body))
+        return;
+    const Vec3 chest = FinalPhaseRules::StageToWorld(final, {0.0f, final.finalShotChestHeight, 0.0f});
+    const bool pouring = !look.pourClip.empty() && look.cinematicClip == look.pourClip;
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        if (!pouring) {
+            GourdRules::SetAimOverride(gourd, VectorMath::Difference(chest, gourd.drawPosition));
+            return;
+        }
+        const Vec3 away = VectorMath::Difference(gourd.drawPosition, body.position);
+        const Vec3 out = VectorMath::Normalize({away.x, 0.0f, away.z}, {0.0f, 0.0f, 1.0f});
+        GourdRules::SetAimOverride(gourd, {out.x, -final.finalPourTilt, out.z});
+    });
+}
+
 // プレイヤーの模型へ、資産のクリップの区間（PlayerAnim.<クリップ>）を頼む。演技の間は終わった区間も次の区間まで最後の
 // 姿で持ち、渡しと済みの後は区間の中だけ流す（区間が終われば、ふだんの姿＝雲の上へ混ぜて戻る）。
 void DrivePlayer(FinalPhase& final, float ahead) {
@@ -65,14 +87,16 @@ void DrivePlayer(FinalPhase& final, float ahead) {
         driving ? FinalPhaseRules::ClipAt(state.playerClips, ahead, state.beat == FinalBeat::Show) : nullptr;
     if (clip == nullptr && !state.playerClipShown)
         return;
-    ComponentLookup::ForEachGame<PlayerLook>([&](HIKARI::ObjectView, PlayerLook& look) {
+    ComponentLookup::ForEachGame<PlayerLook>([&](HIKARI::ObjectView object, PlayerLook& look) {
         look.cinematicBlendOut = final.finalClipBlendOutSeconds;
+        look.cinematicAim = clip != nullptr;
         if (clip == nullptr) {
             look.cinematicClip.clear();
             return;
         }
         look.cinematicClip = clip->clip;
         look.cinematicNormalized = FinalPhaseRules::ClipProgress(*clip, ahead);
+        AimGourd(final, look, object);
     });
     state.playerClipShown = clip != nullptr;
 }

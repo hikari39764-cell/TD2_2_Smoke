@@ -8,10 +8,10 @@
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
-#include "../Mount/CloudMountSystem.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentAttacks.h"
 #include "SerpentMotion.h"
+#include "SerpentRail.h"
 
 namespace Project_TD2_2::SerpentChaseRules {
 namespace {
@@ -22,61 +22,95 @@ using Vec3 = HIKARI::GameProjectFloat3;
 constexpr int kLimitTicks = 2;
 // 測った速度がこれより速ければ、瞬間移動として前の速度のまま (m/秒)。
 constexpr float kTeleportSpeed = 300.0f;
-// 霧が尽きたと見る量。
-constexpr float kEmptySmoke = 1e-3f;
+// 空気の壁の中にいると見る、壁からの余裕 (m)。
+constexpr float kInsideMargin = 2.0f;
+// 追う段に入ってからこの秒は、頭に届いても追い付いたと数えない（追跡戦の始めに、頭のそばにいただけの時）。
+constexpr float kCatchGraceSeconds = 3.0f;
 
-void LogSmoke(const char* what, uint64_t tick, const SerpentSmokeRuntime& smoke, float level) {
-    GameLog::InfoBounded<200>("Serpent", "Smoke%s tick=%llu smoke=%.3f emptySeconds=%.3f drained=%.3f", what,
-                              static_cast<unsigned long long>(tick), static_cast<double>(level),
-                              static_cast<double>(smoke.emptySeconds), smoke.drained);
+const char* StageName(SerpentChaseStage stage) {
+    switch (stage) {
+    case SerpentChaseStage::Opening: return "Opening";
+    case SerpentChaseStage::Running: return "Running";
+    case SerpentChaseStage::Caught: return "Caught";
+    }
+    return "Unknown";
 }
 
-// 乗っている間、霧を使う（ブーストの分を足す）。足りなければ残りを全部使う。
-void Drain(Serpent& serpent, SerpentPlayerView& view, float dt) {
-    if (view.gourd == nullptr || !view.riding)
-        return;
-    Gourd& gourd = *view.gourd;
-    const float rate = serpent.chaseSmokePerSecond + (view.boosting ? serpent.chaseBoostSmokePerSecond : 0.0f);
-    const float amount = std::max(0.0f, rate) * dt;
-    if (amount <= 0.0f)
-        return;
-    const float before = GourdRules::GetSmoke(gourd);
-    if (!GourdRules::TryConsumeSmoke(gourd, amount))
-        GourdRules::TryConsumeSmoke(gourd, before);
-    serpent.smoke.drained += static_cast<double>(before - GourdRules::GetSmoke(gourd));
+// 雲が空気の壁の中（壁から少しの余裕まで）にいるか。島から大蛇の道筋へ飛んで来る途中は偽。
+bool InsideWalls(const Serpent& serpent) {
+    const SerpentChaseRuntime& chase = serpent.chase;
+    return chase.railKnown && std::fabs(chase.playerX) <= serpent.wallHalfWidth + kInsideMargin &&
+           chase.playerY <= serpent.wallUp + kInsideMargin && chase.playerY >= -serpent.wallDown - kInsideMargin;
 }
 
-// 霧が尽きた後：猶予の間は雲を遅くして沈め、吸って戻れば元へ。猶予が切れたら雲を降ろす（落ちて負け）。
-void StepEmpty(HIKARI::WorldView& world, Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
-    SerpentSmokeRuntime& smoke = serpent.smoke;
-    const float level = view.gourd != nullptr ? GourdRules::GetSmoke(*view.gourd) : 0.0f;
-    const bool empty = view.gourd != nullptr && view.riding && level <= kEmptySmoke;
-    if (!empty) {
-        // 吸って戻った（Back）か、雲から降りた（Gone）。
-        if (smoke.empty)
-            LogSmoke(view.riding ? "Back" : "Gone", tick, smoke, level);
-        smoke.empty = false;
-        smoke.emptySeconds = 0.0f;
-        smoke.forcedDown = false;
+void EnterStage(Serpent& serpent, SerpentChaseStage stage, uint64_t tick) {
+    SerpentChaseRuntime& chase = serpent.chase;
+    GameLog::InfoBounded<200>("Serpent", "ChaseStage tick=%llu from=%s to=%s seconds=%.3f flee=%.2f distance=%.2f",
+                              static_cast<unsigned long long>(tick), StageName(chase.stage), StageName(stage),
+                              static_cast<double>(chase.seconds), static_cast<double>(chase.fleeSpeed),
+                              static_cast<double>(chase.distance));
+    chase.stage = stage;
+    chase.stageSeconds = 0.0f;
+}
+
+// 追う段：時間で、逃げる速さの上限を下げていく（疲れ。霧の塊を吸われた時と雷を当てた時の分は、攻撃の規則が足し
+// 引きする）。プレイヤーが付いて来ていなくても下げる（追跡戦は仕上げの見せ場で、腕に寄らず決まった長さで終わらせる）。
+void StepTire(Serpent& serpent, float dt) {
+    SerpentChaseRuntime& chase = serpent.chase;
+    const float low = std::min(serpent.chaseFleeSpeedEnd, serpent.chaseFleeSpeedStart);
+    const float high = std::max(serpent.chaseFleeSpeedEnd, serpent.chaseFleeSpeedStart);
+    chase.fleeSpeed -= (high - low) / std::max(serpent.chaseTireSeconds, 1.0f) * dt;
+    chase.fleeSpeed = std::clamp(chase.fleeSpeed, low, high);
+}
+
+// 追う段が長引いた：逃げるのをやめて、大蛇の方からプレイヤーへ向かわせる（止まっている・離れて行くプレイヤーでも
+// 終わる）。プレイヤーの前へ戻る途中なら、それもやめる。
+void BeginForce(Serpent& serpent, uint64_t tick) {
+    SerpentChaseRuntime& chase = serpent.chase;
+    chase.forcing = true;
+    chase.returning = false;
+    GameLog::InfoBounded<160>("Serpent", "ChaseForce tick=%llu seconds=%.3f distance=%.2f",
+                              static_cast<unsigned long long>(tick), static_cast<double>(chase.seconds),
+                              static_cast<double>(chase.distance));
+}
+
+// 段を進める：始めは、雲に乗って大蛇へ付いて来たら（来なくても、決めた秒がたったら）追う段へ。追う段は、頭へ
+// 届いたら、追い付いた（勝ち）。追い付いた後は、大蛇を消していく。空気の壁は、雲が一度その中へ入ってから掛ける。
+void StepStage(Serpent& serpent, const SerpentPlayerView& view, float dt, uint64_t tick) {
+    SerpentChaseRuntime& chase = serpent.chase;
+    chase.stageSeconds += dt;
+    switch (chase.stage) {
+    case SerpentChaseStage::Opening:
+        if ((Following(serpent, view) && !chase.returning) || chase.stageSeconds >= serpent.chaseOpeningMaxSeconds)
+            EnterStage(serpent, SerpentChaseStage::Running, tick);
+        return;
+    case SerpentChaseStage::Running:
+        chase.wallsLatched = chase.wallsLatched || InsideWalls(serpent);
+        StepTire(serpent, dt);
+        if (!chase.forcing && view.player != nullptr && chase.stageSeconds >= serpent.chaseForceSeconds)
+            BeginForce(serpent, tick);
+        if (view.riding && chase.stageSeconds >= kCatchGraceSeconds && chase.distance <= serpent.chaseCatchDistance) {
+            EnterStage(serpent, SerpentChaseStage::Caught, tick);
+            // 向かって来ていた時も、ここでやめる（消えていく間は、下限の速さで輪へ戻る。プレイヤーの周りを回り続けない）。
+            chase.forcing = false;
+            // 出ている攻撃を消し、頭へ雷を落として、吠える（見た目が頭の光に使う）。
+            SerpentAttacks::Reset(serpent);
+            SerpentAttacks::StrikeHead(serpent, tick);
+            serpent.state.roarSeconds = 0.0f;
+        }
+        return;
+    case SerpentChaseStage::Caught:
+        serpent.state.presence =
+            1.0f - VectorMath::Smoothstep(chase.stageSeconds / std::max(serpent.chaseCaughtFadeSeconds, 0.01f));
         return;
     }
-    if (!smoke.empty) {
-        smoke.empty = true;
-        smoke.emptySeconds = 0.0f;
-        LogSmoke("Empty", tick, smoke, level);
-    }
-    smoke.emptySeconds += dt;
-    if (smoke.forcedDown || smoke.emptySeconds < serpent.chaseEmptyGraceSeconds)
-        return;
-    // 降ろすのは 1 度だけ（解除の間もまだ乗っているので、降り終わるまで試し直さない）。
-    smoke.forcedDown = true;
-    const bool down = CloudMountSystem::ScriptDismount(world, view.object, "smoke", tick);
-    LogSmoke(down ? "Out" : "OutRefused", tick, smoke, level);
 }
 
-// 筋斗雲とひょうたんへ、この tick の制限を入れる（入れ直さなければ切れる）。
+// 筋斗雲とひょうたんへ、この tick の決まりを入れる（入れ直さなければ切れる）：被弾の遅れ・空気の壁・乗ったまま
+// 吸える。飛び方とカメラは、ふだんの筋斗雲のまま。
 void ApplyLimits(Serpent& serpent, SerpentPlayerView& view, float dt) {
     SerpentAttackRuntime& attack = serpent.attack;
+    const SerpentChaseRuntime& chase = serpent.chase;
     attack.slowLeft = std::max(0.0f, attack.slowLeft - dt);
     if (attack.slowLeft <= 0.0f)
         attack.slowScale = 1.0f;
@@ -84,17 +118,21 @@ void ApplyLimits(Serpent& serpent, SerpentPlayerView& view, float dt) {
         view.gourd->rideAbsorbTicks = kLimitTicks;
     if (view.mount == nullptr)
         return;
-    const float level = view.gourd != nullptr ? GourdRules::GetSmoke(*view.gourd) : 0.0f;
-    const bool lacking = view.gourd != nullptr && level < serpent.chaseMinSmokeToSummon;
     CloudMountExternal external;
     external.speedScale = attack.slowScale;
-    if (serpent.smoke.empty) {
-        external.speedScale = std::min(external.speedScale, serpent.chaseEmptySpeedScale);
-        external.sinkSpeed = serpent.chaseEmptySinkSpeed;
-    }
-    external.blockSummon = lacking;
-    external.blockCatch = lacking;
     external.ticks = kLimitTicks;
+    if (chase.railKnown && chase.wallsLatched) {
+        const SerpentRail::Frame frame = SerpentRail::At(serpent, chase.playerArc);
+        CloudMountWalls& walls = external.walls;
+        walls.active = true;
+        walls.center = frame.center;
+        walls.right = frame.right;
+        walls.halfWidth = serpent.wallHalfWidth;
+        walls.up = serpent.wallUp;
+        walls.down = serpent.wallDown;
+        walls.softMeters = serpent.wallSoftMeters;
+        walls.returnSpeed = serpent.wallReturnSpeed;
+    }
     view.mount->external = external;
 }
 
@@ -150,21 +188,38 @@ void Begin(Serpent& serpent, const SerpentPlayerView& view) {
     serpent.chase.lastPlayerKnown = lastKnown;
     serpent.chase.playerVelocity = playerVelocity;
     SerpentAttacks::Reset(serpent);
-    serpent.smoke = {};
 }
 
-void Step(HIKARI::WorldView& world, Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
+void Step(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {
     const SerpentState& state = serpent.state;
-    // プレイヤーがいなければ、頭の前の保つ距離の所を追う相手にする（下限の速さで輪を回る）。
+    SerpentRail::Locate(serpent, view);
+    StepStage(serpent, view, dt, tick);
+    // プレイヤーがいなければ、頭の後ろの保つ距離の所を追う相手にする（下限の速さで輪を回る）。
     const Vec3 player =
         view.player != nullptr
             ? view.center
-            : VectorMath::Add(state.headPosition, VectorMath::Scale(state.headForward, serpent.chaseLeadDistance));
-    SerpentMotion::StepChase(serpent, player, view.player != nullptr ? view.velocity : Vec3{}, dt, tick);
-    Drain(serpent, view, dt);
-    StepEmpty(world, serpent, view, dt, tick);
+            : VectorMath::Add(state.headPosition,
+                              VectorMath::Scale(state.headForward, -SerpentMotion::KeepDistance(serpent)));
+    SerpentMotion::StepChase(serpent, player, dt, tick);
     SerpentAttacks::Step(serpent, view, dt, tick);
     ApplyLimits(serpent, view, dt);
+}
+
+bool Following(const Serpent& serpent, const SerpentPlayerView& view) {
+    const SerpentChaseRuntime& chase = serpent.chase;
+    return view.player != nullptr && view.riding && chase.distance >= 0.0f &&
+           chase.distance <= SerpentMotion::KeepDistance(serpent) + serpent.chaseFollowSlack;
+}
+
+float CaughtSeconds(const Serpent& serpent) {
+    return serpent.state.mode == SerpentMode::Chase && serpent.chase.stage == SerpentChaseStage::Caught
+               ? serpent.chase.stageSeconds
+               : -1.0f;
+}
+
+float Progress(const Serpent& serpent) {
+    const SerpentChaseRuntime& chase = serpent.chase;
+    return chase.stage == SerpentChaseStage::Opening ? 0.0f : SerpentMotion::FleeProgress(serpent);
 }
 
 } // namespace Project_TD2_2::SerpentChaseRules

@@ -295,7 +295,7 @@ void AddArcs(const SerpentState& serpent, const SerpentLook& look, SerpentBodyFr
 }
 
 // 吠えた時の雷：頭の後ろの体から、外と下へ、少しずつ遅らせて落ちる。
-void AddRoarBolts(const SerpentState& serpent, const SerpentLook& look, SerpentBodyFrame& out) {
+void AddRoarBolts(const SerpentState& serpent, SerpentLook& look, SerpentBodyFrame& out) {
     if (serpent.roarSeconds < 0.0f || look.state.scriptSeconds < 0.0f)
         return;
     const int count = std::clamp(look.showRoarBolts, 0, 6);
@@ -316,6 +316,9 @@ void AddRoarBolts(const SerpentState& serpent, const SerpentLook& look, SerpentB
         bolt.radius = kRoarBurstRadius;
         bolt.serial = kRoarSerialBase + seed;
         SerpentBoltShape::Add(bolt, look, look.showRoarGain, out);
+        SerpentLookState& state = look.state;
+        if (bolt.phase == SerpentBoltPhase::Strike && state.showStrikeCount < state.showStrikes.size())
+            state.showStrikes[state.showStrikeCount++] = bolt;
     }
 }
 
@@ -324,6 +327,7 @@ void AddRoarBolts(const SerpentState& serpent, const SerpentLook& look, SerpentB
 void FinalShowShape::Build(const SerpentState* serpent, const FinalPhase* final, SerpentLook& look, float dt,
                            SerpentBodyFrame& out) {
     Track(serpent, look, dt);
+    look.state.showStrikeCount = 0;
     if (!look.lookEnabled)
         return;
     if (final != nullptr)

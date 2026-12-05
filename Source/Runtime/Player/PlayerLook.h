@@ -280,6 +280,14 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("抱えたひょうたんを右手で背中へ掛け、手を下ろす（動捕）。撃つ・吸うのを終えて抱えている時間が"
                       "過ぎたら流す。"))
     FIELD(float, sheatheClipSeconds, 2.042f, "収めるクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(std::string, pourClip, "Show_Summon", "演出：ひょうたんから雲を注ぐクリップ（空で使わない）",
+          HIKARI::Tip("第 3 段階の入りで、右手で背中のひょうたんを取り、しゃがんで口を地面へ向け、雲を注ぎ出して跳び乗る"
+                      "（動捕。7.1 秒）。このクリップの間は、下の 2 つの所で、ひょうたんを背中と右手の間で持ち替える。"))
+    FIELD(float, pourGrabTime, 0.583f, "演出の注ぐ：右手が背中のひょうたんを取る所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, pourStowTime, 0.821f, "演出の注ぐ：ひょうたんを背中へ戻す所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, pourCarryWidth, 0.03f, "演出の注ぐ：持ち替えに使う幅（クリップの進み）", HIKARI::Range(0.0f, 0.5f))
     FIELD(float, attackClipSeconds, 2.583f, "攻撃のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("重ねのクリップを替える時に、新しいクリップの姿を取り出すのに使う（layerCatchSeconds）。"))
     FIELD(float, absorbClipSeconds, 1.958f, "吸い込みのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
@@ -363,6 +371,7 @@ struct PlayerLook : HIKARI::Component {
     // 演出のクリップ（演出が毎フレーム頼む。PlayerLookCinematic）：流すクリップ（空は頼んでいない）、その時刻（0〜1）、
     // 外す時にふだんの姿へ混ぜる長さ (秒)。いま重ねているクリップ（空は重ねていない）と、模型に無かったクリップ。
     std::string cinematicClip;
+    bool cinematicAim = false; // 演出：手に持っている間、ひょうたんの口を狙い（Gourd の狙いの上書き）へ向ける
     float cinematicNormalized = 0.0f;
     float cinematicBlendOut = 0.3f;
     std::string cinematicLayered;

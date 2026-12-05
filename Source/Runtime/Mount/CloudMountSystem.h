@@ -21,7 +21,8 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame);
 // 演出から使う入口（演出の止め HoldForCinematic の間も使える。固定 tick の中で呼ぶ。tick は記録に出すだけ）。
 // 雲を呼ぶ：プレイヤーはまだ乗らず、雲が flySeconds 秒（0 以下は項目どおり）で飛んで来て足元で待つ。playerObject に
 // 筋斗雲と Player が無ければ false。もう呼んである・乗っている時は何もせず true。
-bool ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, float flySeconds,
+// pour なら、雲は飛んで来ずに、プレイヤーの持つひょうたんの口の先で flySeconds 秒かけて湧く。
+bool ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, float flySeconds, bool pour,
                   uint64_t tick);
 // プレイヤーを雲に乗せる：その場で Ride・騎乗にし、体の中心を lift m だけ liftSeconds 秒で持ち上げる（位置は跳ばない）。
 // waitForScript の場面はここから使えるようになる。

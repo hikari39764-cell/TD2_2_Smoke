@@ -1,0 +1,21 @@
+{
+  "displayName": "SerpentEye_ORM",
+  "guid": "b9514347c8ea6b02e3f279996eb7f397",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Linear",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "MetallicRoughness"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Models/Serpent/SerpentEye_ORM.png",
+  "type": "Texture"
+}

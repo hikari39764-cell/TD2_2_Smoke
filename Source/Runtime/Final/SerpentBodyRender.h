@@ -21,7 +21,7 @@ inline constexpr size_t kSerpentPuffCapacity = 6;
 inline constexpr size_t kSerpentTubeCapacity = 1 + kSerpentPuffCapacity;
 inline constexpr size_t kSerpentRingPool = kSerpentRingCapacity + kSerpentPuffCapacity * kSerpentPuffRingCapacity;
 // 雷の折れ線の点の数の上限（全部の雷を合わせて）。
-inline constexpr size_t kSerpentBoltPointCapacity = 768;
+inline constexpr size_t kSerpentBoltPointCapacity = 1536;
 
 // 管の輪 1 つ（シェーダーの SerpentSegment の半分と同じ並び）。
 struct SerpentBodyRing {
@@ -77,7 +77,7 @@ struct SerpentTube {
 // 雷の折れ線の点 1 つ（SerpentBolt.hlsl の SerpentBoltPoint と同じ並び）。
 struct SerpentBoltPoint {
     float position[3]{};
-    // 芯の半分の幅 (m)。
+    // 芯の半分の幅 (m)。負の値は「芯の無い淡い帯」（絶対値が、帯の半分の幅）。
     float width = 0.0f;
     // 光の色 × 強さ（画面の白を 1 とした明るさ）。
     float light[3]{};

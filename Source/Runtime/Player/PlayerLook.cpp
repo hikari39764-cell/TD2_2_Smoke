@@ -908,7 +908,8 @@ float StepHealClock(PlayerLook& look, const Player& player, bool canTail, float 
 
 // 上半身の重ね：撃つ・吸う間（と、その後 holdLingerSeconds の間）は、攻撃・吸い込みのクリップを重ね、抱えている時間が
 // 切れたら収めるクリップを流し切る。回復の間（と、その後の流し切り）は回復のクリップを重ねる（healTime がクリップの
-// 進み。負なら流していない）。ローリング・筋斗雲・怯み・倒れの間は重ねない（体の動きのクリップに任せる）。
+// 進み。負なら流していない）。ローリング・怯み・倒れの間と、筋斗雲に乗っているだけの間は重ねない（体の動きの
+// クリップに任せる。free が偽）。筋斗雲に乗ったまま吸う間は、乗る構えの上に重ねる。
 // ひょうたんの持ち方も決める：撃つ・吸う・抱えている間は両手の間（持ち替えは時間で）、回復と収める間はクリップの手の
 // 動きに合わせて、背中と手の持ち替え（look.carryTarget）と右手だけに置く度合い（look.rightHand）を進みで決める。
 // 手に持つかを返す。撃つ・吸う間か（ひょうたんの口を狙いへ向けるか）は look.aiming に残す。
@@ -1172,17 +1173,23 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const HeldGourd held = FindGourd(object);
     const bool shooting = held.shot != nullptr && held.shot->phase != GourdShotPhase::Idle;
     const bool absorbing = held.gourd != nullptr && held.gourd->absorbPhase != GourdAbsorbPhase::Idle;
-    const bool free = state == PlayerState::Normal;
-    const float healTime = StepHealClock(look, player, free && !shooting && !absorbing, alpha, dt);
+    // 上半身の重ねを使える間：通常の状態と、筋斗雲に乗ったまま吸っている間（第 3 段階の追跡戦。吸うのをやめた後の、
+    // 抱えたままの間と収める動きも含む）。
+    const bool rideHolding = riding && (absorbing || look.holdLeft > 0.0f || look.sheatheClock >= 0.0f);
+    const bool free = state == PlayerState::Normal || rideHolding;
+    const float healTime =
+        StepHealClock(look, player, state == PlayerState::Normal && !shooting && !absorbing, alpha, dt);
     // 演出のクリップを重ねている間は、上半身の重ねを止める（重ねは骨格に 1 つ）。
     const bool acting = PlayerLookCinematic::Step(animation, handle, look);
     const bool holding =
-        !acting && StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
+        acting ? PlayerLookCinematic::StepCarry(look, dt)
+               : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
     if (!acting)
         StepLayerCatch(animation, handle, look, dt);
     HIKARI::GameProjectTransform bodyTransform{};
     if (body.GetWorldTransform(bodyTransform))
-        StepGourd(animation, handle, object, bodyTransform, look, held, player, holding, healTime >= 0.0f && holding,
+        StepGourd(animation, handle, object, bodyTransform, look, held, player, holding,
+                  !acting && healTime >= 0.0f && holding,
                   dt);
 
     if (look.traceEveryFrames > 0 && ++look.traceCounter >= look.traceEveryFrames) {

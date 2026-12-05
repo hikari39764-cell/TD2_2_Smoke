@@ -7,7 +7,7 @@
 
 struct SerpentBoltPoint
 {
-    // xyz 位置、w 芯の半分の幅 (m)
+    // xyz 位置、w 芯の半分の幅 (m)。負の値は「芯の無い淡い帯」（絶対値が、帯の半分の幅）
     float4 place;
     // rgb 光の色 × 強さ（画面の白を 1 とした明るさ）、a 次の点がある（1）・ここで切れる（0）
     float4 light;
@@ -26,6 +26,8 @@ struct SerpentBoltVertex
     float3 light : TEXCOORD1;
     // 帯の横の位置（−1〜1。0 が中心）。
     float across : TEXCOORD2;
+    // 1 なら、芯の無い淡い帯。
+    float soft : TEXCOORD3;
 };
 
 SerpentBoltVertex SurfaceVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -35,6 +37,7 @@ SerpentBoltVertex SurfaceVS(uint vertexId : SV_VertexID, uint instanceId : SV_In
     output.worldPosition = 0.0f.xxx;
     output.light = 0.0f.xxx;
     output.across = 0.0f;
+    output.soft = 0.0f;
     const SerpentBoltPoint from = gSerpentBoltPoints[instanceId];
     if (from.light.a < 0.5f)
     {
@@ -60,13 +63,20 @@ SerpentBoltVertex SurfaceVS(uint vertexId : SV_VertexID, uint instanceId : SV_In
     const bool far = vertexId >= 2u;
     const float side = (vertexId & 1u) != 0u ? 1.0f : -1.0f;
     const float3 place = far ? to.place.xyz : from.place.xyz;
-    const float width = far ? to.place.w : from.place.w;
+    const float signedWidth = far ? to.place.w : from.place.w;
+    const float width = abs(signedWidth);
+    const bool soft = from.place.w < 0.0f;
     const float3 flow = far ? after - from.place.xyz : to.place.xyz - before;
     const float3 toCamera = HikariViewCameraPosition() - place;
     const float3 sideways = cross(flow, toCamera);
     const float length2 = dot(sideways, sideways);
     const float3 offset = length2 > 1.0e-10f ? sideways * rsqrt(length2) : float3(1.0f, 0.0f, 0.0f);
-    output.worldPosition = place + offset * (side * width * max(gSerpentBoltShape.x, 1.0f));
+    // カメラのすぐ前を通る所は帯を細くする（近いほど画面を覆ってしまうため）。
+    const float nearScale = lerp(0.35f, 1.0f, saturate(length(toCamera) / 30.0f));
+    // 淡い帯は、決めた幅のまま描く（当たる幅を見せる帯なので、近くでも細くしない）。
+    const float reach = soft ? width : width * nearScale * max(gSerpentBoltShape.x, 1.0f);
+    output.worldPosition = place + offset * (side * reach);
+    output.soft = soft ? 1.0f : 0.0f;
     output.light = far ? to.light.rgb : from.light.rgb;
     output.across = side;
     output.position = mul(HikariSurfaceViewProjection, float4(output.worldPosition, 1.0f));
@@ -75,12 +85,26 @@ SerpentBoltVertex SurfaceVS(uint vertexId : SV_VertexID, uint instanceId : SV_In
 
 float4 SurfaceDepthAwarePS(SerpentBoltVertex input) : SV_TARGET
 {
+    if (input.soft > 0.5f)
+    {
+        // 芯の無い淡い帯：中心が少し濃く、縁へなめらかに消える。
+        const float t = saturate(1.0f - abs(input.across));
+        float3 band = input.light * (t * t * (3.0f - 2.0f * t)) * (0.55f + 0.45f * t);
+        band *= 1.0f - HikariFogAmount(input.worldPosition) * gSerpentBoltShape.w;
+        if (dot(band, 1.0f.xxx) <= 1.0e-4f)
+        {
+            discard;
+        }
+        return float4(band, 0.0f);
+    }
     const float spread = max(gSerpentBoltShape.x, 1.0f);
     // 芯の幅を 1 とした、中心からの距離。
     const float offset = abs(input.across) * spread;
     const float core = exp(-offset * offset * 1.4f);
     // にじみは帯の縁で 0 になるように引く。
-    const float glow = max(1.0f / (1.0f + offset * offset * 0.9f) - 1.0f / (1.0f + spread * spread * 0.9f), 0.0f);
+    const float falloff = 1.0f / (1.0f + offset * offset * 0.9f);
+    const float edge = 1.0f / (1.0f + spread * spread * 0.9f);
+    const float glow = max(falloff * sqrt(falloff) - edge * sqrt(edge), 0.0f);
     const float brightness = dot(input.light, float3(0.2126f, 0.7152f, 0.0722f));
     float3 color = input.light * (core + glow * gSerpentBoltShape.z) + brightness * core * core * gSerpentBoltShape.y;
     color *= 1.0f - HikariFogAmount(input.worldPosition) * gSerpentBoltShape.w;

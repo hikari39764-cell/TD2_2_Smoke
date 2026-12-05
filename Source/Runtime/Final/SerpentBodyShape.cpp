@@ -1,11 +1,13 @@
 #include "SerpentBodyShape.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 
 #include "../Common/FieldValues.h"
 #include "../Common/VectorMath.h"
+#include "SerpentBodyModels.h"
+#include "SerpentFluid.h"
+#include "SerpentSpinePath.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -31,61 +33,72 @@ constexpr float kCoarseSpacing = 0.5f;
 constexpr float kRoarRise = 0.12f;
 constexpr float kRoarFall = 1.6f;
 
-// 背骨の折れ線（頭の先 + 背骨の点）と、点までの長さ。
-struct Path {
-    std::array<Vec3, kSerpentSpineCapacity + 1> points{};
-    std::array<float, kSerpentSpineCapacity + 1> arcs{};
-    size_t count = 0;
-};
-
 void Store(float target[3], Vec3 value) {
     target[0] = value.x;
     target[1] = value.y;
     target[2] = value.z;
 }
 
-// 折れ線の上の、先から arc (m) の点（隣の点を使ってなめらかにつなぐ）。
-Vec3 SamplePath(const Path& path, float arc) {
-    if (path.count == 0)
-        return {};
-    if (arc <= 0.0f || path.count == 1)
-        return path.points[0];
-    size_t index = 0;
-    while (index + 2 < path.count && path.arcs[index + 1] < arc)
-        ++index;
-    const float span = std::max(path.arcs[index + 1] - path.arcs[index], 1.0e-4f);
-    const float t = Clamp01((arc - path.arcs[index]) / span);
-    const Vec3 p1 = path.points[index];
-    const Vec3 p2 = path.points[index + 1];
-    const Vec3 p0 = index > 0 ? path.points[index - 1] : Add(p1, Difference(p1, p2));
-    const Vec3 p3 = index + 2 < path.count ? path.points[index + 2] : Add(p2, Difference(p2, p1));
-    // 隣の区間の長さが大きく違うと行き過ぎるので、接線はこの区間の長さに揃える。
-    const Vec3 m1 = Scale(Normalize(Difference(p2, p0), Difference(p2, p1)), span);
-    const Vec3 m2 = Scale(Normalize(Difference(p3, p1), Difference(p2, p1)), span);
-    const float t2 = t * t;
-    const float t3 = t2 * t;
-    const float h1 = 2.0f * t3 - 3.0f * t2 + 1.0f;
-    const float h2 = t3 - 2.0f * t2 + t;
-    const float h3 = -2.0f * t3 + 3.0f * t2;
-    const float h4 = t3 - t2;
-    return Add(Add(Scale(p1, h1), Scale(m1, h2)), Add(Scale(p2, h3), Scale(m2, h4)));
+// 流体が覆っている所の先で、煙の管を元の太さへ戻す長さ (m)。
+constexpr float kCoverBlendMeters = 12.0f;
+
+// 中の実体の頭を包む煙：鼻先の丸みの長さと太さ（頭を包む煙の太さに対する割合）。鼻先から頭の中心へ太くなる。
+constexpr float kWrapNoseLength = 0.3f;
+constexpr float kWrapNoseRadius = 0.6f;
+// …先を、頭の中心の線から下へずらす長さ（煙の頭の基準の大きさに対する倍率。あごの下も煙に入れる）。
+constexpr float kWrapTipDrop = 0.3f;
+// 体のモデルの出っ張りが届く所（SerpentBodyModels::BodyReach）の上に、必ず残す煙の厚さ（煙の管の半径に対する割合）。
+// 煙の谷を、これより内へ削らない（谷の底から実体の面が出ない）。
+constexpr float kCoreCover = 0.15f;
+
+// 頭の煙の形。
+struct HeadShape {
+    // 先から、頭の煙が体へ細くなり始める所までの長さ (m)。
+    float length = 0.0f;
+    // 一番太い所の半径 (m)。
+    float radius = 0.0f;
+    // 先から、頭の中心までの長さ (m)。0 以下なら、先の丸みだけの頭（中の実体が無い時）。
+    float lead = 0.0f;
+};
+
+// 先から arc (m) の所の、頭の煙の半径 (m)。arc は head.length より手前。
+float HeadProfile(const HeadShape& head, float arc) {
+    if (head.lead <= 0.0f) {
+        const float t = 1.0f - Clamp01(arc / head.length);
+        return head.radius * std::sqrt(std::max(1.0f - t * t, 0.0f));
+    }
+    // 鼻先は細い丸み、そこから頭の中心へ太くなり、頭の後ろの端まで太いまま。
+    const float noseLength = head.lead * kWrapNoseLength;
+    const float nose = head.radius * kWrapNoseRadius;
+    if (arc < noseLength) {
+        const float t = 1.0f - Clamp01(arc / noseLength);
+        return nose * std::sqrt(std::max(1.0f - t * t, 0.0f));
+    }
+    return Lerp(nose, head.radius, Smoothstep((arc - noseLength) / std::max(head.lead - noseLength, 0.05f)));
 }
 
 // 先から arc (m) の所の煙の半径 (m)。
-float Profile(const SerpentLook& look, float radius, float total, float seconds, float arc) {
-    const float headRadius = radius * look.lookHeadScale;
-    const float headLength = std::max(look.lookHeadLength * radius, 0.05f);
+// core は、流体の煙が体を覆っている間の体の細さ（頭は変えない。1 で元のまま）。cover は、先から、流体が覆っている所
+// までの長さ（その先は元の太さへ戻す）。
+float Profile(const SerpentLook& look, float radius, const HeadShape& head, float core, float cover, float total,
+              float seconds, float arc) {
+    const float headLength = head.length;
+    const float headRadius = head.radius;
     const float neckLength = std::max(look.lookNeckLength * radius, 0.05f);
     float value = 0.0f;
     float body = 0.0f;
+    float thin = 1.0f;
     if (arc < headLength) {
-        const float t = 1.0f - Clamp01(arc / headLength);
-        value = headRadius * std::sqrt(std::max(1.0f - t * t, 0.0f));
+        value = HeadProfile(head, arc);
     } else {
         body = Smoothstep((arc - headLength) / neckLength);
-        value = Lerp(headRadius, radius, body);
+        thin = Lerp(core, 1.0f, Smoothstep((arc - cover) / kCoverBlendMeters));
+        value = Lerp(headRadius, radius * thin, body);
     }
-    value *= 1.0f + look.lookPulse * std::sin(arc * 0.22f - seconds * 1.6f) * body;
+    // 流体が覆って細くした所は、脈打たせない（細い管が数珠のように見えるため）。
+    const float covered = 1.0f - core;
+    const float pulse = body * (covered > 0.01f ? Clamp01((thin - core) / covered) : 1.0f);
+    value *= 1.0f + look.lookPulse * std::sin(arc * 0.22f - seconds * 1.6f) * pulse;
     const float tailLength = std::max(std::min(look.lookTailLength, total * 0.6f), 0.05f);
     value *= std::pow(Clamp01((total - arc) / tailLength), 0.65f);
     return value;
@@ -103,27 +116,36 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
         return;
     SerpentBodyRing* rings = out.rings.data() + out.ringCount;
 
-    const float radius = serpent.bodyRadius * look.lookRadiusScale;
-    const float headRadius = radius * look.lookHeadScale;
-    const float headLength = std::max(look.lookHeadLength * radius, 0.05f);
-    const float tipLead = headLength * kHeadCenterAlong;
+    // 演出の間の太さと、流体の煙が覆っている間の体の細さは、流体の側（SerpentFluid）が決める。
+    const float radius = serpent.bodyRadius * look.lookRadiusScale * state.fluid.radiusScale;
     const Vec3 forward = Normalize(serpent.headForward, Vec3{0.0f, 0.0f, 1.0f});
-
-    // 折れ線：頭の先、頭の中心、背骨の点（近すぎる点は飛ばす）。
-    Path path;
-    path.points[0] = Add(serpent.headPosition, Scale(forward, tipLead));
-    path.arcs[0] = 0.0f;
-    path.count = 1;
-    for (size_t index = 0; index < serpent.spineCount && path.count < path.points.size(); ++index) {
-        const Vec3 point = serpent.spine[index].position;
-        const float step = Length(Difference(point, path.points[path.count - 1]));
-        if (step < 0.05f)
-            continue;
-        path.points[path.count] = point;
-        path.arcs[path.count] = path.arcs[path.count - 1] + step;
-        ++path.count;
+    // 中の実体（頭・体・尾のモデル）がある時は、煙の管が、鼻先から尾まで実体をすっぽり包む（煙が竜の肌になる）。
+    const bool solid = look.coreEnabled;
+    if (solid && look.coreShellScale <= 0.0f)
+        return;
+    const float skull = SerpentBodyModels::HeadScale(look, radius);
+    const float shell = look.coreBodyScale * look.coreShellScale;
+    const float core = solid ? shell : state.fluid.core;
+    HeadShape head;
+    if (solid) {
+        head.lead = std::max(skull * look.coreHeadSmokeForward, 0.05f);
+        head.radius = skull * look.coreHeadSmoke;
+        head.length = head.lead + SerpentBodyModels::HeadBack(look, radius);
+    } else {
+        head.length = std::max(look.lookHeadLength * radius, 0.05f);
+        head.radius = radius * look.lookHeadScale;
     }
-    const float total = std::min(path.arcs[path.count - 1], serpent.bodyLength + tipLead);
+    const float headLength = head.length;
+    const float headRadius = head.radius;
+    // 先から、頭の中心までの長さ。
+    const float tipLead = solid ? head.lead : headLength * kHeadCenterAlong;
+
+    // 折れ線：頭の先、背骨の点（近すぎる点は飛ばす）。
+    Vec3 tip = Add(serpent.headPosition, Scale(forward, tipLead));
+    if (solid)
+        tip = Add(tip, Scale(SerpentBodyModels::HeadUp(serpent, look), -kWrapTipDrop * skull));
+    const SerpentSpinePath path = SerpentSpinePath::Build(serpent, tip);
+    const float total = std::min(path.total, serpent.bodyLength + tipLead);
     if (path.count < 2 || total < 0.5f)
         return;
 
@@ -148,8 +170,12 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
 
     for (size_t index = 0; index < count; ++index) {
         SerpentBodyRing& ring = rings[index];
-        Store(ring.center, SamplePath(path, ring.arc));
-        ring.radius = std::max(Profile(look, radius, total, state.seconds, ring.arc), 0.02f);
+        Store(ring.center, path.Smooth(ring.arc));
+        // 中の実体がある時は、頭から尾まで殻の太さのまま（流体が覆っているかどうかで変えない）。
+        ring.radius =
+            std::max(Profile(look, radius, head, core, solid ? total + 1000.0f : state.fluid.coverArc + tipLead, total,
+                             state.seconds, ring.arc),
+                     0.02f);
         // 追跡戦の間だけ、カメラのすぐ前の煙を薄くする（シェーダーが輪のこの値を読む。0 は掛けない）。
         ring.nearFade = serpent.mode == SerpentMode::Chase ? std::max(look.lookChaseNearFade, 0.0f) : 0.0f;
     }
@@ -190,12 +216,17 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     up = Normalize(up, Vec3{0.0f, 1.0f, 0.0f});
     state.eyeUp = up;
     const Vec3 right = Cross(up, forward);
-    const Vec3 eyeBase = Add(serpent.headPosition, Add(Scale(forward, look.lookEyeForward * headRadius),
-                                                       Scale(up, look.lookEyeHeight * headRadius)));
+    // 中の実体がある時は、頭のモデルの目の位置に合わせる（体をすべて煙で見せる時は、頭の煙の中で熱い煙が光る所。
+    // 皮のあるモデルで出す時は、モデルの目）。
+    const SerpentBodyModels::EyePlace modelEye = SerpentBodyModels::Eye(look, radius);
+    const float eyeForward = solid ? modelEye.forward : look.lookEyeForward * headRadius;
+    const float eyeHeight = solid ? modelEye.up : look.lookEyeHeight * headRadius;
+    const float eyeSide = solid ? modelEye.side : look.lookEyeSide * headRadius;
+    const Vec3 eyeBase = Add(serpent.headPosition, Add(Scale(forward, eyeForward), Scale(up, eyeHeight)));
     // 目は細長く、外側がつり上がって後ろへ流れる。窪みは、目から外・前へ開く（長い方の向きに直角）。
     SerpentTubeValues& values = tube.values;
     const auto placeEye = [&](float side, float position[3], float facing[3], float axis[3]) {
-        Store(position, Add(eyeBase, Scale(right, side * look.lookEyeSide * headRadius)));
+        Store(position, Add(eyeBase, Scale(right, side * eyeSide)));
         const Vec3 longAxis = Normalize(
             Add(Add(Scale(right, side * 0.8f), Scale(up, look.lookEyeSlant)), Scale(forward, -0.45f)), right);
         const Vec3 outward = Add(Add(Scale(right, side * 0.75f), Scale(forward, 0.6f)), Scale(up, 0.2f));
@@ -205,7 +236,12 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     placeEye(1.0f, values.eyeA, values.eyeFacingA, values.eyeAxisA);
     placeEye(-1.0f, values.eyeB, values.eyeFacingB, values.eyeAxisB);
     values.eyeStretch = std::max(look.lookEyeStretch, 1.0f);
-    values.eyeWiden = look.lookEyeSocket;
+    // 目の光の短い方の半径 (m)。中の実体がある時は、目の光を消していても、頭のモデルのまわりの煙を消すのに使う。
+    const float eyeRadius =
+        solid || look.lookEyeIntensity > 0.0f ? std::max(look.lookEyeSize * headRadius, 0.01f) : 0.0f;
+    // 中の実体がある時は、窪みを空ける代わりに、頭のモデルが出ている所（目から後ろへ coreHeadClear まで）の煙の管を
+    // 消す（負の値で渡す。SerpentBody.hlsl）。
+    values.eyeWiden = solid ? -std::max(look.coreHeadClear, 0.0f) * radius / eyeRadius : look.lookEyeSocket;
     values.formShade = Clamp01(look.lookFormShade);
     values.fineShade = Clamp01(look.lookFineShade);
 
@@ -225,12 +261,23 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     constants.albedoDensity[0] = look.lookSmokeColor.r;
     constants.albedoDensity[1] = look.lookSmokeColor.g;
     constants.albedoDensity[2] = look.lookSmokeColor.b;
-    constants.albedoDensity[3] = look.lookDensity;
+    // 体をすべて流体の煙で作る時：流体が覆っている間は、煙の管の煙を消す（目の光だけを描く）。覆えない間（速すぎて
+    // 流体の域を出せない時）だけ、煙の管を出す。その間も、頭の所には出ない（上の eyeWiden：鼻先から、目の後ろ
+    // coreHeadClear までは、シェーダーが煙を置かない。頭は、いつも頭の煙の域が受け持つ）。
+    constants.albedoDensity[3] = look.lookDensity * (SerpentFluid::SmokeBody(look) ? Clamp01(state.fluid.core) : 1.0f);
     constants.timeNoise[0] = state.seconds;
     constants.timeNoise[1] = 1.0f / std::max(look.lookBillowSize * radius, 0.05f);
     constants.timeNoise[2] = 1.0f / std::max(look.lookDetailSize * radius, 0.05f);
     constants.timeNoise[3] = look.lookFlowSpeed;
-    constants.shape[0] = look.lookErosion;
+    // 中の実体がある時は、煙の谷を、実体の面より内へ削らない。
+    const float erosion =
+        solid ? std::min(
+                    std::max(look.coreShellErosion, 0.0f),
+                    std::max(2.0f * (1.0f - SerpentBodyModels::BodyReach(look) / std::max(look.coreShellScale, 1.0f) -
+                                     kCoreCover),
+                             0.0f))
+              : look.lookErosion;
+    constants.shape[0] = erosion;
     constants.shape[1] = look.lookEdgeHardness;
     constants.shape[2] = look.lookTwist;
     constants.shape[3] = look.lookSpin;
@@ -239,25 +286,29 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     constants.glow[1] = look.lookGlowColor.g * glow;
     constants.glow[2] = look.lookGlowColor.b * glow;
     constants.glow[3] = Clamp01(look.lookFogAmount);
-    const float eye = look.lookEyeIntensity * (1.0f + look.lookEyeRoar * roar);
+    // 中の実体がある時は、目そのもの（頭の煙の中で光る熱い煙。皮のあるモデルで出す時は、モデルの自分で光る目）の上に、
+    // 煙に描く光を重ねる。
+    const float eye =
+        look.lookEyeIntensity * (1.0f + look.lookEyeRoar * roar) * (solid ? std::max(look.coreEyeGlint, 0.0f) : 1.0f);
     constants.eye[0] = look.lookEyeColor.r * eye;
     constants.eye[1] = look.lookEyeColor.g * eye;
     constants.eye[2] = look.lookEyeColor.b * eye;
-    constants.eye[3] = look.lookEyeIntensity > 0.0f ? std::max(look.lookEyeSize * headRadius, 0.01f) : 0.0f;
+    constants.eye[3] = eyeRadius;
     constants.fade[0] = look.lookSeaHeight;
     constants.fade[1] = 1.0f / std::max(look.lookSeaFade, 0.1f);
     constants.fade[2] = Clamp01(serpent.presence);
-    constants.light[0] = look.lookSunScale;
-    constants.light[1] = look.lookSkyScale;
+    // 中の実体を包む煙は、光の受け方を別に決める（太陽の方を向いて見ても、縁が明るく透けない黒い煙にする）。
+    constants.light[0] = look.lookSunScale * (solid ? std::max(look.coreShellSun, 0.0f) : 1.0f);
+    constants.light[1] = look.lookSkyScale * (solid ? std::max(look.coreShellSky, 0.0f) : 1.0f);
     constants.light[2] = look.lookShadow;
     // 殻は、輪郭の崩れで煙が届く所までを包む。
-    constants.light[3] = 1.0f + look.lookErosion * 0.5f + 0.06f;
+    constants.light[3] = 1.0f + erosion * 0.5f + 0.06f;
     // 数える刻み：体の太さ（殻の直径）を横切る間に lookSteps 回（遠くから見た時。近くでは描画の側で細かくする）。
     constants.fade[3] = 2.0f * radius * constants.light[3] / static_cast<float>(std::max(look.lookSteps, 4));
     constants.extra[0] = look.lookDetailAmount;
     constants.extra[1] = 1.0f / std::max(look.lookGlowSpacing, 1.0f);
     constants.extra[2] = look.lookGlowSpeed;
-    constants.extra[3] = look.lookLocalLight;
+    constants.extra[3] = look.lookLocalLight * (solid ? std::max(look.coreShellLocal, 0.0f) : 1.0f);
 }
 
 } // namespace Project_TD2_2

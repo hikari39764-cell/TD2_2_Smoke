@@ -16,6 +16,7 @@
 #include "../Player/PlayerRules.h"
 #include "CloudMountArrival.h"
 #include "CloudMountComponent.h"
+#include "CloudMountPour.h"
 #include "CloudMountRules.h"
 
 namespace Project_TD2_2 {
@@ -87,8 +88,9 @@ float PathPitch(const CloudMount& mount) {
 // 出し入れ・吹き出し・傾き・揺れの時間を 1 描画フレーム進める。召喚中と騎乗中は雲を出し、解除中と乗っていない間は消す。
 void Step(CloudMount& mount, float dt) {
     const bool shown = mount.state == CloudMountState::Summoning || mount.state == CloudMountState::Riding;
-    mount.cloudAppear =
-        Ramp(mount.cloudAppear, shown ? 1.0f : 0.0f, shown ? mount.cloudAppearSeconds : mount.cloudVanishSeconds, dt);
+    // 演出がひょうたんから注ぎ出す雲は、注ぐ長さをかけて少しずつ湧く。
+    const float appearSeconds = shown && mount.scriptPour ? CloudMountPour::AppearSeconds(mount) : mount.cloudAppearSeconds;
+    mount.cloudAppear = Ramp(mount.cloudAppear, shown ? 1.0f : 0.0f, shown ? appearSeconds : mount.cloudVanishSeconds, dt);
     const CloudMountFlightReadout& flight = mount.flight;
     const float boost = (flight.boosting ? mount.cloudBoostAmount : 0.0f) +
                         flight.boostKick * mount.cloudBoostKickAmount + flight.dive * mount.cloudDiveAmount;
@@ -138,7 +140,14 @@ void OnStateChange(HIKARI::WorldView& world, CloudMount& mount, const Player& pl
     if (shown && !wasShown) {
         const bool stillVisible = mount.cloudAppear > 0.0f;
         state.scatterAge = -1.0f;
-        if (stillVisible) {
+        if (mount.scriptPour) {
+            // 演出がひょうたんから注ぎ出す雲は飛ばさず、口の先で少しずつ湧かせる。
+            state.flying = false;
+            state.landedAge = -1.0f;
+            CloudMountPour::Begin(mount);
+            std::snprintf(extra, sizeof(extra), "fly=0 pour=1 seconds=%.3f",
+                          static_cast<double>(CloudMountPour::AppearSeconds(mount)));
+        } else if (stillVisible) {
             state.flying = false;
             state.landedAge = -1.0f;
             std::snprintf(extra, sizeof(extra), "fly=0 appear=%.3f", static_cast<double>(mount.cloudAppear));
@@ -259,9 +268,12 @@ HIKARI::GameProjectTransform Placement(HIKARI::WorldView& world, CloudMount& mou
         else
             state.scatterAge = -1.0f;
     }
-    if (state.scatterAge < 0.0f)
+    if (state.scatterAge < 0.0f) {
         transform =
             state.flying ? FlyingPlacement(world, mount, feet, dt, frame) : RidingPlacement(mount, player, feet, dt);
+        // ひょうたんから注ぎ出している間は、湧く所から足元へ寄せる。
+        transform.position = CloudMountPour::Root(mount, transform.position);
+    }
     state.lastRoot = transform.position;
     state.hasLastRoot = true;
     state.lastTransform = transform;
@@ -287,7 +299,7 @@ HIKARI::GameProjectVfxParameterOverrides Parameters(const CloudMount& mount) {
     const float tailAmount = state.flying ? mount.summonFlyTail : mount.cloudTailAmount * tail;
     const float trail = state.trail * std::max(0.0f, mount.summonTrailAmount);
     HIKARI::GameProjectVfxParameterOverrides parameters{};
-    VfxParameters::SetFloat(parameters, kAppearInput, mount.cloudAppear * mount.cloudAmount * amount);
+    VfxParameters::SetFloat(parameters, kAppearInput, CloudMountPour::Amount(mount) * mount.cloudAmount * amount);
     VfxParameters::SetFloat(parameters, kSpeedInput, mount.cloudAppear * tailAmount);
     VfxParameters::SetFloat(parameters, kBoostInput, mount.cloudAppear * mount.cloudBoost);
     VfxParameters::SetBool(parameters, kScatterInput, scattering);
@@ -436,6 +448,7 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
     // 止まる・跳ぶを繰り返し、流体の域の速さ（相対風）の見積もりも揺れて、雲と尾ががくつく。
     bodyTransform.position =
         PlayerRules::PresentedPosition(player, bodyTransform.position, frame.fixedInterpolationAlpha);
+    CloudMountPour::Step(world, body, mount, Feet(mount, bodyTransform.position), dt);
     const HIKARI::GameProjectTransform transform = Placement(world, mount, player, bodyTransform.position, dt, frame);
     const HIKARI::GameProjectVfxParameterOverrides parameters = Parameters(mount);
     const bool playing = mount.cloudVfx.IsValid();

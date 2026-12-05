@@ -60,7 +60,8 @@ void Hit(const FinalPhase& final) {
     });
 }
 
-// 雲が飛んで来る長さ：資産の Final.Summon から Final.Mount まで（流す速さで割る）。無ければ項目の値。
+// 雲が出て来る（ひょうたんから注ぎ出す・飛んで来る）長さ：資産の Final.Summon から Final.Mount まで（流す速さで割る）。
+// 無ければ項目の値。
 float SummonSeconds(const FinalPhase& final) {
     if (final.state.skipped)
         return 0.0f;
@@ -125,7 +126,8 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
     case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
     case FinalCue::Summon:
         state.cloudSummoned =
-            CloudMountSystem::ScriptSummon(frame.world, frame.playerObject, SummonSeconds(final), frame.boss.tick);
+            CloudMountSystem::ScriptSummon(frame.world, frame.playerObject, SummonSeconds(final),
+                                           final.finalSummonPour && !state.skipped, frame.boss.tick);
         break;
     case FinalCue::Mount:
         if (!Mount(frame, final))

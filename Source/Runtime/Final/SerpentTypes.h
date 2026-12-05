@@ -12,9 +12,9 @@ namespace Project_TD2_2 {
 
 // 背骨の点の枠。頭から尾へ並べる（[0] が頭）。隣の点の間は、ほぼ spineSpacing（m）。
 inline constexpr size_t kSerpentSpineCapacity = 96;
-// 同時に出る雷の枠（三連の雷と、遅れて消える分）。
-inline constexpr size_t kSerpentBoltCapacity = 8;
-// 同時に飛ぶ霧の塊の枠（流体の域を 1 つずつ使うので少なくする）。
+// 同時に出る雷の枠（続けて来る雷の幕と、遅れて消える分）。
+inline constexpr size_t kSerpentBoltCapacity = 16;
+// 同時に飛ぶ霧の塊の枠。
 inline constexpr size_t kSerpentMistCapacity = 4;
 
 enum class SerpentMode : uint8_t {
@@ -31,18 +31,23 @@ struct SerpentSpinePoint {
 
 enum class SerpentBoltPhase : uint8_t {
     None,
-    Charge, // 予兆：origin（大蛇の体の上）から target へ細い先駆けの放電が伸び、target に火花が集まる
+    Charge, // 予兆：origin から target へ細い先駆けの放電が伸びる（line の雷は、全長が始めから細く見えている）
     Strike, // 落雷の瞬間（この tick に当たりを判定する）
     Fade,   // 残る光
 };
 
 struct SerpentBolt {
     SerpentBoltPhase phase = SerpentBoltPhase::None;
-    // 雷が出る所（大蛇の体の上の点。予兆の間は体と一緒に動く）と、落ちる所（予兆の始めに決めて動かさない）。
+    // 雷の両端。追跡戦の雷（line）は、プレイヤーの道の断面を縦か横に横切る長い線で、予兆の間は断面と一緒に動く。
+    // 演出の雷は、origin が大蛇の体の上、target が落ちる所。
     HIKARI::GameProjectFloat3 origin{};
     HIKARI::GameProjectFloat3 target{};
-    // 当たる半径（target からの距離。m）。
+    // 当たる半分の幅（線からの距離。m）。演出の雷は、落ちる所で弾ける放電の大きさ。
     float radius = 0.0f;
+    // 道の断面を横切る長い線（追跡戦）。偽なら、体から落ちる所へ落ちる雷（演出）。
+    bool line = false;
+    // 長い線の上で、プレイヤーのいるあたり（origin から target への割合）。見た目が、予兆の火花を集める所に使う。
+    float mark = 0.5f;
     // 今の段階に入ってからの秒と、その段階の長さ（秒）。
     float phaseSeconds = 0.0f;
     float phaseLength = 0.0f;

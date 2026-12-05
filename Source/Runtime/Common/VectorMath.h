@@ -131,4 +131,23 @@ inline HIKARI::GameProjectQuaternion RotationFromXAxis(Vec3 direction) {
     return {0.0f, -direction.z / length, direction.y / length, w / length};
 }
 
+// 局所の +X・+Y・+Z を、x・y・z（互いに直角で長さ 1。x = y × z の向き）へ向ける回転。
+inline Quat RotationFromAxes(Vec3 x, Vec3 y, Vec3 z) {
+    const float trace = x.x + y.y + z.z;
+    if (trace > 0.0f) {
+        const float s = std::sqrt(trace + 1.0f) * 2.0f;
+        return {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s};
+    }
+    if (x.x > y.y && x.x > z.z) {
+        const float s = std::sqrt(1.0f + x.x - y.y - z.z) * 2.0f;
+        return {0.25f * s, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s};
+    }
+    if (y.y > z.z) {
+        const float s = std::sqrt(1.0f + y.y - x.x - z.z) * 2.0f;
+        return {(y.x + x.y) / s, 0.25f * s, (z.y + y.z) / s, (z.x - x.z) / s};
+    }
+    const float s = std::sqrt(1.0f + z.z - x.x - y.y) * 2.0f;
+    return {(z.x + x.z) / s, (z.y + y.z) / s, 0.25f * s, (x.y - y.x) / s};
+}
+
 } // namespace Project_TD2_2::VectorMath

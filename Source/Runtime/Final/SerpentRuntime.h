@@ -34,22 +34,47 @@ struct SerpentShowPath {
     bool loaded = false;
 };
 
+// 追跡戦の段。
+enum class SerpentChaseStage : uint8_t {
+    Opening, // 始め：プレイヤーが雲で付いて来るのを、距離を保って待つ（攻撃しない。待つのは決めた秒まで）
+    Running, // 追う：大蛇は距離を保って逃げ、雷と霧を出す。逃げる速さの上限が時間で下がっていき、やがて追い付ける
+    Caught,  // 頭に追い付いた（勝ち。攻撃をやめ、消えていく）
+};
+
 // 追跡戦の道筋（島の周りの輪）と、速さの決め方の途中。
 struct SerpentChaseRuntime {
     std::vector<HIKARI::GameProjectFloat3> loop;
     std::vector<float> loopArc;
     float loopLength = 0.0f;
-    // 頭にいちばん近い輪の点（前の tick の値から近くを探す）と、輪を回る向き（+1 か −1）。
-    size_t nearIndex = 0;
-    bool nearKnown = false;
+    // 輪を回る向き（+1 か −1）と、大蛇の蛇行の始まりの位相（rad）。
     int direction = 1;
-    // 追跡戦に入ってからの秒、頭の速さの目標、近づかれて振り切る残り（秒）、遠すぎてプレイヤーへ戻っている。
+    float weavePhase = 0.0f;
+    // 追跡戦に入ってからの秒、頭の速さの目標、遠すぎてプレイヤーへ戻っている。
     float seconds = 0.0f;
     float targetSpeed = 0.0f;
-    float surgeLeft = 0.0f;
     bool returning = false;
+    SerpentChaseStage stage = SerpentChaseStage::Opening;
+    float stageSeconds = 0.0f;
     // 今の tick の、プレイヤーとの距離 (m)。
     float distance = -1.0f;
+    // 大蛇が逃げる速さの上限 (m/秒)。追う段の間、時間で下がっていく（疲れ）。霧の塊を吸われるとさらに下がり、雷を
+    // 当てると boltRecoverSpeed の分だけ戻る。下がるほど、保つ距離も短くなる。
+    float fleeSpeed = 0.0f;
+    // 追う段が長引いたので、逃げるのをやめてプレイヤーへ向かっている（追い付かれるまで）。
+    bool forcing = false;
+    // 向きを変えた後、次に変えられるまでの残り（秒）。
+    float reverseLeft = 0.0f;
+    // プレイヤーから離れる向きへ、道筋から外す量（右・上。m。ならした値）。
+    float evadeSide = 0.0f;
+    float evadeUp = 0.0f;
+    // 道筋の上のプレイヤー（雲に乗っている間だけ分かる。空気の壁に使う）：いちばん近い輪の点の、輪の始めからの
+    // 長さ (m) と、その断面の中の位置（右が正・上が正。輪の上の点から m）。
+    bool railKnown = false;
+    float playerArc = 0.0f;
+    float playerX = 0.0f;
+    float playerY = 0.0f;
+    // 雲が一度、空気の壁の中へ入った（入ってから壁を掛ける。島から飛んで来る途中は掛けない）。
+    bool wallsLatched = false;
     // 頭が狙っている点（確かめ用）。
     HIKARI::GameProjectFloat3 carrot{};
     // プレイヤーの体の中心の前の tick の位置と、そこから測った速度（m/秒）。
@@ -58,22 +83,74 @@ struct SerpentChaseRuntime {
     HIKARI::GameProjectFloat3 playerVelocity{};
 };
 
+// 攻撃を置く枠：攻撃を出した時のプレイヤーの所（origin）と、その時に飛んでいた水平の向き（forward）と右（right）。
+// 雷の列・霧の塊の位置は、この枠の右への位置 x と上への位置 y で決める。枠は出した後は動かない（プレイヤーが
+// 横・上下へ動けば、列・段から外れる）。前後だけは、落ちる・すれ違う時刻にプレイヤーがいる所へ合わせ続ける。
+struct SerpentStrikeFrame {
+    HIKARI::GameProjectFloat3 origin{};
+    HIKARI::GameProjectFloat3 forward{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 right{-1.0f, 0.0f, 0.0f};
+};
+
+// 雷 1 本の置き方（枠ごと）：枠の断面を、縦（右への位置 offset で）か横（上への位置 offset で）に横切る。
+enum class SerpentBoltAxis : uint8_t { None, Vertical, Horizontal };
+struct SerpentBoltPlan {
+    SerpentBoltAxis axis = SerpentBoltAxis::None;
+    float offset = 0.0f;
+    SerpentStrikeFrame frame{};
+    // 落ちる断面の、枠の origin から前への長さ (m)。予兆の間は「プレイヤーが落ちる時刻にいる所」へ動かし続け、
+    // 落ちる少し前に止める。
+    float depth = 0.0f;
+};
+
+// 予約した雷の幕（同時に落ちる 1 組）。続けて来る幕は、時刻をずらして予約する。
+inline constexpr size_t kSerpentVolleyCapacity = 6;
+struct SerpentVolley {
+    bool pending = false;
+    // 出す時刻（追跡戦の秒）と、予兆の秒。
+    float atSeconds = 0.0f;
+    float chargeSeconds = 0.0f;
+    // 縦の雷を落とす列（bit が列の番号。真ん中の列が、枠を取った時のプレイヤーの所）、横の雷を通す段（bit が段の
+    // 番号。真ん中の段が、プレイヤーの高さ）。
+    uint32_t lanes = 0;
+    uint32_t levels = 0;
+    // 枠：ownFrame なら、出す時のプレイヤーの所と向きで取り直す（追う雷）。偽なら、攻撃を始めた時の枠 frame。
+    bool ownFrame = false;
+    SerpentStrikeFrame frame{};
+};
+
+// 霧の塊 1 つの飛び方（枠ごと）：枠の中で、プレイヤーの前 ahead m の断面にいて、ahead が 0 になる時にプレイヤーと
+// すれ違う。断面の中の位置は、吐かれた所 (fromX, fromY) から、すれ違う所 (toX, toY) へ寄る。
+struct SerpentMistPlan {
+    SerpentStrikeFrame frame{};
+    float ahead = 0.0f;
+    float aheadFrom = 0.0f;
+    float aheadSpeed = 0.0f;
+    float fromX = 0.0f;
+    float fromY = 0.0f;
+    float toX = 0.0f;
+    float toY = 0.0f;
+};
+
 // 攻撃の途中。
 struct SerpentAttackRuntime {
     // 次の攻撃を出す時刻（追跡戦の秒）。
     float nextSeconds = 0.0f;
     bool scheduled = false;
     uint32_t random = 0;
-    // 前の攻撃（0 なし、1 雷、2 霧）。
-    int lastKind = 0;
+    // 前の攻撃の種類（SerpentAttacks の Pattern。−1 はまだ無い）。
+    int lastPattern = -1;
     uint32_t serial = 0;
-    // 雷の出る所：体の頭からの長さ (m。予兆の間、体の同じ所に付いて動く)。
-    float boltArc[kSerpentBoltCapacity]{};
+    SerpentBoltPlan boltPlan[kSerpentBoltCapacity]{};
+    SerpentVolley volleys[kSerpentVolleyCapacity]{};
+    SerpentMistPlan mistPlan[kSerpentMistCapacity]{};
     // 雷を溜める光の、撃った後の下がり。
     float chargeLevel = 0.0f;
     // 当たった後、雲を遅くする残り（秒）と、その時の速さの倍率。
     float slowLeft = 0.0f;
     float slowScale = 1.0f;
+    // 最後に当たった時刻（追跡戦の秒。同じ幕の雷が 2 本当たらないように）。
+    float lastHitSeconds = -1000.0f;
     // 確かめ用の数え。
     int boltsFired = 0;
     int boltsHit = 0;
@@ -81,16 +158,6 @@ struct SerpentAttackRuntime {
     int mistsAbsorbed = 0;
     int mistsBurst = 0;
     int mistsFaded = 0;
-};
-
-// 筋斗雲の霧の消費と、尽きた後の猶予。
-struct SerpentSmokeRuntime {
-    // 尽きてからの秒、尽きている、猶予が切れて雲を降ろした。
-    float emptySeconds = 0.0f;
-    bool empty = false;
-    bool forcedDown = false;
-    // 使った霧の累計（確かめ用）。
-    double drained = 0.0;
 };
 
 } // namespace Project_TD2_2

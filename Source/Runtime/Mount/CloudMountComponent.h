@@ -49,14 +49,27 @@ struct CloudMountFlightReadout {
     bool groundSkim = false;
 };
 
+// 外から決める空気の壁（第 3 段階の追跡戦）。飛び方はふだんのまま（カメラの向きへ自由に飛ぶ）で、大蛇の道筋から
+// 離れすぎる向きの速さだけを止める。断面は、道筋の点を中心に、左右 halfWidth・上 up・下 down。
+struct CloudMountWalls {
+    bool active = false;
+    // 体の中心にいちばん近い断面の中心（世界）と、右の向き（水平。長さ 1）。上は世界の上。
+    HIKARI::GameProjectFloat3 center{};
+    HIKARI::GameProjectFloat3 right{-1.0f, 0.0f, 0.0f};
+    // 断面の中心から左右へ動ける幅の半分と、上・下へ動ける高さ (m)。
+    float halfWidth = 0.0f;
+    float up = 0.0f;
+    float down = 0.0f;
+    // 壁の手前で外向きの速さを弱め始める距離 (m) と、壁の外にいる時に中へ戻す速さの上限 (m/s)。
+    float softMeters = 8.0f;
+    float returnSpeed = 20.0f;
+};
+
 // 外からの飛行の制限（第 3 段階の追跡戦で、大蛇の規則が毎 tick 入れ直す。ticks が 0 になったら掛けない）。
 struct CloudMountExternal {
-    // 欲しい速度に掛ける倍率と、さらに下へ引く速さ (m/s)。
+    // 欲しい速度に掛ける倍率（被弾の後）。
     float speedScale = 1.0f;
-    float sinkSpeed = 0.0f;
-    // 乗る入力で呼べない・落下を受け止めない。
-    bool blockSummon = false;
-    bool blockCatch = false;
+    CloudMountWalls walls{};
     // 残り tick（制限を入れた側の tick と、使う側の次の tick に届くように 2 を入れる）。
     int ticks = 0;
 };
@@ -184,6 +197,23 @@ struct CloudMount : HIKARI::Component {
           HIKARI::Group("演出から使う"),
           HIKARI::Tip("ボス戦の場面で、第 3 段階の入りの演出（FinalPhase）がプレイヤーを雲に乗せた時から使えるように"
                       "します。それまでは筋斗雲が無いのと同じです。"))
+    // 演出が、ひょうたんから雲を注ぎ出す時（CloudMountPour）。雲は遠くから飛んで来ずに、ひょうたんの口の先の地面で
+    // 少しずつ湧き、湧き切る手前から足元へ寄る。口からは、雲の域へ細い霧を流し続ける。
+    FIELD(float, pourAppearShare, 0.9f, "注ぐ：雲が湧き切るまで（注ぐ長さに対する割合）", HIKARI::Range(0.05f, 2.0f),
+          HIKARI::Tip("注ぐ長さは、演出の資産の Final.Summon から Final.Mount まで。"))
+    FIELD(float, pourSlideFrom, 0.45f, "注ぐ：雲が足元へ寄り始める所（湧いた割合 0〜1）", HIKARI::Range(0.0f, 0.99f))
+    FIELD(float, pourAppearPower, 2.2f, "注ぐ：湧き始めのゆるさ（1 で一定の速さ。大きいほど、始めは薄く、終わりに一気に濃くなる）",
+          HIKARI::Range(0.3f, 6.0f))
+    FIELD(float, pourRise, 0.45f, "注ぐ：乗るまでの間、雲を足元から上げておく高さ (m)", HIKARI::Range(-1.0f, 2.0f),
+          HIKARI::Tip("雲の芯は雲の根（足元）より下にあるので、地面の上で湧かせると大半が地面に埋まり、平らな白い板に"
+                      "見えます。乗るまでの間だけ雲を上げて、草の上に盛り上がる雲にします。乗ると、持ち上がりながら戻ります。"))
+    FIELD(float, pourRiseSeconds, 0.3f, "注ぐ：乗った後、上げた分を戻す長さ (秒)", HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, pourAhead, 0.7f, "注ぐ：湧く所を口の向きへ進める距離 (m)", HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, pourReach, 1.3f, "注ぐ：湧く所を足元から離せる距離の上限 (m)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, pourStreamStrength, 30.0f, "注ぐ：口から流す霧の濃さ（毎秒。0 で流さない）",
+          HIKARI::Range(0.0f, 200.0f))
+    FIELD(float, pourStreamRadius, 0.2f, "注ぐ：口から流す霧の太さ（半径 m）", HIKARI::Range(0.02f, 1.0f))
+    FIELD(float, pourStreamSpeed, 4.5f, "注ぐ：口から流す霧の速さ (m/秒)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, boundsRadius, 400.0f, "場の原点からの水平の半径 (m)", HIKARI::Range(1.0f, 100000.0f),
           HIKARI::Group("範囲"),
           HIKARI::Tip("騎乗中に飛べる範囲です。境界の手前から外向きの速さを弱め、境界の上で 0 にします。"
@@ -480,6 +510,14 @@ struct CloudMount : HIKARI::Component {
     bool scriptWaiting = false;
     float scriptFlySeconds = 0.0f;
     int scriptLiftFrames = 0;
+    // 演出がひょうたんから注ぎ出している間（CloudMountPour）：注いでいるか、雲の根を湧く所（0）から足元（1）へ寄せた
+    // 割合、湧く所（世界。ならした値）とそれを決めたか、口からの霧が受け付けられたか。
+    bool scriptPour = false;
+    float pourBlend = 1.0f;
+    float pourLift = 0.0f; // 雲の根を足元から上げている高さ (m)
+    HIKARI::GameProjectFloat3 pourSpot{};
+    bool pourSpotValid = false;
+    bool pourAccepted = true;
     // 外からの飛行の制限（第 3 段階の追跡戦の霧切れ・被弾の遅れ。毎 tick 入れ直される）。
     CloudMountExternal external{};
     // 立った時の、体の中心から足元までの高さ。地面に立っている間に測る（測る前は Player のカプセルの半分）。

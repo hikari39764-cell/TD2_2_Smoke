@@ -118,11 +118,6 @@ void Toggle(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& mou
         Log(object, mount, "Dismiss", tick);
         return;
     }
-    // 外からの制限（第 3 段階の追跡戦で霧が足りない）の間は呼べない。
-    if (mount.external.ticks > 0 && mount.external.blockSummon) {
-        Log(object, mount, "MountBlocked", tick);
-        return;
-    }
     if (mount.state == CloudMountState::None) {
         // 歩いていた横の勢いは残して飛び始める（乗る時に歩きの速度は消える）。
         const Vec3 walk = PlayerRules::GetMoveVelocity(player);
@@ -188,8 +183,7 @@ void StepState(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& 
         mount.mountPressed = false;
         Toggle(world, object, mount, player, tick);
     }
-    const bool catchBlocked = mount.external.ticks > 0 && mount.external.blockCatch;
-    if (CloudMountRules::IsUsable(mount) && !catchBlocked)
+    if (CloudMountRules::IsUsable(mount))
         TryCatch(world, object, mount, player, tick);
     // 外からの制限は、入れた側が入れ直さなければ切れる（この tick の飛行までは掛ける）。
     mount.external.ticks = std::max(0, mount.external.ticks - 1);
@@ -549,7 +543,7 @@ void CloudMountSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameC
 }
 
 bool CloudMountSystem::ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
-                                    float flySeconds, uint64_t tick) {
+                                    float flySeconds, bool pour, uint64_t tick) {
     const HIKARI::ObjectView object = world.FindObject(playerObject);
     CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
     if (mount == nullptr || ComponentLookup::GameOnObject<Player>(object) == nullptr)
@@ -559,9 +553,9 @@ bool CloudMountSystem::ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjec
         return true;
     HIKARI::GameProjectTransform transform{};
     object.GetWorldTransform(transform);
-    CloudMountRules::BeginScriptedSummon(*mount, transform.position.y, flySeconds);
+    CloudMountRules::BeginScriptedSummon(*mount, transform.position.y, flySeconds, pour);
     char extra[64]{};
-    std::snprintf(extra, sizeof(extra), "fly=%.3f", static_cast<double>(flySeconds));
+    std::snprintf(extra, sizeof(extra), "fly=%.3f pour=%d", static_cast<double>(flySeconds), static_cast<int>(pour));
     Log(object, *mount, "ScriptSummon", tick, extra);
     return true;
 }

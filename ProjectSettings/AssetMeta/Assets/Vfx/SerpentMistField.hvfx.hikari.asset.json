@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentMistField",
+  "guid": "e3138c54350020ecb13b8f0857bc5d37",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentMistField.hvfx",
+  "type": "VfxEffect"
+}
