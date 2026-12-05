@@ -134,6 +134,19 @@ void OpenGate(const TutorialFlow& flow) {
         barrier->closed = false;
 }
 
+// 終えたことを Play の覚え書きに残す。やり直しで始める渡りがあれば、渡り終えたことにする（その渡りの戻り場所、
+// つまりボスの島から始まる）。
+void RememberDone(const TutorialFlow& flow) {
+    SessionMemory* memory = CurrentSessionMemory();
+    if (memory == nullptr)
+        return;
+    memory->tutorialDone = true;
+    if (!memory->crossedStage.empty() || !flow.restartCrossing.IsAlive())
+        return;
+    const std::string_view name = HIKARI::Extend::ObjectOf(flow.restartCrossing).GetName();
+    memory->crossedStage.assign(name.data(), name.size());
+}
+
 // この Play でもうチュートリアルを終えた（または島を渡った）か。やり直しでは課題を出さない。
 bool AlreadyDone() {
     const SessionMemory* memory = CurrentSessionMemory();
@@ -151,8 +164,7 @@ void BeginStep(TutorialFlow& flow, const PlayerRef& ref, uint64_t tick) {
     if (flow.step >= kStepCount) {
         flow.doneTime = 0.0f;
         OpenGate(flow);
-        if (SessionMemory* memory = CurrentSessionMemory())
-            memory->tutorialDone = true;
+        RememberDone(flow);
         LogStep("Done", flow, tick);
         return;
     }

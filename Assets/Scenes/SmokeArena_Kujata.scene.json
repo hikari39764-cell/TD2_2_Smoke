@@ -1749,6 +1749,10 @@
             "target": {
               "$hikariRef": "SceneObject",
               "id": 984
+            },
+            "restartCrossing": {
+              "$hikariRef": "SceneObject",
+              "id": 982
             }
           },
           "type": "TD2_2.TutorialFlow"

@@ -19,11 +19,13 @@ bool IsBossDown(const FlowObservation& observation) {
     return observation.bossPresent && observation.bossMaxHealth > 0.0f && observation.bossHealth <= 0.0f;
 }
 
-// 近づいた、または最初の一撃を当てた。
+// 足を地面に着けて近づいた、または最初の一撃を当てた。落ちている間（筋斗雲から降りた後など）に近づいても始めない
+// （始めると登場の演出が空中で始まる）。
 bool IsEngaged(const Flow& flow, const FlowObservation& observation) {
     if (!observation.bossPresent || observation.bossMaxHealth <= 0.0f)
         return false;
-    const bool isNear = observation.distanceToBoss >= 0.0f && observation.distanceToBoss <= flow.engageDistance;
+    const bool isNear = observation.playerGrounded && observation.distanceToBoss >= 0.0f &&
+                        observation.distanceToBoss <= flow.engageDistance;
     return isNear || observation.bossHealth < observation.bossMaxHealth;
 }
 

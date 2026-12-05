@@ -16,6 +16,9 @@ struct TutorialFlow : HIKARI::Component {
          "「終わると開く壁」の通れない壁を開けます。画面の文は同じ物体の「チュートリアルの画面」が描きます。")
     FIELD(HIKARI::Entity, gate, {}, "終わると開く壁（通れない壁の部品を持つ物体）", HIKARI::Group("つなぎ"))
     FIELD(HIKARI::Entity, target, {}, "練習の的（ロックオンと撃つ課題の相手。「練習の斬撃」も付ける）")
+    FIELD(
+        HIKARI::Entity, restartCrossing, {},
+        "終えた後に負けたら、この島の渡りを渡り終えたことにしてやり直す（その渡りの戻り場所から始める。空なら初めの所から）")
     FIELD(HIKARI::VfxAsset, fieldFog, {}, "土の場の煙のエフェクト（流体。空なら出さない）", HIKARI::Group("土の場の煙"))
     FIELD(HIKARI::Entity, fieldFogAt, {}, "煙の真ん中に置く物体（空なら練習の的の所）")
     FIELD(float, fieldFogAmount, 0.25f, "煙の濃さ（エフェクトの入力 amount。地面の霧の既定は 0.1）",

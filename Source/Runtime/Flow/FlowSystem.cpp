@@ -87,6 +87,11 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
                                                      observation.playerDead = state == PlayerState::Dead;
                                                      observation.playerRiding = state == PlayerState::Ride;
                                                  });
+        HIKARI::GameProjectKinematicState kinematic{};
+        if (world.GetMotion().GetKinematicState(actors.player.value, kinematic))
+            observation.playerGrounded =
+                !observation.playerRiding && (kinematic.groundState == HIKARI::GameProjectGroundState::OnGround ||
+                                              kinematic.groundState == HIKARI::GameProjectGroundState::OnSteepGround);
     }
     HIKARI::GameProjectFloat3 bossPosition{};
     if (GetPosition(world, actors.boss, bossPosition)) {
