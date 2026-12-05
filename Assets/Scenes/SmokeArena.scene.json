@@ -38,7 +38,7 @@
       "year": 2026
     },
     "timeScale": 0.0,
-    "weather": "engine.weather.overcast"
+    "weather": "aae851df14605d4e33e3e402b611ab49"
   },
   "lightingBake": {
     "bounceCount": 8,
@@ -51,14 +51,14 @@
           "id": 1,
           "properties": {
             "firstTileX": -1,
-            "firstTileZ": -1,
+            "firstTileZ": -2,
             "heightMin": 3300.0,
             "heightRange": 131.07,
             "islands": true,
             "tileCells": 256,
             "tileSizeMeters": 128.0,
             "tilesX": 2,
-            "tilesZ": 2
+            "tilesZ": 3
           },
           "type": "HIKARI.TerrainKit.Terrain"
         }
@@ -195,7 +195,7 @@
         "position": [
           0.0,
           3400.85009765625,
-          -14.0
+          -205.0
         ],
         "rotationEulerDeg": [
           0.0,
@@ -483,7 +483,7 @@
         "position": [
           0.0,
           3403.0,
-          -20.0
+          -211.0
         ],
         "rotationEulerDeg": [
           16.0,
@@ -638,7 +638,7 @@
         "position": [
           0.6499999761581421,
           3401.39990234375,
-          -14.149999618530273
+          -205.15
         ],
         "rotationEulerDeg": [
           0.0,
@@ -1336,6 +1336,604 @@
           62.57,
           3342.41,
           76.72
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {},
+          "type": "TD2_2.StageBarrier"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 992,
+      "name": "Tutorial Gate",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3402.0,
+          -98.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          10.0,
+          4.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "closedAtStart": false,
+            "showWall": false
+          },
+          "type": "TD2_2.StageBarrier"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 993,
+      "name": "Tutorial Back Wall",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3403.5,
+          -73.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          10.0,
+          5.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "backWall": {
+              "$hikariRef": "SceneObject",
+              "id": 993
+            },
+            "fogBox": {
+              "$hikariRef": "SceneObject",
+              "id": 983
+            },
+            "respawnPoint": {
+              "$hikariRef": "SceneObject",
+              "id": 991
+            }
+          },
+          "type": "TD2_2.StageCrossing"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 982,
+      "name": "Tutorial Crossing",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3403.0,
+          -62.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          30.0,
+          10.0,
+          12.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 983,
+      "name": "Tutorial Fog Box",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3380.0,
+          -158.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          130.0,
+          110.0,
+          170.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 991,
+      "name": "Boss Island Respawn",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3406.0,
+          -50.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "center": [
+              0.0,
+              1.05,
+              0.0
+            ],
+            "enabled": true,
+            "fitMode": "Manual",
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "shape": "Box",
+            "size": [
+              0.8,
+              2.1,
+              0.6
+            ],
+            "trigger": false
+          },
+          "type": "ColliderComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "maxHealth": 1000.0
+          },
+          "type": "TD2_2.Damageable"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "lockHalfHeight": 1.05
+          },
+          "type": "TD2_2.TutorialTarget"
+        },
+        {
+          "id": 4,
+          "properties": {
+            "slashEffect": {
+              "$hikari.assetGuid": "a86e3e830ef54289e4dd42a4ef0a6100"
+            }
+          },
+          "type": "TD2_2.TutorialSlasher"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 984,
+      "name": "Practice Target",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -150.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.14,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 2.2,
+            "kind": "Box",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.14
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 985,
+      "name": "Practice Target Post",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.1,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.1,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 0.1,
+            "kind": "Box",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 1.7
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 986,
+      "name": "Practice Target Arms",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.6,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 1.0,
+            "kind": "Capsule",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.6
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 987,
+      "name": "Practice Target Body",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.2,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "",
+            "castShadow": true,
+            "receiveShadow": true,
+            "renderStatic": false,
+            "visible": true
+          },
+          "type": "ModelComponent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "depth": 0.4,
+            "doubleSided": false,
+            "generateTangents": true,
+            "height": 0.45,
+            "kind": "Capsule",
+            "materialSelection": "generated://checker/bfbfbfff/8a8a8aff",
+            "width": 0.4
+          },
+          "type": "ProceduralMeshComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 988,
+      "name": "Practice Target Head",
+      "parent": 984,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          1.95,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "atlas": {
+              "$hikari.assetGuid": "b7a441d2ca6bef0ce6e60484b8b5c816"
+            },
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~左スティック／　移動右マウ視点ロオンリ煙を放つ長押し吸う斬撃回避復門が開いた"
+          },
+          "type": "TD2_2.SpriteFont"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "fieldFog": {
+              "$hikari.assetGuid": "2a942df1c51a45ce9ce7d240824190f7"
+            },
+            "fieldFogAt": {
+              "$hikariRef": "SceneObject",
+              "id": 990
+            },
+            "gate": {
+              "$hikariRef": "SceneObject",
+              "id": 992
+            },
+            "target": {
+              "$hikariRef": "SceneObject",
+              "id": 984
+            },
+            "restartCrossing": {
+              "$hikariRef": "SceneObject",
+              "id": 982
+            }
+          },
+          "type": "TD2_2.TutorialFlow"
+        },
+        {
+          "id": 3,
+          "properties": {},
+          "type": "TD2_2.TutorialHud"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 989,
+      "name": "Tutorial Flow",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -140.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 990,
+      "name": "Tutorial Field Fog",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -165.0
         ],
         "rotationEulerDeg": [
           0.0,

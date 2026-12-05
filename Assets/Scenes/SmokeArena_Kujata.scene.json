@@ -171,6 +171,17 @@
             }
           },
           "type": "TD2_2.PlayerLook"
+        },
+        {
+          "id": 10,
+          "properties": {
+            "boundsRadius": 450.0,
+            "pourEffect": {
+              "$hikari.assetGuid": "d52f929aae8d4649f4b2ae348109dfb5"
+            },
+            "waitForScript": true
+          },
+          "type": "TD2_2.CloudMount"
         }
       ],
       "editorLocked": false,
@@ -389,6 +400,19 @@
             "values": ""
           },
           "type": "HIKARI.BehaviorKit.BehaviorTree"
+        },
+        {
+          "id": 95,
+          "properties": {
+            "finalSequence": {
+              "$hikari.assetGuid": "255343d0af844504a4ee09c8976c4b66"
+            },
+            "finalStageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 980
+            }
+          },
+          "type": "TD2_2.FinalPhase"
         }
       ],
       "editorLocked": false,
@@ -690,6 +714,9 @@
             "enabled": true,
             "tileEffect": {
               "$hikari.assetGuid": "350bd4dff935f6e68daa3de92adb24fe"
+            },
+            "tileEffectLite": {
+              "$hikari.assetGuid": "e2c4985ba583b57cb96f594458301deb"
             }
           },
           "type": "TD2_2.BurnField"
@@ -1256,7 +1283,7 @@
       "editorLocked": false,
       "editorVisible": true,
       "enabled": true,
-      "id": 980,
+      "id": 992,
       "name": "Tutorial Gate",
       "parent": null,
       "sourcePrefabId": "",
@@ -1317,7 +1344,7 @@
       "editorLocked": false,
       "editorVisible": true,
       "enabled": true,
-      "id": 981,
+      "id": 993,
       "name": "Tutorial Back Wall",
       "parent": null,
       "sourcePrefabId": "",
@@ -1346,7 +1373,7 @@
           "properties": {
             "backWall": {
               "$hikariRef": "SceneObject",
-              "id": 981
+              "id": 993
             },
             "fogBox": {
               "$hikariRef": "SceneObject",
@@ -1747,7 +1774,7 @@
             },
             "gate": {
               "$hikariRef": "SceneObject",
-              "id": 980
+              "id": 992
             },
             "target": {
               "$hikariRef": "SceneObject",
@@ -1805,6 +1832,108 @@
           0.0,
           3400.0,
           -165.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 980,
+      "name": "FinalStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          62.57,
+          3402.41,
+          76.72
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          219.2,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {},
+          "type": "TD2_2.Serpent"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "coreBodyFrontModel": {
+              "$hikari.assetGuid": "30c6dbd47374dc0c53c891e3761a3eb6"
+            },
+            "coreBodyRearModel": {
+              "$hikari.assetGuid": "382a7f9929f1112fd44247a4f179eac8"
+            },
+            "coreHeadModel": {
+              "$hikari.assetGuid": "9c2db938d97d92db8faaff68ceadac5d"
+            },
+            "coreHeadSmokeEffect": {
+              "$hikari.assetGuid": "693eadc9efdf7dd6d5d3846e266ea48a"
+            },
+            "coreTailModel1": {
+              "$hikari.assetGuid": "4c8555573e46e86825841bf443e904e3"
+            },
+            "coreTailModel2": {
+              "$hikari.assetGuid": "f7985ba502428fd9fd6ae27b22bd2612"
+            },
+            "coreTailModel3": {
+              "$hikari.assetGuid": "b651bbbc3c47af6a5e5d0e139e231c7c"
+            },
+            "coreTailModel4": {
+              "$hikari.assetGuid": "63d55d1444cd8eb42dc8f19cb735980c"
+            },
+            "fluidBodyEffect": {
+              "$hikari.assetGuid": "a006cde4f4168c5f43228d17a7bcca48"
+            },
+            "fluidChunkEffect": {
+              "$hikari.assetGuid": "962e9223a47dbd980af311850c1773eb"
+            },
+            "fluidStageEffect": {
+              "$hikari.assetGuid": "5f1aff361a746071bb96e11dfb2f026c"
+            },
+            "mistFieldEffect": {
+              "$hikari.assetGuid": "e3138c54350020ecb13b8f0857bc5d37"
+            }
+          },
+          "type": "TD2_2.SerpentLook"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 981,
+      "name": "Serpent",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          62.57,
+          3342.41,
+          76.72
         ],
         "rotationEulerDeg": [
           0.0,
