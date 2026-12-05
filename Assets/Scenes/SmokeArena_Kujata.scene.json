@@ -1348,6 +1348,10 @@
             "fogBox": {
               "$hikariRef": "SceneObject",
               "id": 983
+            },
+            "respawnPoint": {
+              "$hikariRef": "SceneObject",
+              "id": 991
             }
           },
           "type": "TD2_2.StageCrossing"
@@ -1402,6 +1406,33 @@
           130.0,
           110.0,
           170.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 991,
+      "name": "Boss Island Respawn",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3406.0,
+          -50.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
         ]
       }
     },

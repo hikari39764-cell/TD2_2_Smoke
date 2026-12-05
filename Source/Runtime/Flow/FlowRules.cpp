@@ -30,6 +30,8 @@ bool IsEngaged(const Flow& flow, const FlowObservation& observation) {
 void Enter(Flow& flow, FlowPhase phase) {
     flow.phase = phase;
     flow.phaseTicks = 0;
+    if (phase == FlowPhase::Fighting)
+        flow.engaged = true;
 }
 
 } // namespace

@@ -93,6 +93,9 @@ struct Flow : HIKARI::Component {
     FlowPhase phase = FlowPhase::Waiting;
     // いまの段階に入ってからの固定 tick 数。
     uint64_t phaseTicks = 0;
+    // 戦いが始まったか（Fighting に入ったら立つ）。始まる前に負けた時は、ボスを止めたままにする（止めを外すと
+    // 登場が始まってしまう）。
+    bool engaged = false;
     uint64_t tick = 0;
     // 戦いの始まりのプレイヤーの高さ（落下の判定の基準）。
     bool startHeightKnown = false;

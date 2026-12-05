@@ -7,6 +7,7 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
+#include "../Common/SessionMemory.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/VfxPlayback.h"
 #include "../Gourd/GourdComponent.h"
@@ -26,6 +27,8 @@ using namespace TutorialFlowRules;
 
 // 土の煙を吸う課題の始めに、ひょうたんの空きを、溜める量のこの倍は作っておく（満杯だと吸っても増えない）。
 constexpr float kAbsorbRoomScale = 1.5f;
+// やり直しで終わった所から始める時の「終わってからの秒」（終わりの文を出し終えた後にしておく）。
+constexpr float kSkippedDoneTime = 1.0e6f;
 
 struct PlayerRef {
     Player* player = nullptr;
@@ -131,6 +134,12 @@ void OpenGate(const TutorialFlow& flow) {
         barrier->closed = false;
 }
 
+// この Play でもうチュートリアルを終えた（または島を渡った）か。やり直しでは課題を出さない。
+bool AlreadyDone() {
+    const SessionMemory* memory = CurrentSessionMemory();
+    return memory != nullptr && (memory->tutorialDone || !memory->crossedStage.empty());
+}
+
 // 課題が始まる時の支度（土の煙を吸う課題はひょうたんに空きを作り、回復の課題は回復の回数を 1 は残す）。
 void BeginStep(TutorialFlow& flow, const PlayerRef& ref, uint64_t tick) {
     Player& player = *ref.player;
@@ -142,6 +151,8 @@ void BeginStep(TutorialFlow& flow, const PlayerRef& ref, uint64_t tick) {
     if (flow.step >= kStepCount) {
         flow.doneTime = 0.0f;
         OpenGate(flow);
+        if (SessionMemory* memory = CurrentSessionMemory())
+            memory->tutorialDone = true;
         LogStep("Done", flow, tick);
         return;
     }
@@ -172,12 +183,21 @@ void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& 
     if (!flow.started) {
         flow.started = true;
         Remember(flow, ref);
-        BeginStep(flow, ref, frame.fixedTickIndex);
+        if (AlreadyDone()) {
+            // やり直し：終わった所から（終わりの文も出さない）。
+            flow.step = kStepCount;
+            flow.doneTime = kSkippedDoneTime;
+            LogStep("Skip", flow, frame.fixedTickIndex);
+        } else {
+            BeginStep(flow, ref, frame.fixedTickIndex);
+        }
         DriveSlasher(flow, player);
         return;
     }
     if (flow.step >= kStepCount) {
         flow.doneTime += dt;
+        // 壁は始めの tick に closedAtStart から決まるので、終わった後は毎 tick 開けておく。
+        OpenGate(flow);
         DriveSlasher(flow, player);
         return;
     }

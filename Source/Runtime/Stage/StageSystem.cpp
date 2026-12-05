@@ -5,6 +5,7 @@
 #include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/LocalFogView.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/SessionMemory.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
 #include "../Player/Player.h"
@@ -17,6 +18,9 @@ namespace {
 
 // 開いた壁の当たりを下げる距離。島の底（縁から 45 m）より十分下で、誰も届かない。
 constexpr float kOpenDropMeters = 1000.0f;
+// やり直しでプレイヤーを戻り場所へ置き直す時の、置き直しの出どころと優先度。
+constexpr uint64_t kRespawnSource = 0x5354414745524553ull; // "STAGERES"
+constexpr int32_t kRespawnPriority = 100;
 // 局所の霧の番号（物体ごと）。渡りの霧と壁の霞は別の物体に付くので、同じ番号でよい。
 constexpr uint64_t kFogInstance = 1u;
 
@@ -76,7 +80,53 @@ void CloseBackWall(HIKARI::WorldView& world, const StageCrossing& crossing) {
         barrier->closed = true;
 }
 
+// プレイヤーを戻り場所（物体の位置と向き）へ移し、カメラを背中側へ戻す。
+void PlaceAtRespawn(HIKARI::WorldView& world, const StageCrossing& crossing) {
+    if (!crossing.respawnPoint.IsAlive())
+        return;
+    HIKARI::GameProjectTransform point{};
+    if (!world.FindObject(HIKARI::Extend::HandleOf(crossing.respawnPoint)).GetWorldTransform(point))
+        return;
+    bool placed = false;
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        if (placed)
+            return;
+        // 物理（キネマティック）の持ち主に置き直しを頼む。物体の変換を直に書くと、物理が前の位置で上書きする。
+        HIKARI::GameProjectKinematicTeleport teleport{};
+        teleport.objectHandle = object.GetHandle().value;
+        teleport.sourceId = kRespawnSource;
+        teleport.priority = kRespawnPriority;
+        teleport.position = point.position;
+        teleport.rotation = point.rotation;
+        teleport.clearVelocity = 1u;
+        placed = world.GetMotion().RequestTeleport(teleport);
+        player.cameraResetRequested = true;
+    });
+    GameLog::InfoBounded<160>("Stage", "Respawn placed=%d at=%.2f,%.2f,%.2f", placed ? 1 : 0,
+                              static_cast<double>(point.position.x), static_cast<double>(point.position.y),
+                              static_cast<double>(point.position.z));
+}
+
+// やり直しの後（シーンの始め）：この Play で前に渡り終えていた渡りなら、渡り終えたままにする（後ろの壁を閉じ、霧は
+// 濃くなりきった所から）。プレイヤーは戻り場所に置く。
+void RestoreCrossing(HIKARI::WorldView& world, HIKARI::ObjectView object, StageCrossing& crossing) {
+    crossing.restoreChecked = true;
+    const SessionMemory* memory = CurrentSessionMemory();
+    const std::string_view name = object.GetName();
+    if (crossing.crossed || memory == nullptr || memory->crossedStage.empty() || name != memory->crossedStage)
+        return;
+    crossing.crossed = true;
+    crossing.coverTime = crossing.coverSeconds;
+    CloseBackWall(world, crossing);
+    GameLog::InfoBounded<160>("Stage", "Restore %.*s", static_cast<int>(name.size()), name.data());
+    PlaceAtRespawn(world, crossing);
+}
+
 void StepCrossings(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
+    ComponentLookup::ForEachGame<StageCrossing>([&](HIKARI::ObjectView object, StageCrossing& crossing) {
+        if (!crossing.restoreChecked)
+            RestoreCrossing(world, object, crossing);
+    });
     HIKARI::GameProjectFloat3 player{};
     const bool hasPlayer = FindPlayerPosition(player);
     ComponentLookup::ForEachGame<StageCrossing>([&](HIKARI::ObjectView object, StageCrossing& crossing) {
@@ -93,6 +143,8 @@ void StepCrossings(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) 
         crossing.crossed = true;
         CloseBackWall(world, crossing);
         const std::string_view name = object.GetName();
+        if (SessionMemory* memory = CurrentSessionMemory())
+            memory->crossedStage.assign(name.data(), name.size());
         GameLog::InfoBounded<160>("Stage", "Crossed %.*s tick=%llu", static_cast<int>(name.size()), name.data(),
                                   static_cast<unsigned long long>(frame.fixedTickIndex));
     });
@@ -143,8 +195,9 @@ namespace StageSystem {
 void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
     if (!GameSession::IsPlayingFixed(frame))
         return;
-    StepCrossings(world, frame);
+    // 壁を先に始める（始めに closedAtStart から決まる）。渡りが閉じた壁は次の tick に当たりが動く。
     StepBarriers();
+    StepCrossings(world, frame);
 }
 
 void PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext&) {
