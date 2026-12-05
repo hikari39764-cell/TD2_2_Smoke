@@ -1,0 +1,113 @@
+{
+  "camera": {
+    "defaultCameraObjectId": null
+  },
+  "cinematics": {
+    "defaultSequenceId": 1,
+    "sequences": [
+      {
+        "bindings": [],
+        "durationSeconds": 10.0,
+        "id": 1,
+        "name": "Main Sequence",
+        "screenEffects": [],
+        "tracks": [
+          {
+            "clips": [],
+            "enabled": true,
+            "id": 1,
+            "type": "cameraCut"
+          }
+        ]
+      }
+    ]
+  },
+  "environment": {
+    "location": {
+      "latitudeDegrees": 35.68,
+      "longitudeDegrees": 139.69,
+      "northYawDegrees": 0.0,
+      "utcOffsetHours": 9.0
+    },
+    "profile": "engine.environment.default",
+    "renderStyle": "engine.style.realistic",
+    "time": {
+      "day": 21,
+      "localHours": 10.0,
+      "month": 6,
+      "year": 2026
+    },
+    "timeScale": 0.0,
+    "weather": ""
+  },
+  "lightingBake": {
+    "bounceCount": 8,
+    "sampleCount": 256
+  },
+  "objects": [
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "atlas": {
+              "$hikari.assetGuid": "6af4715958571805b6db49d2c307f5ca"
+            },
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~はじめるや",
+            "columns": 16
+          },
+          "type": "TD2_2.SpriteFont"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "kanjiImage": {
+              "$hikari.assetGuid": "b1c1296f0c1bed187ae180001fec6e7c"
+            },
+            "logoImage": {
+              "$hikari.assetGuid": "8a33f4089e8b51642e3aef612a69dc13"
+            },
+            "startScene": {
+              "$hikari.assetGuid": "0cccb67143b8121c5d32d01d82bebc29"
+            }
+          },
+          "type": "TD2_2.TitleScreen"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 1,
+      "name": "Title Screen",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "sceneName": "Title",
+  "systems": [
+    {
+      "enabled": true,
+      "executionOrder": 100,
+      "settings": {},
+      "systemId": "ModelRenderSystem"
+    }
+  ],
+  "version": 10
+}

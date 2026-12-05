@@ -3,16 +3,20 @@
 ゲームでは SpriteFont 部品が、この png と「字の並び」（glyphs）を使って文を描く。
 
   powershell -ExecutionPolicy Bypass -File Tools/SpriteFont/MakeSpriteFont.ps1 `
-      -CharsFile Tools/SpriteFont/TutorialFont.chars.txt -Out Assets/UI/Tutorial/TutorialFont.png
+      -CharsFile Tools/SpriteFont/TutorialFont.chars.txt -Out Assets/UI/Tutorial/TutorialFont.png `
+      -FontFile <ZenAntiqueSoft-Regular.ttf の場所>
 
 出力：png と、字の並び（一覧のファイルの .chars.txt を .glyphs.txt に替えた所）。字の並びをシーンの SpriteFont.glyphs に貼る（ゲームはこの順で png を引く）。
 半角の英数字と記号（空白〜~）はいつも先頭に入る。一覧の字はその後に、初めて出た順で並ぶ（重なりと # で始まる行は除く）。
 最後の字の次のマスは白い四角、その次は縁へ透ける白い楕円（四角や文の後ろの影に使う）。
-字体は Windows に入っている Noto Serif JP Medium（明朝体、SIL Open Font License）を既定にしている。
+ゲームの字体は Zen Antique Soft（Google Fonts、SIL Open Font License。https://github.com/google/fonts の
+ofl/zenantiquesoft/ZenAntiqueSoft-Regular.ttf）。ttf はリポジトリに入れないので、取ってきて -FontFile に場所を渡す。
+-FontFile を渡さなければ、Windows に入っている字体（-FontFamily、既定は Noto Serif JP Medium）で作る。
 #>
 param(
     [Parameter(Mandatory = $true)][string]$CharsFile,
     [Parameter(Mandatory = $true)][string]$Out,
+    [string]$FontFile = "",
     [string]$FontFamily = "Noto Serif JP Medium",
     [switch]$Bold,
     [int]$Cell = 64,
@@ -49,7 +53,13 @@ $graphics.Clear([System.Drawing.Color]::FromArgb(0, 0, 0, 0))
 $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-$family = New-Object System.Drawing.FontFamily $FontFamily
+if ($FontFile -ne "") {
+    $collection = New-Object System.Drawing.Text.PrivateFontCollection
+    $collection.AddFontFile((Resolve-Path $FontFile).Path)
+    $family = $collection.Families[0]
+} else {
+    $family = New-Object System.Drawing.FontFamily $FontFamily
+}
 $style = if ($Bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
 if (-not $family.IsStyleAvailable($style)) { $style = [System.Drawing.FontStyle]::Regular }
 $format = New-Object System.Drawing.StringFormat
