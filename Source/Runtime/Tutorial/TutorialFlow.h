@@ -40,6 +40,15 @@ struct TutorialFlow : HIKARI::Component {
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f), HIKARI::Group("間"))
     FIELD(float, moveTeleportMeters, 3.0f, "1 tick でこれより大きく動いたら歩いた距離に数えない (m。置き直し除け)",
           HIKARI::Range(0.1f, 100.0f), HIKARI::Step(0.1f))
+    FIELD(bool, debugSkip, true, "デバッグ：押さえる入力を押しながら飛ばす入力を押すと、課題を全部終えたことにする",
+          HIKARI::Group("デバッグ"),
+          HIKARI::Tip("既定は Shift（Gameplay.Sprint）を押しながら P（Gameplay.Menu）。壁が開き、HP と回復の回数が"
+                      "満ちて、負けた後のやり直しもボスの島から始まります。"))
+    FIELD(bool, debugSkipWarp, true, "…飛ばした時、ボスの島の戻り場所（やり直しの渡りの戻り場所）へ移る",
+          HIKARI::Tip("負けた後のやり直しと同じく、渡り終えたことにして（後ろの壁を閉じ、渡ってきた側を霧で覆う）、"
+                      "渡りの戻り場所に置きます。課題を終えた後でも、渡る前ならこの入力で移れます。"))
+    FIELD(std::string, debugSkipAction, "Gameplay.Menu", "…飛ばす入力（行動 id。押した瞬間）")
+    FIELD(std::string, debugSkipHoldAction, "Gameplay.Sprint", "…押さえる入力（行動 id。空なら飛ばす入力だけで飛ぶ）")
 
     // いまの課題（0 から。7 で全部終わり）。
     STATE(int, step, 0)
@@ -63,6 +72,8 @@ struct TutorialFlow : HIKARI::Component {
     int seenCaught = 0;
     float lastSmoke = 0.0f;
     bool healSeen = false;
+    // デバッグで飛ばす入力を受けた（描画のフレームで読み、次の固定 tick で飛ばす）。
+    bool debugSkipRequested = false;
     // 土の場の煙の再生。
     HIKARI::GameProjectVfxPlaybackHandle fieldFogHandle{};
     bool fieldFogStopped = false;
