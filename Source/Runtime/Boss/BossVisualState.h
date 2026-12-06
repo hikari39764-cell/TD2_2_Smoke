@@ -31,6 +31,16 @@ struct BossFuseEffect {
     HIKARI::GameProjectFloat3 position{};
 };
 
+// 炎爆の小さい火球の着弾の輪 1 つを見せるエフェクト（流体を持たない軽い輪）：輪の id、輪が消えた後に薄れる残り秒
+// （負は広がっている間）、大きさの倍率、中心。
+struct BossRainRingEffect {
+    HIKARI::GameProjectVfxPlaybackHandle handle{};
+    uint64_t id = 0;
+    float fade = -1.0f;
+    float scale = 0.0f;
+    HIKARI::GameProjectFloat3 center{};
+};
+
 // 飛んでいる斬撃 1 つを見せるエフェクト（自前の流体域を持つ三日月の霧）。斬撃が消えた後も、残った霧が消えるまで飛ばす。
 struct BossSlashEffect {
     HIKARI::GameProjectVfxPlaybackHandle handle{};
@@ -103,6 +113,8 @@ struct BossEffectState {
     float ringFade = -1.0f;
     float ringScale = 0.0f;
     HIKARI::GameProjectFloat3 ringCenter{};
+    // 炎爆の小さい火球の着弾の輪（輪ごとに 1 つ）。
+    std::array<BossRainRingEffect, kBossFireRainCapacity> rainRings{};
     std::array<BossSlashEffect, kBossSlashEffectCapacity> slashEffects{};
     HIKARI::GameProjectVfxPlaybackHandle swordVfx{};
     // 回転連撃で刺した回数のうち、火柱を出した分（boss.spinCombo.plantCount が増えたら出す）。

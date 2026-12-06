@@ -222,8 +222,43 @@ void RequestImpact(Boss& boss, Vec3 center, float radius, float coreScale, float
                                .position = {center.x, center.y + lift, center.z}});
 }
 
+// 小さい火球の着弾の輪（fireRainSpread）：火の玉そのものの着弾と同じ輪（表の判定サイズ × fireRainRingScale まで、
+// 斬撃速度で広がる。広がりきった所に表の「輪」の火）を出し、表に「放射」があれば、輪と一緒に放射の火を伸ばす
+// （SpreadRain）。輪の当たりは、小さい火球の威力の倍（fireRainDamageShare）と吹っ飛び（fireRainKnockback）に従う。
+void RainRing(BossFrame& frame, const BossMove& move, Vec3 at) {
+    Boss& boss = frame.boss;
+    BossFireOrbState& state = boss.fireOrb;
+    const uint64_t id = BossWaves::SpawnRing(frame, state.move, state.strike, at);
+    float max = 0.0f;
+    for (BossWave& wave : boss.waves) {
+        if (!wave.active || wave.id != id)
+            continue;
+        wave.lite = true;
+        wave.maxRadius = std::max(wave.radius, wave.maxRadius * std::max(0.0f, boss.fireRainRingScale));
+        wave.width = wave.fullWidth = wave.maxRadius;
+        wave.damage =
+            static_cast<int>(std::lround(static_cast<float>(wave.damage) * std::max(0.0f, boss.fireRainDamageShare)));
+        wave.blow = wave.blow && boss.fireRainKnockback;
+        max = wave.maxRadius;
+    }
+    if (id == 0 || max <= 0.0f ||
+        BossBurnMarks::Find(move, BossBurnShape::Radial, state.strike, boss.lastPhaseNumber) == nullptr)
+        return;
+    for (BossFireSpread& spread : state.rainSpreads) {
+        if (spread.active)
+            continue;
+        spread = {.active = true,
+                  .ringId = id,
+                  .center = at,
+                  .radius = 0.0f,
+                  .max = max,
+                  .yaw = YawOf(FlatNormalize(Sub(at, boss.ground), Forward(boss.yaw)))};
+        return;
+    }
+}
+
 // 小さい火球の着弾：小さく爆ぜて当て（既定ではのけぞりだけ）、表の残す火に池があれば、小さい火を残す。1 回の炎爆で
-// 当たるのは fireRainMaxHits 回まで（のけぞっている間に続けて当たらない）。
+// 当たるのは fireRainMaxHits 回まで（のけぞっている間に続けて当たらない）。fireRainSpread なら輪も広げる。
 void LandBall(BossFrame& frame, BossFireRainBall& ball) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
@@ -240,6 +275,8 @@ void LandBall(BossFrame& frame, BossFireRainBall& ball) {
         move != nullptr ? BossBurnMarks::Find(*move, BossBurnShape::Pool, state.strike, boss.lastPhaseNumber) : nullptr;
     if (pool != nullptr && boss.fireRainPoolRadius > 0.0f)
         BurnFieldAccess::PaintDisc(frame.world, ball.to, boss.fireRainPoolRadius, pool->seconds);
+    if (move != nullptr && boss.fireRainSpread)
+        RainRing(frame, *move, ball.to);
     GameLog::InfoBounded<288>(
         "Boss",
         "FireRainLand tick=%llu n=%u at=(%.2f,%.2f) radius=%.2f playerDistance=%.2f reached=%d hit=%d dodged=%d "
@@ -306,8 +343,34 @@ void Land(BossFrame& frame) {
         static_cast<int>(result.hit), static_cast<int>(result.dodged), static_cast<unsigned long long>(state.ringId));
 }
 
-// 放射の火：着弾の輪がいま広がった半径まで、線を外へ伸ばして塗る。輪が消えたら（当たった・広がりきった）最大の半径まで
-// 塗って終える。
+// 放射の火を、輪 ringId がいま広がった半径まで外へ伸ばして塗る（radius は塗り終えた半径）。輪が消えたら（当たった・
+// 広がりきった）最大の半径まで塗る。塗り終えたら真。
+bool SpreadStep(BossFrame& frame, const BossMove& move, int strike, uint64_t ringId, Vec3 center, float& radius,
+                float max, float yaw) {
+    float reach = max;
+    for (const BossWave& wave : frame.boss.waves) {
+        if (wave.active && wave.ring && wave.id == ringId)
+            reach = std::min(wave.radius, max);
+    }
+    if (reach > radius) {
+        BossBurnMarks::OrbSpread(frame, move, strike, center, radius, reach, yaw);
+        radius = reach;
+    }
+    return radius >= max;
+}
+
+// 小さい火球の着弾の放射の火（輪ごと）。
+void SpreadRain(BossFrame& frame) {
+    BossFireOrbState& state = frame.boss.fireOrb;
+    const BossMove* move = BossRules::GetMove(frame.boss, state.move);
+    for (BossFireSpread& spread : state.rainSpreads) {
+        if (spread.active && (move == nullptr || SpreadStep(frame, *move, state.strike, spread.ringId, spread.center,
+                                                            spread.radius, spread.max, spread.yaw)))
+            spread.active = false;
+    }
+}
+
+// 火の玉そのものの着弾の放射の火：着弾の輪と一緒に外へ伸ばし、塗り終えたら記録する。
 void Spread(BossFrame& frame) {
     Boss& boss = frame.boss;
     BossFireOrbState& state = boss.fireOrb;
@@ -316,16 +379,8 @@ void Spread(BossFrame& frame) {
         state.spreading = false;
         return;
     }
-    float reach = state.spreadMax;
-    for (const BossWave& wave : boss.waves) {
-        if (wave.active && wave.ring && wave.id == state.ringId)
-            reach = std::min(wave.radius, state.spreadMax);
-    }
-    if (reach > state.spreadRadius) {
-        BossBurnMarks::OrbSpread(frame, *move, state.strike, state.to, state.spreadRadius, reach, state.spreadYaw);
-        state.spreadRadius = reach;
-    }
-    if (state.spreadRadius < state.spreadMax)
+    if (!SpreadStep(frame, *move, state.strike, state.ringId, state.to, state.spreadRadius, state.spreadMax,
+                    state.spreadYaw))
         return;
     state.spreading = false;
     const float after = BurnFieldAccess::GetBurningArea(frame.world);
@@ -384,7 +439,8 @@ void BossFireOrb::Step(BossFrame& frame, const BossMove& move) {
                       static_cast<double>(state.position.x), static_cast<double>(state.position.y),
                       static_cast<double>(state.position.z), state.launchFrame - now, state.throwFrame - now);
     }
-    const int toThrow = state.throwFrame - now;
+    // 火の玉そのものが落ち始めるまで（叩き落とす所から fireOrbPlungeDelayFrames 遅らせる）。
+    const int toThrow = state.throwFrame - now + std::max(0, boss.fireOrbPlungeDelayFrames);
     if (state.stage == BossFireOrbStage::Held) {
         state.grow = Share(now - state.bornFrame, std::max(1, state.launchFrame - state.bornFrame));
         state.radius =
@@ -482,6 +538,7 @@ void BossFireOrb::Fly(BossFrame& frame) {
     }
     if (state.spreading)
         Spread(frame);
+    SpreadRain(frame);
 }
 
 void BossFireOrb::Clear(Boss& boss) {

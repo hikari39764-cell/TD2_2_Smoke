@@ -66,14 +66,12 @@
       "children": [
         7,
         9,
-        11,
         13,
         15,
         17,
         19,
         21,
         23,
-        95,
         103
       ]
     },
@@ -114,26 +112,6 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
-      }
-    },
-    {
-      "id": 11,
-      "type": "Score",
-      "name": "溜め横（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        12
-      ]
-    },
-    {
-      "id": 12,
-      "type": "Project_TD2_2.BossMove",
-      "name": "溜め横",
-      "params": {
-        "move": "溜め横",
         "pick": "always"
       }
     },
@@ -285,7 +263,6 @@
       "children": [
         28,
         30,
-        32,
         34,
         36,
         38,
@@ -336,26 +313,6 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
-      }
-    },
-    {
-      "id": 32,
-      "type": "Score",
-      "name": "溜め横（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        33
-      ]
-    },
-    {
-      "id": 33,
-      "type": "Project_TD2_2.BossMove",
-      "name": "溜め横",
-      "params": {
-        "move": "溜め横",
         "pick": "always"
       }
     },
@@ -547,7 +504,6 @@
       "children": [
         53,
         55,
-        57,
         59,
         61,
         63,
@@ -555,7 +511,6 @@
         67,
         69,
         71,
-        73,
         75,
         99,
         116
@@ -598,26 +553,6 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
-      }
-    },
-    {
-      "id": 57,
-      "type": "Score",
-      "name": "溜め横（1）",
-      "params": {
-        "score": 1
-      },
-      "children": [
-        58
-      ]
-    },
-    {
-      "id": 58,
-      "type": "Project_TD2_2.BossMove",
-      "name": "溜め横",
-      "params": {
-        "move": "溜め横",
         "pick": "always"
       }
     },
@@ -762,26 +697,6 @@
       }
     },
     {
-      "id": 73,
-      "type": "Score",
-      "name": "拡散ショット（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        74
-      ]
-    },
-    {
-      "id": 74,
-      "type": "Project_TD2_2.BossMove",
-      "name": "拡散ショット",
-      "params": {
-        "move": "拡散ショット",
-        "pick": "always"
-      }
-    },
-    {
       "id": 75,
       "type": "Score",
       "name": "煙弾速射（2）",
@@ -829,7 +744,6 @@
       "children": [
         80,
         82,
-        84,
         86,
         101
       ]
@@ -871,26 +785,6 @@
       "name": "突進横",
       "params": {
         "move": "突進横",
-        "pick": "always"
-      }
-    },
-    {
-      "id": 84,
-      "type": "Score",
-      "name": "拡散ショット（1）",
-      "params": {
-        "score": 1
-      },
-      "children": [
-        85
-      ]
-    },
-    {
-      "id": 85,
-      "type": "Project_TD2_2.BossMove",
-      "name": "拡散ショット",
-      "params": {
-        "move": "拡散ショット",
         "pick": "always"
       }
     },
@@ -972,26 +866,6 @@
         "duringWalk": true,
         "hitSeconds": 0.0,
         "hitScale": 0.3
-      }
-    },
-    {
-      "id": 95,
-      "type": "Score",
-      "name": "避けながら攻撃2（3）",
-      "params": {
-        "score": 3
-      },
-      "children": [
-        96
-      ]
-    },
-    {
-      "id": 96,
-      "type": "Project_TD2_2.BossMove",
-      "name": "避けながら攻撃2",
-      "params": {
-        "move": "避けながら攻撃2",
-        "pick": "always"
       }
     },
     {
