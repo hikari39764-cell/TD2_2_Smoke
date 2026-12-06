@@ -223,14 +223,22 @@ struct Boss : BossRuntime {
     FIELD(float, kickResidueScale, 0.6f, "回し蹴り：輪が消えた所の残り煙（斬撃の 2 m ぶんの何倍、6 か所）",
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, kickResidueRadiusShare, 0.7f, "回し蹴り：残り煙を置く円（最大半径の何倍）", HIKARI::Range(0.0f, 2.0f))
-    // 範囲爆発の跳び込み（クリップの範囲爆発だけ）：霞の輪を放つ（叩きつける）burstLeapFrames F 前に飛び上がり、跳んだ
-    // 瞬間のプレイヤーの所（burstLeapStop m 手前。burstLeapMax m まで）へ弧を描いて降り、輪を放つ tick に着地する。
-    // 叩きつけごと（二連撃なら 2 回）に跳ぶ。着地点は跳んだ時に決めるので、跳んだのを見て引けば外せる。
+    // 範囲爆発の跳び込み（クリップの範囲爆発だけ）：霞の輪を放つ（叩きつける）burstLeapFrames F 前（2 回目からは
+    // burstLeapFramesLater F 前。モーションの 2 回目は溜めて伸び上がるのが早い）に飛び上がる。初めの
+    // burstLeapRiseShare の間（溜め）はその場で真上へ上がり、残りの間に、降り始めた時のプレイヤーの所（burstLeapStop m
+    // 手前。burstLeapMax m まで）へ加速しながら降りて、輪を放つ tick に着地する。叩きつけごと（二連撃なら 2 回）に跳ぶ。
+    // 着地点は降り始めに決めるので、降り始めたのを見て引けば外せる。
     // 着地の瞬間に、半径＝表の判定サイズの円の中へ 1 回だけ当て、広がる霞の輪は見た目だけにする。
     FIELD(bool, burstLeap, true,
           "範囲爆発：叩きつけのたびに飛び上がり、プレイヤーの所へ着地して、着地の瞬間に円の中へ当てる（切ると、その場で"
           "回り、広がる輪の縁で当てる）")
-    FIELD(int, burstLeapFrames, 42, "…飛び上がってから着地するまで (F)", HIKARI::Range(1, 240))
+    FIELD(int, burstLeapFrames, 60, "…飛び上がってから着地するまで：1 回目 (F)", HIKARI::Range(1, 240))
+    FIELD(int, burstLeapFramesLater, 90, "…飛び上がってから着地するまで：2 回目から (F)", HIKARI::Range(1, 240),
+          HIKARI::Tip("着地は輪を放つ tick のまま、飛び上がるのを早める。範囲爆発二連撃のモーションは、2 回目の溜めで"
+                      "伸び上がるのが叩きつけの約 90F 前（クリップの 146F 目ごろ）。"))
+    FIELD(float, burstLeapRiseShare, 0.6f,
+          "…そのうち、その場で真上へ上がる割合（残りでプレイヤーの所へ降りる。着地点は降り始めに決める）",
+          HIKARI::Range(0.0f, 0.95f), HIKARI::Step(0.05f))
     FIELD(float, burstLeapHeight, 6.0f, "…跳ぶ高さ (m)", HIKARI::Range(0.0f, 30.0f))
     FIELD(float, burstLeapStop, 0.0f, "…着地する所：プレイヤーの何 m 手前か (m。0 で真上から)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, burstLeapMax, 18.0f, "…跳ぶ距離の最長 (m)", HIKARI::Range(0.0f, 60.0f))
@@ -496,7 +504,7 @@ struct Boss : BossRuntime {
     FIELD(float, fireOrbFullRadius, 1.6f, "…空へ放つ時（掲げている間に育つ）(m)", HIKARI::Range(0.05f, 8.0f))
     FIELD(float, fireOrbHandLift, 0.3f, "火の玉を左手のどれだけ上に置くか（半径の分は別に足す。m）",
           HIKARI::Range(-2.0f, 5.0f))
-    FIELD(int, fireRainLeadFrames, 110, "空へ放つ所：叩き落とす何 F 前に、掲げた火の玉を空へ放つか",
+    FIELD(int, fireRainLeadFrames, 170, "空へ放つ所：叩き落とす何 F 前に、掲げた火の玉を空へ放つか",
           HIKARI::Range(1, 600),
           HIKARI::Tip(
               "放ってから叩き落とすまでの間に、小さい火球が降ります。"
