@@ -215,7 +215,7 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         RequestRestart(world, flow);
 }
 
-void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
+void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow, SpriteFont* font) {
     const Actors actors = FindActors();
     if (actors.player.value == 0 || actors.boss.value == 0)
         return;
@@ -242,9 +242,13 @@ void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
     // ボスの HP の条：戦いの間。ボスが「出さない」と書いている間（登場の演出の見得まで）は出さない。
     float bossBar = 1.0f;
     bossBar = HIKARI::Params::GetFloat(kBossBarShownVariable, bossBar);
-    if (flow.phase != FlowPhase::Waiting && bossBar >= 0.5f)
+    const float fade = FlowRules::GetFade(flow, frame.fixedDt);
+    if (flow.phase != FlowPhase::Waiting && bossBar >= 0.5f) {
         accepted = FlowHud::DrawBoss(ui, flow, values) && accepted;
-    accepted = FlowHud::DrawFade(ui, flow, FlowRules::GetFade(flow, frame.fixedDt)) && accepted;
+        if (font != nullptr)
+            FlowHud::DrawBossName(*font, flow, 1.0f - fade);
+    }
+    accepted = FlowHud::DrawFade(ui, flow, fade) && accepted;
     if (accepted || flow.hudRejectedLogged)
         return;
     flow.hudRejectedLogged = true;
@@ -271,12 +275,12 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flo
     if (!IsPlaying(frame))
         return;
     bool placed = false;
-    ComponentLookup::ForEachGame<Flow>([&](HIKARI::ObjectView, Flow& flow) {
+    ComponentLookup::ForEachGame<Flow>([&](HIKARI::ObjectView object, Flow& flow) {
         placed = true;
-        DrawFlow(world, frame, flow);
+        DrawFlow(world, frame, flow, ComponentLookup::GameOnObject<SpriteFont>(object));
     });
     if (!placed)
-        DrawFlow(world, frame, fallback);
+        DrawFlow(world, frame, fallback, nullptr);
 }
 
 } // namespace FlowSystem

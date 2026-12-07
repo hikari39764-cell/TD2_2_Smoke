@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "HIKARI/Game.h"
 #include "HIKARI/Project/ValueTypes.h"
@@ -16,7 +17,7 @@ inline constexpr std::string_view kFightStageVariable = "Fight.Stage";
 // 1 戦の流れの段階。値は Fight.State の値と同じ。
 enum class FlowPhase { Waiting, Fighting, Lost, Won };
 
-// 戦いの流れ（開始・負け・勝ち・やり直し）と、文字の無い試験用 HUD の設定。1 シーンに 1 つ置く。
+// 戦いの流れ（開始・負け・勝ち・やり直し）と、戦いの HUD の設定。1 シーンに 1 つ置く。
 struct Flow : HIKARI::Component {
     HIKARI_COMPONENT(Flow, "戦いの流れと HUD")
     // 流れ
@@ -37,17 +38,18 @@ struct Flow : HIKARI::Component {
           HIKARI::Step(0.01f))
     NOTE("やり直しは、いまのシーンを読み直します。戦いは、プレイヤーがボスへ近づく（または最初にボスへ当てる）"
          "まで始まらず、それまでボスは動きません。")
-    // HUD の置き場所と大きさ。参照の画面（1920 × 1080）の点。プレイヤーの 4 つは左下から上へ並ぶ。
+    // HUD の置き場所と大きさ。参照の画面（1920 × 1080）の点。HP・煙・スタミナは左上、回復の残りは左下。
     FIELD(float, playerBarX, 60.0f, "プレイヤーの条の左端 X", HIKARI::Range(0.0f, 1920.0f), HIKARI::Step(1.0f),
-          HIKARI::Group("試験用 HUD（文字なし）"))
-    FIELD(float, playerBarBottom, 1020.0f, "プレイヤーの条の一番下の Y", HIKARI::Range(0.0f, 1080.0f),
-          HIKARI::Step(1.0f))
+          HIKARI::Group("戦いの HUD"))
+    FIELD(float, playerBarTop, 50.0f, "プレイヤーの条の一番上（HP）の Y", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
     FIELD(float, playerBarWidth, 420.0f, "プレイヤーの条の長さ", HIKARI::Range(10.0f, 1920.0f), HIKARI::Step(1.0f))
     FIELD(float, healthBarHeight, 24.0f, "HP の条の太さ", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, staminaBarHeight, 16.0f, "スタミナの条の太さ", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, smokeBarHeight, 16.0f, "煙の量の条の太さ", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, healSquareSize, 20.0f, "回復の残り回数の印の一辺", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, barGap, 10.0f, "条と条の間", HIKARI::Range(0.0f, 100.0f), HIKARI::Step(1.0f))
+    FIELD(float, healSquareX, 60.0f, "回復の印の左端 X（画面の左下）", HIKARI::Range(0.0f, 1920.0f), HIKARI::Step(1.0f))
+    FIELD(float, healSquareBottom, 1020.0f, "回復の印の下端 Y", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
     // 火弾の残り時間の細い条（煙の条のすぐ下。火弾の間だけ出す）の太さと、煙の条との間。
     FIELD(float, fireShotBarHeight, 5.0f, "火弾の残り時間の条の太さ（煙の条のすぐ下）", HIKARI::Range(1.0f, 100.0f),
           HIKARI::Step(1.0f))
@@ -63,11 +65,16 @@ struct Flow : HIKARI::Component {
           "撃てなかった時に、足りない方の条の底が光る色")
     FIELD(float, dryFireFlashSeconds, 0.35f, "…光ってから元の色へ戻るまで (秒、0 は光らない)",
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.01f))
-    // ボスの HP の帯は画面の上の中央。
-    FIELD(float, bossBarWidth, 960.0f, "ボスの HP の条の長さ（画面の上の中央）", HIKARI::Range(10.0f, 1920.0f),
+    // ボスの HP の帯は画面の下の中央。名前は帯の上に、帯の左端にそろえて出す。
+    FIELD(float, bossBarWidth, 960.0f, "ボスの HP の条の長さ（画面の下の中央）", HIKARI::Range(10.0f, 1920.0f),
           HIKARI::Step(1.0f))
     FIELD(float, bossBarHeight, 22.0f, "ボスの HP の条の太さ", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
-    FIELD(float, bossBarTop, 56.0f, "ボスの HP の条の上端 Y", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(float, bossBarTop, 960.0f, "ボスの HP の条の上端 Y", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(std::string, bossName, "灰燼の処刑人、アスケラッド",
+          "ボスの名前（字を足したら Tools/SpriteFont/HudFont.chars.txt から字の絵を作り直す）")
+    FIELD(float, bossNameSize, 32.0f, "…字の大きさ（0 で出さない）", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(float, bossNameGap, 10.0f, "…条との間", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(HIKARI::Color3, bossNameColor, (HIKARI::Color3{0.92f, 0.9f, 0.86f}), "…字の色")
     // 条の色。底は半透明の深い灰色。
     FIELD(HIKARI::Color3, backColor, (HIKARI::Color3{0.08f, 0.08f, 0.09f}), "条の底の色")
     FIELD(float, backOpacity, 0.6f, "条の底の不透明度", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
@@ -93,7 +100,8 @@ struct Flow : HIKARI::Component {
           "ボスの HP の色（フェーズ 2 の条。満ちて戻る時も同じ色）")
     FIELD(float, bossRefillSeconds, 1.5f, "ボスの条：1 本目が空になった後、2 本目が左から満ちきるまで (秒。0 で一度に)",
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.05f))
-    NOTE("値はゲーム全体の値（Params。Player.*・Gourd.*・Boss.*）から読みます。文字・数字・絵は出しません。"
+    NOTE("値はゲーム全体の値（Params。Player.*・Gourd.*・Boss.*）から読みます。文字はボスの名前だけで、"
+         "同じ物体の「スプライトフォント」で描きます（無ければ名前は出ません）。"
          "回復の印は、残っている回数だけ並びます。"
          "火弾の間（Gourd.FireShot が 0 より大きい間）は、煙の条の色が変わり、すぐ下に残り時間の条が"
          "出て減っていきます（残り ÷ ヒョウタンの火弾の長さ）。"

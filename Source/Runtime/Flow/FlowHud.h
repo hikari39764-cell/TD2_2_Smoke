@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HIKARI/Project/UiView.h"
+#include "../Ui/SpriteFont.h"
 #include "FlowComponent.h"
 
 namespace Project_TD2_2 {
@@ -33,14 +34,16 @@ struct FlowHudValues {
     float bossPhaseSeconds = 0.0f;
 };
 
-// 文字の無い試験用 HUD。矩形（単色の画像）だけを毎フレーム出す。
+// 戦いの HUD。条と印は矩形（単色の画像）、ボスの名前はスプライトフォントで、毎フレーム出す。
 class FlowHud final {
 public:
-    // プレイヤーの 4 つの条（HP・スタミナ・回復の残り・煙）と、火弾の間だけ煙の下の残り時間の条。
+    // 左上の条（HP・煙・スタミナ）と左下の回復の残り、火弾の間だけ煙の下の残り時間の条。
     // 出せなかった矩形があれば false。
     static bool DrawPlayer(const HIKARI::UiView& ui, const Flow& flow, const FlowHudValues& values);
-    // ボスの HP の条（画面の上の中央）。フェーズ 1 は灰白、フェーズ 2 は火の橙で、2 本目は左から満ちて戻る。
+    // ボスの HP の条（画面の下の中央）。フェーズ 1 は灰白、フェーズ 2 は火の橙で、2 本目は左から満ちて戻る。
     static bool DrawBoss(const HIKARI::UiView& ui, const Flow& flow, const FlowHudValues& values);
+    // ボスの HP の条の上の名前。alpha は画面の色が掛かるのに合わせて薄くするための割合。
+    static void DrawBossName(SpriteFont& font, const Flow& flow, float alpha);
     // 画面全体の色（負け・勝ちの段階の fade が 0 を超えている間）。
     static bool DrawFade(const HIKARI::UiView& ui, const Flow& flow, float fade);
 };

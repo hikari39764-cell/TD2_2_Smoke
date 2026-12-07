@@ -5,6 +5,7 @@
 
 #include "../Common/FieldValues.h"
 #include "../Common/UiLayout.h"
+#include "../Ui/SpriteText.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -104,11 +105,11 @@ bool Bar(const HIKARI::UiView& ui, const Flow& flow, uint64_t backId, uint64_t f
 } // namespace
 
 bool FlowHud::DrawPlayer(const HIKARI::UiView& ui, const Flow& flow, const FlowHudValues& values) {
-    // 一番下の煙から上へ、回復の印、スタミナ、HP の順に積む。
-    const float smokeY = flow.playerBarBottom - flow.smokeBarHeight;
-    const float healY = smokeY - flow.barGap - flow.healSquareSize;
-    const float staminaY = healY - flow.barGap - flow.staminaBarHeight;
-    const float healthY = staminaY - flow.barGap - flow.healthBarHeight;
+    // 左上は HP、煙、スタミナの順に下へ積む。回復の印は左下。
+    const float healthY = flow.playerBarTop;
+    const float smokeY = healthY + flow.healthBarHeight + flow.barGap;
+    const float staminaY = smokeY + flow.smokeBarHeight + flow.barGap;
+    const float healY = flow.healSquareBottom - flow.healSquareSize;
     bool accepted = Bar(ui, flow, kIdPlayerBack, kIdHealth, flow.playerBarX, healthY, flow.playerBarWidth,
                         flow.healthBarHeight, Ratio(values.playerHealth, values.playerMaxHealth),
                         values.playerBurn > 0.0f ? ToGP(flow.burningHealthColor) : ToGP(flow.healthColor));
@@ -125,12 +126,12 @@ bool FlowHud::DrawPlayer(const HIKARI::UiView& ui, const Flow& flow, const FlowH
     accepted = SmokeTicks(ui, flow, values, smokeY) && accepted;
     if (fireShot) {
         accepted = Bar(ui, flow, kIdFireShotBack, kIdFireShot, flow.playerBarX,
-                       flow.playerBarBottom + flow.fireShotBarGap, flow.playerBarWidth, flow.fireShotBarHeight,
+                       smokeY + flow.smokeBarHeight + flow.fireShotBarGap, flow.playerBarWidth, flow.fireShotBarHeight,
                        Ratio(values.fireShotSeconds, values.fireShotDuration), ToGP(flow.fireSmokeColor)) &&
                    accepted;
     }
     for (int index = 0; index < values.healCharges; ++index) {
-        const float x = flow.playerBarX + static_cast<float>(index) * (flow.healSquareSize + flow.barGap);
+        const float x = flow.healSquareX + static_cast<float>(index) * (flow.healSquareSize + flow.barGap);
         accepted = Rect(ui, kIdHealSquare + static_cast<uint64_t>(index), kOrderFill, x, healY, flow.healSquareSize,
                         flow.healSquareSize, ToGP(flow.healColor), 1.0f) &&
                    accepted;
@@ -148,6 +149,15 @@ bool FlowHud::DrawBoss(const HIKARI::UiView& ui, const Flow& flow, const FlowHud
         ratio = std::min(ratio, std::clamp(values.bossPhaseSeconds / flow.bossRefillSeconds, 0.0f, 1.0f));
     return Bar(ui, flow, kIdBossBack, kIdBoss, x, flow.bossBarTop, flow.bossBarWidth, flow.bossBarHeight, ratio,
                second ? ToGP(flow.bossPhaseTwoColor) : ToGP(flow.bossPhaseOneColor));
+}
+
+void FlowHud::DrawBossName(SpriteFont& font, const Flow& flow, float alpha) {
+    if (!(flow.bossNameSize > 0.0f) || !(alpha > 0.0f))
+        return;
+    const float x = (kReferenceWidth - flow.bossBarWidth) * 0.5f;
+    const float y = flow.bossBarTop - flow.bossNameGap - flow.bossNameSize;
+    const HIKARI::GameProjectFloat3 color = ToGP(flow.bossNameColor);
+    SpriteText::Draw(font, flow.bossName, x, y, flow.bossNameSize, {color.x, color.y, color.z, alpha});
 }
 
 bool FlowHud::DrawFade(const HIKARI::UiView& ui, const Flow& flow, float fade) {
