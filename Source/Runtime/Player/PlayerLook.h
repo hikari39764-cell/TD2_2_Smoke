@@ -290,8 +290,10 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, pourClip, "Show_Summon", "演出：ひょうたんから雲を注ぐクリップ（空で使わない）",
           HIKARI::Tip("第 3 段階の入りで、右手で背中のひょうたんを取り、しゃがんで口を地面へ向け、雲を注ぎ出して跳び乗る"
                       "（動捕。7.1 秒）。このクリップの間は、下の 2 つの所で、ひょうたんを背中と右手の間で持ち替える。"))
-    FIELD(float, pourGrabTime, 0.583f, "演出の注ぐ：右手が背中のひょうたんを取る所（クリップの進み 0〜1）",
-          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, pourGrabTime, 0.531f, "演出の注ぐ：右手が背中のひょうたんを取る所（クリップの進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("クリップは 3.70〜4.10 秒で右手が背中のひょうたんに届いている。持ち替え（ここから pourCarryWidth）を"
+                      "その間に収める。"))
     FIELD(float, pourStowTime, 0.821f, "演出の注ぐ：ひょうたんを背中へ戻す所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, pourCarryWidth, 0.03f, "演出の注ぐ：持ち替えに使う幅（クリップの進み）", HIKARI::Range(0.0f, 0.5f))
