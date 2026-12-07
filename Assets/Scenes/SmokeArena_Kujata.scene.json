@@ -50,15 +50,15 @@
         {
           "id": 1,
           "properties": {
-            "firstTileX": -1,
+            "firstTileX": -2,
             "firstTileZ": -2,
             "heightMin": 3300.0,
             "heightRange": 131.07,
             "islands": true,
             "tileCells": 256,
             "tileSizeMeters": 128.0,
-            "tilesX": 2,
-            "tilesZ": 3
+            "tilesX": 5,
+            "tilesZ": 5
           },
           "type": "HIKARI.TerrainKit.Terrain"
         }
@@ -293,6 +293,7 @@
             "kamaeFrames": 20,
             "knifeMistBullet": true,
             "movesPath": "Boss/kasumi_bushi_moves_kujata.csv",
+            "pierceDashRate": 3.0,
             "raiseFrames": 12,
             "ringEffect": {
               "$hikari.assetGuid": "d23ce9fd5ed7a272c1b504aeee2a3231"
@@ -301,7 +302,10 @@
               "$hikari.assetGuid": "bd0ac1d05c32593df580e3b7f304378c"
             },
             "segmentsPath": "Boss/kasumi_bushi_segments_kujata.csv",
-            "swingPushForce": 40.0
+            "swingPushForce": 40.0,
+            "testLoop": false,
+            "testMove": "",
+            "testSequence": false
           },
           "type": "TD2_2.Boss"
         },
