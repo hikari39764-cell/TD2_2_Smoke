@@ -158,7 +158,8 @@
             "rollActionCancelFrame": 42,
             "rollFrames": 42,
             "sprintSpeed": 6.2,
-            "sprintStaminaPerSecond": 12.0
+            "sprintStaminaPerSecond": 12.0,
+            "staminaDelayFrames": 32
           },
           "type": "TD2_2.Player"
         },
@@ -639,7 +640,7 @@
             "trailEffect": {
               "$hikari.assetGuid": "281dcd4c8fd928f86c5454b9d5f63a0b"
             },
-            "windupFrames": 16
+            "windupFrames": 36
           },
           "type": "TD2_2.GourdShot"
         }

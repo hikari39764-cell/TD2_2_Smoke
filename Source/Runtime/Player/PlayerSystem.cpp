@@ -165,7 +165,9 @@ void StartBufferedAction(HIKARI::WorldView& world, HIKARI::ObjectView object, Pl
          player.actionLockFrames == 0) ||
         (player.external.rollGate == PlayerRollGate::Cancel && PlayerRules::IsAlive(player) &&
          player.state == PlayerState::Normal);
-    if (player.rollBuffer > 0 && canRoll) {
+    // 残量が 0 なら転がれない（1 でも残っていれば、消費に足りなくても出せる）。消費 0 の設定は制限なし。
+    const bool hasRollStamina = player.rollStamina <= 0.0f || player.stamina > 0.0f;
+    if (player.rollBuffer > 0 && canRoll && hasRollStamina) {
         const bool moving = std::hypot(player.moveInput.x, player.moveInput.z) > 0.0f;
         // 入力が無ければ、ロックオン中は対象から離れる向き、そうでなければ今の向きの後ろへ下がる。
         Vec3 toTarget{};
@@ -175,7 +177,6 @@ void StartBufferedAction(HIKARI::WorldView& world, HIKARI::ObjectView object, Pl
         player.actionDirection = moving ? PlayerRules::FlatNormalize(player.moveInput) : away;
         // 転がる向きへその場で体を向ける（ロックオン中も）。転がっている間は向きを変えない。
         player.facing = player.actionDirection;
-        // 回避だけは残量 0 でも開始できる。射撃用の消費関数とは条件が違う。
         player.stamina = std::max(0.0f, player.stamina - player.rollStamina);
         player.staminaAge = 0;
         player.rollBuffer = 0;
