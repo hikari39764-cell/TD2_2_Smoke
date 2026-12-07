@@ -155,8 +155,8 @@
               "id": 3
             },
             "moveSpeed": 5.2,
-            "rollActionCancelFrame": 26,
-            "rollFrames": 26,
+            "rollActionCancelFrame": 42,
+            "rollFrames": 42,
             "sprintSpeed": 5.2,
             "sprintStaminaPerSecond": 0.0
           },

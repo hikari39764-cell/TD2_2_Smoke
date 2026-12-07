@@ -141,18 +141,27 @@ struct Player : HIKARI::Component {
     FIELD(float, stopSlideMaxAngle, 45.0f, "滑るのは、進む向きと体の向きの差がこれより小さい時 (度)",
           HIKARI::Range(0.0f, 180.0f),
           HIKARI::Tip("ロックオン中に横・後ろへ進んでいて離した時は滑らない（止まるクリップは前へ流れる動きのため）。"))
-    FIELD(int, rollFrames, 26, "全体 (F)", HIKARI::Range(1, 600), HIKARI::Group("ローリング"),
-          HIKARI::Tip("移動 F は全体 F までに制限します。無敵は 0F から指定した F 数です。"))
-    FIELD(int, rollMoveFrames, 22, "移動 (F)", HIKARI::Range(1, 600))
+    FIELD(int, rollFrames, 42, "全体 (F)", HIKARI::Range(1, 600), HIKARI::Group("ローリング"),
+          HIKARI::Tip("移動 F は全体 F までに制限します。無敵は 0F から指定した F 数です。移動の後、全体 F までは"
+                      "立ち上がりの硬直（動けない）。回避のクリップ（PlayerLook の dodgeClipSeconds・dodgeRollEndTime）は"
+                      "この全体・移動 F と出だしの速さに合わせて並べてあるので、変えたらクリップも書き出し直す。"))
+    FIELD(int, rollMoveFrames, 32, "移動 (F)", HIKARI::Range(1, 600))
     FIELD(float, rollDistance, 4.2f, "距離 (m)", HIKARI::Range(0.0f, 30.0f))
-    // 進んだ距離 = rollDistance × (1 − (1 − 進み)^rollEasePower)。1 で等速、大きいほど出だしが速い。
+    // 出だしの速さ（平均の速さの何倍か）。rollSmoothStop なら 3 次の形で終わりの速さが 0、そうでなければ
+    // 進んだ距離 = rollDistance × (1 − (1 − 進み)^rollEasePower)。
     FIELD(
-        float, rollEasePower, 1.6f, "出だしの速さ（1 は等速、大きいほど初め速くあとゆっくり）",
+        float, rollEasePower, 1.25f, "出だしの速さ（平均の速さの何倍か。大きいほど初め速くあとゆっくり）",
         HIKARI::Range(1.0f, 5.0f),
         HIKARI::Tip("方向入力が無いとき、ロックオン中は対象から離れる向き、そうでなければ今の向きの後ろへ転がります。"))
-    FIELD(int, rollInvincibleFrames, 14, "無敵 (F)", HIKARI::Range(0, 600))
-    // この経過 F 以降（移動の後）は、砲撃・吸い込みでローリングの残りを打ち切れる。
-    FIELD(int, rollActionCancelFrame, 22, "砲撃・吸い込みで打ち切れる最初の経過 F", HIKARI::Range(0, 600),
+    FIELD(
+        bool, rollSmoothStop, true, "移動の終わりで速さをなめらかに 0 へ落とす",
+        HIKARI::Tip("オン：出だしは平均の rollEasePower 倍（3 まで）で始まり、途中で少し速くなってから、移動の終わりへ"
+                    "なめらかに止まる。オフ：前の形（1 −（1 − 進み）^rollEasePower）で、終わりの F に速さが残ったまま"
+                    "急に止まる。回避のクリップはこの形に合わせて並べてあるので、変えたらクリップも書き出し直す。"))
+    FIELD(int, rollInvincibleFrames, 26, "無敵 (F)", HIKARI::Range(0, 600),
+          HIKARI::Tip("ソウル系の回避（30 fps で 13 F）を 60 fps に直した長さ。移動の終わりまでは守らず、硬直は無防備。"))
+    // この経過 F 以降は、砲撃・吸い込みでローリングの残りを打ち切れる（全体 F と同じなら打ち切れない）。
+    FIELD(int, rollActionCancelFrame, 42, "砲撃・吸い込みで打ち切れる最初の経過 F", HIKARI::Range(0, 600),
           HIKARI::Tip("打ち切れる F より前に押した砲撃・吸い込みは、それぞれの先行入力の長さだけ覚えておき、"
                       "打ち切れる F に始まります。"))
     FIELD(float, rollStamina, 25.0f, "スタミナ消費", HIKARI::Range(0.0f, 1000.0f))
@@ -219,11 +228,15 @@ struct Player : HIKARI::Component {
           HIKARI::Range(0.0f, 360.0f))
     FIELD(float, hitBlurPixels, 36.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
     FIELD(int, hitBlurFrames, 12, "…ぼかしが戻るまで (F)", HIKARI::Range(0, 120))
-    FIELD(float, rollCameraFov, 2.5f, "回避の出だしでカメラを引く画角 (度、0 は無効)", HIKARI::Range(0.0f, 30.0f))
+    FIELD(float, rollCameraFov, 1.0f, "回避の出だしでカメラを引く画角 (度、0 は無効)", HIKARI::Range(0.0f, 30.0f),
+          HIKARI::Tip("ソウル系の回避は画角もぼかしも変えないので、速さの感じが少し残る程度に弱めてある（前は 2.5 度・"
+                      "シャッター角 220 度・24 画素）。"))
     FIELD(int, rollCameraFovFrames, 16, "…引いたカメラが戻るまで (F)", HIKARI::Range(0, 120))
-    FIELD(float, rollBlurShutter, 220.0f, "回避の出だしの動きのぼかし：シャッター角 (度、0 は無効)",
-          HIKARI::Range(0.0f, 360.0f))
-    FIELD(float, rollBlurPixels, 24.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
+    FIELD(float, rollBlurShutter, 170.0f, "回避の出だしの動きのぼかし：シャッター角 (度、0 は無効)",
+          HIKARI::Range(0.0f, 360.0f),
+          HIKARI::Tip(
+              "戦いの間のふだんのぼかし（combatBlurShutter・combatBlurPixels）より大きい分だけが、一瞬足される。"))
+    FIELD(float, rollBlurPixels, 18.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
     FIELD(int, rollBlurFrames, 14, "…ぼかしが戻るまで (F)", HIKARI::Range(0, 120))
     FIELD(int, downFrames, 40, "ダウン (F)", HIKARI::Range(1, 600))
     FIELD(int, downRollFrame, 14, "ダウン回避開始 (F)", HIKARI::Range(0, 600))
@@ -361,6 +374,16 @@ struct Player : HIKARI::Component {
     FIELD(float, cameraDepthFollowSeconds, 0.25f, "前後に追うならし (秒、0 で水平に追うならしと同じ)",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, cameraDepthLagMax, 1.2f, "前後の遅れの上限 (m、0 で上限なし)", HIKARI::Range(0.0f, 10.0f))
+    // 回避の間だけ前後を速く追う（ふだんの遅れはボスとの前後の間合いを足の位置で読むため。回避で一気に動くと、
+    // 遅れが大きくなって止まった後もカメラが追い続け、ゴムで引かれたように見える）。
+    FIELD(float, rollCameraDepthFollowSeconds, 0.12f, "回避の間：前後に追うならし (秒、0 でふだんと同じ)",
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip("回避（ローリング）の間だけ、前後に追うならしと遅れの上限をこちらへ寄せる。回避に入ると "
+                      "rollCameraBlendSeconds で寄せ、終わってから rollCameraReleaseSeconds でふだんへ戻す。"))
+    FIELD(float, rollCameraDepthLagMax, 0.4f, "回避の間：前後の遅れの上限 (m、0 でふだんと同じ)",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, rollCameraBlendSeconds, 0.1f, "…回避に入って寄せる長さ (秒)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, rollCameraReleaseSeconds, 0.3f, "…回避の後にふだんへ戻す長さ (秒)", HIKARI::Range(0.0f, 2.0f))
     FIELD(float, cameraVerticalSeconds, 0.35f, "上下に追うならし (秒)", HIKARI::Range(0.0f, 3.0f))
     FIELD(float, cameraVerticalDeadZone, 0.5f, "上下を追わない幅 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, cameraMouseSensitivity, 0.12f, "マウスの感度 (度/画素)", HIKARI::Range(0.0f, 10.0f))
@@ -398,6 +421,9 @@ struct Player : HIKARI::Component {
                     "無い時のロックで背中側へ戻す）は、マウス・右スティックで視点を動かしている間はしません。"
                     "戻す・見下ろしは、最後に視点を動かしてから待つ秒が過ぎてから始めます。演出・騎乗の間もしません。"))
     FIELD(float, freeRecenterDelay, 1.5f, "…視点の入力がこれだけ無かったら戻し始める (秒)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(bool, freeRecenterHoldInRoll, true, "…回避の間は戻さない",
+          HIKARI::Tip("横へ転がった時に、転がっている間にカメラが回らないようにする（転がり終えて、まだ横へ押していれば"
+                      "ふだんどおり戻し始める）。"))
     FIELD(float, freeRecenterMaxSpeed, 40.0f, "…戻す速さの上限 (度/s)", HIKARI::Range(1.0f, 360.0f))
     FIELD(float, freeRecenterSeconds, 2.0f, "…戻す速さ＝進む向きとの差の角 ÷ この秒 (小さいほど速い)",
           HIKARI::Range(0.1f, 10.0f))
@@ -562,6 +588,8 @@ struct Player : HIKARI::Component {
     float lockRushAmount = 0.0f;
     float lockRushAmountVelocity = 0.0f;
     float cameraDepthLag = 0.0f;
+    // 回避の間の前後の追い（rollCamera*）へ寄せる量（0〜1）。
+    float cameraRollWeight = 0.0f;
     // 自由視点の自動の動き：最後に視点の入力があってからの秒（自由視点でない間は 0）、背中側へ戻すいまの速さ
     // (rad/s) とその変わる速さ、見下ろしを戻すならしの速さ、ボスの近さの量（0〜1）とならしの速さ。
     float cameraLookIdleSeconds = 0.0f;

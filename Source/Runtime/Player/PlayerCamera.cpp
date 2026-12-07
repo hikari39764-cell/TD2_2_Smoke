@@ -31,6 +31,8 @@ constexpr float kMinimumCameraDistance = 0.1f;
 constexpr float kShapeSettleEpsilon = 1.0e-4f;
 // 前後の遅れ：上限のこの割合までは遅れのまま、その先をなめらかに上限へ寄せる。
 constexpr float kDepthLagKnee = 0.6f;
+// 前後の遅れの上限が無い（0 以下）時に、回避の間の上限へ寄せる計算で使う大きな上限 (m)。
+constexpr float kNoDepthLagLimit = 1000.0f;
 // 視点の入力が途切れても、この秒は「動かしている間」とみなす（マウスは描画のフレームごとに必ず動きが来るとは限らない。
 // 動かしている間のボスの近さの量を、途切れたフレームで動かさないように）。
 constexpr float kLookActiveHoldSeconds = 0.25f;
@@ -115,6 +117,21 @@ float SoftLag(float lag, float limit) {
 // 間は前後も followSeconds。
 // 上下は遊びの幅を超えた分だけゆっくり追う。吹っ飛びの放物線は追わない（跳ね上がって落ちるだけなので、
 // 追うと画面が上下に揺れる）。
+// 回避の間の前後の追い（rollCamera*）へ寄せる量を、回避に入ると rollCameraBlendSeconds、出ると
+// rollCameraReleaseSeconds で 0〜1 の間を一定の速さで動かす（追いの速さ・遅れの上限が一度に変わらない）。
+void StepRollWeight(Player& player, float dt) {
+    const bool rolling = player.state == PlayerState::Roll;
+    const float target = rolling ? 1.0f : 0.0f;
+    const float seconds = rolling ? player.rollCameraBlendSeconds : player.rollCameraReleaseSeconds;
+    if (seconds <= 0.0f) {
+        player.cameraRollWeight = target;
+        return;
+    }
+    const float step = dt / seconds;
+    player.cameraRollWeight = target > player.cameraRollWeight ? std::min(target, player.cameraRollWeight + step)
+                                                               : std::max(target, player.cameraRollWeight - step);
+}
+
 void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt) {
     Vec3& pivot = player.cameraPivot;
     Vec3& velocity = player.cameraPivotVelocity;
@@ -122,9 +139,18 @@ void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt
     const Vec3 right{-forward.z, 0.0f, forward.x};
     const auto along = [&](Vec3 v) { return v.x * forward.x + v.z * forward.z; };
     const auto across = [&](Vec3 v) { return v.x * right.x + v.z * right.z; };
-    const float depthSeconds = limits.requested || player.cameraDepthFollowSeconds <= 0.0f
-                                   ? limits.followSeconds
-                                   : player.cameraDepthFollowSeconds;
+    StepRollWeight(player, dt);
+    float depthSeconds = limits.requested || player.cameraDepthFollowSeconds <= 0.0f ? limits.followSeconds
+                                                                                     : player.cameraDepthFollowSeconds;
+    // 上限なし（0 以下）は、寄せる計算のために十分大きな上限として扱う。
+    float lagMax = player.cameraDepthLagMax > 0.0f ? player.cameraDepthLagMax : kNoDepthLagLimit;
+    const float rollWeight = limits.requested ? 0.0f : player.cameraRollWeight;
+    if (rollWeight > 0.0f) {
+        if (player.rollCameraDepthFollowSeconds > 0.0f)
+            depthSeconds += (player.rollCameraDepthFollowSeconds - depthSeconds) * rollWeight;
+        if (player.rollCameraDepthLagMax > 0.0f)
+            lagMax += (std::min(player.rollCameraDepthLagMax, lagMax) - lagMax) * rollWeight;
+    }
     float alongVelocity = along(velocity);
     float acrossVelocity = across(velocity);
     const float goalAlong = along(goal);
@@ -132,7 +158,7 @@ void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt
     const float pivotAcross =
         SmoothDamp(across(pivot), across(goal), acrossVelocity, limits.followSeconds, kNoSpeedLimit, dt);
     if (!limits.requested)
-        pivotAlong = goalAlong - SoftLag(goalAlong - pivotAlong, player.cameraDepthLagMax);
+        pivotAlong = goalAlong - SoftLag(goalAlong - pivotAlong, lagMax);
     pivot.x = forward.x * pivotAlong + right.x * pivotAcross;
     pivot.z = forward.z * pivotAlong + right.z * pivotAcross;
     velocity.x = forward.x * alongVelocity + right.x * acrossVelocity;
