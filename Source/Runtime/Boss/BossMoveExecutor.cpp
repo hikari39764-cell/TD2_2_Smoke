@@ -220,7 +220,8 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
             Slide(frame, move, toPlayer, distance, false);
         else if (move.preShift != 0.0f)
             PreShift(boss, move, forward);
-        else if (!inKamae)
+        // 「滑って入る m」に 0 と書いた技は、その場で構える（溜め横など）。
+        else if (!inKamae && !move.holdPre)
             boss.ground = Add(boss.ground, Mul(forward, boss.slashApproachSpeed * frame.dt));
         break;
     case BossMoveType::Overhead: OverheadLeap(boss, move, forward, distance, progress); break;
@@ -249,7 +250,7 @@ void ActMotion(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     if (!g.hit) {
         if (move.type == BossMoveType::String)
             BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
-        // 回転連撃は、刀と刀の間に spinTurnRate で向き直る（既定の 0 は向き直らず、クリップの回りだけで斬る）。
+        // 回転連撃は、刀と刀の間に spinTurnRate でプレイヤーへ向き直る（0 なら向き直らず、クリップの回りだけで斬る）。
         else if (move.type == BossMoveType::SpinCombo)
             BossMoveExecutor::FaceRate(frame, boss.spinTurnRate);
         // 溜めの間は、プレイヤーの方へ向き続ける（歩くだけでは剣気の線から外れられない）。放つ直前は

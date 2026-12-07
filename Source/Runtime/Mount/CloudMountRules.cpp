@@ -294,7 +294,36 @@ bool CloudMountRules::StepBoost(CloudMount& mount, bool hasStamina) {
 
 void CloudMountRules::ExhaustBoost(CloudMount& mount) { mount.boostExhausted = true; }
 
+namespace {
+
+// 演出が決めた速度で飛ぶ（第 3 段階の締めの演出）。舞台を追う速さはブーストより速いことがあり、範囲・壁・上限で
+// 削ると体が舞台から遅れるので、どれも掛けない。ブーストの見た目は scriptBoost で入れ切りする。
+void StepScripted(CloudMount& mount, float dt) {
+    const CloudMountExternal& external = mount.external;
+    const bool boost = external.scriptBoost >= 0.5f;
+    if (boost && !mount.flight.boosting)
+        mount.boostKickLeft = std::max(0.0f, mount.boostKickSeconds);
+    else
+        mount.boostKickLeft = boost ? std::max(0.0f, mount.boostKickLeft - dt) : 0.0f;
+    mount.flight.boosting = boost;
+    mount.velocity = external.scriptVelocity;
+    const float speed = Length(mount.velocity);
+    const float previousSpeed = mount.flight.speed;
+    mount.flight.speed = speed;
+    mount.flight.acceleration = dt > 0.0f ? (speed - previousSpeed) / dt : 0.0f;
+    mount.flight.overspeed = std::max(0.0f, speed - BaseSpeed(mount));
+    mount.flight.boostKick = mount.boostKickSeconds > 0.0f ? mount.boostKickLeft / mount.boostKickSeconds : 0.0f;
+    mount.flight.turn = 0.0f;
+    mount.flight.dive = 0.0f;
+}
+
+} // namespace
+
 void CloudMountRules::StepFlight(CloudMount& mount, Vec3 cameraLook, Vec3 position, float dt) {
+    if (Scripted(mount)) {
+        StepScripted(mount, dt);
+        return;
+    }
     const bool catching = mount.catchBrakeLeft > 0.0f;
     // 受け止めのならしの間、縦は下のならしで決める。横の速さは、縦を除いて寄せる。
     if (catching)

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "HIKARI/Extend/World.h"
 #include "../Common/ComponentLookup.h"
@@ -12,9 +13,11 @@
 #include "../Common/VfxPlayback.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
+#include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "../Stage/StageBarrier.h"
+#include "../Stage/StageCrossing.h"
 #include "TutorialFlow.h"
 #include "TutorialFlowRules.h"
 #include "TutorialSlasher.h"
@@ -189,9 +192,47 @@ void FinishStep(TutorialFlow& flow, Player& player, uint64_t tick) {
     LogStep("Clear", flow, tick);
 }
 
+// デバッグ：残りの課題を全部終えたことにする（回復の課題の後と同じく HP と回復の回数を満たし、壁を開ける）。
+void SkipAll(TutorialFlow& flow, Player& player, const PlayerRef& ref, uint64_t tick) {
+    LogStep("DebugSkip", flow, tick);
+    if (flow.restoreAfterHeal && PlayerRules::IsAlive(player)) {
+        player.health = player.maxHealth;
+        player.healCharges = player.maxHealCharges;
+    }
+    flow.step = kStepCount;
+    BeginStep(flow, ref, tick);
+}
+
+// デバッグで移れる渡り（やり直しの渡りで、まだ渡っていない）。
+StageCrossing* WarpCrossing(const TutorialFlow& flow) {
+    if (!flow.debugSkipWarp)
+        return nullptr;
+    StageCrossing* crossing = flow.restartCrossing.Get<StageCrossing>();
+    return crossing != nullptr && !crossing->crossed ? crossing : nullptr;
+}
+
+// デバッグ：やり直しの渡りを渡り終えたことにして、その戻り場所へ移す。負けた後のやり直しと同じ道を通す
+// （覚え書きに渡りの名前を入れ、渡りに「やり直しの確かめ」をもう一度させると、次の固定 tick の StageSystem が
+// 後ろの壁を閉じ、霧を濃くしきって、プレイヤーを戻り場所に置く）。
+void WarpToRestart(const TutorialFlow& flow, uint64_t tick) {
+    StageCrossing* crossing = WarpCrossing(flow);
+    SessionMemory* memory = CurrentSessionMemory();
+    if (crossing == nullptr || memory == nullptr)
+        return;
+    const std::string_view name = HIKARI::Extend::ObjectOf(flow.restartCrossing).GetName();
+    if (memory->crossedStage.empty())
+        memory->crossedStage.assign(name.data(), name.size());
+    if (memory->crossedStage != name)
+        return;
+    crossing->restoreChecked = false;
+    LogStep("DebugWarp", flow, tick);
+}
+
 void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& frame) {
     Player& player = *ref.player;
     const float dt = frame.fixedDt;
+    const bool skipRequested = flow.debugSkipRequested;
+    flow.debugSkipRequested = false;
     if (!flow.started) {
         flow.started = true;
         Remember(flow, ref);
@@ -203,6 +244,14 @@ void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& 
         } else {
             BeginStep(flow, ref, frame.fixedTickIndex);
         }
+        DriveSlasher(flow, player);
+        return;
+    }
+    if (skipRequested) {
+        if (flow.step < kStepCount)
+            SkipAll(flow, player, ref, frame.fixedTickIndex);
+        WarpToRestart(flow, frame.fixedTickIndex);
+        Remember(flow, ref);
         DriveSlasher(flow, player);
         return;
     }
@@ -258,9 +307,23 @@ void ShowFieldFog(HIKARI::WorldView& world, TutorialFlow& flow, const PlayerRef&
     flow.fieldFogHandle = world.GetVfx().Play(play);
 }
 
+// デバッグで飛ばす入力（既定は Shift を押しながら P）を、押した瞬間を取りこぼさないように描画のフレームで読む。
+void ReadDebugSkip(HIKARI::WorldView& world, TutorialFlow& flow) {
+    // 課題の途中か、課題を終えた後でもまだ渡っていなくて移れる間だけ読む。
+    if (!flow.debugSkip || flow.debugSkipAction.empty() || (flow.step >= kStepCount && WarpCrossing(flow) == nullptr))
+        return;
+    const HIKARI::InputView input = world.GetInput();
+    if (!flow.debugSkipHoldAction.empty() && GameSession::ReadAction(input, flow.debugSkipHoldAction).down == 0u)
+        return;
+    if (GameSession::ReadAction(input, flow.debugSkipAction).pressed != 0u)
+        flow.debugSkipRequested = true;
+}
+
 } // namespace
 
 void TutorialFlowSystem::FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (OpeningRules::Blocking())
+        return;
     if (!GameSession::IsPlayingFixed(frame))
         return;
     const PlayerRef player = FindPlayer();
@@ -274,8 +337,10 @@ void TutorialFlowSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::Fram
     if (!GameSession::IsPlaying(frame))
         return;
     const PlayerRef player = FindPlayer();
-    ComponentLookup::ForEachGame<TutorialFlow>(
-        [&](HIKARI::ObjectView, TutorialFlow& flow) { ShowFieldFog(world, flow, player); });
+    ComponentLookup::ForEachGame<TutorialFlow>([&](HIKARI::ObjectView, TutorialFlow& flow) {
+        ReadDebugSkip(world, flow);
+        ShowFieldFog(world, flow, player);
+    });
 }
 
 } // namespace Project_TD2_2

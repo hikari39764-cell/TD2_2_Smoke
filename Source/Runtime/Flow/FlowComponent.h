@@ -52,6 +52,17 @@ struct Flow : HIKARI::Component {
     FIELD(float, fireShotBarHeight, 5.0f, "火弾の残り時間の条の太さ（煙の条のすぐ下）", HIKARI::Range(1.0f, 100.0f),
           HIKARI::Step(1.0f))
     FIELD(float, fireShotBarGap, 3.0f, "…煙の条との間", HIKARI::Range(0.0f, 100.0f), HIKARI::Step(1.0f))
+    // 煙の条の目盛り：1 発ぶんの煙（ヒョウタン砲撃の smokeCost）ごとに細い線を引く。あと何発撃てるか、吸える空きが
+    // あるかを、条の長さだけで読めるようにする。1 発ぶんが細かすぎる時（条が 12 より多く割れる時）は引かない。
+    FIELD(bool, smokeBarTicks, true, "煙の量の条に、1 発ぶんごとの目盛りを出す")
+    FIELD(float, smokeBarTickWidth, 3.0f, "…目盛りの線の太さ", HIKARI::Range(0.5f, 20.0f), HIKARI::Step(0.5f))
+    FIELD(HIKARI::Color3, smokeBarTickColor, (HIKARI::Color3{0.03f, 0.03f, 0.04f}), "…目盛りの線の色")
+    FIELD(float, smokeBarTickOpacity, 0.85f, "…目盛りの線の不透明度", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
+    // 押したのに撃てなかった時（空撃ち）：足りない方の条（煙か、スタミナ）の底が、この色で光って元へ戻る。
+    FIELD(HIKARI::Color3, dryFireFlashColor, (HIKARI::Color3{0.95f, 0.18f, 0.12f}),
+          "撃てなかった時に、足りない方の条の底が光る色")
+    FIELD(float, dryFireFlashSeconds, 0.35f, "…光ってから元の色へ戻るまで (秒、0 は光らない)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.01f))
     // ボスの HP の帯は画面の上の中央。
     FIELD(float, bossBarWidth, 960.0f, "ボスの HP の条の長さ（画面の上の中央）", HIKARI::Range(10.0f, 1920.0f),
           HIKARI::Step(1.0f))
@@ -108,6 +119,11 @@ struct Flow : HIKARI::Component {
     bool hudRejectedLogged = false;
     // Fight.Stage へ最後に出した段（0 はまだ出していない）。
     int publishedStage = 0;
+    // 空撃ち（押したのに撃てなかった）を最後に見た数と、それからの秒、足りなかったのがスタミナか（偽なら煙）。
+    bool dryFirePrimed = false;
+    uint64_t seenDryFires = 0;
+    float dryFireSeconds = 1000.0f;
+    bool dryFireStamina = false;
 };
 
 } // namespace Project_TD2_2

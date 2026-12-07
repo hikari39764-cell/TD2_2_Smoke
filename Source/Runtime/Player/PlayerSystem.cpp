@@ -321,9 +321,19 @@ Vec3 StateVelocity(Player& player, float dt) {
     float distance = 0.0f;
     if (player.state == PlayerState::Roll) {
         // 初め速くあとゆっくり。この tick に進む分 = 次の F までの距離 − いまの F までの距離。合計は rollDistance。
+        // rollSmoothStop なら移動の終わりで速さが 0 になる形（急に止まって体とカメラが引っかからない）。
         const int moveFrames = std::max(1, std::min(player.rollMoveFrames, player.rollFrames));
-        if (player.stateFrame < moveFrames)
-            distance = player.rollDistance * EaseOutStep(player.stateFrame, moveFrames, player.rollEasePower);
+        if (player.stateFrame < moveFrames) {
+            if (player.rollSmoothStop) {
+                const auto share = [&](int frame) {
+                    return PlayerMotion::SmoothStopFraction(static_cast<float>(frame) / static_cast<float>(moveFrames),
+                                                            player.rollEasePower);
+                };
+                distance = player.rollDistance * (share(player.stateFrame + 1) - share(player.stateFrame));
+            } else {
+                distance = player.rollDistance * EaseOutStep(player.stateFrame, moveFrames, player.rollEasePower);
+            }
+        }
     } else if (player.state == PlayerState::Stagger) {
         distance = StaggerStep(player);
     } else if (player.state == PlayerState::Knockback) {

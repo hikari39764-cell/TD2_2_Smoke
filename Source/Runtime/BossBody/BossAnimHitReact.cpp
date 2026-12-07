@@ -18,10 +18,14 @@ namespace {
 const char* TakeCause(const Boss& boss, const BossBody& look, BossAnimBodyState& state) {
     const bool stunned = boss.stunCount != state.hitSeenStun;
     const bool flinched = boss.flinchCount != state.hitSeenFlinch;
+    const bool staggered = boss.idleStaggerCount != state.hitSeenIdleStagger;
     state.hitSeenStun = boss.stunCount;
     state.hitSeenFlinch = boss.flinchCount;
+    state.hitSeenIdleStagger = boss.idleStaggerCount;
     if (stunned && look.animHitOnStun && boss.state == BossState::Stunned)
         return "stun";
+    if (staggered && look.animHitOnIdleStagger && boss.state == BossState::Idle && boss.idleStaggerLeft > 0)
+        return "idle";
     if (flinched && look.animHitOnFlinch && boss.state == BossState::Act)
         return "flinch";
     return nullptr;
@@ -41,6 +45,7 @@ void BossAnimHitReact::Step(const HIKARI::AnimationView& animation, uint64_t han
         // 体を作り直した時などに、それまでの回数を新しい出来事と読まない。
         state.hitSeenStun = boss.stunCount;
         state.hitSeenFlinch = boss.flinchCount;
+        state.hitSeenIdleStagger = boss.idleStaggerCount;
         state.hitPrimed = true;
         return;
     }

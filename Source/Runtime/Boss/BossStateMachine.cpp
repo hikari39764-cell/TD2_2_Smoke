@@ -68,6 +68,14 @@ void BossStateMachine::Step(BossFrame& frame, IBossBrain& brain, BossBrainContex
             boss.velocity = {};
             return;
         }
+        // 待機の怯み（BossHealth）の間は、その場でのけぞる：歩かず、向きも変えず、技も選ばない。
+        if (boss.idleStaggerLeft > 0) {
+            --boss.idleStaggerLeft;
+            ++boss.idleFrames;
+            boss.velocity = {};
+            BossRules::CancelRequest(boss);
+            return;
+        }
         BossMoveExecutor::StepIdle(frame);
         // 変わり目の演出の後、少しの間は技を選ばない（構えたまま横へ歩く。次の技は行動ツリーが決める）。
         if (boss.requestedMove < 0 && !BossPhaseShiftRules::Calm(frame.shift))

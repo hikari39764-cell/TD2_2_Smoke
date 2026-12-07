@@ -207,6 +207,20 @@ void GourdRules::SetAimOverride(Gourd& gourd, HIKARI::GameProjectFloat3 directio
     gourd.aimOverridePending = true;
 }
 
+void GourdRules::SetShowPose(Gourd& gourd, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectQuaternion rotation,
+                             float scale, int frames) {
+    const float length = std::sqrt(rotation.x * rotation.x + rotation.y * rotation.y + rotation.z * rotation.z +
+                                   rotation.w * rotation.w);
+    if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z) ||
+        !std::isfinite(length) || length <= 0.0f || !std::isfinite(scale) || frames <= 0)
+        return;
+    gourd.showPosition = position;
+    gourd.showRotation = {rotation.x / length, rotation.y / length, rotation.z / length, rotation.w / length};
+    gourd.showScale = std::max(scale, 0.01f);
+    // 描画のフレームの始めに 1 減らしてから見るので、1 つ多く持つ。
+    gourd.showFrames = frames + 1;
+}
+
 void GourdRules::ReceiveRemovedSmoke(Gourd& gourd, double removedTotal) {
     Initialize(gourd);
     gourd.removedDelta = 0.0;

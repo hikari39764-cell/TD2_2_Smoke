@@ -95,8 +95,6 @@ void StepFireStart(HIKARI::ObjectView object, GourdShot& shot) {
 void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot,
                   const HIKARI::FrameContext& frame) {
     auto& feedback = shot.feedback;
-    const bool hasCameraMotion =
-        feedback.cameraKickDistance > 0.0f || feedback.cameraShakeAmplitude > 0.0f || feedback.cameraFovDegrees > 0.0f;
     if (feedback.observedDryFires != shot.dryFires) {
         feedback.observedDryFires = shot.dryFires;
         Feedback::Rumble(world, 0.0f, feedback.dryFireRumble, feedback.dryFireRumbleFrames);
@@ -105,7 +103,15 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
         feedback.observedShots = shot.shotsFired;
         feedback.ageSeconds = 0.0f;
         feedback.direction = shot.muzzleDirection;
-        feedback.active = feedback.cameraFrames > 0 && hasCameraMotion;
+        // 手応えの値を項目から写す。押し続けの連射の 2 発目からは弱める。
+        const float chain = shot.chainShots > 1 ? std::clamp(shot.feelChainScale, 0.0f, 1.0f) : 1.0f;
+        feedback.cameraFrames = std::max(1, shot.feelCameraFrames);
+        feedback.cameraKickDistance = std::max(0.0f, shot.feelKickDistance) * chain;
+        feedback.cameraFovDegrees = std::max(0.0f, shot.feelFovDegrees) * chain;
+        feedback.cameraShakeAmplitude = std::max(0.0f, shot.feelShakeAmplitude) * chain;
+        feedback.chromaPixels = std::max(0.0f, shot.feelChromaPixels) * chain;
+        feedback.active = feedback.cameraKickDistance > 0.0f || feedback.cameraShakeAmplitude > 0.0f ||
+                          feedback.cameraFovDegrees > 0.0f;
         // 火弾の発射は、カメラ・色ずれ・振動を倍率の分だけ強める。
         const bool fire = shot.lastShotFire;
         feedback.cameraScale = fire ? std::max(0.0f, feedback.fireCameraScale) : 1.0f;
@@ -116,7 +122,7 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
         LogStart(shot);
     }
     const float duration = FixedTick::Seconds(feedback.cameraFrames);
-    if (!feedback.active || duration <= 0.0f || feedback.ageSeconds >= duration || !hasCameraMotion) {
+    if (!feedback.active || duration <= 0.0f || feedback.ageSeconds >= duration) {
         feedback.active = false;
         return;
     }

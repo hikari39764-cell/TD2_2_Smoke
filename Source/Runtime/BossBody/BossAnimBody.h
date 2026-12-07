@@ -44,6 +44,29 @@ struct BossClipSwords {
 
 // 骨格の体の、描画のフレームごとの状態（シーンに保存しない。描画のフレームだけが書き、読む。体の見た目の部品
 // BossBody::anim が持つ）。
+// 当たりの揺れ（BossAnimFlinch）のばね 1 本：いまの角度（度）と速さ（度/秒）。
+struct BossFlinchSpring {
+    float angle = 0.0f;
+    float velocity = 0.0f;
+};
+
+// 当たりの揺れの状態：最後に見た命中の数とそれを覚えたか、胴の前後・左右・ねじりと、頭の前後・左右のばね、体ごと
+// 押される分のばね、次のねじりの向き、骨に回転・位置を足しているか（外す時に使う）。
+struct BossFlinchState {
+    uint32_t seenHits = 0;
+    bool primed = false;
+    BossFlinchSpring pitch;
+    BossFlinchSpring bank;
+    BossFlinchSpring twist;
+    BossFlinchSpring headPitch;
+    BossFlinchSpring headBank;
+    // 体ごと押されて戻る分（体の向きの 左・前。m）。
+    BossFlinchSpring pushLeft;
+    BossFlinchSpring pushForward;
+    bool twistSide = false;
+    bool applied = false;
+};
+
 struct BossAnimBodyState {
     // 物体の模型を出したか（-1 まだ聞いていない・0 隠した・1 出した）。
     int8_t shown = -1;
@@ -100,10 +123,13 @@ struct BossAnimBodyState {
     // クリップ（空は流していない）、次に出せる規則の時計の秒、模型にクリップが無かったか（何度も試さない）。
     int hitSeenStun = 0;
     uint32_t hitSeenFlinch = 0;
+    uint32_t hitSeenIdleStagger = 0;
     bool hitPrimed = false;
     std::string hitClip;
     float hitReadySeconds = 0.0f;
     bool hitMissing = false;
+    // 当たりの揺れ（BossAnimFlinch）。
+    BossFlinchState flinch;
     // 演出のクリップ（変わり目の演出が毎フレーム頼む。）：流すクリップ（空は頼んでいない）、その時刻（0〜1）、
     // 外す時に待機の姿へ混ぜる長さ (秒)。いま重ねているか。
     std::string cinematicClip;

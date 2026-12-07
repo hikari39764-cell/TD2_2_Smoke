@@ -19,6 +19,14 @@ inline float EaseOutPower(float progress, float power) {
     return 1.0f - std::pow(1.0f - std::clamp(progress, 0.0f, 1.0f), power);
 }
 
+// 進み progress（0〜1 の外は抑える）に対する、出だしの速さが平均の startSpeed 倍（0〜3 に抑える。3 を超えると
+// 途中で後ろへ戻る）で、終わりで速さが 0 になる割合（3 次のエルミート：a·u + (3 − 2a)·u² + (a − 2)·u³）。
+inline float SmoothStopFraction(float progress, float startSpeed) {
+    const float u = std::clamp(progress, 0.0f, 1.0f);
+    const float a = std::clamp(startSpeed, 0.0f, 3.0f);
+    return u * (a + u * ((3.0f - 2.0f * a) + u * (a - 2.0f)));
+}
+
 // 水平の向き facing を、wanted（水平）の向きへ近い方回りに最大 maxRadians だけ回した向き。
 inline Vec3 TurnFacing(Vec3 facing, Vec3 wanted, float maxRadians) {
     const float current = std::atan2(facing.x, facing.z);

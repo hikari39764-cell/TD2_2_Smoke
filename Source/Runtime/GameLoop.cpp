@@ -18,6 +18,9 @@
 #include "Gourd/GourdComponent.h"
 #include "Gourd/GourdShotComponent.h"
 #include "Mount/CloudMountComponent.h"
+#include "Opening/OpeningComponent.h"
+#include "Opening/OpeningRules.h"
+#include "Opening/OpeningShow.h"
 #include "Player/Player.h"
 #include "Player/PlayerDebugComponent.h"
 #include "Player/PlayerDebugSystem.h"
@@ -38,11 +41,12 @@
 
 // ゲーム処理の実行順
 // 固定 tick：GameTick（Player → CloudMount → GourdShot → Gourd の要求）
-//            → FlowLoop・TutorialLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
+//            → FlowLoop・TutorialLoop・OpeningLoop → GameLoop（PlayerDebug → Player → CloudMount → GourdShot）→ 物理
 //            → AfterPhysics（Boss → Serpent → BurnField → PlayerDebug → Player → Gourd）
-// PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss
-// LateUpdate：Flow (80) → Tutorial (95) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → PlayerLook (140)
-// PreRender：GameLoop (100) → Boss (125) → BurnField (130)
+// PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss、Opening（プレイヤーの模型の根とクリップ）
+// LateUpdate：Flow (80) → Tutorial (95) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → Opening (126)
+//             → PlayerLook (140)
+// PreRender：GameLoop (100) → Boss (125) → Opening (126。流体) → BurnField (130)
 // Player の要求は固定 tick の最初に消す。CloudMount・GourdShot・Gourd が入れた要求を物理の前に Player が読む。
 // フレームでは、CloudMount が PostUpdate で出したカメラの要求を Player が LateUpdate で読む。
 namespace Project_TD2_2 {
@@ -107,10 +111,40 @@ struct TutorialLoop : HIKARI::System {
     }
 };
 
+// 開幕の演出。固定 tick ではプレイヤー（GameLoop）の前に、入力を止める頼みと演出の拍を進める。描画のフレームでは、
+// PostUpdate でプレイヤーの模型の根とクリップを置き（PlayerLook 140 が読む）、LateUpdate（ボスの後）で覆い・レンズ・
+// 速さの線とカメラの渡しの頼みを出し（プレイヤーのカメラは次のフレームに読む）、PreRender で流体へ送る。
+struct OpeningLoop : HIKARI::System {
+    HIKARI_SYSTEM(OpeningLoop)
+    HIKARI_LATE_ORDER(126)
+    HIKARI_USES(Opening)
+    HIKARI_AFTER(GameTick)
+
+    void FixedUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        OpeningRules::Step(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void PostUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        OpeningShow::Update(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void LateUpdate(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        OpeningShow::Late(world, HIKARI::Extend::CurrentFrame());
+    }
+
+    void PreRender(float) override {
+        HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+        OpeningShow::PreRender(world, HIKARI::Extend::CurrentFrame());
+    }
+};
+
 struct GameLoop : HIKARI::System {
     HIKARI_SYSTEM(GameLoop)
     HIKARI_USES(Player, PlayerDebug, CloudMount, Gourd, GourdShot, Boss, Flow, BurnField)
-    HIKARI_AFTER(FlowLoop, TutorialLoop)
+    HIKARI_AFTER(FlowLoop, TutorialLoop, OpeningLoop)
 
     void OnStart() override {
         // 物理の後に毎 tick 戻るよう、コルーチンを起動する。

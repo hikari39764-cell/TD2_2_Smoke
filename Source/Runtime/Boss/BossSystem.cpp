@@ -40,6 +40,9 @@
 #include "../BossBody/BossPhaseShiftCamera.h"
 #include "../BossBody/BossPhaseTwoField.h"
 #include "../Combat/Damageable.h"
+#include "../Final/FinalEndingComponent.h"
+#include "../Final/FinalEndingRules.h"
+#include "../Final/FinalEndingShow.h"
 #include "../Final/FinalPhaseComponent.h"
 #include "../Final/FinalPhaseRules.h"
 #include "../Final/FinalPhaseShow.h"
@@ -71,6 +74,7 @@ struct BossLookParts {
     BossPhaseShift* shift = nullptr;
     BossBody* body = nullptr;
     FinalPhase* final = nullptr;
+    FinalEnding* ending = nullptr;
 };
 
 // 同じ物体の見た目の部品を集めて callback(const BossLookParts&) に渡す（参照はコールバックの中だけで使う）。
@@ -78,7 +82,8 @@ template <class Callback>
 void WithLookParts(HIKARI::ObjectView object, Callback&& callback) {
     callback(BossLookParts{
         ComponentLookup::GameOnObject<BossIntro>(object), ComponentLookup::GameOnObject<BossPhaseShift>(object),
-        ComponentLookup::GameOnObject<BossBody>(object), ComponentLookup::GameOnObject<FinalPhase>(object)});
+        ComponentLookup::GameOnObject<BossBody>(object), ComponentLookup::GameOnObject<FinalPhase>(object),
+        ComponentLookup::GameOnObject<FinalEnding>(object)});
 }
 
 bool HasBoss() {
@@ -207,7 +212,7 @@ void PublishFlags(const BossFrame& frame) {
     // 第 3 段階（体は崖から落ちて大蛇になる）では、ボスの条を出さない。
     boss.shownBar = BossIntroRules::BarShown(intro) && boss.lastPhaseNumber < 3 ? 1.0f : 0.0f;
     boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
-                                  FinalPhaseRules::Cinematic(frame.final)
+                                  FinalPhaseRules::Cinematic(frame.final) || FinalEndingRules::Cinematic(frame.ending)
                               ? 1.0f
                               : 0.0f;
     if (BossIntroRules::Started(intro)) {
@@ -263,6 +268,8 @@ void StepBoss(BossFrame& frame, HIKARI::ObjectView object, Damageable* health, c
     BossPhaseShiftRules::Step(world, boss, frame.shift);
     // 第 3 段階の入りの演出（2 本目の条が空になった次の tick から。プレイヤーを止めて置き直すのもここ）。
     FinalPhaseRules::Step(frame, object);
+    // 第 3 段階の締めの演出（追跡戦で大蛇の頭に近づいた tick から。プレイヤーの雲と大蛇の頭を表で動かすのもここ）。
+    FinalEndingRules::Step(frame, object);
     PlacePlayerForShift(frame);
     PublishFlags(frame);
     BossMoveExecutor::StepFloat(boss);
@@ -314,6 +321,7 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
         BossIntro* intro = ComponentLookup::GameOnObject<BossIntro>(object);
         BossPhaseShift* shift = ComponentLookup::GameOnObject<BossPhaseShift>(object);
         FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
+        FinalEnding* ending = ComponentLookup::GameOnObject<FinalEnding>(object);
         if (!boss.initialized)
             Initialize(world, object, boss, intro);
         // 技のクリップの刀の骨を、技の規則が使う前に読んでおく（クリップごとに初めての時だけ）。体の見た目が
@@ -337,6 +345,7 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Bo
             bossFrame.intro = intro;
             bossFrame.shift = shift;
             bossFrame.final = final;
+            bossFrame.ending = ending;
             StepBoss(bossFrame, object, ComponentLookup::GameOnObject<Damageable>(object), sight.gear, brain);
         };
         // プレイヤーは 1 人。いなくても体と斬撃は動く（当たる相手がいないだけ）。
@@ -393,6 +402,15 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (FinalPhaseRules::HoldsPlayer(final) && final->finalSkippable && !final->finalSkipAction.empty() &&
             GameSession::ReadAction(world.GetInput(), final->finalSkipAction).pressed)
             final->state.skipRequested = true;
+        // 第 3 段階の締めの演出：飛ばす入力を覚え、見た目の時計とこのフレームの舞台・プレイヤー・雲・ひょうたんを置く
+        // （雲の見た目・プレイヤーの見た目が、このフレームのうちに読む）。
+        FinalEnding* ending = ComponentLookup::GameOnObject<FinalEnding>(object);
+        if (ending == nullptr)
+            return;
+        if (FinalEndingRules::HoldsPlayer(ending) && ending->endingSkippable && !ending->endingSkipAction.empty() &&
+            GameSession::ReadAction(world.GetInput(), ending->endingSkipAction).pressed)
+            ending->state.skipRequested = true;
+        FinalEndingShow::Update(world, *ending, frame);
     });
 }
 
@@ -431,6 +449,8 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
             if (parts.final != nullptr)
                 ComponentLookup::ForEachGame<Player>(
                     [&](HIKARI::ObjectView, Player& player) { FinalShowCamera::Update(*parts.final, player); });
+            if (parts.ending != nullptr)
+                FinalEndingShow::Late(world, *parts.ending, frame.gameDt);
             demand += BossVisuals::GetFluidDomainDemand(boss, parts.body);
         });
     });
@@ -464,6 +484,8 @@ void OnWorldDetached(HIKARI::WorldView& world) {
                 BossPhaseTwoField::Stop(world, *parts.body);
             if (parts.final != nullptr)
                 FinalPhaseShow::Stop(world, *parts.final);
+            if (parts.ending != nullptr)
+                FinalEndingShow::Stop(world, *parts.ending);
         });
         BossWaves::Clear(boss);
         BossDetonation::Clear(boss);

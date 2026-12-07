@@ -1,0 +1,14 @@
+{
+  "displayName": "Title Flood Domain",
+  "guid": "f65091ddd6983064608f993cc38c8b84",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/TitleFloodDomain.hvfx",
+  "type": "VfxEffect"
+}

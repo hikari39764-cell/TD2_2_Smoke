@@ -36,9 +36,12 @@ void StepRecenter(Player& player, float dt) {
         return;
     }
     const float push = std::min(1.0f, std::hypot(player.moveInput.x, player.moveInput.z));
+    // 回避の間は戻さない（横へ転がるとカメラが回り、どこへ転がったかが分かりにくくなる）。回っていた速さは
+    // ならして止める。
+    const bool rolling = player.freeRecenterHoldInRoll && player.state == PlayerState::Roll;
     float gap = 0.0f;
     float wanted = 0.0f;
-    if (push > kRecenterInputThreshold && player.cameraLookIdleSeconds >= player.freeRecenterDelay) {
+    if (!rolling && push > kRecenterInputThreshold && player.cameraLookIdleSeconds >= player.freeRecenterDelay) {
         gap = std::remainder(std::atan2(player.moveInput.x, player.moveInput.z) - player.cameraYaw, kTau);
         const float back = player.freeRecenterBackAngle * kRadiansPerDegree;
         const float weight =

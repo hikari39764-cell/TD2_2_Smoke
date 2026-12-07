@@ -21,6 +21,12 @@ void Reset(Serpent& serpent);
 void StrikeHead(Serpent& serpent, uint64_t tick);
 // 1 tick：出ている雷と霧の塊を進め、追う段で間合いが来ていれば次の攻撃を出す。
 void Step(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick);
+// 演出の雷（見た目だけ。当たりは無い）：charge 秒の予兆の後、origin から target へ落ちる（世界。両端は動かさない）。
+// radius は落ちる所で弾ける放電の大きさ (m)。雷の枠が空いていなければ出さずに false。
+bool AddShowBolt(Serpent& serpent, HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFloat3 target, float radius,
+                 float charge, uint64_t tick);
+// 演出の間の 1 tick：出ている雷と溜めの光だけを進める（新しい攻撃は出さない）。
+void StepShow(Serpent& serpent, float dt, uint64_t tick);
 
 } // namespace SerpentAttacks
 } // namespace Project_TD2_2

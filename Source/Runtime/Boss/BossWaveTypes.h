@@ -22,6 +22,8 @@ struct BossWave {
     bool knife = false;
     // 回し蹴りの霞の輪：position を中心（地面）に、radius から maxRadius まで speed で広がる。
     bool ring = false;
+    // 炎爆の小さい火球の着弾の輪：見た目は、流体を持たない軽い輪を輪ごとに出す（BossVisuals の UpdateRainRings）。
+    bool lite = false;
     float radius = 0.0f;
     float maxRadius = 0.0f;
     // 足元の霧を最後に押した半径（押す 1 点の半径ぶん広がるごとに 1 回押す。負はまだ押していない）。

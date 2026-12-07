@@ -1,0 +1,14 @@
+{
+  "displayName": "BossFireOrbFall",
+  "guid": "2acc63cc7b414b6f96840c67c83e4265",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/BossFireOrbFall.hvfx",
+  "type": "VfxEffect"
+}

@@ -155,7 +155,7 @@ bool CanPay(GourdShot& shot, const Gourd& gourd, const Player& player) {
 
 // 空いている弾の枠に、1 発を出す。
 void SpawnProjectile(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Vec3 origin, Vec3 direction,
-                     float groundClearance, bool fire) {
+                     float groundClearance, bool fire, bool lead) {
     const auto slot = std::find_if(shot.projectiles.begin(), shot.projectiles.end(), IsProjectileSlotFree);
     if (slot == shot.projectiles.end())
         return;
@@ -176,6 +176,7 @@ void SpawnProjectile(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Ve
     projectile.radius = shot.projectileRadius;
     projectile.groundClearance = groundClearance;
     projectile.fire = fire;
+    projectile.lead = lead;
 }
 
 bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::ObjectView playerObject, Player& player) {
@@ -191,7 +192,9 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     // 火弾かは発射の瞬間に決める（飛んでいる間にヒョウタンの火弾の状態が切れても、この弾は火弾のまま）。
     const bool fire = GourdRules::IsFireShot(gourd);
     // 押し続けている間だけ連射が速くなる。構えからの一発目と、離した後の一発目は最初の間隔から。
-    shot.chainShots = shot.phase == GourdShotPhase::Recovery && shot.chainHeld ? shot.chainShots + 1 : 1;
+    // 単発（rapidFire 切）は、いつも 1 発目として数える。
+    shot.chainShots =
+        shot.rapidFire && shot.phase == GourdShotPhase::Recovery && shot.chainHeld ? shot.chainShots + 1 : 1;
     shot.chainHeld = true;
     // 発射の瞬間に体の向きを撃つ向きへそろえる。
     PlayerRules::FaceDirection(player, direction);
@@ -199,7 +202,8 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     Vec3 ground{};
     const bool grounded =
         GourdShotGround::Find(world, origin, shot.impactGroundReach, playerObject.GetHandle().value, ground);
-    SpawnProjectile(shot, playerObject.GetHandle(), origin, direction, grounded ? origin.y - ground.y : -1.0f, fire);
+    SpawnProjectile(shot, playerObject.GetHandle(), origin, direction, grounded ? origin.y - ground.y : -1.0f, fire,
+                    shot.chainShots <= 1);
     GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, fire, origin, direction, 1.0f);
     GourdShotFogReturn::MarkFire(shot, origin, shot.muzzleFireFrames);
     PlayerRules::LockActions(player, shot.recoveryFrames);
@@ -306,7 +310,7 @@ void FireWhenDue(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI
     if (shot.phase == GourdShotPhase::Windup && shot.processedTick >= shot.nextFireTick) {
         if (!Fire(world, shot, gourd, playerObject, player))
             shot.phase = GourdShotPhase::Idle;
-    } else if (shot.phase == GourdShotPhase::Recovery && shot.processedTick >= shot.nextFireTick &&
+    } else if (shot.rapidFire && shot.phase == GourdShotPhase::Recovery && shot.processedTick >= shot.nextFireTick &&
                (shot.attackHeld || shot.attackBuffer > 0)) {
         Fire(world, shot, gourd, playerObject, player);
     }
@@ -392,9 +396,19 @@ bool ApplyHit(HIKARI::WorldView& world, const GourdShot& shot, const GourdProjec
     const auto& d = projectile.direction;
     const bool accepted =
         damageable->Apply(GourdShotRules::GetProjectileDamage(shot, projectile), HIKARI::Vec3{d.x, d.y, d.z});
-    // 火弾は、この命中の手応えだけを強めてもらう。
-    if (accepted && projectile.fire)
-        damageable->Boost(shot.fireHitCameraScale, shot.fireHitStopFrames);
+    // 押して最初の 1 発と火弾は、この命中の手応えだけを強めてもらう（両方なら強い方）。
+    float push = 1.0f;
+    int stop = 0;
+    if (projectile.lead) {
+        push = shot.leadHitCameraScale;
+        stop = shot.leadHitStopFrames;
+    }
+    if (projectile.fire) {
+        push = std::max(push, shot.fireHitCameraScale);
+        stop = std::max(stop, shot.fireHitStopFrames);
+    }
+    if (accepted && (projectile.lead || projectile.fire))
+        damageable->Boost(push, stop);
     health = damageable->Health();
     return accepted;
 }

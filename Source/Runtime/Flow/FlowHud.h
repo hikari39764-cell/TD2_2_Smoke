@@ -21,6 +21,11 @@ struct FlowHudValues {
     float fireShotDuration = 0.0f;
     // 満杯で吸えないまま吸い込みを続けている秒数（Gourd.Blocked。吸えている・吸っていない間は 0）。
     float gourdBlocked = 0.0f;
+    // 1 発の煙（ヒョウタン砲撃の smokeCost。煙の条の目盛りの間隔。砲撃が無ければ 0）。
+    float shotSmokeCost = 0.0f;
+    // 最後の空撃ち（押したのに撃てなかった）からの秒と、足りなかったのがスタミナか（偽なら煙）。
+    float dryFireSeconds = 1000.0f;
+    bool dryFireStamina = false;
     float bossHealth = 0.0f;
     float bossMaxHealth = 0.0f;
     // ボスのいまのフェーズ（いまの条が何本目か）と、その条に入ってからの秒（Boss.Phase・Boss.PhaseSeconds）。

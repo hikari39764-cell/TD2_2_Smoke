@@ -367,9 +367,41 @@ struct BossBody : HIKARI::Component {
                       "クリップの始めと終わりは待機の姿にそろえてあります。"))
     FIELD(bool, animHitOnStun, true, "気絶した時（気絶値が満ちた・大技が崩れた）に出す")
     FIELD(bool, animHitOnFlinch, false, "体勢の怯み（Boss の poiseFlinchMove）の時も出す")
+    FIELD(bool, animHitOnIdleStagger, true, "待機の怯み（Boss の idleStaggerHits）の時に出す")
     FIELD(float, animHitCooldownSeconds, 0.0f, "出した後、次に出さない秒数", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, animHitBlendSeconds, 0.1f, "入る時に混ぜる長さ (秒。打ち切った技の層もこの長さで下ろす)",
           HIKARI::Range(0.0f, 1.0f))
+    // 当たりの揺れは見た目だけ（技は打ち切らない・時刻も当たりも変えない）。クリップの姿の上に、背骨と頭の骨の回転を足す。
+    FIELD(float, animFlinchDegrees, 9.0f, "当たりの揺れ：1 発で胴が倒れる角度 (度。0 で出さない)",
+          HIKARI::Range(0.0f, 30.0f), HIKARI::Group("骨格の体：当たりの揺れ"),
+          HIKARI::Tip("弾が当たるたびに、押された向きへ胴と頭が倒れ、ばねで戻ります（技の途中でも出ます。技は"
+                      "止まりません）。続けて当たると重なり、上限で止まります。体勢が崩れた時の大きな受けは、"
+                      "「受けの動き」のクリップです。"))
+    FIELD(float, animFlinchPush, 0.35f, "…1 発で体ごと押される距離 (m。0 で押さない)", HIKARI::Range(0.0f, 3.0f),
+          HIKARI::Tip("腰の骨を押された向きへずらして戻します（見た目だけ。規則の位置・刀の当たりは動きません）。"))
+    FIELD(float, animFlinchMoveShare, 0.45f,
+          "…技の前隙・攻撃の間の割合 (0〜1。技の姿を崩しすぎない。戻りの間は待機と同じ)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, animFlinchMaxDegrees, 14.0f, "…重なった時の上限 (度)", HIKARI::Range(0.0f, 45.0f))
+    FIELD(float, animFlinchMaxPush, 0.6f, "…押される距離の上限 (m)", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, animFlinchFrequency, 2.4f, "…胴が戻るばねの速さ (Hz。大きいほど速く倒れて速く戻る)",
+          HIKARI::Range(0.2f, 12.0f))
+    FIELD(float, animFlinchDamping, 0.65f, "…ばねの減衰 (1 で揺り戻さない。小さいほど何度も揺れる)",
+          HIKARI::Range(0.05f, 2.0f))
+    FIELD(float, animFlinchTwistShare, 0.3f, "…左右へねじる割合 (倒れる角度に対して。当たるたびに左右を替える)",
+          HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, animFlinchHeadShare, 0.8f, "…頭が振れる割合 (胴の角度に対して。頭の骨に足す)",
+          HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, animFlinchHeadFrequency, 1.7f, "…頭のばねの速さ (Hz。胴より遅いと、遅れて振れる)",
+          HIKARI::Range(0.2f, 12.0f))
+    FIELD(float, animFlinchFullDamage, 120.0f, "…この威力の弾を 1 とする (弱まった弾は小さく、火弾は大きく)",
+          HIKARI::Range(1.0f, 100000.0f))
+    FIELD(float, animFlinchMinScale, 0.5f, "…弱い弾の下限 (割合)", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, animFlinchMaxScale, 1.6f, "…強い弾の上限 (割合)", HIKARI::Range(1.0f, 5.0f))
+    FIELD(std::string, animFlinchLowerNode, "Spine", "…倒す骨：背骨の下 (模型の節点)")
+    FIELD(std::string, animFlinchMiddleNode, "Spine1", "…背骨の中")
+    FIELD(std::string, animFlinchUpperNode, "Spine2", "…背骨の上 (胸)")
+    FIELD(std::string, animFlinchHeadNode, "Head", "…頭")
+    FIELD(std::string, animFlinchRootNode, "Hips", "…体ごと押す骨 (腰)")
     // 登場の目の光が強まっても露出が跳ねないよう、兜の灯へはその一部だけ足す。
     float helmGlowShare = 0.35f;
 

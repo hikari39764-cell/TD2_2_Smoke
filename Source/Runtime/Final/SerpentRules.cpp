@@ -9,6 +9,7 @@
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
+#include "SerpentAbsorb.h"
 #include "SerpentAttacks.h"
 #include "SerpentChaseRules.h"
 #include "SerpentMotion.h"
@@ -131,6 +132,66 @@ void SerpentRules::BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64
                                                                          : -1.0f));
 }
 
+void SerpentRules::PrepareAbsorb(Serpent& serpent, Vec3 mouth, Vec3 axis, uint64_t tick) {
+    if (serpent.state.mode == SerpentMode::Hidden || serpent.state.mode == SerpentMode::Absorbed)
+        return;
+    SerpentAbsorb::Prepare(serpent, mouth, axis);
+    GameLog::InfoBounded<160>("Serpent", "AbsorbPrepare tick=%llu mouth=(%.2f,%.2f,%.2f)",
+                              static_cast<unsigned long long>(tick), static_cast<double>(mouth.x),
+                              static_cast<double>(mouth.y), static_cast<double>(mouth.z));
+}
+
+void SerpentRules::BeginAbsorb(Serpent& serpent, Vec3 mouth, Vec3 axis, uint64_t tick) {
+    const SerpentMode from = serpent.state.mode;
+    if (from == SerpentMode::Hidden || from == SerpentMode::Absorbed || serpent.state.spineCount < 2)
+        return;
+    SerpentAttacks::Reset(serpent);
+    const Vec3 tail = serpent.state.spine[serpent.state.spineCount - 1].position;
+    const Vec3 middle = serpent.state.spine[serpent.state.spineCount / 2].position;
+    GameLog::InfoBounded<200>("Serpent", "AbsorbTail tail=(%.2f,%.2f,%.2f) middle=(%.2f,%.2f,%.2f)",
+                              static_cast<double>(tail.x), static_cast<double>(tail.y), static_cast<double>(tail.z),
+                              static_cast<double>(middle.x), static_cast<double>(middle.y),
+                              static_cast<double>(middle.z));
+    SerpentAbsorb::Begin(serpent, mouth, axis);
+    serpent.modeSeconds = 0.0f;
+    LogMode(serpent, from, "absorb", tick);
+    GameLog::InfoBounded<256>("Serpent", "AbsorbBegin tick=%llu mouth=(%.2f,%.2f,%.2f) path=%.1f funnel=%.1f body=%.1f",
+                              static_cast<unsigned long long>(tick), static_cast<double>(mouth.x),
+                              static_cast<double>(mouth.y), static_cast<double>(mouth.z),
+                              static_cast<double>(serpent.absorb.total), static_cast<double>(serpent.absorb.funnelArc),
+                              static_cast<double>(serpent.absorb.length));
+}
+
+void SerpentRules::BeginStaged(Serpent& serpent, uint64_t tick) {
+    const SerpentMode from = serpent.state.mode;
+    if (from == SerpentMode::Hidden || from == SerpentMode::Absorbed || from == SerpentMode::Staged)
+        return;
+    SerpentAttacks::Reset(serpent);
+    serpent.state.mode = SerpentMode::Staged;
+    serpent.modeSeconds = 0.0f;
+    LogMode(serpent, from, "ending", tick);
+}
+
+void SerpentRules::StepStaged(Serpent& serpent, Vec3 position, Vec3 velocity, float dt) {
+    if (serpent.state.mode != SerpentMode::Staged)
+        return;
+    SerpentMotion::SetHead(serpent, position, velocity, dt);
+}
+
+void SerpentRules::Vanish(Serpent& serpent, uint64_t tick) {
+    const SerpentMode from = serpent.state.mode;
+    if (from == SerpentMode::Hidden)
+        return;
+    SerpentAttacks::Reset(serpent);
+    SerpentState& state = serpent.state;
+    state.mode = SerpentMode::Hidden;
+    state.presence = 0.0f;
+    state.absorbOpen = false;
+    state.absorbSurge = 0.0f;
+    serpent.modeSeconds = 0.0f;
+    LogMode(serpent, from, "vanish", tick);
+}
+
 void SerpentRules::SyncScriptClock(Serpent& serpent, float seconds, float rate) {
     serpent.scriptTarget = seconds;
     serpent.scriptRate = std::max(0.0f, rate);
@@ -142,6 +203,8 @@ const char* SerpentRules::ModeName(SerpentMode mode) {
     case SerpentMode::Hidden: return "Hidden";
     case SerpentMode::Scripted: return "Scripted";
     case SerpentMode::Chase: return "Chase";
+    case SerpentMode::Absorbed: return "Absorbed";
+    case SerpentMode::Staged: return "Staged";
     }
     return "Unknown";
 }
@@ -160,10 +223,26 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
         if (state.roarSeconds >= 0.0f)
             state.roarSeconds += dt;
         SerpentPlayerView view = SerpentChaseRules::CollectPlayer(world, serpent, dt);
-        if (state.mode == SerpentMode::Scripted)
+        if (state.mode == SerpentMode::Scripted) {
             SerpentMotion::StepScripted(serpent, dt);
-        else
+        } else if (state.mode == SerpentMode::Staged) {
+            // 頭は締めの演出（ボスの tick の中）が置いた。ここでは演出の雷だけを進める。
+            SerpentAttacks::StepShow(serpent, dt, frame.fixedTickIndex);
+        } else if (state.mode == SerpentMode::Absorbed) {
+            const bool wasDone = SerpentAbsorb::Done(serpent);
+            SerpentAbsorb::Step(serpent, dt);
+            if (TraceInterval::Due(serpent.traceEveryFrames, frame.fixedTickIndex))
+                GameLog::InfoBounded<160>("Serpent", "AbsorbStep tick=%llu head=%.2f speed=%.2f surge=%.3f",
+                                          static_cast<unsigned long long>(frame.fixedTickIndex),
+                                          static_cast<double>(serpent.absorb.headArc), static_cast<double>(state.speed),
+                                          static_cast<double>(state.absorbSurge));
+            if (!wasDone && SerpentAbsorb::Done(serpent))
+                GameLog::InfoBounded<128>("Serpent", "AbsorbDone tick=%llu seconds=%.3f",
+                                          static_cast<unsigned long long>(frame.fixedTickIndex),
+                                          static_cast<double>(serpent.absorb.seconds));
+        } else {
             SerpentChaseRules::Step(serpent, view, dt, frame.fixedTickIndex);
+        }
         Trace(serpent, view, frame.fixedTickIndex);
     });
 }

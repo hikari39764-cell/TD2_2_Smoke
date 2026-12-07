@@ -39,6 +39,8 @@ struct GourdProjectile {
     float speed = 0.0f;
     float radius = 0.0f;
     float densityScale = 1.0f;
+    // 押して最初の 1 発（押し続けの連射の 2 発目からは false）。命中の手応えを強める（GourdShot.leadHit〜）。
+    bool lead = false;
     // 火弾（ヒョウタンが火弾の状態の間に撃った弾）。発射の瞬間に決め、飛んでいる間に状態が切れても火弾のまま。
     // 威力に GourdShot.fireShotDamageScale を掛け、見た目もこの印を読む。
     bool fire = false;
@@ -101,6 +103,11 @@ struct GourdShot : HIKARI::Component {
     FIELD(bool, enabled, true, "有効", HIKARI::Group("砲撃の時間と消費"))
     // 撃ってすぐ動けるように、構えと後隙は短く、構えと後隙の後半は歩ける。
     FIELD(int, windupFrames, 6, "構えの前隙 (F)", HIKARI::Range(0, 7200))
+    // 単発が基本：重い 1 発を、構え → 発射 → 後隙で 1 発ずつ撃つ。押し続けても、後隙が明けてから構え直して次の 1 発
+    // （rapidFire を入れると、前の、押し続けで速くなる連射になる）。
+    FIELD(bool, rapidFire, false, "押し続けの連射（切で単発。押し続けても、後隙が明けてから構え直して 1 発ずつ）",
+          HIKARI::Tip("切：下の連射の 4 項目は使いません。1 発ごとに、構え（windupFrames）と後隙（recoveryFrames）が"
+                      "掛かります。"))
     // 長押し連射の最初の間隔。n 発目の後の間隔は
     // max(rapidMinFrames, round(repeatFrames / min(rapidMax, 1 + rapidAccel × (n − 1))))。
     FIELD(int, repeatFrames, 24, "長押し連射の最初の間隔 (F)", HIKARI::Range(1, 7200))
@@ -129,11 +136,27 @@ struct GourdShot : HIKARI::Component {
     FIELD(float, aimAssistRange, 25.0f, "ロックなしの照準補助：届く距離 (m)", HIKARI::Range(0.0f, 200.0f),
           HIKARI::Tip("ロックオン中は対象へ撃ちます。ロックしていない時は、照準補助の範囲にロックできる相手がいれば"
                       "いちばん正面に近い相手へ、いなければカメラの正面へ撃ちます。"))
-    FIELD(float, gourdRecoilDistance, 0.48f, "ヒョウタン反動距離 (m)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, gourdRecoilDistance, 0.62f, "ヒョウタン反動距離 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(int, gourdRecoilFrames, 8, "ヒョウタン反動時間 (F)", HIKARI::Range(1, 600))
-    FIELD(float, gourdWindupPull, 0.14f, "構え中にヒョウタンを引く距離 (m、0 は無効)", HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, gourdWindupPull, 0.22f, "構え中にヒョウタンを引く距離 (m、0 は無効)", HIKARI::Range(0.0f, 2.0f))
+    // 発射の手応え（カメラ・色ずれ）。押し続けの連射の 2 発目からは弱める（画面が震え続けない）。振動と、火弾の倍率は
+    // GourdFeedback の値。
+    FIELD(float, feelKickDistance, 0.16f, "発射でカメラが後ろへ押される幅 (m、0 は無効)", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Group("発射の手応え"))
+    FIELD(float, feelFovDegrees, 1.4f, "発射で広がる視野角 (度、0 は無効)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, feelShakeAmplitude, 0.03f, "発射のカメラの揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 0.5f))
+    FIELD(int, feelCameraFrames, 10, "…カメラが戻るまで (F)", HIKARI::Range(1, 60))
+    FIELD(float, feelChromaPixels, 1.8f, "発射の瞬間の色ずれの幅 (画素、0 は無効)", HIKARI::Range(0.0f, 24.0f))
+    FIELD(float, feelChainScale, 0.5f, "押し続けの連射の 2 発目からの割合 (0〜1)", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("1 発目（押して最初の 1 発）は上の値のまま、押し続けて出る 2 発目からは、この割合に弱めます。"
+                      "火弾は、後退と視野角が 1.6 倍・色ずれが 1.5 倍になります。"))
+    FIELD(int, leadHitStopFrames, 6, "押して最初の 1 発：命中の止め (F。相手の止めより長い時だけ効く)",
+          HIKARI::Range(0, 60),
+          HIKARI::Tip("押して最初の 1 発が当たった時だけ、止めを長く・カメラの押しを強くします（単発なら毎回）。"
+                      "連射（rapidFire）の 2 発目からは、相手の Damageable の値のまま（連射で画面が止まり続けない）。"))
+    FIELD(float, leadHitCameraScale, 1.6f, "…命中のカメラの押しと視野角の広がりの倍率", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, damage, 40.0f, "基礎威力", HIKARI::Range(0.0f, 100000.0f), HIKARI::Group("弾の数値"))
-    FIELD(float, fireShotDamageScale, 1.5f, "火弾の威力の倍率（火弾の状態の間に撃った弾）", HIKARI::Range(0.0f, 100.0f))
+    FIELD(float, fireShotDamageScale, 2.0f, "火弾の威力の倍率（火弾の状態の間に撃った弾）", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, initialSpeed, 60.0f, "初速 (m/s)", HIKARI::Range(0.1f, 1000.0f))
     FIELD(float, range, 15.0f, "霧散する距離 (m)", HIKARI::Range(0.1f, 1000.0f))
     FIELD(float, falloffStart, 10.0f, "威力・大きさ・濃さの減衰開始 (m)", HIKARI::Range(0.0f, 1000.0f))
@@ -144,15 +167,15 @@ struct GourdShot : HIKARI::Component {
     FIELD(float, finalDensityRatio, 0.15f, "射程端の煙の濃さ倍率", HIKARI::Range(0.0f, 1.0f))
     FIELD(HIKARI::VfxAsset, shellEffect, (HIKARI::VfxAsset{"80ac20536e6b4989b654e6ba7b223c24"}),
           "飛んでいる火の弾（燃える流体の域）", HIKARI::Group("炎の弾・砲口・命中のエフェクト"))
-    FIELD(float, shellScale, 1.0f, "火の弾の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, shellScale, 1.5f, "火の弾の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(int, shellFlashFrames, 3, "命中の瞬間に弾の域が熱い閃きを弾く時間 (F)", HIKARI::Range(0, 30))
     FIELD(int, shellFadeFrames, 8, "命中・霧散の後に弾の域を消すまでの時間 (F)", HIKARI::Range(0, 120))
     FIELD(HIKARI::VfxAsset, muzzleEffect, (HIKARI::VfxAsset{"a464fd20f18f7a9f5426b1050bb22283"}),
           "砲口の発射エフェクト（火の輪）")
-    FIELD(float, muzzleScale, 1.0f, "砲口のエフェクトの源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, muzzleScale, 1.7f, "砲口のエフェクトの源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(HIKARI::VfxAsset, impactEffect, (HIKARI::VfxAsset{"45c172ae00b625b1e245690a8a313e3d"}),
           "命中の爆発エフェクト")
-    FIELD(float, impactScale, 1.0f, "命中の爆発の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, impactScale, 1.6f, "命中の爆発の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(float, impactFarScale, 0.6f, "射程端で命中した時の爆発の倍率", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, impactStandoff, 0.6f, "爆発を出す位置を命中点から撃った側へ戻す距離 (m)", HIKARI::Range(0.0f, 3.0f),
           HIKARI::Tip("流体の域は同時に 6 個までしか描けません。連射中は、砲撃の炎の域（砲口の炎 1・命中の爆発 2・"
@@ -165,21 +188,21 @@ struct GourdShot : HIKARI::Component {
     // 資産を空にすると、その部分はふだんの弾の資産と倍率で出る。
     FIELD(HIKARI::VfxAsset, fireShellEffect, (HIKARI::VfxAsset{"7e5d6bba578986bc1203bc0bac526420"}),
           "火弾：飛んでいる弾（空ならふだんの弾の資産）", HIKARI::Group("火弾のエフェクトと手応え"))
-    FIELD(float, fireShellScale, 1.0f, "火弾：弾の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, fireShellScale, 1.5f, "火弾：弾の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(HIKARI::VfxAsset, fireMuzzleEffect, (HIKARI::VfxAsset{"342315cc01503eae1bc77ccdd5b16e50"}),
           "火弾：砲口の発射エフェクト（空ならふだんの資産）")
-    FIELD(float, fireMuzzleScale, 1.0f, "火弾：砲口のエフェクトの源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, fireMuzzleScale, 1.7f, "火弾：砲口のエフェクトの源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(HIKARI::VfxAsset, fireImpactEffect, (HIKARI::VfxAsset{"e3d2200c3c34e9fea2dfc0d23118a048"}),
           "火弾：命中の爆発エフェクト（空ならふだんの資産）")
-    FIELD(float, fireImpactScale, 1.0f, "火弾：命中の爆発の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, fireImpactScale, 1.8f, "火弾：命中の爆発の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     // 火弾の状態が始まった瞬間に、ヒョウタンの口から短く炎を噴く合図（1 回だけ。延長では出さない）。
     FIELD(HIKARI::VfxAsset, fireStartEffect, (HIKARI::VfxAsset{"58ea134da39dbbe24b7379ba0159bf66"}),
           "火弾の状態が始まった合図（ヒョウタンの口から短く噴く炎。空なら出さない）")
     FIELD(float, fireStartScale, 1.0f, "…合図の源の大きさ倍率（0 は無効）", HIKARI::Range(0.0f, 8.0f))
     FIELD(float, fireGourdRecoilScale, 1.4f, "火弾の発射：ヒョウタンが跳ねる距離の倍率", HIKARI::Range(0.0f, 10.0f))
     // 命中の手応えの倍率は、カメラの押しと視野角の広がりだけに掛ける（揺れ幅には掛けない。連射で震え続けない）。
-    FIELD(float, fireHitCameraScale, 1.5f, "火弾の命中：カメラの押しと視野角の広がりの倍率", HIKARI::Range(0.0f, 10.0f))
-    FIELD(int, fireHitStopFrames, 3, "火弾の命中の止め (F。相手の止めより長い時だけ効く)", HIKARI::Range(0, 60),
+    FIELD(float, fireHitCameraScale, 2.2f, "火弾の命中：カメラの押しと視野角の広がりの倍率", HIKARI::Range(0.0f, 10.0f))
+    FIELD(int, fireHitStopFrames, 9, "火弾の命中の止め (F。相手の止めより長い時だけ効く)", HIKARI::Range(0, 60),
           HIKARI::Tip("火弾（火を吸った後の弾）は、ふだんの弾と同じ枠で、"
                       "火弾用の資産に替えて出します（流体の域の数は増えません）。"
                       "色・明るさ・太さ・消える速さは各資産で調整します。始まりの合図は、"
@@ -187,9 +210,9 @@ struct GourdShot : HIKARI::Component {
                       "火弾の発射のカメラ・色ずれ・振動の倍率は、項目ではなく GourdFeedback の値です。"
                       "命中の倍率は、相手の Damageable の命中のカメラの値に掛けます（揺れ幅には掛けません）。"))
     FIELD(float, muzzleRadius, 0.65f, "砲口の押し広げ半径 (m)", HIKARI::Range(0.01f, 10.0f), HIKARI::Group("煙の演出"))
-    FIELD(float, muzzleStrength, 7.0f, "砲口の押し広げ速度 (m/s)", HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, impactRadius, 2.4f, "命中・霧散で足元の霧を押し広げる半径 (m)", HIKARI::Range(0.01f, 100.0f))
-    FIELD(float, impactStrength, 16.0f, "命中・霧散で足元の霧を押し広げる速度 (m/s)", HIKARI::Range(0.0f, 100.0f))
+    FIELD(float, muzzleStrength, 14.0f, "砲口の押し広げ速度 (m/s)", HIKARI::Range(0.0f, 100.0f))
+    FIELD(float, impactRadius, 3.2f, "命中・霧散で足元の霧を押し広げる半径 (m)", HIKARI::Range(0.01f, 100.0f))
+    FIELD(float, impactStrength, 24.0f, "命中・霧散で足元の霧を押し広げる速度 (m/s)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, impactGroundReach, 5.0f, "足元の霧に届く高さ (m。これより高い所で爆ぜると霧は動かない)",
           HIKARI::Range(0.1f, 100.0f))
     FIELD(float, impactGroundOffset, 0.3f, "霧を押す中心の地面からの高さ (m)", HIKARI::Range(0.0f, 5.0f))

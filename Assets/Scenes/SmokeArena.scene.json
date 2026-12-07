@@ -154,11 +154,11 @@
               "$hikariRef": "SceneObject",
               "id": 3
             },
-            "moveSpeed": 5.2,
-            "rollActionCancelFrame": 26,
-            "rollFrames": 26,
-            "sprintSpeed": 5.2,
-            "sprintStaminaPerSecond": 0.0
+            "moveSpeed": 4.0,
+            "rollActionCancelFrame": 42,
+            "rollFrames": 42,
+            "sprintSpeed": 6.2,
+            "sprintStaminaPerSecond": 12.0
           },
           "type": "TD2_2.Player"
         },
@@ -413,6 +413,19 @@
             }
           },
           "type": "TD2_2.FinalPhase"
+        },
+        {
+          "id": 96,
+          "properties": {
+            "endingSequence": {
+              "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
+            },
+            "endingStageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 995
+            }
+          },
+          "type": "TD2_2.FinalEnding"
         }
       ],
       "editorLocked": false,
@@ -611,18 +624,18 @@
         {
           "id": 4,
           "properties": {
-            "damage": 80.0,
+            "damage": 120.0,
             "moveCancelFrames": 36,
-            "recoilDistance": 0.5,
+            "recoilDistance": 1.0,
             "recoveryFrames": 36,
             "rollCancelFrames": 36,
             "shotMoveScale": 0.0,
-            "smokeCost": 10.0,
-            "staminaCost": 12.0,
+            "smokeCost": 25.0,
+            "staminaCost": 20.0,
             "trailEffect": {
               "$hikari.assetGuid": "281dcd4c8fd928f86c5454b9d5f63a0b"
             },
-            "windupFrames": 12
+            "windupFrames": 16
           },
           "type": "TD2_2.GourdShot"
         }
@@ -1275,6 +1288,120 @@
       }
     },
     {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 995,
+      "name": "EndingStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 996,
+      "name": "OpeningStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.85,
+          -205.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 97,
+          "properties": {
+            "fogEffect": {
+              "$hikari.assetGuid": "493e489c473d7c698a59b2305b185d97"
+            },
+            "fogEulerDegrees": [
+              30.0,
+              0.0,
+              0.0
+            ],
+            "fogOffset": [
+              0.0,
+              210.47,
+              -227.223
+            ],
+            "landEffect": {
+              "$hikari.assetGuid": "b1b1872b1206bf7e1ff805416645c175"
+            },
+            "sequence": {
+              "$hikari.assetGuid": "5f31efeaf5a900ee9c8c1e7b66dd4d44"
+            },
+            "speedProfile": {
+              "$hikari.assetGuid": "0b62bd7baa7d48e4a65dc8867fd3d990"
+            },
+            "stageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 996
+            }
+          },
+          "type": "TD2_2.Opening"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 997,
+      "name": "Opening",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -205.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
       "components": [
         {
           "id": 1,
@@ -1307,6 +1434,15 @@
             },
             "coreTailModel4": {
               "$hikari.assetGuid": "63d55d1444cd8eb42dc8f19cb735980c"
+            },
+            "fluidAbsorbEffect": {
+              "$hikari.assetGuid": "d1542e0b20b38dfee000c1908316c9b7"
+            },
+            "fluidAbsorbMouthEffect": {
+              "$hikari.assetGuid": "709c16baffcb4c024fd16e9dda5b775b"
+            },
+            "fluidAbsorbStreakEffect": {
+              "$hikari.assetGuid": "f99e89262e358815e6827bb1b1c497b2"
             },
             "fluidBodyEffect": {
               "$hikari.assetGuid": "a006cde4f4168c5f43228d17a7bcca48"

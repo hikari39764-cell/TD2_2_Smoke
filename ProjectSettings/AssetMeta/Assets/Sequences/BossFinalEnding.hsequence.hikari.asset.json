@@ -1,0 +1,13 @@
+{
+  "displayName": "BossFinalEnding",
+  "guid": "4f928c3df6dbed6e51962b760f8bf639",
+  "importSettings": {
+    "runtimeLoader": "SequenceAssetStore",
+    "sourceAuthoritative": true
+  },
+  "importerId": "SequenceAssetImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Sequences/BossFinalEnding.hsequence",
+  "type": "Sequence"
+}

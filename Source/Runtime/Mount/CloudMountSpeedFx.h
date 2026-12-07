@@ -1,6 +1,11 @@
 #pragma once
 
+#include <cstdint>
+#include <string_view>
+
+#include "HIKARI/Project/CameraViewSnapshot.h"
 #include "HIKARI/Project/ValueTypes.h"
+#include "HIKARI/Project/WorldView.h"
 #include "CloudMountComponent.h"
 
 namespace Project_TD2_2 {
@@ -14,6 +19,14 @@ struct CloudMountSpeedFxView {
     // 縦の画角の半分の tan と、横 ÷ 縦。
     float tanHalfFov = 0.57735f;
     float aspect = 16.0f / 9.0f;
+};
+
+// 体を守る楕円（画面の UV と、画面の高さを 1 とした半径）。
+struct CloudMountSpeedFxGuard {
+    float u = 0.0f;
+    float v = 0.0f;
+    float radius = 0.0f;
+    bool enabled = false;
 };
 
 // 速度感の全画面の効果（FlightSpeed：縁の放射状の流れ・ぼかし・わずかな色ずれ・縁の減光）へ送る値の規則。
@@ -33,11 +46,21 @@ public:
     // 戻り値は前へ向かう度合い（1＝カメラの前、後ろへ向かうほど 0 へ。強さに掛ける）。
     static float HeadingOnScreen(const CloudMount& mount, const CloudMountSpeedFxView& view,
                                  HIKARI::GameProjectFloat3 direction, float& outU, float& outV);
+    // 同じ写し方で、限度（画面の端が 1）を直に渡す（筋斗雲の外の演出も使う）。
+    static float HeadingOnScreen(float centerLimit, const CloudMountSpeedFxView& view,
+                                 HIKARI::GameProjectFloat3 direction, float& outU, float& outV);
     // 中心を前の値から speedFxCenterSeconds でならす（first なら一度に置く）。
     static void StepCenter(CloudMount& mount, float u, float v, bool first, float dt);
     // 世界の点を画面へ写し、半径 radius (m) の球が画面の高さに対して占める半径を返す。カメラの後ろなら false。
     static bool SphereOnScreen(const CloudMountSpeedFxView& view, HIKARI::GameProjectFloat3 center, float radius,
                                float& outU, float& outV, float& outRadius);
+    // 直前に描いたフレームのカメラ（姿勢・画角・横縦比）。描いたことが無ければ false。
+    static bool ReadView(HIKARI::WorldView& world, HIKARI::GameProjectCameraViewSnapshot& snapshot,
+                         CloudMountSpeedFxView& view);
+    // 効果（FlightSpeed）へ、このフレームの分の強さ・流れの中心（UV）・体を守る楕円を Action Post として送る
+    // （送らないフレームは効果が無い）。受け付けられたら true。profile は効果のプロファイルの GUID、sourceId は出し元。
+    static bool Submit(HIKARI::WorldView& world, std::string_view profile, uint64_t sourceId, int priority,
+                       float amount, float centerU, float centerV, const CloudMountSpeedFxGuard& guard);
 };
 
 } // namespace Project_TD2_2

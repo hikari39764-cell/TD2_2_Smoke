@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentAbsorbField",
+  "guid": "d1542e0b20b38dfee000c1908316c9b7",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentAbsorbField.hvfx",
+  "type": "VfxEffect"
+}

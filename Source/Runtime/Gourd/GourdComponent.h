@@ -56,6 +56,11 @@ struct Gourd : HIKARI::Component {
                       "ヒョウタンが満ちる速さは gatherSmokeShare で合わせます（口元まで届いた霧は全部"
                       "数えます）。穴が戻る速さは、場の霧（ArenaGroundFog）の補充と消散で決まります。"))
     FIELD(float, absorbForwardDistance, 1.3f, "霧を集める中心の前方距離 (m)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, absorbAimDownDegrees, 0.0f, "吸う間の口の向き：前から下へ傾ける角度 (度。0 で真っ直ぐ前)",
+          HIKARI::Range(-30.0f, 80.0f),
+          HIKARI::Tip("吸っている間、ひょうたんの口を体の向きの前へ向けます。正の値で下へ傾きます（前は、霧を集める"
+                      "足元の中心へ向けていたので、約 35 度下を向いていました）。霧は足元の中心に集まり、そこから口へ"
+                      "持ち上がります（集める所は変わりません）。"))
     FIELD(float, absorbHeightOffset, -0.45f, "霧を集める中心の高さ（プレイヤー原点から m）",
           HIKARI::Range(-10.0f, 10.0f),
           HIKARI::Tip("近くの霧は口元の吸入が引き寄せます（流れが口で終わるので行き過ぎない）。"
@@ -88,7 +93,7 @@ struct Gourd : HIKARI::Component {
     FIELD(float, smokePerVolume, 4.0f, "吸った密度・体積から煙量への倍率（小さいほど満杯までに多くの霧を使う）",
           HIKARI::Range(0.0f, 100000.0f),
           HIKARI::Tip("GPU から吸った霧の量を読み取るため、煙の増加は 1〜3 フレーム遅れます。"))
-    FIELD(float, fireShotDuration, 8.0f, "火弾の長さ (秒。火を吸うたびに残りをこの長さへ戻す。0 は火弾にしない)",
+    FIELD(float, fireShotDuration, 4.0f, "火弾の長さ (秒。火を吸うたびに残りをこの長さへ戻す。0 は火弾にしない)",
           HIKARI::Range(0.0f, 600.0f), HIKARI::Group("火弾（火を吸った後）"))
     FIELD(float, fireShotTriggerArea, 0.5f, "場の火をこれだけ吸うたびに火弾の残りを戻す (m²)",
           HIKARI::Range(0.0f, 1000.0f),
@@ -198,16 +203,19 @@ struct Gourd : HIKARI::Component {
                       "止め・振動・画角・膨らみ・エフェクトが出ます。引き込みの速さと動きはボス側で調整します。"
                       "飲み込む力は斬撃の霧だけに届き、消した霧は煙に数えません。"))
     FIELD(int, traceEveryFrames, 0, "状態ログ間隔（0 は無効）", HIKARI::Range(0, 7200), HIKARI::Group("検証"))
-    // 吸い込みの全画面の効果（AbsorbLens）。吸っている間、画が口へわずかに寄る。呑み込んだ瞬間は、屈折の輪が口へ
-    // すぼまる。噛んだ瞬間は、輪を出さずに小さく寄る。形と強さ（寄りの量・半径・色ずれ・縁の減光・輪の幅）は
-    // 効果資産の値。
+    // 吸い込みの全画面の効果（AbsorbLens）。斬撃を捕まえて引き込む間、画が口へ寄る。呑み込んだ瞬間は、屈折の輪が口へ
+    // すぼまる。噛んだ瞬間は、輪を出さずに小さく寄る。霧を吸っているだけの間は、既定では出さない（screenAbsorbShare）。
+    // 形と強さ（寄りの量・半径・色ずれ・縁の減光・輪の幅）は効果資産の値。
     FIELD(HIKARI::PostProfile, screenFxProfile, {}, "効果のプロファイル（AbsorbLens。空なら出さない）",
           HIKARI::Group("画面の効果"))
     FIELD(float, screenFxAmount, 1.0f, "全体の強さ（寄りと輪の両方に掛ける。0 で出さない）", HIKARI::Range(0.0f, 1.5f))
     FIELD(float, screenFxInSeconds, 0.18f, "吸い始めてから、寄りが出きるまで (秒)", HIKARI::Range(0.01f, 2.0f))
     FIELD(float, screenFxOutSeconds, 0.30f, "吸い終えてから、寄りが消えるまで (秒)", HIKARI::Range(0.01f, 2.0f))
-    FIELD(float, screenPullShare, 0.6f,
-          "斬撃を引き込む間に足す寄り（吸っている間の寄りを 1 として。入り切る直前で最大）", HIKARI::Range(0.0f, 1.5f))
+    FIELD(float, screenAbsorbShare, 0.0f, "吸っているだけの間の寄り（何も捕まえていない間。0 で出さない）",
+          HIKARI::Range(0.0f, 1.5f),
+          HIKARI::Tip("0 なら、画面の歪みは、斬撃・ナイフを捕まえた時（噛む・引き込む・呑み込む）だけに出ます。"
+                      "1 にすると、吸い込みを押している間ずっと、画が口へ寄ります（前の見え方）。"))
+    FIELD(float, screenPullShare, 1.0f, "斬撃を引き込む間の寄り（入り切る直前で最大）", HIKARI::Range(0.0f, 1.5f))
     FIELD(float, screenGulpSeconds, 0.32f, "呑み込んだ瞬間の一拍の長さ (秒)", HIKARI::Range(0.05f, 2.0f))
     FIELD(float, screenGulpStartRadius, 0.45f, "…すぼまる輪の始めの半径（画面の高さを 1）", HIKARI::Range(0.05f, 1.5f))
     FIELD(float, screenGulpRingShare, 0.45f, "…輪が口へ着くまで（一拍の長さに対する割合）", HIKARI::Range(0.05f, 1.0f))
@@ -281,6 +289,13 @@ struct Gourd : HIKARI::Component {
     HIKARI::GameProjectFloat3 drawFreeAim{0.0f, 0.0f, 1.0f};
     // 描画のヒョウタンの膨らみ（LateUpdate が進める。持つ所を置き直す時はこの値を使う）。
     float drawPulse = 1.0f;
+    // 演出が、ひょうたんを体から離して置く（投げる・空で大きくなる・戻る。GourdRules::SetShowPose）。入れ直さなければ、
+    // 残りの描画のフレーム showFrames が尽きた所で、体の持つ所へ戻る。位置は中心、向きは口が +Y、大きさは倍率。
+    // 見た目だけ（規則の口・向きは変えない）。
+    int showFrames = 0;
+    HIKARI::GameProjectFloat3 showPosition{};
+    HIKARI::GameProjectQuaternion showRotation{0.0f, 0.0f, 0.0f, 1.0f};
+    float showScale = 1.0f;
     // 撃っている間の描画のヒョウタンの向き（砲撃が LateUpdate で渡す。見た目だけ）。
     bool aimOverridePending = false;
     HIKARI::GameProjectFloat3 aimOverrideDirection{0.0f, 0.0f, 1.0f};

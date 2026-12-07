@@ -48,12 +48,14 @@ struct PlayerLook : HIKARI::Component {
                       "混ぜ直せない）。前の混ぜがこの割合まで進むまで、待機・歩き・走り・止まる動きへ替えるのを待つ。"
                       "1 で混ぜ終わるまで待つ、0 で待たない（跳ぶ）。回避・食らった動きは待たずにすぐ替える。"))
     FIELD(float, dodgeBlendSeconds, 0.06f, "回避に入る混ぜ（秒）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, dodgeRollEndTime, 0.68f, "回避：ローリングの終わりに来るクリップの進み（0〜1）",
+    FIELD(float, dodgeRollEndTime, 0.6269f, "回避：ローリングの終わりに来るクリップの進み（0〜1）",
           HIKARI::Range(0.1f, 1.0f),
           HIKARI::Tip(
               "ローリングの全体（Player の rollFrames）で、回避のクリップをここまで流す（小さくすると遅く転がる）。"
-              "残り（立ち上がった後、待機の足の置き場へ踏み替える所）は、入力が無ければ同じ速さで流し切り、待機へ"
-              "混ぜる。入力があればすぐ歩き・走りへ混ぜる。1 でローリングの間にクリップを流し切る。"))
+              "いまのクリップは、移動の終わりの少し後（34 F）で屈んで転がり終え、硬直の間に立ち上がり始め、残りで"
+              "待機の足の置き場へ踏み替える。残りは、入力が無ければ同じ速さで流し切り、待機へ混ぜる。入力があればすぐ"
+              "歩き・走りへ混ぜる。1 でローリングの間にクリップを流し切る。クリップと組で決まる値なので、クリップを"
+              "作り直したら組み立ての記録の値に合わせる。"))
     FIELD(float, dodgeExitSeconds, 0.05f, "回避の立ち上がりから待機へ混ぜる長さ（秒）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Tip("回避のクリップの残りがこの長さになった所から待機へ混ぜる。クリップの終わりは待機の初めの姿に"
                       "そろえてあり、終わりの手前で足を踏み替える。長くすると踏み替えの途中から混ぜ始め、足が床を"
@@ -83,11 +85,12 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、歩きのクリップを 1 倍で流す（速さに比例して"
                       "再生を速める）。接地した足が後ろへ流れる速さを、1 倍の模型から測った値（動捕の歩きは、着いた足を"
                       "地面に留める直しで 1.18 m/s にそろえてある）。"))
-    FIELD(float, runClipSpeed, 2.83f, "走りのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
+    FIELD(float, runClipSpeed, 3.214f, "走りのクリップの 1 倍の速さ（m/s、模型の大きさ 1 倍で）",
           HIKARI::Range(0.1f, 50.0f),
-          HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、走りのクリップを 1 倍で流す。動捕の走りは"
-                      "歩幅を脚の伸ばしで広げ、着いた足が地面に対して 2.83 m/s で後ろへ流れるようにそろえてある"
-                      "（走りのクリップを作り直したら、組み立ての記録の速さに合わせる）。"))
+          HIKARI::Tip("この速さ × 模型の大きさ（bodyScale）で動く時に、走りのクリップを 1 倍で流す。走りのクリップは"
+                      "旧い走りの脚に動捕の上体を載せ、歩幅を 0.87 倍に詰めて、着いた足が地面に対して 3.214 m/s で"
+                      "後ろへ流れるようにそろえてある（5.2 m/s で再生 1.12 倍・約 2.55 歩/秒。走りのクリップを"
+                      "作り直したら、組み立ての記録の速さに合わせる）。"))
     FIELD(float, stopMinRunSeconds, 0.4f, "止まる動きを出す走りの長さ（秒）", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Tip("これより長く走ってから止まった時だけ、踏ん張って止まるクリップ（stopClip）を流す。短い時は"
                       "待機へ混ぜるだけ。"))
@@ -184,6 +187,10 @@ struct PlayerLook : HIKARI::Component {
               "1.45 倍に合わせて (-0.1, -0.02, -0.06) から口元へ 4 cm 寄せた）。"))
     FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
           HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
+    FIELD(float, showMouthSeconds, 0.3f, "演出で飲む時、ひょうたんの口を口元へ向ける・戻す時間（秒）",
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip(
+              "締めの演出で頭の上に掲げて飲む間、両手の間に置いたまま、口だけを口元（healMouthOffset）へ向ける。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
           HIKARI::Range(0.0f, 2.0f),
           HIKARI::Tip(
@@ -253,7 +260,7 @@ struct PlayerLook : HIKARI::Component {
                       "ここまでが流れ切るよう再生の速さを合わせる（体が進む距離とクリップの足がそろう）。"))
     FIELD(std::string, rideClip, "Ride", "筋斗雲に乗っている間のクリップ",
           HIKARI::Tip("膝を曲げて腕で釣り合いを取る構え。模型に無い時は待機のクリップを流す。"))
-    FIELD(float, dodgeClipSeconds, 1.417f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
+    FIELD(float, dodgeClipSeconds, 2.7917f, "回避のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("ローリングの全体（Player の rollFrames）で流し切るよう、再生の速さをこの長さから決める。"))
     FIELD(std::string, staggerClip, "HitHeavy", "のけぞりのクリップ（空で使わない）",
           HIKARI::Tip(
@@ -411,7 +418,29 @@ struct PlayerLook : HIKARI::Component {
     bool backRestKnown = false;
     std::string backRestClip;
     int backRestTries = 0;
+    // 演出が描画のフレームごとに決める根の姿（第 3 段階の締めの演出）：showRootFrame が今の描画のフレームの番号の間は、
+    // 模型の物体を、プレイヤーの物体が showRoot（体の中心と向き。傾きを含む）にあるものとして置く。速く動く舞台の上では、
+    // 固定 tick の体は少し遅れて付いて来るだけなので、描画の時刻の姿をそのまま使わないとがたつく。外れたら、置き始めた
+    // 時の模型の局所の姿（showRootSavedLocal）へ戻す。
+    uint64_t showRootFrame = ~0ull;
+    HIKARI::GameProjectTransform showRoot{};
+    bool showRootApplied = false;
+    HIKARI::GameProjectTransform showRootSavedLocal{};
+    // 演出がひょうたんを手に持たせる（showHoldFrame が今の描画のフレームの番号の間）：1 右手・2 両手・3 左手・
+    // 4 両手で口を口元へ向ける（飲む）。
+    uint64_t showHoldFrame = ~0ull;
+    int showHold = 0;
+    // ひょうたんを左手だけに置く度合い（0 右手か両手の間・1 左手）。
+    float leftHand = 0.0f;
+    // 演出で飲む間、ひょうたんの口を口元へ向ける度合い（0 抱える向き・1 口元）。
+    float showMouth = 0.0f;
 };
+
+// 演出が手に持たせるひょうたんの持ち方（PlayerLook::showHold）。
+inline constexpr int kPlayerShowHoldRight = 1;
+inline constexpr int kPlayerShowHoldBoth = 2;
+inline constexpr int kPlayerShowHoldLeft = 3;
+inline constexpr int kPlayerShowHoldDrink = 4;
 
 namespace PlayerLookSystem {
 // 描画のフレームごと（姿の補間の後、骨の動画の評価の前）。alpha は固定 tick の補間の割合（撃つ動きの時計に使う）。

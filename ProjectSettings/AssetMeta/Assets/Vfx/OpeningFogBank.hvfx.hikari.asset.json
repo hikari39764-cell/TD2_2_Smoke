@@ -1,0 +1,14 @@
+{
+  "displayName": "Opening Fog Bank",
+  "guid": "493e489c473d7c698a59b2305b185d97",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/OpeningFogBank.hvfx",
+  "type": "VfxEffect"
+}

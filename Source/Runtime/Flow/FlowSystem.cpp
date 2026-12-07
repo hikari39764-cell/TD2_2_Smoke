@@ -1,5 +1,6 @@
 #include "FlowSystem.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "HIKARI/Project/GameFlowViews.h"
@@ -12,6 +13,8 @@
 #include "../Boss/BossShowPlayback.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
+#include "../Gourd/GourdShotComponent.h"
+#include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "FlowComponent.h"
@@ -43,6 +46,10 @@ struct Actors {
     HIKARI::GameProjectObjectHandle gourd{};
     // 火弾の長さ（HUD の残り時間の条の分母）。ゲーム全体の値は残り秒だけなので、長さは部品の項目から読む。
     float fireShotDuration = 0.0f;
+    // 1 発の煙（HUD の煙の条の目盛りの間隔。砲撃の部品の項目から読む）。
+    float shotSmokeCost = 0.0f;
+    // 空撃ち（押したのに撃てなかった）の数（砲撃の部品が数える）。
+    uint64_t shotDryFires = 0;
 };
 
 Actors FindActors() {
@@ -56,6 +63,11 @@ Actors FindActors() {
             return;
         actors.gourd = object.GetHandle();
         actors.fireShotDuration = GourdRules::GetFireShotDuration(gourd);
+    });
+    ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView, GourdShot& shot) {
+        if (!(actors.shotSmokeCost > 0.0f))
+            actors.shotSmokeCost = shot.smokeCost;
+        actors.shotDryFires += shot.dryFires;
     });
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss&) {
         if (actors.boss.value == 0)
@@ -177,6 +189,7 @@ FlowHudValues ReadHudValues(const Actors& actors) {
     values.fireShotSeconds = HIKARI::Params::GetFloat(kGourdFireShotVariable, values.fireShotSeconds);
     values.gourdBlocked = HIKARI::Params::GetFloat(kGourdBlockedVariable, values.gourdBlocked);
     values.fireShotDuration = actors.fireShotDuration;
+    values.shotSmokeCost = actors.shotSmokeCost;
     values.bossHealth = HIKARI::Params::GetFloat(kBossHealthVariable, values.bossHealth);
     values.bossMaxHealth = HIKARI::Params::GetFloat(kBossMaxHealthVariable, values.bossMaxHealth);
     values.bossPhase = HIKARI::Params::GetInt(kBossPhaseVariable, values.bossPhase);
@@ -206,12 +219,26 @@ void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
     const Actors actors = FindActors();
     if (actors.player.value == 0 || actors.boss.value == 0)
         return;
-    const FlowHudValues values = ReadHudValues(actors);
+    FlowHudValues values = ReadHudValues(actors);
+    // 空撃ち：数が増えたフレームから秒を数え直す。足りないのは、砲撃の見方と同じ順（スタミナが先）で決める。
+    if (!flow.dryFirePrimed || actors.shotDryFires < flow.seenDryFires) {
+        flow.dryFirePrimed = true;
+        flow.seenDryFires = actors.shotDryFires;
+    } else if (actors.shotDryFires != flow.seenDryFires) {
+        flow.seenDryFires = actors.shotDryFires;
+        flow.dryFireSeconds = 0.0f;
+        flow.dryFireStamina = !(values.playerStamina > 0.0f);
+    } else {
+        flow.dryFireSeconds = std::min(1000.0f, flow.dryFireSeconds + std::max(0.0f, frame.unscaledDt));
+    }
+    values.dryFireSeconds = flow.dryFireSeconds;
+    values.dryFireStamina = flow.dryFireStamina;
     const HIKARI::UiView ui = world.GetUi();
-    // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）は、プレイヤーの条を出さない（画面を演出だけにする）。
+    // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）と開幕の演出の間は、プレイヤーの条を出さない（画面を
+    // 演出だけにする）。
     float cinematic = 0.0f;
     cinematic = HIKARI::Params::GetFloat(kBossCinematicVariable, cinematic);
-    bool accepted = cinematic >= 0.5f || FlowHud::DrawPlayer(ui, flow, values);
+    bool accepted = cinematic >= 0.5f || OpeningRules::Blocking() || FlowHud::DrawPlayer(ui, flow, values);
     // ボスの HP の条：戦いの間。ボスが「出さない」と書いている間（登場の演出の見得まで）は出さない。
     float bossBar = 1.0f;
     bossBar = HIKARI::Params::GetFloat(kBossBarShownVariable, bossBar);

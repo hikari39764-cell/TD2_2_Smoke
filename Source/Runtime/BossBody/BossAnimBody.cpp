@@ -6,6 +6,7 @@
 
 #include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/ActionViews.h"
+#include "BossAnimFlinch.h"
 #include "BossAnimHitReact.h"
 #include "BossAnimRecovery.h"
 #include "BossBodyComponent.h"
@@ -425,6 +426,7 @@ bool BossAnimBody::Update(HIKARI::WorldView& world, const Boss& boss, BossBody& 
     }
     BossBodyModel::ShowAll(object, state.shown);
     StepCarry(animation, handle, settings, look, seconds);
+    BossAnimFlinch::Step(animation, handle, boss, look, state, seconds);
     PlaceBody(object, boss, state, body);
     return true;
 }
@@ -445,6 +447,8 @@ void BossAnimBody::Stop(HIKARI::WorldView& world, const Boss& boss, BossBody& lo
         if (state.carryApplied && !look.animCarryBone.empty() && world.GetAnimation().IsValid())
             (void)world.GetAnimation().ClearNodeLocalTransformOffset(object.GetHandle().value, look.animCarryBone);
         state.carryApplied = false;
+        if (state.flinch.applied && world.GetAnimation().IsValid())
+            BossAnimFlinch::Clear(world.GetAnimation(), object.GetHandle().value, look, state);
         BossBodyModel::HideAll(object, state.shown);
     }
 }

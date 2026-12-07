@@ -79,6 +79,38 @@ void CheckBreak(Boss& boss, uint64_t freshHits) {
 
 bool IsRecovering(const Boss& boss) { return boss.state == BossState::Act && boss.phase == BossActPhase::Post; }
 
+// 待機の怯み：技を出していない間に当てた分を数え、idleStaggerHits 発ぶんたまったら、短くのけぞらせる（動けない F を
+// 立てる。状態は待機のまま）。技の途中・気絶・演出の間は数えない。怯ませた当たりは、手応えを強める。
+void StepIdleStagger(BossFrame& frame, Damageable& health, double delta) {
+    Boss& boss = frame.boss;
+    if (boss.idleStaggerMeter > 0.0f && boss.clockSeconds - boss.idleStaggerHitSeconds > boss.idleStaggerForgetSeconds)
+        boss.idleStaggerMeter = 0.0f;
+    const bool open = boss.idleStaggerHits > 0.0f && boss.state == BossState::Idle && !boss.held &&
+                      !BossIntroRules::Holding(frame.intro) && !BossRules::IsPhaseShifting(boss) &&
+                      boss.lastPhaseNumber < 3;
+    // 待機でなくなった（気絶・変わり目の演出など）ら、怯みの残りを持ち越さない。
+    if (!open)
+        boss.idleStaggerLeft = 0;
+    if (!open || !(delta > 0.0))
+        return;
+    // 怯んでいる間と、怯んだ後しばらくは数えない（待機の間ずっと怯み続けない）。
+    if (boss.idleStaggerLeft > 0 || boss.clockSeconds < boss.idleStaggerReadySeconds)
+        return;
+    boss.idleStaggerMeter += static_cast<float>(delta) / std::max(0.01f, boss.idleStaggerDamage);
+    boss.idleStaggerHitSeconds = boss.clockSeconds;
+    if (boss.idleStaggerMeter < boss.idleStaggerHits)
+        return;
+    boss.idleStaggerMeter = 0.0f;
+    boss.idleStaggerLeft = std::max(1, boss.idleStaggerFrames);
+    boss.idleStaggerReadySeconds = boss.clockSeconds + std::max(0.0f, boss.idleStaggerCooldownSeconds);
+    ++boss.idleStaggerCount;
+    BossRules::CancelRequest(boss);
+    boss.velocity = {};
+    health.Boost(boss.idleStaggerPushScale, boss.idleStaggerStopFrames);
+    GameLog::InfoBounded<160>("Boss", "IdleStagger tick=%llu count=%u frames=%d",
+                              static_cast<unsigned long long>(boss.tick), boss.idleStaggerCount, boss.idleStaggerLeft);
+}
+
 void ApplyTestDamage(Boss& boss, Damageable& health) {
     if (boss.testDamageAtFrame >= 0 && boss.testDamageDone < boss.testDamageRepeatCount &&
         static_cast<int64_t>(boss.tick) >=
@@ -103,6 +135,13 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
     ApplyTestDamage(boss, health);
     // 当てられた回数は技の選び方が覚える（連続攻撃への割り込み、突進系の出やすさ）。前隙の間なら大技が崩れる。
     const uint64_t hits = BossSelection::NoteHits(boss, health.hitCount);
+    // 見た目の当たりの揺れへ、命中の向きと威力を渡す（規則は変えない）。
+    if (hits > 0) {
+        const HIKARI::Vec3 direction = health.LastDirection();
+        boss.hitShakeCount += static_cast<uint32_t>(std::min<uint64_t>(hits, kBossHitMemory));
+        boss.hitShakeDirection = {direction.x, direction.y, direction.z};
+        boss.hitShakeDamage = health.LastRawDamage();
+    }
     // 累計は条を満たしても戻さない（差分だけを読むので、2 本目を満たした tick も気絶値の基準はずれない）。
     const double base = health.baseDamageTotal;
     const double delta = base - boss.seenBaseDamage;
@@ -120,6 +159,8 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
             AddStun(boss, static_cast<float>(delta) / std::max(0.01f, boss.stunReferenceDamage) * boss.stunPerShot *
                               (recovering ? boss.recoveryStunScale : 1.0f));
     }
+    // 待機の怯みは、気絶・変わり目の判定の後で数える（どちらかへ入った tick は、待機でないので数えない）。
+    StepIdleStagger(frame, health, delta);
     // しばらく当てないと気絶値が減る。
     if (boss.state != BossState::Stunned && boss.stun > 0.0f &&
         boss.clockSeconds - boss.stunHitSeconds > boss.stunDecayDelaySeconds)

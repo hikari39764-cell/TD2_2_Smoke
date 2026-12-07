@@ -37,6 +37,18 @@ struct BossFireRainBall {
     HIKARI::GameProjectFloat3 to{};
 };
 
+// 小さい火球の着弾の輪と一緒に、放射の火を外へ伸ばして塗っている所 1 つ（Boss.fireRainSpread の時、着弾ごと）。
+struct BossFireSpread {
+    bool active = false;
+    // 輪（斬撃の枠の id）と、着弾した所（床の高さ）。
+    uint64_t ringId = 0;
+    HIKARI::GameProjectFloat3 center{};
+    // 塗り終えた半径・塗る最大の半径 (m) と、1 本目の線の向き (rad)。
+    float radius = 0.0f;
+    float max = 0.0f;
+    float yaw = 0.0f;
+};
+
 // 設定ではなく、炎爆の型のいまの様子を持つ（設定の項目は BossComponent.h の fireOrb*・fireRain*）。規則（BossFireOrb）が
 // 固定 tick ごとに書き、見た目（エフェクト）は読むだけ。保存しない。
 struct BossFireOrbState {
@@ -98,6 +110,8 @@ struct BossFireOrbState {
     float spreadMax = 0.0f;
     float spreadYaw = 0.0f;
     bool spreading = false;
+    // 小さい火球の着弾ごとの、輪と放射の火。
+    std::array<BossFireSpread, kBossFireRainCapacity> rainSpreads{};
     // 放った時の場の燃えている面積 (m²。記録用：広げ終えた時と比べる)。
     float burningBefore = 0.0f;
 };

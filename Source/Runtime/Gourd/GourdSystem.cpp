@@ -165,10 +165,21 @@ Vec3 CarryPosition(const Gourd& gourd, Vec3 playerPosition, Vec3 facing) {
 // 描画のヒョウタンの姿を物体へ渡す（口の向きを Y にし、外形の大きさと膨らみを掛ける）。
 void ApplyDrawTransform(HIKARI::ObjectView object, Gourd& gourd) {
     HIKARI::GameProjectTransform transform{};
+    float size = 1.0f;
+    if (gourd.showFrames > 0) {
+        // 演出が置いている間：位置・向き・大きさをそのまま使い、口の位置もそこから決める。
+        size = gourd.showScale;
+        gourd.drawPosition = gourd.showPosition;
+        gourd.drawAimDirection = VectorMath::Rotate(gourd.showRotation, Vec3{0.0f, 1.0f, 0.0f});
+        gourd.drawMouthPosition =
+            VectorMath::Add(gourd.drawPosition, VectorMath::Scale(gourd.drawAimDirection, gourd.height * 0.5f * size));
+        transform.rotation = gourd.showRotation;
+    } else {
+        transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
+    }
     transform.position = gourd.drawPosition;
-    transform.rotation = VectorMath::RotationFromYAxis(gourd.drawAimDirection);
-    transform.scale = {gourd.radius / kMeshRadius * gourd.drawPulse, gourd.height / kMeshHeight,
-                       gourd.radius / kMeshRadius * gourd.drawPulse};
+    transform.scale = {gourd.radius / kMeshRadius * gourd.drawPulse * size, gourd.height / kMeshHeight * size,
+                       gourd.radius / kMeshRadius * gourd.drawPulse * size};
     gourd.transformAccepted = object.SetWorldTransform(transform).Accepted();
 }
 
@@ -185,6 +196,8 @@ void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
 
 // 吸い込みはプレイヤーの向き、通常時はロック先かカメラの正面へ向ける。
 // 描画時だけ、砲撃の向きの指定を通常時の照準より優先する。
+// 吸っている間の口は、体の向きの前（absorbAimDownDegrees だけ下）へ向ける。霧を集める足元の中心（sink）は口の向きと
+// 別で、霧はそこから口へ持ち上がる。
 void MouthPose(HIKARI::WorldView& world, const Gourd& gourd, const Player& player, Vec3 playerPosition, Vec3 position,
                Vec3 facing, Vec3 camera, const Vec3* aimOverride, Vec3& sink, Vec3& aim, Vec3& mouth) {
     const auto lockTarget = world.FindObject(PlayerRules::GetLockTarget(player));
@@ -196,7 +209,9 @@ void MouthPose(HIKARI::WorldView& world, const Gourd& gourd, const Player& playe
                                        : camera;
     sink = {position.x + horizontal.x * gourd.absorbForwardDistance, playerPosition.y + gourd.absorbHeightOffset,
             position.z + horizontal.z * gourd.absorbForwardDistance};
-    aim = gourd.absorbing ? Normalize(Difference(sink, position), horizontal)
+    const float down = gourd.absorbAimDownDegrees * VectorMath::kRadiansPerDegree;
+    const Vec3 absorbAim{horizontal.x * std::cos(down), -std::sin(down), horizontal.z * std::cos(down)};
+    aim = gourd.absorbing ? absorbAim
           : absorbPose    ? horizontal
           : aimOverride   ? *aimOverride
           : hasLock       ? Normalize(Difference(target.position, position), horizontal)
@@ -348,6 +363,8 @@ void GourdSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContex
     if (!IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
+        // 演出の置き場所の残りを先に減らす（このフレームの後で、プレイヤーの見た目が持つ所を置き直す時も、同じ値を見る）。
+        gourd.showFrames = std::max(0, gourd.showFrames - 1);
         if (gourd.enabled && gourd.playerValid)
             Follow(world, object, gourd, std::max(0.0f, frame.gameDt), frame.fixedInterpolationAlpha);
         gourd.aimOverridePending = false;

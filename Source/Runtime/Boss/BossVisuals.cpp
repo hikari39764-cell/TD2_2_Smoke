@@ -225,7 +225,7 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
         boss.fx.ringVfx = {};
     const BossWave* ring = nullptr;
     for (const auto& wave : boss.waves) {
-        if (wave.active && wave.ring)
+        if (wave.active && wave.ring && !wave.lite)
             ring = &wave;
     }
     if (ring != nullptr && ring->id != boss.fx.ringVfxId && !!boss.ringEffect.IsSet()) {
@@ -274,6 +274,70 @@ void UpdateRing(HIKARI::WorldView& world, Boss& boss, float seconds) {
             : std::clamp((boss.fx.ringFade - (linger - boss.ringFadeSeconds)) / std::max(0.001f, boss.ringFadeSeconds),
                          0.0f, 1.0f);
     Send(world, boss.fx.ringVfx, Placed(boss.fx.ringCenter, boss.fx.ringScale), RingParameters(flying, glow));
+}
+
+// 炎爆の小さい火球の着弾の輪：輪ごとに、流体を持たない軽い輪のエフェクト（fireOrbRingEffect）を出して輪の半径に
+// 合わせ、輪が消えたら UpdateRing と同じく明るさを下げてから止める。
+void UpdateRainRings(HIKARI::WorldView& world, Boss& boss, float seconds) {
+    const auto flyingRing = [&boss](uint64_t id) -> const BossWave* {
+        for (const auto& wave : boss.waves) {
+            if (wave.active && wave.ring && wave.lite && wave.id == id)
+                return &wave;
+        }
+        return nullptr;
+    };
+    if (boss.fireOrbRingEffect.IsSet()) {
+        for (const auto& wave : boss.waves) {
+            if (!wave.active || !wave.ring || !wave.lite)
+                continue;
+            bool shown = false;
+            for (const auto& ring : boss.fx.rainRings)
+                shown = shown || (ring.handle.IsValid() && ring.id == wave.id);
+            for (auto& ring : boss.fx.rainRings) {
+                if (shown || ring.handle.IsValid())
+                    continue;
+                ring = {};
+                ring.id = wave.id;
+                ring.scale = wave.radius / std::max(0.01f, boss.ringEffectRadius);
+                ring.center = {wave.position.x, boss.ground.y + boss.ringHeight, wave.position.z};
+                HIKARI::GameProjectVfxPlayRequest play{};
+                play.asset = VfxPlayback::Reference(boss.fireOrbRingEffect);
+                play.transform = Placed(ring.center, ring.scale);
+                play.randomSeed = static_cast<uint32_t>(wave.id);
+                play.parameters = RingParameters(true, 1.0f);
+                ring.handle = Start(world, play);
+                shown = true;
+            }
+        }
+    }
+    const float linger = std::max(boss.ringFadeSeconds, boss.ringSmokeSeconds);
+    for (auto& ring : boss.fx.rainRings) {
+        if (!ring.handle.IsValid())
+            continue;
+        if (!world.GetVfx().IsActive(ring.handle)) {
+            ring = {};
+            continue;
+        }
+        const BossWave* wave = flyingRing(ring.id);
+        if (wave != nullptr) {
+            ring.scale = wave->radius / std::max(0.01f, boss.ringEffectRadius);
+        } else {
+            if (ring.fade < 0.0f)
+                ring.fade = linger;
+            ring.fade -= seconds;
+            if (ring.fade <= 0.0f) {
+                StopHandle(world, ring.handle);
+                ring = {};
+                continue;
+            }
+        }
+        const float glow =
+            wave != nullptr
+                ? 1.0f
+                : std::clamp((ring.fade - (linger - boss.ringFadeSeconds)) / std::max(0.001f, boss.ringFadeSeconds),
+                             0.0f, 1.0f);
+        Send(world, ring.handle, Placed(ring.center, ring.scale), RingParameters(wave != nullptr, glow));
+    }
 }
 
 // 叩きつけの爆発：範囲爆発の叩きつけは、見えている左手の真下の地面から出す（骨格の体が出ていなければ足元）。
@@ -521,9 +585,9 @@ void WarmUp(HIKARI::WorldView& world, Boss& boss) {
         return;
     boss.fx.warmed = true;
     const HIKARI::VfxAsset* assets[] = {
-        &boss.fireOrbEffect,      &boss.fireOrbRingEffect,    &boss.detonateEffect,
-        &boss.detonateEffectLite, &boss.detonateFuseEffect,   &boss.spinPillarEffect,
-        &boss.fireRainBallEffect, &boss.fireRainImpactEffect, &boss.fireRainLaunchEffect};
+        &boss.fireOrbEffect,        &boss.fireOrbRingEffect, &boss.detonateEffect,     &boss.detonateEffectLite,
+        &boss.detonateFuseEffect,   &boss.spinPillarEffect,  &boss.fireRainBallEffect, &boss.fireRainImpactEffect,
+        &boss.fireRainLaunchEffect, &boss.fireOrbFallEffect};
     const Vec3 under{boss.ground.x, boss.ground.y - 200.0f, boss.ground.z};
     for (const HIKARI::VfxAsset* asset : assets) {
         if (!asset->IsSet())
@@ -660,12 +724,14 @@ void UpdateFireOrb(HIKARI::WorldView& world, Boss& boss, float alpha) {
     else
         StopHandle(world, boss.fx.fireOrbVfx);
 
+    // 落ちる間は専用の資産（小さい火球の写しで、炎の筋を玉のすぐ後ろに置き、炎の尾を玉に付いて行かせたもの）。
+    // 小さい火球の資産のままで大きくすると、玉の後ろに置いた筋や、世界に残る炎の尾が玉から離れて二つに見える。
     const float fallScale = orb.radius * boss.fireOrbFallEffectScale;
-    if (!rain || !orb.plunging || !boss.fireRainBallEffect.IsSet() || fallScale <= 0.0f) {
+    if (!rain || !orb.plunging || !boss.fireOrbFallEffect.IsSet() || fallScale <= 0.0f) {
         StopHandle(world, boss.fx.fireOrbFallVfx);
         return;
     }
-    StartOrSend(world, boss.fx.fireOrbFallVfx, VfxPlayback::Reference(boss.fireRainBallEffect),
+    StartOrSend(world, boss.fx.fireOrbFallVfx, VfxPlayback::Reference(boss.fireOrbFallEffect),
                 Placed(BossFireOrb::PlungePoint(orb, FramesSince(boss, orb.throwTick, alpha)), fallScale,
                        FallRotation(orb.from, orb.to)),
                 {});
@@ -734,6 +800,7 @@ void BossVisuals::Update(HIKARI::WorldView& world, Boss& boss, const BossBody* l
     WarmUp(world, boss);
     UpdateSlashes(world, boss, seconds, alpha);
     UpdateRing(world, boss, seconds);
+    UpdateRainRings(world, boss, seconds);
     PlayBlasts(world, boss, look);
     UpdateKnives(world, boss, alpha);
     UpdateMistShots(world, boss, seconds);
@@ -755,6 +822,10 @@ void BossVisuals::Stop(HIKARI::WorldView& world, Boss& boss) {
     }
     StopHandle(world, boss.fx.ringVfx);
     boss.fx.ringVfxId = 0;
+    for (auto& ring : boss.fx.rainRings) {
+        StopHandle(world, ring.handle);
+        ring = {};
+    }
     for (auto& handle : boss.fx.burstVfx)
         StopHandle(world, handle);
     for (auto& effect : boss.fx.slashEffects) {
