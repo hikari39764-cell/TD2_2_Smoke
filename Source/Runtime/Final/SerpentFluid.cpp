@@ -401,6 +401,11 @@ bool PlaceAbsorb(HIKARI::WorldView& world, const SerpentState* serpent, SerpentL
         VfxParameters::SetFloat(
             power, "input.power",
             Lerp(look.fluidAbsorbStreakHold, look.fluidAbsorbStreakSurge, Clamp01(serpent->absorbSurge)));
+        // 引きが始まった所で、遠くから口へ一斉に飛び込む筋（FinalShowShape が数え始める）。
+        const float implode = look.state.absorbImplodeTimer;
+        VfxParameters::SetFloat(
+            power, "input.implode",
+            implode >= 0.0f && implode < look.fluidAbsorbImplodeSeconds ? look.fluidAbsorbImplodeAmount : 0.0f);
         const bool streakPlaying = fluid.absorbStreakVfx.IsValid();
         if (!VfxPlayback::PlayOrUpdate(world, fluid.absorbStreakVfx, look.fluidAbsorbStreakEffect, at, power) &&
             streakPlaying)

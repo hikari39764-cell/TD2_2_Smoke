@@ -128,6 +128,13 @@ struct SerpentLookState {
     // （FinalShowShape が入れ、SerpentBoltEffects が落ちた瞬間の効果を出す）。
     std::array<SerpentBolt, 6> showStrikes{};
     std::array<float, 6> showStrikeGains{};
+    // 締めの吸い込み（FinalShowShape）：前のフレームの引きの強さ、引きが始まってからの秒（負は出していない）と、
+    // 何度目の引きか。一斉に飛び込む筋を出してからの秒（負は出していない。SerpentFluid が気流の筋の入力 implode
+    // に使う）。
+    float absorbSurgeSeen = 0.0f;
+    float absorbBoltSeconds = -1.0f;
+    uint32_t absorbBoltRound = 0;
+    float absorbImplodeTimer = -1.0f;
     size_t showStrikeCount = 0;
 };
 
@@ -508,12 +515,33 @@ struct SerpentLook : HIKARI::Component {
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, fluidAbsorbWispCarry, 0.6f,
           "…筋が、まわりの空気を連れて行く割合（筋の進む速さに対して。0 で連れて行かない）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fluidAbsorbImplodeSeconds, 0.06f,
+          "引きが始まった時に、遠くから口へ一斉に飛び込む筋（気流の筋のエフェクトの入力 implode）を出す長さ "
+          "(秒。0 で出さない)",
+          HIKARI::Range(0.0f, 0.5f),
+          HIKARI::Tip("資産 SerpentAbsorbStreaks の層 Implode Dark／Implode Pale が、この間だけ出る（入力 implode × "
+                      "層の出る数）。長くすると筋の殻が厚くなり、二重に見える。出る所・速さは層で調整する。"))
+    FIELD(float, fluidAbsorbImplodeAmount, 1.0f, "…その間の入力 implode の値（飛び込む筋の数の倍率）",
+          HIKARI::Range(0.0f, 4.0f))
     NOTE("締めの演出で、大蛇がひょうたんへ吸い込まれる間の煙です。体の煙の源は、口へ続く渦の道を体と一緒に滑り、"
          "口では「口で煙を食べる源」が実際に煙を消します。煙を力で遠くから運ぶことはしません：口の吸い込み・引き・"
          "回しは、口の近くの煙の流れを見せるための物で、強くしすぎると煙が域の外へ飛びます。体から離れた所の流れは、"
          "煙の筋（体の面から口へ、巻きながら飛ぶ煙の点）で見せます。色・濃さ・消える速さは、域の資産"
          "（SerpentAbsorbField）で調整します。")
 
+    FIELD(int, absorbBoltCount, 4, "引くたびに、体からひょうたんの口へ走る雷の数（0 で出さない）", HIKARI::Range(0, 6),
+          HIKARI::Group("吸い込みの雷"),
+          HIKARI::Tip("捕まえる所と、引き（Serpent.absorbYanks）が始まるたびに出る。口で放電が弾け、落ちた瞬間の効果"
+                      "（boltStrikeEffect）が口と体の上に出る。"))
+    FIELD(float, absorbBoltNear, 14.0f, "…いちばん近い雷が出る所（体の、口の側の端からの長さ m）",
+          HIKARI::Range(0.0f, 200.0f))
+    FIELD(float, absorbBoltFar, 70.0f, "…いちばん遠い雷が出る所（体の、口の側の端からの長さ m）",
+          HIKARI::Range(0.0f, 300.0f))
+    FIELD(float, absorbBoltGain, 1.2f, "…雷の太さと明るさ（雷に対する倍率）", HIKARI::Range(0.05f, 3.0f))
+    FIELD(float, absorbBoltBurst, 6.0f, "…口で弾ける放電の大きさ (m)", HIKARI::Range(0.5f, 40.0f))
+    FIELD(float, absorbBoltStagger, 0.05f, "…1 本ごとの遅れ (秒)", HIKARI::Range(0.0f, 0.5f))
+    FIELD(float, absorbBoltTrigger, 0.12f, "引きが始まったと見る、引きの強さ（Serpent の absorbSurge。0〜1）",
+          HIKARI::Range(0.01f, 0.9f))
     FIELD(HIKARI::Color3, lookEyeColor, (HIKARI::Color3{1.0f, 0.3f, 0.05f}), "目の光の色", HIKARI::Group("目"))
     FIELD(float, lookEyeIntensity, 7.0f, "目の光の強さ（画面の白が 1。0 で目を出さない）", HIKARI::Range(0.0f, 64.0f))
     FIELD(float, lookEyeSize, 0.085f, "目の細い方の大きさ (頭の半径に対する倍率)", HIKARI::Range(0.02f, 1.0f))
