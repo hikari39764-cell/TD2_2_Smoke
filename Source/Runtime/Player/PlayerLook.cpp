@@ -893,27 +893,28 @@ void StepLayerCatch(const HIKARI::AnimationView& animation, uint64_t handle, Pla
     look.catchLeft = std::max(0.0f, look.catchLeft - dt);
 }
 
-// ひょうたんを右手だけに置く度合いを、目標へ gourdCarrySeconds で寄せる（重ねが打ち切られた・替わった時に、右手と
-// 両手の間を 1 フレームで跳ばないように）。ひょうたんが背中にある間（前のフレームの持ち替えが 0）は見えないのですぐ合わせる。
-void StepRightHand(PlayerLook& look, float target, float dt) {
+// ひょうたんを右手だけに置く度合いを、目標へ seconds（ふだんは gourdCarrySeconds、演出が持たせる間は showHandSeconds）で
+// 寄せる（重ねが打ち切られた・替わった時に、右手と両手の間を 1 フレームで跳ばないように）。ひょうたんが背中にある間（前の
+// フレームの持ち替えが 0）は見えないのですぐ合わせる。
+void StepRightHand(PlayerLook& look, float target, float dt, float seconds) {
     const float goal = VectorMath::Clamp01(target);
-    if (look.carry <= 0.0f || look.gourdCarrySeconds <= 0.0f) {
+    if (look.carry <= 0.0f || seconds <= 0.0f) {
         look.rightHand = goal;
         return;
     }
-    const float step = dt / look.gourdCarrySeconds;
+    const float step = dt / seconds;
     look.rightHand =
         look.rightHand < goal ? std::min(goal, look.rightHand + step) : std::max(goal, look.rightHand - step);
 }
 
 // 左手だけに置く度合いを、右手と同じ決まりで寄せる。
-void StepLeftHand(PlayerLook& look, float target, float dt) {
+void StepLeftHand(PlayerLook& look, float target, float dt, float seconds) {
     const float goal = VectorMath::Clamp01(target);
-    if (look.carry <= 0.0f || look.gourdCarrySeconds <= 0.0f) {
+    if (look.carry <= 0.0f || seconds <= 0.0f) {
         look.leftHand = goal;
         return;
     }
-    const float step = dt / look.gourdCarrySeconds;
+    const float step = dt / seconds;
     look.leftHand = look.leftHand < goal ? std::min(goal, look.leftHand + step) : std::max(goal, look.leftHand - step);
 }
 
@@ -930,13 +931,13 @@ void StepShowMouth(PlayerLook& look, float target, float dt) {
 }
 
 // 演出がひょうたんを手に持たせる間（look.showHold）：その時から手に持ち（持ち替えの時刻は演出の表が動きに合わせて
-// 決めるので、時間で運ばない）、右手・両手・左手の間は gourdCarrySeconds で寄せる。手に持つかを返す。
+// 決めるので、時間で運ばない）、右手・両手・左手の間は showHandSeconds で寄せる。手に持つかを返す。
 bool HoldForShow(PlayerLook& look, float dt) {
     look.carryDriven = true;
     look.carryTarget = 1.0f;
     look.aiming = false;
-    StepRightHand(look, look.showHold == kPlayerShowHoldRight ? 1.0f : 0.0f, dt);
-    StepLeftHand(look, look.showHold == kPlayerShowHoldLeft ? 1.0f : 0.0f, dt);
+    StepRightHand(look, look.showHold == kPlayerShowHoldRight ? 1.0f : 0.0f, dt, look.showHandSeconds);
+    StepLeftHand(look, look.showHold == kPlayerShowHoldLeft ? 1.0f : 0.0f, dt, look.showHandSeconds);
     StepShowMouth(look, look.showHold == kPlayerShowHoldDrink ? 1.0f : 0.0f, dt);
     return true;
 }
@@ -1012,7 +1013,7 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
     look.carryDriven = false;
     float rightTarget = 0.0f;
     if (!healing && sheathe < 0.0f && !lingering) {
-        StepRightHand(look, rightTarget, dt);
+        StepRightHand(look, rightTarget, dt, look.gourdCarrySeconds);
         if (!look.layerClip.empty()) {
             (void)animation.ClearMaskedPoseLayer(handle, look.layerBlendSeconds);
             look.layerClip.clear();
@@ -1046,7 +1047,7 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
         const float loop = std::max(0.1f, look.absorbLoopSeconds);
         time = std::fmod(look.absorbClock, loop) / loop;
     }
-    StepRightHand(look, rightTarget, dt);
+    StepRightHand(look, rightTarget, dt, look.gourdCarrySeconds);
     const float previousTime = look.layerTime;
     look.layerTime = VectorMath::Clamp01(time);
     // 重ねを別のクリップへ替える時は、混ぜずに替え、上半身の骨を前の姿から寄せる（エンジンは重ねのクリップを替える時、
@@ -1257,13 +1258,18 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         StepHealClock(look, player, state == PlayerState::Normal && !shooting && !absorbing, alpha, dt);
     // 演出のクリップを重ねている間は、上半身の重ねを止める（重ねは骨格に 1 つ）。
     const bool acting = PlayerLookCinematic::Step(animation, handle, look);
+    // 演出が手に持たせる間は、持つ手の度合いを HoldForShow だけで寄せる（クリップの持ち替え・上半身の重ねも毎フレーム
+    // 寄せるので、両方が逆へ寄せると、右手と両手の間で止まったまま動かない。同じ向きなら倍の速さで跳ぶ）。
+    const bool showHolding = look.showHoldFrame == frameIndex && look.showHold > 0;
+    const float rightHandBefore = look.rightHand;
     bool holding = acting
                        ? PlayerLookCinematic::StepCarry(look, dt)
                        : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
-    if (look.showHoldFrame == frameIndex && look.showHold > 0) {
+    if (showHolding) {
+        look.rightHand = rightHandBefore;
         holding = HoldForShow(look, dt);
     } else {
-        StepLeftHand(look, 0.0f, dt);
+        StepLeftHand(look, 0.0f, dt, look.gourdCarrySeconds);
         StepShowMouth(look, 0.0f, dt);
     }
     if (!acting)

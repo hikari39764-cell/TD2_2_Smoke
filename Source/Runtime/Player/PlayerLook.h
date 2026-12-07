@@ -187,10 +187,15 @@ struct PlayerLook : HIKARI::Component {
               "1.45 倍に合わせて (-0.1, -0.02, -0.06) から口元へ 4 cm 寄せた）。"))
     FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
           HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
-    FIELD(float, showMouthSeconds, 0.3f, "演出で飲む時、ひょうたんの口を口元へ向ける・戻す時間（秒）",
-          HIKARI::Range(0.0f, 2.0f),
+    FIELD(float, showMouthSeconds, 1.2f, "演出で飲む時、ひょうたんの口を口元へ向ける・戻す時間（秒）",
+          HIKARI::Range(0.0f, 3.0f),
           HIKARI::Tip(
-              "締めの演出で頭の上に掲げて飲む間、両手の間に置いたまま、口だけを口元（healMouthOffset）へ向ける。"))
+              "締めの演出で両手で捧げ持った所から、両手の間に置いたまま、口だけを口元（healMouthOffset）へ少しずつ"
+              "向ける（掲げて飲み始める前に向き終わる長さにする）。下ろす時も同じ長さで戻す。向け始める時刻は表 "
+              "Data/Final/ending_tracks.csv の g_mode 5 の始まり。"))
+    FIELD(float, showHandSeconds, 0.45f, "演出で持つ手を替える時間（秒）", HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip("締めの演出で、右手だけ・両手の間・左手だけの置き場所を替える時、この長さでなめらかに移す（短いと"
+                      "手が離れている所で跳んで見える）。替える時刻は表 Data/Final/ending_tracks.csv の g_mode。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
           HIKARI::Range(0.0f, 2.0f),
           HIKARI::Tip(
