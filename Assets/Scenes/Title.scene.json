@@ -54,7 +54,7 @@
               "$hikari.assetGuid": "6af4715958571805b6db49d2c307f5ca"
             },
             "columns": 16,
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~はじめるや"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~はじめるや設定画面全ウィンド音量戻"
           },
           "type": "TD2_2.SpriteFont"
         },
@@ -75,6 +75,11 @@
             }
           },
           "type": "TD2_2.TitleScreen"
+        },
+        {
+          "id": 3,
+          "properties": {},
+          "type": "TD2_2.SettingsMenu"
         }
       ],
       "editorLocked": false,

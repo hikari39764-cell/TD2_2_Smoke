@@ -1,0 +1,235 @@
+#include "SettingsMenu.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+
+#include "HIKARI/Extend/World.h"
+#include "HIKARI/Game/Ui.h"
+#include "HIKARI/Project/ActionViews.h"
+#include "HIKARI/Project/DisplaySettingsView.h"
+#include "../Boss/BossIntro.h"
+#include "../Boss/BossPhaseShift.h"
+#include "../Common/GameLog.h"
+#include "../Final/FinalEndingRules.h"
+#include "../Final/FinalPhaseRules.h"
+#include "../Opening/OpeningRules.h"
+#include "../Title/TitleScreen.h"
+#include "../Ui/SpriteFont.h"
+#include "../Ui/SpriteText.h"
+
+namespace Project_TD2_2 {
+namespace {
+
+constexpr float kScreenWidth = 1920.0f;
+constexpr float kScreenHeight = 1080.0f;
+constexpr std::string_view kSlot = "settings";
+constexpr std::string_view kUiContext = "UI";
+constexpr float kNavigatePress = 0.5f;
+constexpr float kNavigateRelease = 0.3f;
+constexpr int kScreenRow = 0;
+constexpr int kVolumeRow = 1;
+constexpr int kBackRow = 2;
+constexpr int kRowCount = 3;
+constexpr int kVolumeSteps = 10;
+
+void ApplyVolume(const SettingsData& data) {
+    HIKARI::Audio::SetBusVolume("Master", static_cast<float>(std::clamp(data.volume, 0, kVolumeSteps)) /
+                                              static_cast<float>(kVolumeSteps));
+}
+
+// 全画面は枠なしの全画面。ゲームの窓でない所（エディタの中の Play）では変えられないので、記録だけ残す。
+void ApplyScreen(const SettingsData& data) {
+    const HIKARI::DisplaySettingsView display = HIKARI::Extend::CurrentWorld().GetDisplaySettings();
+    HIKARI::GameProjectDisplaySettings settings{};
+    if (!display.GetSettings(settings))
+        return;
+    const bool full = settings.windowMode != HIKARI::GameProjectWindowMode::Windowed;
+    if (full == data.fullscreen)
+        return;
+    settings.windowMode =
+        data.fullscreen ? HIKARI::GameProjectWindowMode::Borderless : HIKARI::GameProjectWindowMode::Windowed;
+    const auto result = display.Apply(settings);
+    GameLog::InfoBounded<96>("Settings", "ApplyScreen fullscreen=%d result=%d", data.fullscreen ? 1 : 0,
+                             static_cast<int>(result));
+}
+
+// 保存があれば読んで効かせる。無ければ、いまの窓の状態を値にする（勝手に変えない）。
+void Load(SettingsMenu& menu) {
+    if (HIKARI::Save::Exists(kSlot) && HIKARI::Save::Read(kSlot, menu.data)) {
+        menu.data.volume = std::clamp(menu.data.volume, 0, kVolumeSteps);
+        ApplyScreen(menu.data);
+        ApplyVolume(menu.data);
+        return;
+    }
+    HIKARI::GameProjectDisplaySettings settings{};
+    if (HIKARI::Extend::CurrentWorld().GetDisplaySettings().GetSettings(settings))
+        menu.data.fullscreen = settings.windowMode != HIKARI::GameProjectWindowMode::Windowed;
+}
+
+// 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。
+bool CutscenePlaying() {
+    bool playing = false;
+    HIKARI::ForEach<BossIntro>(
+        [&](HIKARI::Entity, BossIntro& intro) { playing = playing || BossIntroRules::Cinematic(&intro); });
+    HIKARI::ForEach<BossPhaseShift>(
+        [&](HIKARI::Entity, BossPhaseShift& shift) { playing = playing || BossPhaseShiftRules::Cinematic(&shift); });
+    HIKARI::ForEach<FinalPhase>(
+        [&](HIKARI::Entity, FinalPhase& final) { playing = playing || FinalPhaseRules::HoldsPlayer(&final); });
+    HIKARI::ForEach<FinalEnding>(
+        [&](HIKARI::Entity, FinalEnding& ending) { playing = playing || FinalEndingRules::HoldsPlayer(&ending); });
+    HIKARI::ForEach<Opening>(
+        [&](HIKARI::Entity, Opening& opening) { playing = playing || OpeningRules::HoldsPlayer(opening); });
+    return playing;
+}
+
+void Open(SettingsMenu& menu) {
+    menu.open = true;
+    menu.openRequested = false;
+    menu.selected = kScreenRow;
+    menu.navigateHeld = true; // 開いた時に倒していた向きは数えない。
+    HIKARI::Input::SetContext(kUiContext, true);
+    if (!menu.onTitle)
+        HIKARI::Time::Pause(true);
+    GameLog::InfoBounded<96>("Settings", "Open title=%d", menu.onTitle ? 1 : 0);
+}
+
+void Close(SettingsMenu& menu) {
+    menu.open = false;
+    // タイトルは自分の間ずっと UI の入力を使うので、切らない。
+    if (!menu.onTitle) {
+        HIKARI::Input::SetContext(kUiContext, false);
+        HIKARI::Time::Pause(false);
+    }
+    const bool saved = HIKARI::Save::Write(kSlot, menu.data);
+    GameLog::InfoBounded<128>("Settings", "Close fullscreen=%d volume=%d saved=%d", menu.data.fullscreen ? 1 : 0,
+                              menu.data.volume, saved ? 1 : 0);
+}
+
+void Change(SettingsMenu& menu, int row, int step) {
+    if (row == kScreenRow) {
+        menu.data.fullscreen = !menu.data.fullscreen;
+        ApplyScreen(menu.data);
+    } else if (row == kVolumeRow) {
+        const int next = std::clamp(menu.data.volume + step, 0, kVolumeSteps);
+        if (next == menu.data.volume)
+            return;
+        menu.data.volume = next;
+        ApplyVolume(menu.data);
+    }
+    GameLog::InfoBounded<96>("Settings", "Change fullscreen=%d volume=%d", menu.data.fullscreen ? 1 : 0,
+                             menu.data.volume);
+}
+
+float RowY(const SettingsMenu& menu, int row) { return menu.rowTopY + menu.rowGap * static_cast<float>(row); }
+
+// 閉じる時は false。
+bool Control(SettingsMenu& menu) {
+    const HIKARI::Vec3 stick = HIKARI::Input::Move("UI.Navigate");
+    const float strength = std::max(std::abs(stick.x), std::abs(stick.z));
+    if (!menu.navigateHeld && strength >= kNavigatePress) {
+        menu.navigateHeld = true;
+        if (std::abs(stick.z) >= std::abs(stick.x))
+            menu.selected = (menu.selected + (stick.z > 0.0f ? kRowCount - 1 : 1)) % kRowCount;
+        else
+            Change(menu, menu.selected, stick.x > 0.0f ? 1 : -1);
+    } else if (menu.navigateHeld && strength <= kNavigateRelease) {
+        menu.navigateHeld = false;
+    }
+
+    // マウス：重ねた項目を選ぶ。値の項目は、値の左側を押すと下げ、右側を押すと上げる。
+    HIKARI::GameProjectPointerState pointer{};
+    const bool hasPointer =
+        HIKARI::Extend::CurrentWorld().GetInput().GetPointerState(pointer) && pointer.valid != 0u;
+    const float left = menu.labelX;
+    const float right = menu.valueX + menu.arrowGap + menu.textSize;
+    for (int row = 0; row < kRowCount; ++row) {
+        const float top = RowY(menu, row) - menu.rowGap * 0.5f;
+        const float pointerY = pointer.normalizedY * kScreenHeight;
+        const float pointerX = pointer.normalizedX * kScreenWidth;
+        if (hasPointer && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap)
+            menu.selected = row;
+        if (HIKARI::Ui::Button("", left, top, right - left, menu.rowGap)) {
+            if (row == kBackRow)
+                return false;
+            Change(menu, row, pointerX < menu.valueX ? -1 : 1);
+        }
+    }
+
+    if (HIKARI::Input::Pressed("UI.Submit")) {
+        if (menu.selected == kBackRow)
+            return false;
+        // 音量は決定では回らない（左右で変える）。
+        if (menu.selected == kScreenRow)
+            Change(menu, kScreenRow, 1);
+    }
+    return !HIKARI::Input::Pressed("UI.Cancel") && !HIKARI::Input::Pressed("Gameplay.Menu");
+}
+
+void Centered(SpriteFont& font, std::string_view text, float x, float middle, float size, HIKARI::Color color) {
+    SpriteText::Draw(font, text, x - SpriteText::Measure(font, text, size) * 0.5f, middle - size * 0.5f, size, color);
+}
+
+void Draw(const SettingsMenu& menu, SpriteFont& font) {
+    // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る。
+    SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f,
+                    menu.onTitle ? menu.titleShadeColor : menu.shadeColor);
+    Centered(font, menu.titleText, kScreenWidth * 0.5f, menu.headingY, menu.headingSize, menu.selectedColor);
+    const std::string volume = std::to_string(menu.data.volume);
+    for (int row = 0; row < kRowCount; ++row) {
+        const float middle = RowY(menu, row);
+        const bool selected = row == menu.selected;
+        const HIKARI::Color color = selected ? menu.selectedColor : menu.textColor;
+        if (selected)
+            SpriteText::Box(font, menu.labelX - 36.0f, middle - 20.0f, 4.0f, 40.0f, menu.markColor);
+        const std::string& label = row == kScreenRow   ? menu.screenText
+                                   : row == kVolumeRow ? menu.volumeText
+                                                       : menu.backText;
+        SpriteText::Draw(font, label, menu.labelX, middle - menu.textSize * 0.5f, menu.textSize, color);
+        if (row == kBackRow)
+            continue;
+        const std::string& value = row == kVolumeRow       ? volume
+                                   : menu.data.fullscreen ? menu.fullscreenText
+                                                          : menu.windowText;
+        Centered(font, value, menu.valueX, middle, menu.textSize, color);
+        Centered(font, "<", menu.valueX - menu.arrowGap, middle, menu.textSize, color);
+        Centered(font, ">", menu.valueX + menu.arrowGap, middle, menu.textSize, color);
+    }
+}
+
+} // namespace
+
+void SettingsMenu::OnStart() {
+    openRequested = false;
+    open = false;
+    onTitle = Get<TitleScreen>() != nullptr;
+    Load(*this);
+}
+
+void SettingsMenu::OnDestroy() {
+    if (open)
+        Close(*this);
+}
+
+void SettingsMenuSystem::LateUpdate() {
+    HIKARI::ForEach<SettingsMenu>([](HIKARI::Entity entity, SettingsMenu& menu) {
+        SpriteFont* font = entity.Get<SpriteFont>();
+        if (font == nullptr)
+            return;
+        if (!menu.open) {
+            // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
+            const bool pressed = !menu.onTitle && HIKARI::Input::Pressed("Gameplay.Menu") &&
+                                 !HIKARI::Input::Down("Gameplay.Sprint") && !CutscenePlaying();
+            if (!menu.openRequested && !pressed)
+                return;
+            // 開いたフレームは、開くのに使った入力を読まない。
+            Open(menu);
+        } else if (!Control(menu)) {
+            Close(menu);
+            return;
+        }
+        Draw(menu, *font);
+    });
+}
+
+} // namespace Project_TD2_2

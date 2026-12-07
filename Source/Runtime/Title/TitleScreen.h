@@ -7,7 +7,7 @@
 namespace Project_TD2_2 {
 
 // タイトル画面（配置は「縦に吊るす」）。暗い地の右寄りに、漢字の題字の「霧」と「咲」を縦に重ね、上から細い線で
-// 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・やめる）を縦に並べる。
+// 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・設定・やめる）を縦に並べる。
 // 霧と咲は一枚の題字の絵を左右に分けて描く。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の
 // SpriteFont で描く。マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
 // 地は 3D の場面（Title の場面のカメラ・黒い空の環境・流れ落ちる煙の特殊効果）で、この部品はその上に描く。
@@ -46,11 +46,12 @@ struct TitleScreen : HIKARI::Component {
     FIELD(HIKARI::Color, logoColor, (HIKARI::Color{0.93f, 0.91f, 0.86f, 0.55f}), "英字の題字の色（薄さは a）")
 
     FIELD(std::string, startText, "はじめる", "はじめるボタンの文", HIKARI::Group("ボタン"))
+    FIELD(std::string, settingsText, "設定", "設定ボタンの文（同じ物体の「設定画面」を開く）")
     FIELD(std::string, quitText, "やめる", "やめるボタンの文")
     FIELD(HIKARI::SceneAsset, startScene, {}, "はじめるで移る場面")
     FIELD(float, buttonLeftX, 160.0f, "ボタンの左端（選んでいる印の棒の位置、px）", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
-    FIELD(float, buttonTopY, 812.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, buttonTopY, 764.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
           HIKARI::Step(1.0f))
     FIELD(float, buttonGap, 96.0f, "ボタンとボタンの間（真ん中から真ん中まで、px）", HIKARI::Range(0.0f, 500.0f),
           HIKARI::Step(1.0f))

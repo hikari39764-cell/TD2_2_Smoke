@@ -11,6 +11,7 @@
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 #include "../Common/VfxPlayback.h"
+#include "../Settings/SettingsMenu.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 
@@ -19,9 +20,10 @@ namespace {
 
 constexpr float kScreenWidth = 1920.0f;
 constexpr float kScreenHeight = 1080.0f;
-constexpr int kButtonCount = 2;
+constexpr int kButtonCount = 3;
 constexpr int kStartButton = 0;
-constexpr int kQuitButton = 1;
+constexpr int kSettingsButton = 1;
+constexpr int kQuitButton = 2;
 // UI の入力（ProjectSettings/Input/ui.inputmap.json）。始めは切れているので、この画面の間だけ入れる。
 constexpr std::string_view kUiContext = "UI";
 constexpr std::string_view kNavigateAction = "UI.Navigate";
@@ -88,7 +90,9 @@ void DrawImage(const HIKARI::Texture& texture, float centerX, float centerY, flo
 float ButtonTextX(const TitleScreen& title) { return title.buttonLeftX + title.markWidth + title.markGap; }
 
 const std::string& ButtonText(const TitleScreen& title, int button) {
-    return button == kStartButton ? title.startText : title.quitText;
+    return button == kStartButton      ? title.startText
+           : button == kSettingsButton ? title.settingsText
+                                       : title.quitText;
 }
 
 float ButtonCenterY(const TitleScreen& title, int button) {
@@ -162,7 +166,10 @@ void TitleScreen::Update(float dt) {
 
     // 選ぶ・押す（押した後と、始めに黒のまま待っている間は受けない）。
     const bool waiting = time < blackHoldSeconds;
-    if (chosen < 0 && !waiting) {
+    SettingsMenu* settings = Get<SettingsMenu>();
+    // 設定画面が開いている間は、後ろのボタンは受けない。
+    const bool covered = settings != nullptr && (settings->open || settings->openRequested);
+    if (chosen < 0 && !waiting && !covered) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
         if (!navigateHeld && std::abs(vertical) >= kNavigatePress) {
             navigateHeld = true;
@@ -187,8 +194,15 @@ void TitleScreen::Update(float dt) {
             chosen = selected;
         if (chosen >= 0) {
             selected = chosen;
-            GameLog::InfoBounded<96>("Title", "Choose button=%s", chosen == kStartButton ? "Start" : "Quit");
-            if (chosen == kStartButton)
+            GameLog::InfoBounded<96>("Title", "Choose button=%s",
+                                     chosen == kStartButton      ? "Start"
+                                     : chosen == kSettingsButton ? "Settings"
+                                                                 : "Quit");
+            if (chosen == kSettingsButton) {
+                if (settings != nullptr)
+                    settings->openRequested = true;
+                chosen = -1;
+            } else if (chosen == kStartButton)
                 BeginStart(*this);
         }
     } else if (chosen >= 0) {

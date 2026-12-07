@@ -1,2 +1,3 @@
 # タイトル画面のボタンの字（Tools/SpriteFont/MakeSpriteFont.ps1 で Assets/UI/Title/TitleFont.png を作る）
 はじめるやめる
+設定画面全ウィンドウ音量戻る
