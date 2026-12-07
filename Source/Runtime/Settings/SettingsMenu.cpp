@@ -28,9 +28,10 @@ constexpr std::string_view kUiContext = "UI";
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
 constexpr int kScreenRow = 0;
-constexpr int kVolumeRow = 1;
-constexpr int kBackRow = 2;
-constexpr int kRowCount = 3;
+constexpr int kGraphicsRow = 1;
+constexpr int kVolumeRow = 2;
+constexpr int kBackRow = 3;
+constexpr int kRowCount = 4;
 constexpr int kVolumeSteps = 10;
 
 void ApplyVolume(const SettingsData& data) {
@@ -38,33 +39,55 @@ void ApplyVolume(const SettingsData& data) {
                                               static_cast<float>(kVolumeSteps));
 }
 
-// 全画面は枠なしの全画面。ゲームの窓でない所（エディタの中の Play）では変えられないので、記録だけ残す。
-void ApplyScreen(const SettingsData& data) {
+// 描画の 2 つのモードが変えるのは、アンチエイリアスと内部で描く解像度だけ（出力は 1080p のまま）。影・雲・煙などの
+// 質はプロジェクト共通の設定（render_quality.json）で、ゲームの実行中には変えられない。
+//   画質優先：DLSS Quality（内部は約 720p）。DLSS が使えない GPU では 1080p の TAA。
+//   速度優先：DLSS Performance（内部は 540p）。DLSS が使えない GPU では 720p の TAA。
+void SetGraphics(const HIKARI::DisplaySettingsView& display, bool performance,
+                 HIKARI::GameProjectDisplaySettings& settings) {
+    HIKARI::GameProjectDisplayCapabilities capabilities{};
+    const bool dlss = display.GetCapabilities(capabilities) &&
+                      capabilities.Supports(HIKARI::GameProjectAntiAliasing::DLSS);
+    settings.antiAliasing = dlss ? HIKARI::GameProjectAntiAliasing::DLSS : HIKARI::GameProjectAntiAliasing::TAA;
+    settings.dlssQuality =
+        performance ? HIKARI::GameProjectDlssQuality::Performance : HIKARI::GameProjectDlssQuality::Quality;
+    settings.renderResolution = !dlss && performance ? HIKARI::GameProjectDisplayResolution::P720
+                                                     : HIKARI::GameProjectDisplayResolution::P1080;
+}
+
+// 画面と描画の設定を 1 回でまとめて頼む（別々に頼むと、後の方が前の分を元の値で上書きする）。全画面は枠なしの
+// 全画面。ゲームの窓でない所（無頭の実行など）では変えられないので、記録だけ残す。
+void ApplyDisplay(const SettingsData& data) {
     const HIKARI::DisplaySettingsView display = HIKARI::Extend::CurrentWorld().GetDisplaySettings();
     HIKARI::GameProjectDisplaySettings settings{};
     if (!display.GetSettings(settings))
         return;
-    const bool full = settings.windowMode != HIKARI::GameProjectWindowMode::Windowed;
-    if (full == data.fullscreen)
+    const HIKARI::GameProjectDisplaySettings before = settings;
+    if ((settings.windowMode != HIKARI::GameProjectWindowMode::Windowed) != data.fullscreen)
+        settings.windowMode =
+            data.fullscreen ? HIKARI::GameProjectWindowMode::Borderless : HIKARI::GameProjectWindowMode::Windowed;
+    SetGraphics(display, data.performance, settings);
+    if (settings == before)
         return;
-    settings.windowMode =
-        data.fullscreen ? HIKARI::GameProjectWindowMode::Borderless : HIKARI::GameProjectWindowMode::Windowed;
     const auto result = display.Apply(settings);
-    GameLog::InfoBounded<96>("Settings", "ApplyScreen fullscreen=%d result=%d", data.fullscreen ? 1 : 0,
-                             static_cast<int>(result));
+    GameLog::InfoBounded<192>("Settings", "ApplyDisplay fullscreen=%d performance=%d aa=%d dlss=%d result=%d",
+                              data.fullscreen ? 1 : 0, data.performance ? 1 : 0,
+                              static_cast<int>(settings.antiAliasing), static_cast<int>(settings.dlssQuality),
+                              static_cast<int>(result));
 }
 
-// 保存があれば読んで効かせる。無ければ、いまの窓の状態を値にする（勝手に変えない）。
+// 保存があれば読んで効かせる。無ければ、窓はいまの状態のままにし、描画は画質優先にする。
 void Load(SettingsMenu& menu) {
     if (HIKARI::Save::Exists(kSlot) && HIKARI::Save::Read(kSlot, menu.data)) {
         menu.data.volume = std::clamp(menu.data.volume, 0, kVolumeSteps);
-        ApplyScreen(menu.data);
+        ApplyDisplay(menu.data);
         ApplyVolume(menu.data);
         return;
     }
     HIKARI::GameProjectDisplaySettings settings{};
     if (HIKARI::Extend::CurrentWorld().GetDisplaySettings().GetSettings(settings))
         menu.data.fullscreen = settings.windowMode != HIKARI::GameProjectWindowMode::Windowed;
+    ApplyDisplay(menu.data);
 }
 
 // 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。
@@ -102,14 +125,18 @@ void Close(SettingsMenu& menu) {
         HIKARI::Time::Pause(false);
     }
     const bool saved = HIKARI::Save::Write(kSlot, menu.data);
-    GameLog::InfoBounded<128>("Settings", "Close fullscreen=%d volume=%d saved=%d", menu.data.fullscreen ? 1 : 0,
-                              menu.data.volume, saved ? 1 : 0);
+    GameLog::InfoBounded<160>("Settings", "Close fullscreen=%d performance=%d volume=%d saved=%d",
+                              menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume,
+                              saved ? 1 : 0);
 }
 
 void Change(SettingsMenu& menu, int row, int step) {
     if (row == kScreenRow) {
         menu.data.fullscreen = !menu.data.fullscreen;
-        ApplyScreen(menu.data);
+        ApplyDisplay(menu.data);
+    } else if (row == kGraphicsRow) {
+        menu.data.performance = !menu.data.performance;
+        ApplyDisplay(menu.data);
     } else if (row == kVolumeRow) {
         const int next = std::clamp(menu.data.volume + step, 0, kVolumeSteps);
         if (next == menu.data.volume)
@@ -117,8 +144,8 @@ void Change(SettingsMenu& menu, int row, int step) {
         menu.data.volume = next;
         ApplyVolume(menu.data);
     }
-    GameLog::InfoBounded<96>("Settings", "Change fullscreen=%d volume=%d", menu.data.fullscreen ? 1 : 0,
-                             menu.data.volume);
+    GameLog::InfoBounded<128>("Settings", "Change fullscreen=%d performance=%d volume=%d",
+                              menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume);
 }
 
 float RowY(const SettingsMenu& menu, int row) { return menu.rowTopY + menu.rowGap * static_cast<float>(row); }
@@ -160,8 +187,8 @@ bool Control(SettingsMenu& menu) {
         if (menu.selected == kBackRow)
             return false;
         // 音量は決定では回らない（左右で変える）。
-        if (menu.selected == kScreenRow)
-            Change(menu, kScreenRow, 1);
+        if (menu.selected != kVolumeRow)
+            Change(menu, menu.selected, 1);
     }
     return !HIKARI::Input::Pressed("UI.Cancel") && !HIKARI::Input::Pressed("Gameplay.Menu");
 }
@@ -182,15 +209,17 @@ void Draw(const SettingsMenu& menu, SpriteFont& font) {
         const HIKARI::Color color = selected ? menu.selectedColor : menu.textColor;
         if (selected)
             SpriteText::Box(font, menu.labelX - 36.0f, middle - 20.0f, 4.0f, 40.0f, menu.markColor);
-        const std::string& label = row == kScreenRow   ? menu.screenText
-                                   : row == kVolumeRow ? menu.volumeText
-                                                       : menu.backText;
+        const std::string& label = row == kScreenRow     ? menu.screenText
+                                   : row == kGraphicsRow ? menu.graphicsText
+                                   : row == kVolumeRow   ? menu.volumeText
+                                                         : menu.backText;
         SpriteText::Draw(font, label, menu.labelX, middle - menu.textSize * 0.5f, menu.textSize, color);
         if (row == kBackRow)
             continue;
-        const std::string& value = row == kVolumeRow       ? volume
-                                   : menu.data.fullscreen ? menu.fullscreenText
-                                                          : menu.windowText;
+        const std::string& value =
+            row == kVolumeRow     ? volume
+            : row == kGraphicsRow ? (menu.data.performance ? menu.performanceText : menu.qualityText)
+                                  : (menu.data.fullscreen ? menu.fullscreenText : menu.windowText);
         Centered(font, value, menu.valueX, middle, menu.textSize, color);
         Centered(font, "<", menu.valueX - menu.arrowGap, middle, menu.textSize, color);
         Centered(font, ">", menu.valueX + menu.arrowGap, middle, menu.textSize, color);

@@ -2100,7 +2100,7 @@
             "atlas": {
               "$hikari.assetGuid": "2731a4a6826e73f0f4577aef1c74494a"
             },
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る描質優先速度"
           },
           "type": "TD2_2.SpriteFont"
         },

@@ -10,10 +10,11 @@ namespace Project_TD2_2 {
 struct SettingsData {
     HIKARI_DATA(SettingsData)
     FIELD(bool, fullscreen, false, "全画面")
+    FIELD(bool, performance, false, "速度優先（false は画質優先）")
     FIELD(int, volume, 8, "音量（0〜10）", HIKARI::Range(0, 10))
 };
 
-// 設定画面（画面モードと音量）。同じ物体の「スプライトフォント」で描く。タイトルではタイトル画面の「設定」から、
+// 設定画面（画面モード・描画・音量）。同じ物体の「スプライトフォント」で描く。タイトルではタイトル画面の「設定」から、
 // 戦場ではメニューの入力（P / Start）で開き、開いている間はゲームを止める。値は閉じた時に保存する。
 struct SettingsMenu : HIKARI::Component {
     HIKARI_COMPONENT(SettingsMenu, "設定画面")
@@ -23,6 +24,9 @@ struct SettingsMenu : HIKARI::Component {
     FIELD(std::string, screenText, "画面", "画面の項目の名前")
     FIELD(std::string, fullscreenText, "全画面", "…全画面の時の値")
     FIELD(std::string, windowText, "ウィンドウ", "…ウィンドウの時の値")
+    FIELD(std::string, graphicsText, "描画", "描画の項目の名前")
+    FIELD(std::string, qualityText, "画質優先", "…画質優先の時の値")
+    FIELD(std::string, performanceText, "速度優先", "…速度優先の時の値")
     FIELD(std::string, volumeText, "音量", "音量の項目の名前")
     FIELD(std::string, backText, "戻る", "閉じる項目の名前")
 
