@@ -25,11 +25,16 @@ std::string CellOf(const Row& row, int column) {
                                                                    : std::string{};
 }
 
-// 区間の表の 1 行（当たり 1 回）。
+// 区間の表の「向き」の列にこう書いた行は、当たりを出さない区間（溜めの構えへ刀を動かす所など）。
+// 当たりも剣気も出さず、技の時間（前隙の終わり・攻撃中の長さ）だけを決める。
+constexpr std::string_view kNoHitDirection = "なし";
+
+// 区間の表の 1 行（当たり 1 回。hit が false なら当たりを出さない区間）。
 struct ClipHit {
     int start = 0;
     int end = 0;
     std::optional<BossStrikeDirection> direction;
+    bool hit = true;
 };
 
 std::vector<std::pair<std::string, int>> ReadClipLengths(std::string_view clipsCsv) {
@@ -74,7 +79,9 @@ std::vector<std::pair<std::string, ClipHit>> ReadClipHits(std::string_view segme
                                    "」の当たりの始め・終わり F が読めません（終わりは始めより後）");
                 continue;
             }
-            ClipHit hit{RoundHalfUp(*a), RoundHalfUp(*b), DirectionOf(CellOf(segmentRows[r], direction))};
+            const std::string directionText = CellOf(segmentRows[r], direction);
+            const bool noHit = directionText == kNoHitDirection;
+            ClipHit hit{RoundHalfUp(*a), RoundHalfUp(*b), noHit ? std::nullopt : DirectionOf(directionText), !noHit};
             hits.emplace_back(move, hit);
         }
     }
@@ -110,26 +117,33 @@ void BossMoveTable::ApplyClips(std::string_view clipsCsv, std::string_view segme
         if (own.empty())
             continue;
         std::sort(own.begin(), own.end(), [](const ClipHit& a, const ClipHit& b) { return a.start < b.start; });
-        bool valid = own.front().start >= 1 && own.back().end <= clipFrames;
+        bool valid = own.front().start >= 1 && own.back().end <= clipFrames &&
+                     std::any_of(own.begin(), own.end(), [](const ClipHit& hit) { return hit.hit; });
         for (size_t k = 1; k < own.size(); ++k)
             valid = valid && own[k].start >= own[k - 1].end;
         if (!valid) {
             warnings.push_back("区間の表：技「" + move.name + "」の当たりが重なっているか、クリップ「" + move.clip +
-                               "」（" + std::to_string(clipFrames) + " F）の外にあります。表の長さのままにします");
+                               "」（" + std::to_string(clipFrames) + " F）の外にあるか、当たりが 1 つもありません。" +
+                               "表の長さのままにします");
             continue;
         }
-        // 一撃ぶんの値は表の一撃を写し、向きだけ区間の表で替える。
+        // 一撃ぶんの値は表の一撃を写し、向きだけ区間の表で替える。当たりを出さない区間は一撃に数えない
+        // （刀の番号は当たりの区間だけで 0, 1, …。当たりを出さない区間と間は、次の当たりの番号を持つ）。
         const std::vector<BossStrikeData> base = move.strikes;
         move.strikes.clear();
         move.segments.clear();
+        size_t strikes = 0;
         for (size_t k = 0; k < own.size(); ++k) {
-            BossStrikeData strike = base.empty() ? BossStrikeData{} : base[std::min(k, base.size() - 1)];
+            if (k > 0 && own[k].start > own[k - 1].end)
+                move.segments.push_back({own[k].start - own[k - 1].end, false, static_cast<int>(strikes)});
+            move.segments.push_back({own[k].end - own[k].start, own[k].hit, static_cast<int>(strikes)});
+            if (!own[k].hit)
+                continue;
+            BossStrikeData strike = base.empty() ? BossStrikeData{} : base[std::min(strikes, base.size() - 1)];
             if (own[k].direction)
                 strike.direction = *own[k].direction;
             move.strikes.push_back(strike);
-            if (k > 0 && own[k].start > own[k - 1].end)
-                move.segments.push_back({own[k].start - own[k - 1].end, false, static_cast<int>(k)});
-            move.segments.push_back({own[k].end - own[k].start, true, static_cast<int>(k)});
+            ++strikes;
         }
         move.pre = own.front().start;
         move.act = 0;

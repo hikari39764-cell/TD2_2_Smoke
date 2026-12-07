@@ -84,8 +84,10 @@ struct BossRuntime : HIKARI::Component {
     bool dashLanded = false;
     HIKARI::GameProjectFloat3 dashFrom{};
     HIKARI::GameProjectFloat3 dashTo{};
-    // 範囲爆発の跳び込みの長さ (F。跳んだ時の、輪を放つまでの残り)。跳んでいる間は dashStarted、弧は dashFrom→dashTo。
+    // 範囲爆発の跳び込みの長さ (F。跳んだ時の、輪を放つまでの残り)。跳んでいる間は dashStarted、降りる道は dashFrom→dashTo。
     int leapTotal = 0;
+    // 範囲爆発の跳び込みで、降り始めて着地点（dashTo）を決めた。
+    bool burstDropAimed = false;
     std::vector<bool> segmentDone;
     std::array<BossSwing, 16> swings{};
     // 溜めの揺らぎ：前隙の windupHoldAt F 目で、あと windupHold F だけ構えたまま止まる。

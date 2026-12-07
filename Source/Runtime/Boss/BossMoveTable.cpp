@@ -647,7 +647,9 @@ void ReadMoveDetails(const RawMove& raw, const BossTypeDefaults& defaults, BossM
     move.homing = static_cast<float>(NumberOf(raw[Column::Homing]).value_or(defaults.homing));
     move.side = static_cast<float>(NumberOf(raw[Column::Side]).value_or(0.0));
     move.preShift = static_cast<float>(NumberOf(raw[Column::PreShift]).value_or(0.0));
-    move.slideIn = static_cast<float>(std::max(0.0, NumberOf(raw[Column::SlideIn]).value_or(0.0)));
+    const std::optional<double> slideIn = NumberOf(raw[Column::SlideIn]);
+    move.slideIn = static_cast<float>(std::max(0.0, slideIn.value_or(0.0)));
+    move.holdPre = slideIn.has_value() && *slideIn <= 0.0;
     move.clip = Trim(raw[Column::Animation]);
     move.actSpin = static_cast<float>(NumberOf(raw[Column::ActSpin]).value_or(0.0) * std::numbers::pi / 180.0);
     {

@@ -52,38 +52,69 @@ int FramesToRing(const Boss& boss, const BossMove& move) {
     return -1;
 }
 
-// 範囲爆発の跳び込み：輪を放つ（叩きつける）burstLeapFrames F 前に飛び上がり、跳んだ瞬間のプレイヤーの所
-// （burstLeapStop m 手前、burstLeapMax m まで）へ弧を描いて降り、輪を放つ tick（ringCountdown が 0）に着地する。
-// 着地した所で SpinAct が輪を放つ。輪ごと（二連撃なら 2 回）に跳ぶ。跳んでいる間は向きをプレイヤーへ寄せる。
+// 範囲爆発の跳び込み：輪を放つ（叩きつける）burstLeapFrames F 前（2 回目からは burstLeapFramesLater F 前）に飛び上がる。初めの burstLeapRiseShare の間は
+// （溜め）その場で真上へ上がり、頂上で止まる。残りの間に、降り始めた時のプレイヤーの所（burstLeapStop m 手前、
+// burstLeapMax m まで）へ加速しながら降り、輪を放つ tick（ringCountdown が 0）に着地する。着地した所で SpinAct が
+// 輪を放つ。輪ごと（二連撃なら 2 回）に跳ぶ。跳んでいる間は向きをプレイヤーへ寄せる。
+// 降り始めた時のプレイヤーの所（着地点）。
+Vec3 BurstDropTarget(BossFrame& frame) {
+    Boss& boss = frame.boss;
+    Vec3 to = boss.ground;
+    if (frame.player != nullptr) {
+        const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
+        const float length = std::clamp(FlatLength(offset) - boss.burstLeapStop, 0.0f, boss.burstLeapMax);
+        to = Add(boss.ground, Mul(FlatNormalize(offset, Forward(boss.yaw)), length));
+    }
+    BossMoveExecutor::ClampToArena(boss, to);
+    return to;
+}
+
 void BurstLeap(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
     const int left = boss.ringCountdown;
     if (!boss.burstLeap || !BossAnimBody::ClipMove(boss, move) || left < 0)
         return;
     if (!boss.dashStarted) {
-        if (left <= 0 || left > boss.burstLeapFrames)
+        // 次に放つ輪が 1 回目か（spinRingHit は放った輪の番号）。2 回目からはモーションに合わせて早く跳ぶ。
+        const int frames = boss.spinRingHit < 0 ? boss.burstLeapFrames : boss.burstLeapFramesLater;
+        if (left <= 0 || left > frames)
             return;
         boss.dashStarted = true;
+        boss.burstDropAimed = false;
         boss.leapTotal = left;
         boss.dashFrom = boss.ground;
-        Vec3 to = boss.ground;
-        if (frame.player != nullptr) {
-            const Vec3 offset = Sub(PlayerGround(frame), boss.ground);
-            const float length = std::clamp(FlatLength(offset) - boss.burstLeapStop, 0.0f, boss.burstLeapMax);
-            to = Add(boss.ground, Mul(FlatNormalize(offset, Forward(boss.yaw)), length));
-        }
-        BossMoveExecutor::ClampToArena(boss, to);
-        boss.dashTo = to;
-        GameLog::InfoBounded<160>("Boss", "BurstLeap tick=%llu frames=%d distance=%.3f",
-                                  static_cast<unsigned long long>(boss.tick), left,
-                                  static_cast<double>(FlatLength(Sub(to, boss.dashFrom))));
+        boss.dashTo = boss.ground;
+        GameLog::InfoBounded<160>("Boss", "BurstLeap tick=%llu frames=%d", static_cast<unsigned long long>(boss.tick),
+                                  left);
     }
-    const float k = 1.0f - static_cast<float>(std::max(0, left)) / static_cast<float>(std::max(1, boss.leapTotal));
-    boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(k));
-    boss.height = boss.burstLeapHeight * 4.0f * k * (1.0f - k);
+    // 上がる長さ (F)。少なくとも 1 F は降りる。
+    const int total = std::max(1, boss.leapTotal);
+    const int rise =
+        std::clamp(static_cast<int>(std::lround(boss.burstLeapRiseShare * static_cast<float>(total))), 0, total - 1);
+    const int elapsed = total - std::max(0, left);
+    if (elapsed < rise) {
+        // 溜め：その場で真上へ。頂上で上がる速さが 0 になる。
+        const float u = static_cast<float>(elapsed) / static_cast<float>(std::max(1, rise));
+        boss.ground = boss.dashFrom;
+        boss.height = boss.burstLeapHeight * EaseOut(u);
+    } else {
+        if (!boss.burstDropAimed) {
+            boss.burstDropAimed = true;
+            boss.dashTo = BurstDropTarget(frame);
+            GameLog::InfoBounded<160>("Boss", "BurstDrop tick=%llu frames=%d distance=%.3f",
+                                      static_cast<unsigned long long>(boss.tick), total - elapsed,
+                                      static_cast<double>(FlatLength(Sub(boss.dashTo, boss.dashFrom))));
+        }
+        // 放つ：着地点へ。高さは落ちるように加速し、横はなめらかに動き出して止まる（最後は上から降りる）。
+        const float u = static_cast<float>(elapsed - rise) / static_cast<float>(std::max(1, total - rise));
+        boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(u));
+        boss.height = boss.burstLeapHeight * (1.0f - u * u);
+    }
     BossMoveExecutor::FaceRate(frame, boss.preTurnRate);
     if (left <= 0) {
         boss.dashStarted = false;
+        boss.burstDropAimed = false;
+        boss.ground = boss.dashTo;
         boss.height = 0.0f;
     }
 }

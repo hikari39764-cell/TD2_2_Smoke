@@ -220,7 +220,8 @@ void PreMotion(BossFrame& frame, const BossMove& move, float progress, Vec3 toPl
             Slide(frame, move, toPlayer, distance, false);
         else if (move.preShift != 0.0f)
             PreShift(boss, move, forward);
-        else if (!inKamae)
+        // 「滑って入る m」に 0 と書いた技は、その場で構える（溜め横など）。
+        else if (!inKamae && !move.holdPre)
             boss.ground = Add(boss.ground, Mul(forward, boss.slashApproachSpeed * frame.dt));
         break;
     case BossMoveType::Overhead: OverheadLeap(boss, move, forward, distance, progress); break;
