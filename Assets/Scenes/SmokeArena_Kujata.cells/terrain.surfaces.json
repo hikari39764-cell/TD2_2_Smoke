@@ -12,7 +12,7 @@
       "concavityFadeMeters": 0.5,
       "coverage": 1.0,
       "coverageScaleMeters": 64.0,
-      "coverageSoftness": 0.12,
+      "coverageSoftness": 0.11999999731779099,
       "enabled": true,
       "facingAmount": 0.0,
       "facingDegrees": 0.0,
@@ -30,17 +30,17 @@
       "name": "Dry grass everywhere",
       "noiseAmount": 0.0,
       "noiseScaleMeters": 24.0,
-      "positionFade": 0.4,
+      "positionFade": 0.4000000059604645,
       "slopeFadeDegrees": 6.0,
       "strength": 1.0,
       "surface": 5,
-      "wetnessFade": 0.2
+      "wetnessFade": 0.20000000298023224
     },
     {
       "concavityFadeMeters": 0.5,
-      "coverage": 0.45,
+      "coverage": 0.44999998807907104,
       "coverageScaleMeters": 26.0,
-      "coverageSoftness": 0.3,
+      "coverageSoftness": 0.30000001192092896,
       "enabled": true,
       "facingAmount": 0.0,
       "facingDegrees": 0.0,
@@ -58,17 +58,17 @@
       "name": "Stony dirt patches",
       "noiseAmount": 0.0,
       "noiseScaleMeters": 24.0,
-      "positionFade": 0.4,
+      "positionFade": 0.4000000059604645,
       "slopeFadeDegrees": 6.0,
-      "strength": 0.9,
+      "strength": 0.8999999761581421,
       "surface": 7,
-      "wetnessFade": 0.2
+      "wetnessFade": 0.20000000298023224
     },
     {
       "concavityFadeMeters": 0.5,
       "coverage": 1.0,
       "coverageScaleMeters": 64.0,
-      "coverageSoftness": 0.12,
+      "coverageSoftness": 0.11999999731779099,
       "enabled": true,
       "facingAmount": 0.0,
       "facingDegrees": 0.0,
@@ -84,13 +84,13 @@
       "minSlopeDegrees": 24.0,
       "minWetness": 0.0,
       "name": "Rock on slopes",
-      "noiseAmount": 0.6,
+      "noiseAmount": 0.6000000238418579,
       "noiseScaleMeters": 12.0,
-      "positionFade": 0.4,
+      "positionFade": 0.4000000059604645,
       "slopeFadeDegrees": 8.0,
       "strength": 1.0,
       "surface": 2,
-      "wetnessFade": 0.2
+      "wetnessFade": 0.20000000298023224
     }
   ],
   "slots": [

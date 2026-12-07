@@ -458,33 +458,33 @@
           },
           {
             "position": [
-              -22.712,
+              -22.711999893188477,
               3400.0,
-              -118.854
+              -118.85399627685547
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              -41.942,
+              -45.53695297241211,
               3400.0,
-              -144.883
+              -145.28009033203125
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              -37.947,
+              -42.22700119018555,
               3400.0,
-              -183.201
+              -182.4707489013672
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              -24.687,
+              -24.687000274658203,
               3400.0,
-              -215.159
+              -215.15899658203125
             ],
             "widthMeters": 1.0
           },
@@ -492,39 +492,39 @@
             "position": [
               -0.0,
               3400.0,
-              -220.8
+              -220.8000030517578
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              25.674,
+              25.063331604003906,
               3400.0,
-              -217.165
+              -213.0575408935547
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              38.746,
+              43.784786224365234,
               3400.0,
-              -183.584
+              -177.6744384765625
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              39.944,
+              39.944000244140625,
               3400.0,
-              -145.841
+              -145.84100341796875
             ],
             "widthMeters": 1.0
           },
           {
             "position": [
-              23.206,
+              23.20599937438965,
               3400.0,
-              -117.85
+              -117.8499984741211
             ],
             "widthMeters": 1.0
           }
@@ -743,9 +743,9 @@
       "opacity": 1.0,
       "spline": {
         "bridge": true,
-        "bridgeArchMeters": 4.0,
-        "bridgeEdgeNoiseMeters": 0.6000000238418579,
-        "bridgeThicknessMeters": 2.5,
+        "bridgeArchMeters": 20.5,
+        "bridgeEdgeNoiseMeters": 2.200000047683716,
+        "bridgeThicknessMeters": 5.840000152587891,
         "clarityMeters": 1.2000000476837158,
         "crownMeters": 4.0,
         "depthMeters": 2.5,
@@ -763,7 +763,7 @@
               3400.0,
               -114.0
             ],
-            "widthMeters": 6.0
+            "widthMeters": 8.0600004196167
           },
           {
             "position": [
@@ -771,7 +771,7 @@
               3402.0,
               -72.0
             ],
-            "widthMeters": 6.0
+            "widthMeters": 8.0600004196167
           }
         ],
         "shelfMeters": 16.0,
@@ -787,7 +787,919 @@
         ],
         "wetMeters": 6.0
       }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 9,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Island 3",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              -63.938907623291016,
+              3400.0,
+              -130.85043334960938
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -62.699493408203125,
+              3400.0,
+              -111.8670654296875
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -72.77587127685547,
+              3400.0,
+              -90.22554016113281
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -86.33148193359375,
+              3400.0,
+              -61.37443542480469
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -110.16453552246094,
+              3400.0,
+              -106.85208129882813
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -112.56723022460938,
+              3400.0,
+              -128.365234375
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -103.81221008300781,
+              3400.0,
+              -142.30662536621094
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -93.30029296875,
+              3400.0,
+              -152.39096069335938
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -71.85242462158203,
+              3400.0,
+              -182.73350524902344
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -61.29658508300781,
+              3400.0,
+              -143.76632690429688
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 5.0,
+        "surface": 1,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 10,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Island 4",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              -127.64002990722656,
+              3400.0,
+              88.23173522949219
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -131.43397521972656,
+              3400.0,
+              104.77107238769531
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -144.7906951904297,
+              3400.0,
+              117.95347595214844
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -164.1016845703125,
+              3400.0,
+              111.32746887207031
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -176.54464721679688,
+              3400.0,
+              103.16522979736328
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -182.06436157226563,
+              3400.0,
+              87.0903091430664
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -181.3972930908203,
+              3400.0,
+              67.6292495727539
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -165.74156188964844,
+              3400.0,
+              59.79496765136719
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -148.6439208984375,
+              3400.0,
+              52.677711486816406
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -130.51161193847656,
+              3400.0,
+              66.4638900756836
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 5.0,
+        "surface": 1,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 11,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Island 5",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              220.9492950439453,
+              3400.0,
+              167.61050415039063
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              212.53028869628906,
+              3400.0,
+              182.03292846679688
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              200.5755615234375,
+              3400.0,
+              194.33123779296875
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              183.12966918945313,
+              3400.0,
+              198.87896728515625
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              167.66909790039063,
+              3400.0,
+              184.44996643066406
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              165.57835388183594,
+              3400.0,
+              164.6165008544922
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              162.03807067871094,
+              3400.0,
+              145.87648010253906
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              181.78179931640625,
+              3400.0,
+              139.74388122558594
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              199.2224884033203,
+              3400.0,
+              137.33782958984375
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              213.54942321777344,
+              3400.0,
+              145.9739227294922
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 5.0,
+        "surface": 1,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 12,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Island 6",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              266.27764892578125,
+              3400.0,
+              -31.23504638671875
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              257.4273376464844,
+              3400.0,
+              -10.091644287109375
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              240.8054962158203,
+              3400.0,
+              1.8111763000488281
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              220.12718200683594,
+              3400.0,
+              2.5218544006347656
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              203.13063049316406,
+              3400.0,
+              -5.554801940917969
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              200.43882751464844,
+              3400.0,
+              -27.29438018798828
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              204.73545837402344,
+              3400.0,
+              -47.72378158569336
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              218.89015197753906,
+              3400.0,
+              -59.74934005737305
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              235.57391357421875,
+              3400.0,
+              -65.59539794921875
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              258.7256164550781,
+              3400.0,
+              -53.52289962768555
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 5.0,
+        "surface": 1,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 13,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "Island 7",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 2.5,
+        "edgeMeters": 3.0,
+        "edgeSurface": 1,
+        "falloffMeters": 10.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "island",
+        "paint": false,
+        "points": [
+          {
+            "position": [
+              9.369441986083984,
+              3400.0,
+              226.01881408691406
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              8.628458023071289,
+              3400.0,
+              245.71075439453125
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -10.32924747467041,
+              3400.0,
+              255.8602752685547
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -32.889015197753906,
+              3400.0,
+              259.5460510253906
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -40.561222076416016,
+              3400.0,
+              242.12086486816406
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -47.27167510986328,
+              3400.0,
+              230.44984436035156
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -41.81523132324219,
+              3400.0,
+              212.13705444335938
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -29.39727783203125,
+              3400.0,
+              195.4501953125
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              -9.659110069274902,
+              3400.0,
+              204.84439086914063
+            ],
+            "widthMeters": 1.0
+          },
+          {
+            "position": [
+              7.900978088378906,
+              3400.0,
+              210.71315002441406
+            ],
+            "widthMeters": 1.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 5.0,
+        "surface": 1,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 6.0
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 14,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "River",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 41.70000076293945,
+        "crownMeters": 4.0,
+        "depthMeters": 15.0,
+        "edgeMeters": 5.0,
+        "edgeSurface": 3,
+        "falloffMeters": 16.0,
+        "flowSpeed": 1.6699999570846558,
+        "guide": false,
+        "kind": "river",
+        "paint": true,
+        "points": [
+          {
+            "position": [
+              -89.24183654785156,
+              3405.580322265625,
+              -99.92985534667969
+            ],
+            "widthMeters": 18.0
+          },
+          {
+            "position": [
+              -79.64549255371094,
+              3405.693115234375,
+              -137.103759765625
+            ],
+            "widthMeters": 18.0
+          }
+        ],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 2.0,
+        "surface": 8,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 8.199999809265137
+      }
+    },
+    {
+      "blend": "replace",
+      "enabled": true,
+      "id": 15,
+      "image": {
+        "heightOffsetMeters": 0.0,
+        "heightScaleMeters": 1.0,
+        "originMeters": [
+          0.0,
+          0.0
+        ],
+        "rawWidth": 0,
+        "sizeMeters": [
+          1024.0,
+          1024.0
+        ],
+        "source": ""
+      },
+      "kind": "spline",
+      "masked": false,
+      "name": "River",
+      "noise": {
+        "amplitudeMeters": 120.0,
+        "basis": "simplex",
+        "encodedNodeTree": "",
+        "featureSizeMeters": 512.0,
+        "fractal": "fbm",
+        "gain": 0.5,
+        "lacunarity": 2.0,
+        "massifCenterMeters": [
+          0.0,
+          0.0
+        ],
+        "massifRadiusMeters": 0.0,
+        "octaves": 5,
+        "offsetMeters": 0.0,
+        "seed": 1337,
+        "weightedStrength": 0.0
+      },
+      "opacity": 1.0,
+      "spline": {
+        "bridge": true,
+        "bridgeArchMeters": 4.0,
+        "bridgeEdgeNoiseMeters": 0.6000000238418579,
+        "bridgeThicknessMeters": 2.5,
+        "clarityMeters": 1.2000000476837158,
+        "crownMeters": 4.0,
+        "depthMeters": 3.0,
+        "edgeMeters": 5.0,
+        "edgeSurface": 3,
+        "falloffMeters": 16.0,
+        "flowSpeed": 1.2000000476837158,
+        "guide": false,
+        "kind": "river",
+        "paint": true,
+        "points": [],
+        "shelfMeters": 16.0,
+        "shoreNoiseMeters": 2.0,
+        "surface": 8,
+        "thicknessMeters": 60.0,
+        "undersideNoiseMeters": 6.0,
+        "undersideTaper": 2.0,
+        "waterColor": [
+          0.03500000014901161,
+          0.12999999523162842,
+          0.11999999731779099
+        ],
+        "wetMeters": 8.0
+      }
     }
   ],
-  "nextLayerId": 9
+  "nextLayerId": 16
 }
