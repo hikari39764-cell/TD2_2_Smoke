@@ -208,6 +208,33 @@ struct Serpent : HIKARI::Component {
     FIELD(float, mistHitSlowSeconds, 0.15f, "霧：当たった後、雲が遅くなる秒", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, mistHitSpeedScale, 0.8f, "…その間の、雲の速さの倍率", HIKARI::Range(0.05f, 1.0f))
 
+    FIELD(float, absorbCatchSeconds, 2.2f, "吸い込み：尾の先が渦に巻かれて口に届くまでの秒（捕まる）",
+          HIKARI::Group("吸い込み"), HIKARI::Range(0.2f, 20.0f))
+    FIELD(float, absorbSeconds, 5.4f, "吸い込み：尾の先が口に届いてから、頭が入りきるまでの秒（引き込む）",
+          HIKARI::Range(1.0f, 40.0f))
+    FIELD(int, absorbYanks, 4, "吸い込み：引き込む回数（1 回ごとに、こらえてから一気に引かれる）", HIKARI::Range(1, 12))
+    FIELD(float, absorbYankHold, 0.38f, "…1 回のうち、こらえている間の割合（残りの間に一気に引かれる）",
+          HIKARI::Range(0.0f, 0.9f))
+    FIELD(float, absorbYankGrowth, 0.1f,
+          "…後の回ほど長く引かれる度合い（0 で毎回同じ長さ。1 で、2 回目は 2 倍・3 回目は 3 倍）",
+          HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, absorbStretchScale, 0.6f, "…一気に引かれている間の、引き伸ばされた体の太さ（倍率）",
+          HIKARI::Range(0.1f, 1.0f))
+    FIELD(float, absorbMaxSpeed, 50.0f,
+          "吸い込み：体が口へ滑る速さの上限 (m/秒。60 を超えると、流体の煙が丸い玉の列になる)",
+          HIKARI::Range(5.0f, 58.0f))
+    FIELD(float, absorbFunnelLength, 30.0f, "吸い込み：口の前の渦の長さ（口から外へ。m）", HIKARI::Range(2.0f, 120.0f))
+    FIELD(float, absorbFunnelRadius, 11.0f, "吸い込み：渦のいちばん外の半径 (m)", HIKARI::Range(1.0f, 60.0f))
+    FIELD(float, absorbFunnelTurns, 1.1f, "吸い込み：渦を巻く回数", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, absorbThrashMeters, 5.5f, "吸い込み：もがいて体を振る幅（頭の側でいちばん大きい。m）",
+          HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, absorbThrashWavelength, 46.0f, "…振れの波の 1 つの長さ (m)", HIKARI::Range(5.0f, 200.0f))
+    FIELD(float, absorbThrashSeconds, 1.5f, "…1 往復の秒", HIKARI::Range(0.2f, 10.0f))
+    FIELD(float, absorbShrinkMeters, 26.0f,
+          "吸い込み：頭が口までこの長さに近づいたら、頭と体を細くし始める (m。口へ絞り込まれて入る)",
+          HIKARI::Range(1.0f, 120.0f))
+    FIELD(float, absorbShrinkScale, 0.3f, "…口へ入る時の太さ（倍率）", HIKARI::Range(0.05f, 1.0f))
+
     FIELD(std::string, testAttack, {},
           "確かめ用：攻撃をこれだけにする（Curtain・Bars・Sweep・Cross・Aimed・Mist。空なら選ぶ）",
           HIKARI::Group("確かめ用"))
@@ -245,6 +272,7 @@ struct Serpent : HIKARI::Component {
     SerpentTrail trail;
     SerpentChaseRuntime chase;
     SerpentAttackRuntime attack;
+    SerpentAbsorbRuntime absorb;
     // 確かめ用の記録の数え。
     uint64_t tick = 0;
 };

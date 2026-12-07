@@ -281,6 +281,13 @@ struct Gourd : HIKARI::Component {
     HIKARI::GameProjectFloat3 drawFreeAim{0.0f, 0.0f, 1.0f};
     // 描画のヒョウタンの膨らみ（LateUpdate が進める。持つ所を置き直す時はこの値を使う）。
     float drawPulse = 1.0f;
+    // 演出が、ひょうたんを体から離して置く（投げる・空で大きくなる・戻る。GourdRules::SetShowPose）。入れ直さなければ、
+    // 残りの描画のフレーム showFrames が尽きた所で、体の持つ所へ戻る。位置は中心、向きは口が +Y、大きさは倍率。
+    // 見た目だけ（規則の口・向きは変えない）。
+    int showFrames = 0;
+    HIKARI::GameProjectFloat3 showPosition{};
+    HIKARI::GameProjectQuaternion showRotation{0.0f, 0.0f, 0.0f, 1.0f};
+    float showScale = 1.0f;
     // 撃っている間の描画のヒョウタンの向き（砲撃が LateUpdate で渡す。見た目だけ）。
     bool aimOverridePending = false;
     HIKARI::GameProjectFloat3 aimOverrideDirection{0.0f, 0.0f, 1.0f};

@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentAbsorbStreaks",
+  "guid": "f99e89262e358815e6827bb1b1c497b2",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentAbsorbStreaks.hvfx",
+  "type": "VfxEffect"
+}

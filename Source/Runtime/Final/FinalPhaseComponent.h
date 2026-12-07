@@ -106,6 +106,12 @@ struct FinalPhase : HIKARI::Component {
         HIKARI::Group("確かめ用", false))
     FIELD(bool, testFaceSerpent, false,
           "確かめ用：演出の後も、ゲームのカメラを大蛇の頭へ向け続ける（前へ飛ぶだけで大蛇を追える）")
+    FIELD(float, testAbsorbSeconds, 0.0f,
+          "確かめ用：追跡戦に入ってからこの秒で、ひょうたんを空へ置いて大蛇を吸い込ませる（0 は使わない）",
+          HIKARI::Range(0.0f, 120.0f))
+    FIELD(float, testAbsorbScale, 25.0f, "確かめ用：…置くひょうたんの大きさ（倍率）", HIKARI::Range(1.0f, 60.0f))
+    FIELD(HIKARI::Vec3, testAbsorbOffset, (HIKARI::Vec3{0.0f, 16.0f, 30.0f}),
+          "確かめ用：…口を置く所（尾の先から：横・上・尾の後ろへ m）")
 
     FinalPhaseState state;
 };

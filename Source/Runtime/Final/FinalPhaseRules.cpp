@@ -21,6 +21,8 @@
 #include "FinalPhaseCues.h"
 #include "FinalPhaseStage.h"
 #include "SerpentChaseRules.h"
+#include "SerpentHash.h"
+#include "SerpentMotion.h"
 #include "SerpentRules.h"
 
 namespace Project_TD2_2 {
@@ -173,13 +175,75 @@ void WinWhenCaught(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& 
     if (caught < 0.0f || caught < final.finalWinDelaySeconds)
         return;
     state.won = true;
-    ComponentLookup::ForEachOnObject<Damageable>(bossObject, [&](HIKARI::ObjectView, Damageable& health) {
-        health.invulnerable = false;
-        health.incomingScale = 1.0f;
-        const bool applied = health.Apply(health.Health(), {0.0f, -1.0f, 0.0f});
-        GameLog::InfoBounded<160>("Boss", "FinalWin tick=%llu caught=%.3f applied=%d health=%.3f",
-                                  static_cast<unsigned long long>(frame.boss.tick), static_cast<double>(caught),
-                                  static_cast<int>(applied), static_cast<double>(health.Health()));
+    char extra[64]{};
+    std::snprintf(extra, sizeof(extra), "caught=%.3f", static_cast<double>(caught));
+    FinalPhaseRules::Defeat(frame, bossObject, extra);
+}
+
+// 確かめ用の吸い込み：始めるこの秒前に、ひょうたんを置いて、流体の域を先に出す。
+constexpr float kTestAbsorbLeadSeconds = 1.5f;
+// 確かめ用の吸い込み：一気に引く間に、ひょうたんをふくらませる割合。
+constexpr float kTestAbsorbSwell = 0.05f;
+// …口の向きへ引っぱられる距離と、震えの幅 (m)。
+constexpr float kTestAbsorbTug = 1.6f;
+constexpr float kTestAbsorbShake = 0.22f;
+
+// 確かめ用：追跡戦の途中で、ひょうたんを尾の先の後ろの空へ置いて、大蛇を吸い込ませる（締めの演出の吸い込みだけを見る）。
+void TestAbsorb(BossFrame& frame, FinalPhase& final) {
+    if (final.testAbsorbSeconds <= 0.0f)
+        return;
+    FinalPhaseState& state = final.state;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        const SerpentState& body = serpent.state;
+        if (state.testAbsorbBegun || body.mode != SerpentMode::Chase || body.spineCount < 4)
+            return;
+        if (state.testAbsorbPrepared) {
+            if (serpent.chase.seconds >= final.testAbsorbSeconds) {
+                SerpentRules::BeginAbsorb(serpent, state.testAbsorbMouth, state.testAbsorbAxis, frame.boss.tick);
+                state.testAbsorbBegun = true;
+            }
+            return;
+        }
+        if (serpent.chase.seconds < final.testAbsorbSeconds - kTestAbsorbLeadSeconds)
+            return;
+        // 口を置く所は、吸い込みが始まる時に尾の先が来る所（今の体の上で、尾の先からその分だけ頭の側）から決める。
+        const float ahead = std::min(body.speed * kTestAbsorbLeadSeconds, body.bodyLength * 0.5f);
+        const HIKARI::GameProjectFloat3 tail = SerpentMotion::BodyPoint(body, body.bodyLength - ahead);
+        const HIKARI::GameProjectFloat3 behind =
+            VectorMath::Difference(tail, SerpentMotion::BodyPoint(body, body.bodyLength - ahead - 6.0f));
+        const HIKARI::GameProjectFloat3 flat =
+            VectorMath::Normalize({behind.x, 0.0f, behind.z}, HIKARI::GameProjectFloat3{0.0f, 0.0f, 1.0f});
+        const HIKARI::GameProjectFloat3 side = VectorMath::Cross({0.0f, 1.0f, 0.0f}, flat);
+        state.testAbsorbMouth =
+            VectorMath::Add(VectorMath::Add(tail, VectorMath::Scale(side, final.testAbsorbOffset.x)),
+                            VectorMath::Add(HIKARI::GameProjectFloat3{0.0f, final.testAbsorbOffset.y, 0.0f},
+                                            VectorMath::Scale(flat, final.testAbsorbOffset.z)));
+        state.testAbsorbAxis = VectorMath::Normalize(
+            VectorMath::Difference(body.spine[body.spineCount / 2].position, state.testAbsorbMouth),
+            VectorMath::Scale(flat, -1.0f));
+        SerpentRules::PrepareAbsorb(serpent, state.testAbsorbMouth, state.testAbsorbAxis, frame.boss.tick);
+        state.testAbsorbPrepared = true;
+    });
+    if (!state.testAbsorbPrepared)
+        return;
+    // 見た目のひょうたんを、口がその所へ来るように置き続ける（次の tick まで持つ数のフレームを頼む）。一気に引く間は、
+    // 少しふくらませる。
+    float surge = 0.0f;
+    ComponentLookup::ForEachGame<Serpent>(
+        [&](HIKARI::ObjectView, Serpent& serpent) { surge = std::max(surge, serpent.state.absorbSurge); });
+    // 引きの間は、口の向き（大蛇の側）へ引っぱられ、細かく震える。
+    const uint32_t seed = static_cast<uint32_t>(frame.boss.tick);
+    const HIKARI::GameProjectFloat3 tug = VectorMath::Add(
+        VectorMath::Scale(state.testAbsorbAxis, kTestAbsorbTug * surge),
+        VectorMath::Scale(SerpentHash::Direction(SerpentHash::Mix(seed, 77u)), kTestAbsorbShake * surge));
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        const float scale = std::max(final.testAbsorbScale, 1.0f) * (1.0f + kTestAbsorbSwell * surge);
+        GourdRules::SetShowPose(gourd,
+                                VectorMath::Add(VectorMath::Difference(state.testAbsorbMouth,
+                                                                       VectorMath::Scale(state.testAbsorbAxis,
+                                                                                         gourd.height * 0.5f * scale)),
+                                                tug),
+                                VectorMath::RotationFromYAxis(state.testAbsorbAxis), scale, 6);
     });
 }
 
@@ -220,6 +284,7 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         if (!AllActed(*final))
             ActCues(frame, *final, -1.0f);
         WinWhenCaught(frame, bossObject, *final);
+        TestAbsorb(frame, *final);
         return;
     }
     if (HoldsPlayer(final) && frame.player != nullptr)
@@ -249,6 +314,17 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         return;
     default: return;
     }
+}
+
+void FinalPhaseRules::Defeat(BossFrame& frame, HIKARI::ObjectView bossObject, const char* extra) {
+    ComponentLookup::ForEachOnObject<Damageable>(bossObject, [&](HIKARI::ObjectView, Damageable& health) {
+        health.invulnerable = false;
+        health.incomingScale = 1.0f;
+        const bool applied = health.Apply(health.Health(), {0.0f, -1.0f, 0.0f});
+        GameLog::InfoBounded<200>("Boss", "FinalWin tick=%llu %s applied=%d health=%.3f",
+                                  static_cast<unsigned long long>(frame.boss.tick), extra, static_cast<int>(applied),
+                                  static_cast<double>(health.Health()));
+    });
 }
 
 HIKARI::GameProjectTransform FinalPhaseRules::StageTransform(const Boss& boss, const FinalPhase& final) {
@@ -314,7 +390,7 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
     state.cues.fill({});
     state.bossClips = {};
     state.playerClips = {};
-    state.lens = {};
+    state.lens.clips = {};
     std::array<HIKARI::GameProjectSequenceEventClip, HIKARI::kGameProjectSequenceMaximumEventClips> clips{};
     const uint32_t total = world.GetSequence().GetEventClips(handle, clips.data(), static_cast<uint32_t>(clips.size()));
     const size_t count = std::min(static_cast<size_t>(total), clips.size());
@@ -328,7 +404,7 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
             AddClip(state.playerClips, name.substr(kPlayerClipPrefix.size()), clips[k]);
             continue;
         }
-        if (FinalPhaseLens::AddClip(state, name, clips[k].startSeconds, clips[k].durationSeconds))
+        if (FinalPhaseLens::AddClip(state.lens, name, clips[k].startSeconds, clips[k].durationSeconds))
             continue;
         for (size_t c = 0; c < kFinalCueCount; ++c) {
             if (name == kCueNames[c] && state.cues[c].start < 0.0f)

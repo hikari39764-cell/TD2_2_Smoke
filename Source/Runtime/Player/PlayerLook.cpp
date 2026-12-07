@@ -727,6 +727,35 @@ void ApplyBodyScale(HIKARI::ObjectView body, const PlayerLook& look) {
     (void)body.SetLocalTransform(local);
 }
 
+// 演出が決めた根の姿（look.showRoot）で模型の物体を置く。プレイヤーの物体からの位置関係は、置き始めた時の模型の
+// 局所の姿のまま使う（向きの跳びの遅れは外しておく）。演出が外れた最初のフレームに局所の姿を戻す。置いたら true。
+bool PlaceShowRoot(HIKARI::ObjectView body, PlayerLook& look, uint64_t frameIndex) {
+    if (look.showRootFrame != frameIndex) {
+        if (look.showRootApplied) {
+            (void)body.SetLocalTransform(look.showRootSavedLocal);
+            look.showRootApplied = false;
+            // 戻した向きから測り直す（演出の間の体の向きの変わりを、跳びと見ない）。
+            look.turnKnown = false;
+        }
+        return false;
+    }
+    if (!look.showRootApplied) {
+        HIKARI::GameProjectTransform local{};
+        if (!body.GetLocalTransform(local))
+            return false;
+        local.rotation = NormalizeQuat(Multiply(AxisAngle(Vec3{0.0f, 1.0f, 0.0f}, -look.turnApplied), local.rotation));
+        look.turnLag = look.turnLagSpeed = look.turnApplied = 0.0f;
+        look.showRootSavedLocal = local;
+        look.showRootApplied = true;
+    }
+    const HIKARI::GameProjectTransform& local = look.showRootSavedLocal;
+    HIKARI::GameProjectTransform placed{};
+    placed.position = VectorMath::Add(look.showRoot.position, Rotate(look.showRoot.rotation, local.position));
+    placed.rotation = NormalizeQuat(Multiply(look.showRoot.rotation, local.rotation));
+    placed.scale = local.scale;
+    return body.SetWorldTransform(placed).Accepted();
+}
+
 // 向きの跳び：体の向きが turnSnapSpeed より速く変わったら（規則が向きを一度に替えた）、模型の物体だけ前の向きに残し、
 // 臨界減衰のばねで追いつかせる（初めは止まっていて、なめらかに回り込む）。追いつく長さは跳んだ時の状態で決める：回避の
 // 入りは dodgeTurnCatchSeconds、食らって向き直る時は hitTurnCatchSeconds（どちらも体がすぐ大きく進むので、模型が
@@ -875,6 +904,41 @@ void StepRightHand(PlayerLook& look, float target, float dt) {
     const float step = dt / look.gourdCarrySeconds;
     look.rightHand =
         look.rightHand < goal ? std::min(goal, look.rightHand + step) : std::max(goal, look.rightHand - step);
+}
+
+// 左手だけに置く度合いを、右手と同じ決まりで寄せる。
+void StepLeftHand(PlayerLook& look, float target, float dt) {
+    const float goal = VectorMath::Clamp01(target);
+    if (look.carry <= 0.0f || look.gourdCarrySeconds <= 0.0f) {
+        look.leftHand = goal;
+        return;
+    }
+    const float step = dt / look.gourdCarrySeconds;
+    look.leftHand = look.leftHand < goal ? std::min(goal, look.leftHand + step) : std::max(goal, look.leftHand - step);
+}
+
+// 演出で飲む間に口を口元へ向ける度合いを、showMouthSeconds で寄せる。
+void StepShowMouth(PlayerLook& look, float target, float dt) {
+    const float goal = VectorMath::Clamp01(target);
+    if (look.showMouthSeconds <= 0.0f) {
+        look.showMouth = goal;
+        return;
+    }
+    const float step = dt / look.showMouthSeconds;
+    look.showMouth =
+        look.showMouth < goal ? std::min(goal, look.showMouth + step) : std::max(goal, look.showMouth - step);
+}
+
+// 演出がひょうたんを手に持たせる間（look.showHold）：その時から手に持ち（持ち替えの時刻は演出の表が動きに合わせて
+// 決めるので、時間で運ばない）、右手・両手・左手の間は gourdCarrySeconds で寄せる。手に持つかを返す。
+bool HoldForShow(PlayerLook& look, float dt) {
+    look.carryDriven = true;
+    look.carryTarget = 1.0f;
+    look.aiming = false;
+    StepRightHand(look, look.showHold == kPlayerShowHoldRight ? 1.0f : 0.0f, dt);
+    StepLeftHand(look, look.showHold == kPlayerShowHoldLeft ? 1.0f : 0.0f, dt);
+    StepShowMouth(look, look.showHold == kPlayerShowHoldDrink ? 1.0f : 0.0f, dt);
+    return true;
 }
 
 // 0（a 以前）から 1（b 以後）へ、まっすぐ上がる。a == b なら段。
@@ -1076,14 +1140,17 @@ void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::
         look.drinking = false;
     const Quat turn = BackTurn(animation, handle, look);
     const float one = VectorMath::Clamp01(look.rightHand);
+    const float leftOne = VectorMath::Clamp01(look.leftHand);
     const Vec3 middle = VectorMath::Scale(VectorMath::Add(left, right), 0.5f);
     // 回復で飲む間は、上半身をクリップのまま（模型の空間で）重ねるので、両手の間からのずらしは体の向きで決める。
     const Vec3 both =
         look.drinking ? BodyVector(body, look.healHoldOffset) : BodyVector(body, look.gourdHoldOffset, turn);
     const Vec3 single = BodyVector(body, look.gourdHandOffset, turn);
-    const Vec3 hand{Lerp(middle.x, right.x, one), Lerp(middle.y, right.y, one), Lerp(middle.z, right.z, one)};
-    const Vec3 hold = VectorMath::Add(
-        hand, Vec3{Lerp(both.x, single.x, one), Lerp(both.y, single.y, one), Lerp(both.z, single.z, one)});
+    // 左手だけで持つ時は、右手からのずらしを左右へ写す。
+    const HIKARI::Vec3 mirrored{-look.gourdHandOffset.x, look.gourdHandOffset.y, look.gourdHandOffset.z};
+    const Vec3 singleLeft = BodyVector(body, mirrored, turn);
+    const Vec3 hand = VectorMath::Lerp(VectorMath::Lerp(middle, right, one), left, leftOne);
+    const Vec3 hold = VectorMath::Add(hand, VectorMath::Lerp(VectorMath::Lerp(both, single, one), singleLeft, leftOne));
     const Vec3 slung = VectorMath::Add(back, BodyVector(body, look.gourdBackOffset, turn));
     const float mix = Smooth(look.carry);
     GourdBones bones{};
@@ -1111,6 +1178,13 @@ void StepGourd(const HIKARI::AnimationView& animation, uint64_t handle, HIKARI::
                                    : 1.0f;
         axis = VectorMath::TurnToward(backAxis, VectorMath::Normalize(BodyVector(body, look.gourdHoldAxis), backAxis),
                                       std::min(mix, Smooth(nearBack)));
+        // 演出で飲む間：両手の間に置いたまま、口だけを口元（頭の骨から healMouthOffset）へ向ける。
+        Vec3 head{};
+        if (look.showMouth > 0.0f && SocketWorld(animation, handle, body, look.headNode, head)) {
+            const Vec3 mouth = VectorMath::Add(head, BodyVector(body, look.healMouthOffset));
+            axis = VectorMath::TurnToward(axis, VectorMath::Normalize(VectorMath::Difference(mouth, at), axis),
+                                          Smooth(look.showMouth));
+        }
     } else {
         // 口元（頭の骨から healMouthOffset）へ向ける。頭が読めない時は、体の後ろ上へ向ける。
         Vec3 head{};
@@ -1150,7 +1224,9 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     if (!object.GetWorldTransform(transform))
         return;
     ApplyBodyScale(body, look);
-    StepTurnLag(body, look, player, transform.rotation, dt);
+    const uint64_t frameIndex = HIKARI::Extend::CurrentFrame().frameIndex;
+    if (!PlaceShowRoot(body, look, frameIndex))
+        StepTurnLag(body, look, player, transform.rotation, dt);
 
     TrackMotion(look, transform.position, dt);
     const float speed = std::sqrt(look.velocity.x * look.velocity.x + look.velocity.z * look.velocity.z);
@@ -1181,9 +1257,15 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
         StepHealClock(look, player, state == PlayerState::Normal && !shooting && !absorbing, alpha, dt);
     // 演出のクリップを重ねている間は、上半身の重ねを止める（重ねは骨格に 1 つ）。
     const bool acting = PlayerLookCinematic::Step(animation, handle, look);
-    const bool holding =
-        acting ? PlayerLookCinematic::StepCarry(look, dt)
-               : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
+    bool holding = acting
+                       ? PlayerLookCinematic::StepCarry(look, dt)
+                       : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
+    if (look.showHoldFrame == frameIndex && look.showHold > 0) {
+        holding = HoldForShow(look, dt);
+    } else {
+        StepLeftHand(look, 0.0f, dt);
+        StepShowMouth(look, 0.0f, dt);
+    }
     if (!acting)
         StepLayerCatch(animation, handle, look, dt);
     HIKARI::GameProjectTransform bodyTransform{};

@@ -56,11 +56,10 @@ const FinalLensClip* ClipAt(const FinalLensClips& clips, float seconds, bool blu
     return best;
 }
 
-void SubmitBars(HIKARI::WorldView& world, const FinalPhase& final, float amount) {
+void SubmitBars(HIKARI::WorldView& world, const FinalLensSettings& settings, float amount) {
     HIKARI::GameProjectUiSpriteRequest request{};
     // 帯 1 本の高さ（参照の画面の画素）：画面の比より横長に見せる分だけ。
-    const float full =
-        0.5f * (request.referenceHeight - request.referenceWidth / std::max(final.finalBarsAspect, 0.1f));
+    const float full = 0.5f * (request.referenceHeight - request.referenceWidth / std::max(settings.barsAspect, 0.1f));
     const float height = full * VectorMath::Smoothstep(amount);
     if (!(height > 0.5f))
         return;
@@ -79,12 +78,12 @@ void SubmitBars(HIKARI::WorldView& world, const FinalPhase& final, float amount)
 
 } // namespace
 
-bool FinalPhaseLens::AddClip(FinalPhaseState& state, std::string_view name, float start, float length) {
+bool FinalPhaseLens::AddClip(FinalLensState& lens, std::string_view name, float start, float length) {
     const bool focus = name.starts_with(kFocusPrefix);
     const bool blur = name.starts_with(kBlurPrefix);
     if (!focus && !blur)
         return false;
-    if (state.lens.count >= state.lens.items.size())
+    if (lens.clips.count >= lens.clips.items.size())
         return true;
     FinalLensClip clip;
     clip.start = start;
@@ -102,24 +101,22 @@ bool FinalPhaseLens::AddClip(FinalPhaseState& state, std::string_view name, floa
         clip.a0 = values[0];
         clip.b0 = values[1];
     }
-    state.lens.items[state.lens.count++] = clip;
+    lens.clips.items[lens.clips.count++] = clip;
     return true;
 }
 
-void FinalPhaseLens::Submit(HIKARI::WorldView& world, FinalPhase& final, float seconds, bool showing,
-                            float unscaledSeconds) {
-    FinalPhaseState& state = final.state;
+void FinalPhaseLens::Submit(HIKARI::WorldView& world, const FinalLensSettings& settings, FinalLensState& lens,
+                            float seconds, bool showing, float unscaledSeconds) {
     // 上下の黒帯。
-    state.lensBars =
-        Blend(state.lensBars, showing && final.finalBarsAspect > 0.0f, unscaledSeconds, final.finalBarsFadeSeconds);
-    if (state.lensBars > 0.0f)
-        SubmitBars(world, final, state.lensBars);
+    lens.bars = Blend(lens.bars, showing && settings.barsAspect > 0.0f, unscaledSeconds, settings.barsFadeSeconds);
+    if (lens.bars > 0.0f)
+        SubmitBars(world, settings, lens.bars);
 
     // ピント：区間の中は、距離を始め → 終わりへなめらかに寄せる。
-    const FinalLensClip* focus = showing ? ClipAt(state.lens, seconds, false) : nullptr;
+    const FinalLensClip* focus = showing ? ClipAt(lens.clips, seconds, false) : nullptr;
     const bool focused = focus != nullptr && focus->b0 > 0.0f && focus->a0 > 0.0f;
-    state.lensFocusWeight = Blend(state.lensFocusWeight, focused, unscaledSeconds, final.finalFocusFadeSeconds);
-    if (focused && state.lensFocusWeight > 0.0f) {
+    lens.focusWeight = Blend(lens.focusWeight, focused, unscaledSeconds, settings.focusFadeSeconds);
+    if (focused && lens.focusWeight > 0.0f) {
         const float t =
             VectorMath::Smoothstep(VectorMath::Clamp01((seconds - focus->start) / std::max(focus->length, 0.01f)));
         const float distance = VectorMath::Lerp(focus->a0, focus->a1, t);
@@ -127,36 +124,51 @@ void FinalPhaseLens::Submit(HIKARI::WorldView& world, FinalPhase& final, float s
         request.cameraObjectHandle = 0; // いま画を出しているカメラ
         request.sourceId = kFocusSource;
         request.priority = kPriority;
-        request.weight = state.lensFocusWeight;
+        request.weight = lens.focusWeight;
         request.settings.enabled = 1;
         request.settings.focusDistance = distance;
-        request.settings.focusRange = distance * std::max(0.0f, final.finalFocusRangeShare);
-        request.settings.nearTransition = std::max(0.05f, distance * final.finalFocusNearShare);
-        request.settings.farTransition = std::max(0.05f, distance * final.finalFocusFarShare);
-        request.settings.nearBlurRadius1080pPixels =
-            std::clamp(final.finalFocusNearBlurPixels * focus->b0, 0.0f, 64.0f);
-        request.settings.farBlurRadius1080pPixels = std::clamp(final.finalFocusFarBlurPixels * focus->b0, 0.0f, 64.0f);
+        request.settings.focusRange = distance * std::max(0.0f, settings.focusRangeShare);
+        request.settings.nearTransition = std::max(0.05f, distance * settings.focusNearShare);
+        request.settings.farTransition = std::max(0.05f, distance * settings.focusFarShare);
+        request.settings.nearBlurRadius1080pPixels = std::clamp(settings.focusNearBlurPixels * focus->b0, 0.0f, 64.0f);
+        request.settings.farBlurRadius1080pPixels = std::clamp(settings.focusFarBlurPixels * focus->b0, 0.0f, 64.0f);
         (void)world.GetCamera().SubmitDepthOfField(request);
     }
 
     // 動きのぼかし：区間（Blur）の中はその強さ、ほかは既定の値。実時間で寄せる。
-    if (!showing || !(final.finalMotionBlurShutter > 0.0f) || !(final.finalMotionBlurMaxPixels > 0.0f)) {
-        state.lensShutter = -1.0f;
-        state.lensPixels = -1.0f;
+    if (!showing || !(settings.motionBlurShutter > 0.0f) || !(settings.motionBlurMaxPixels > 0.0f)) {
+        lens.shutter = -1.0f;
+        lens.pixels = -1.0f;
         return;
     }
-    const FinalLensClip* blur = ClipAt(state.lens, seconds, true);
-    const float wantShutter = blur != nullptr ? blur->a0 : final.finalMotionBlurShutter;
-    const float wantPixels = blur != nullptr ? blur->b0 : final.finalMotionBlurMaxPixels;
-    if (state.lensShutter < 0.0f || !(final.finalMotionBlurBlendSeconds > 0.0f)) {
-        state.lensShutter = wantShutter;
-        state.lensPixels = wantPixels;
+    const FinalLensClip* blur = ClipAt(lens.clips, seconds, true);
+    const float wantShutter = blur != nullptr ? blur->a0 : settings.motionBlurShutter;
+    const float wantPixels = blur != nullptr ? blur->b0 : settings.motionBlurMaxPixels;
+    if (lens.shutter < 0.0f || !(settings.motionBlurBlendSeconds > 0.0f)) {
+        lens.shutter = wantShutter;
+        lens.pixels = wantPixels;
     } else {
-        const float ease = std::clamp(std::max(0.0f, unscaledSeconds) / final.finalMotionBlurBlendSeconds, 0.0f, 1.0f);
-        state.lensShutter = VectorMath::Lerp(state.lensShutter, wantShutter, ease);
-        state.lensPixels = VectorMath::Lerp(state.lensPixels, wantPixels, ease);
+        const float ease = std::clamp(std::max(0.0f, unscaledSeconds) / settings.motionBlurBlendSeconds, 0.0f, 1.0f);
+        lens.shutter = VectorMath::Lerp(lens.shutter, wantShutter, ease);
+        lens.pixels = VectorMath::Lerp(lens.pixels, wantPixels, ease);
     }
-    (void)Feedback::SubmitMotionBlur(world, kBlurSource, kPriority, 1.0f, state.lensShutter, state.lensPixels);
+    (void)Feedback::SubmitMotionBlur(world, kBlurSource, kPriority, 1.0f, lens.shutter, lens.pixels);
+}
+
+FinalLensSettings FinalPhaseLens::SettingsOf(const FinalPhase& final) {
+    FinalLensSettings settings;
+    settings.barsAspect = final.finalBarsAspect;
+    settings.barsFadeSeconds = final.finalBarsFadeSeconds;
+    settings.focusNearBlurPixels = final.finalFocusNearBlurPixels;
+    settings.focusFarBlurPixels = final.finalFocusFarBlurPixels;
+    settings.focusRangeShare = final.finalFocusRangeShare;
+    settings.focusNearShare = final.finalFocusNearShare;
+    settings.focusFarShare = final.finalFocusFarShare;
+    settings.focusFadeSeconds = final.finalFocusFadeSeconds;
+    settings.motionBlurShutter = final.finalMotionBlurShutter;
+    settings.motionBlurMaxPixels = final.finalMotionBlurMaxPixels;
+    settings.motionBlurBlendSeconds = final.finalMotionBlurBlendSeconds;
+    return settings;
 }
 
 } // namespace Project_TD2_2

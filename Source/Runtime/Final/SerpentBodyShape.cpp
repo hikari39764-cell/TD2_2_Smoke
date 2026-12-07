@@ -176,8 +176,10 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
             std::max(Profile(look, radius, head, core, solid ? total + 1000.0f : state.fluid.coverArc + tipLead, total,
                              state.seconds, ring.arc),
                      0.02f);
-        // 追跡戦の間だけ、カメラのすぐ前の煙を薄くする（シェーダーが輪のこの値を読む。0 は掛けない）。
-        ring.nearFade = serpent.mode == SerpentMode::Chase ? std::max(look.lookChaseNearFade, 0.0f) : 0.0f;
+        // 追跡戦と、その続きの締めの演出（吸い込みの前）の間だけ、カメラのすぐ前の煙を薄くする（シェーダーが輪のこの値を
+        // 読む。0 は掛けない）。
+        const bool chasing = serpent.mode == SerpentMode::Chase || serpent.mode == SerpentMode::Staged;
+        ring.nearFade = chasing ? std::max(look.lookChaseNearFade, 0.0f) : 0.0f;
     }
 
     // 向き：尾へ向かう接線と、模様の基準の向き（頭から最小の回転で運ぶ）。

@@ -152,6 +152,8 @@ void PlaceBolt(Serpent& serpent, size_t slot) {
     SerpentBolt& bolt = serpent.state.bolts[slot];
     SerpentBoltPlan& plan = serpent.attack.boltPlan[slot];
     if (plan.axis == SerpentBoltAxis::None) {
+        if (plan.pinned)
+            return;
         const Vec3 moved = Difference(serpent.state.headPosition, bolt.target);
         bolt.target = serpent.state.headPosition;
         bolt.origin = Add(bolt.origin, moved);
@@ -745,6 +747,38 @@ void StrikeHead(Serpent& serpent, uint64_t tick) {
         ++made;
         Log("CaughtBolt", tick, bolt.serial, bolt.target, "");
     }
+}
+
+bool AddShowBolt(Serpent& serpent, Vec3 origin, Vec3 target, float radius, float charge, uint64_t tick) {
+    SerpentState& state = serpent.state;
+    SerpentAttackRuntime& attack = serpent.attack;
+    for (size_t slot = 0; slot < kSerpentBoltCapacity; ++slot) {
+        SerpentBolt& bolt = state.bolts[slot];
+        if (bolt.phase != SerpentBoltPhase::None)
+            continue;
+        bolt = {};
+        bolt.phase = SerpentBoltPhase::Charge;
+        bolt.phaseLength = std::max(charge, 0.05f);
+        bolt.origin = origin;
+        bolt.target = target;
+        bolt.radius = std::max(radius, 0.0f);
+        bolt.serial = ++attack.serial;
+        attack.boltPlan[slot] = {};
+        attack.boltPlan[slot].pinned = true;
+        char extra[96]{};
+        std::snprintf(extra, sizeof(extra), "strikeIn=%.3f radius=%.2f", static_cast<double>(bolt.phaseLength),
+                      static_cast<double>(bolt.radius));
+        Log("ShowBolt", tick, bolt.serial, target, extra);
+        return true;
+    }
+    return false;
+}
+
+void StepShow(Serpent& serpent, float dt, uint64_t tick) {
+    // 演出の雷は枠を持たないので、落ちた tick の当たりは見ない（プレイヤーは渡さない）。
+    SerpentPlayerView none;
+    StepBolts(serpent, none, dt, tick);
+    StepCharge(serpent, dt);
 }
 
 void Step(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick) {

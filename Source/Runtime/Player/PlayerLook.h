@@ -187,6 +187,10 @@ struct PlayerLook : HIKARI::Component {
               "1.45 倍に合わせて (-0.1, -0.02, -0.06) から口元へ 4 cm 寄せた）。"))
     FIELD(HIKARI::Vec3, healMouthOffset, (HIKARI::Vec3{0.0f, 0.07f, 0.09f}), "回復：頭の骨から口元（m）",
           HIKARI::Tip("体の向きで 左・上・前。飲む間、ひょうたんの口をここへ向ける。"))
+    FIELD(float, showMouthSeconds, 0.3f, "演出で飲む時、ひょうたんの口を口元へ向ける・戻す時間（秒）",
+          HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip(
+              "締めの演出で頭の上に掲げて飲む間、両手の間に置いたまま、口だけを口元（healMouthOffset）へ向ける。"))
     FIELD(float, gourdCarrySeconds, 0.15f, "ひょうたんを背中と両手の間で持ち替える時間（秒）",
           HIKARI::Range(0.0f, 2.0f),
           HIKARI::Tip(
@@ -414,7 +418,29 @@ struct PlayerLook : HIKARI::Component {
     bool backRestKnown = false;
     std::string backRestClip;
     int backRestTries = 0;
+    // 演出が描画のフレームごとに決める根の姿（第 3 段階の締めの演出）：showRootFrame が今の描画のフレームの番号の間は、
+    // 模型の物体を、プレイヤーの物体が showRoot（体の中心と向き。傾きを含む）にあるものとして置く。速く動く舞台の上では、
+    // 固定 tick の体は少し遅れて付いて来るだけなので、描画の時刻の姿をそのまま使わないとがたつく。外れたら、置き始めた
+    // 時の模型の局所の姿（showRootSavedLocal）へ戻す。
+    uint64_t showRootFrame = ~0ull;
+    HIKARI::GameProjectTransform showRoot{};
+    bool showRootApplied = false;
+    HIKARI::GameProjectTransform showRootSavedLocal{};
+    // 演出がひょうたんを手に持たせる（showHoldFrame が今の描画のフレームの番号の間）：1 右手・2 両手・3 左手・
+    // 4 両手で口を口元へ向ける（飲む）。
+    uint64_t showHoldFrame = ~0ull;
+    int showHold = 0;
+    // ひょうたんを左手だけに置く度合い（0 右手か両手の間・1 左手）。
+    float leftHand = 0.0f;
+    // 演出で飲む間、ひょうたんの口を口元へ向ける度合い（0 抱える向き・1 口元）。
+    float showMouth = 0.0f;
 };
+
+// 演出が手に持たせるひょうたんの持ち方（PlayerLook::showHold）。
+inline constexpr int kPlayerShowHoldRight = 1;
+inline constexpr int kPlayerShowHoldBoth = 2;
+inline constexpr int kPlayerShowHoldLeft = 3;
+inline constexpr int kPlayerShowHoldDrink = 4;
 
 namespace PlayerLookSystem {
 // 描画のフレームごと（姿の補間の後、骨の動画の評価の前）。alpha は固定 tick の補間の割合（撃つ動きの時計に使う）。

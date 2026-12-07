@@ -70,6 +70,11 @@ public:
     // 射撃側の LateUpdate から毎フレーム要求する。追従処理が消費し、次フレームへ残さない。
     // 撃っている間、描画のヒョウタンを撃つ向きへ向ける（見た目だけ。規則の口・向きは変えない）。
     static void SetAimOverride(Gourd& gourd, HIKARI::GameProjectFloat3 direction);
+    // 演出が、描画のヒョウタンを体から離して置く（見た目だけ）：position は中心（世界）、rotation は口を +Y とした向き、
+    // scale は大きさの倍率。frames 描画フレームの間だけ効くので、置いておく間は入れ直し続ける（固定 tick から入れる時は、
+    // 次の tick まで持つ数を渡す）。
+    static void SetShowPose(Gourd& gourd, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectQuaternion rotation,
+                            float scale, int frames);
     // 描画のフレームで読み戻した霧の増えを、次の固定 tick の始めに煙の量へ入れる（容量で止める）。
     static void ApplyPendingSmoke(Gourd& gourd);
     // 読み取った累計から増えた分を計算し、次の固定 tick へ渡す。

@@ -37,6 +37,9 @@ public:
         const FinalBeat beat = final->state.beat;
         return beat == FinalBeat::Show || beat == FinalBeat::Settle || beat == FinalBeat::Done;
     }
+    // 第 3 段階の勝ち：当たらないボスの HP をここで空にする（次の tick にボスが撃破になり、戦いの流れが勝ちにする）。
+    // extra は記録の行に足す文字（追跡戦で追い付いた時と、締めの演出の終わりが使う）。
+    static void Defeat(BossFrame& frame, HIKARI::ObjectView bossObject, const char* extra);
     // 止めておく間の、ボスの体の物体の変換（規則の時計の落下を含む）。
     static HIKARI::GameProjectTransform StageTransform(const Boss& boss, const FinalPhase& final);
 

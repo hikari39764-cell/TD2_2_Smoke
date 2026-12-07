@@ -70,6 +70,31 @@ struct FinalLensClips {
     size_t count = 0;
 };
 
+// レンズの効果の、資産から読んだ区間と、いま掛けている強さ（黒帯・ピント・動きのぼかし。実時間で寄せる）。入りと締めの
+// 演出が同じ形で持ち、FinalPhaseLens が進める。
+struct FinalLensState {
+    FinalLensClips clips;
+    float bars = 0.0f;
+    float focusWeight = 0.0f;
+    float shutter = -1.0f;
+    float pixels = -1.0f;
+};
+
+// レンズの効果の設定（演出の部品の項目を写したもの。入りの演出は final*、締めの演出は ending* の項目）。
+struct FinalLensSettings {
+    float barsAspect = 2.39f;
+    float barsFadeSeconds = 0.6f;
+    float focusNearBlurPixels = 9.0f;
+    float focusFarBlurPixels = 12.0f;
+    float focusRangeShare = 0.18f;
+    float focusNearShare = 0.45f;
+    float focusFarShare = 1.2f;
+    float focusFadeSeconds = 0.25f;
+    float motionBlurShutter = 200.0f;
+    float motionBlurMaxPixels = 28.0f;
+    float motionBlurBlendSeconds = 0.12f;
+};
+
 // 第 3 段階の入りの演出の実行時の状態（保存しない）。
 struct FinalPhaseState {
     FinalBeat beat = FinalBeat::None;
@@ -82,12 +107,8 @@ struct FinalPhaseState {
     // 演出の資産：流している手綱、イベント区間（拍ごと）、クリップの区間、演技の長さの上限 (tick)。
     HIKARI::GameProjectSequencePlaybackHandle sequence{};
     std::array<FinalCueTime, kFinalCueCount> cues{};
-    // レンズの効果：資産から読んだ区間と、いま掛けている強さ（黒帯・ピント・動きのぼかし。実時間で寄せる）。
-    FinalLensClips lens;
-    float lensBars = 0.0f;
-    float lensFocusWeight = 0.0f;
-    float lensShutter = -1.0f;
-    float lensPixels = -1.0f;
+    // レンズの効果：資産から読んだ区間と、いま掛けている強さ。
+    FinalLensState lens;
     FinalClipCues bossClips;
     FinalClipCues playerClips;
     int showTicks = 0;
@@ -119,6 +140,11 @@ struct FinalPhaseState {
     bool skipped = false;
     // 追跡戦で大蛇の頭に追い付いて、撃破にした。
     bool won = false;
+    // 確かめ用の吸い込み：始めたか、ひょうたんの口の位置と、口から外へ向く向き（世界）。
+    bool testAbsorbPrepared = false;
+    bool testAbsorbBegun = false;
+    HIKARI::GameProjectFloat3 testAbsorbMouth{};
+    HIKARI::GameProjectFloat3 testAbsorbAxis{0.0f, 0.0f, 1.0f};
     // 渡し：演出の資産が最後に見せたカメラの姿勢、混ぜ始めてからの秒、ゲームのカメラが向いておく点。
     bool filmValid = false;
     HIKARI::GameProjectFloat3 filmEye{};

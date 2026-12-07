@@ -265,10 +265,16 @@ void StepFlight(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount&
     }
     if (!PlayerRules::IsRiding(player))
         return;
-    StepBoost(object, mount, player, frame);
+    // 演出が飛び方を決めている間は、ブーストを入力から決めない（見た目は演出が入れ切りする）。
+    const bool scripted = CloudMountRules::Scripted(mount);
+    if (!scripted)
+        StepBoost(object, mount, player, frame);
     CloudMountRules::StepFlight(mount, PlayerRules::GetCameraLook(player), transform.position, dt);
-    PlayerRules::FaceDirection(
-        player, CloudMountRules::TurnFacing(PlayerRules::GetFacing(player), mount.velocity, mount.turnSpeed, dt));
+    const Vec3 scriptFacing = mount.external.scriptFacing;
+    const bool faceScript = scripted && VectorMath::Length(scriptFacing) > 0.0f;
+    PlayerRules::FaceDirection(player, faceScript ? scriptFacing
+                                                  : CloudMountRules::TurnFacing(PlayerRules::GetFacing(player),
+                                                                                mount.velocity, mount.turnSpeed, dt));
     // 毎 tick 跳躍として出すので、ソルバーが重力を足す前の縦の速さは「初速＋（地面に着いていれば）地面の縦の速さ」。
     // 前の tick の速さには寄らない。
     const bool grounded = hasState && state.grounded != 0u;

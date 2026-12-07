@@ -257,9 +257,14 @@ HIKARI::GameProjectTransform FlyingPlacement(HIKARI::WorldView& world, CloudMoun
     return transform;
 }
 
+// 演出がこの描画のフレームの雲の根を決めている（第 3 段階の締めの演出）。
+bool ShowRoot(const CloudMount& mount, const HIKARI::FrameContext& frame) {
+    return mount.showRootFrame == frame.frameIndex;
+}
+
 // 足元に置き、体の向き（水平）へ向け、上り下りと旋回の内側へ傾ける。止まっている時だけ上下に揺らす。着いた直後は
-// 雲だけ沈めて戻し、向きを飛んで来た向きから戻す。
-HIKARI::GameProjectTransform RidingPlacement(CloudMount& mount, const Player& player, Vec3 feet, float dt) {
+// 雲だけ沈めて戻し、向きを飛んで来た向きから戻す。演出が根を決めている間は、向きと旋回の傾きもその値にする。
+HIKARI::GameProjectTransform RidingPlacement(CloudMount& mount, const Player& player, Vec3 feet, float dt, bool shown) {
     CloudMountArrivalState& state = mount.arrival;
     const float horizontal = std::hypot(mount.velocity.x, mount.velocity.z);
     const float idle = 1.0f - std::clamp(horizontal / mount.cloudIdleSpeed, 0.0f, 1.0f);
@@ -267,7 +272,8 @@ HIKARI::GameProjectTransform RidingPlacement(CloudMount& mount, const Player& pl
     HIKARI::GameProjectTransform transform{};
     transform.position = feet;
     transform.position.y += bob - CloudMountArrival::Sink(mount, state);
-    float yaw = FacingYaw(player);
+    float yaw = shown ? mount.showRootYaw : FacingYaw(player);
+    const float bank = shown ? mount.showRootBank : mount.cloudBank;
     float pitch = mount.cloudPitch;
     if (state.landedAge >= 0.0f) {
         const float settle = CloudMountArrival::Settle(mount, state);
@@ -276,7 +282,7 @@ HIKARI::GameProjectTransform RidingPlacement(CloudMount& mount, const Player& pl
         state.landedAge += dt;
     }
     state.trail = Ramp(state.trail, 0.0f, mount.summonTrailFadeSeconds, dt);
-    transform.rotation = Orientation(yaw, pitch, mount.cloudBank);
+    transform.rotation = Orientation(yaw, pitch, bank);
     return transform;
 }
 
@@ -295,8 +301,8 @@ HIKARI::GameProjectTransform Placement(HIKARI::WorldView& world, CloudMount& mou
             state.scatterAge = -1.0f;
     }
     if (state.scatterAge < 0.0f) {
-        transform =
-            state.flying ? FlyingPlacement(world, mount, feet, dt, frame) : RidingPlacement(mount, player, feet, dt);
+        transform = state.flying ? FlyingPlacement(world, mount, feet, dt, frame)
+                                 : RidingPlacement(mount, player, feet, dt, ShowRoot(mount, frame));
         // ひょうたんから注ぎ出した雲は、乗るまでの間だけ足元から上げておく（根は足元の真上のまま。ひょうたんを追わない）。
         transform.position = CloudMountPour::Root(mount, transform.position);
     }
@@ -474,8 +480,10 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
     }
     // 雲は体が描かれる位置（tick の間の補間）に付ける。tick ごとの段の位置に付けると、描画が tick より速い時に雲が
     // 止まる・跳ぶを繰り返し、流体の域の速さ（相対風）の見積もりも揺れて、雲と尾ががくつく。
-    bodyTransform.position =
-        PlayerRules::PresentedPosition(player, bodyTransform.position, frame.fixedInterpolationAlpha);
+    // 演出が根を決めている間は、描画の時刻のその位置に置く（固定 tick の体は舞台から少し遅れて付いて来るだけ）。
+    bodyTransform.position = ShowRoot(mount, frame) ? mount.showRootCenter
+                                                    : PlayerRules::PresentedPosition(player, bodyTransform.position,
+                                                                                     frame.fixedInterpolationAlpha);
     const bool wasPouring = mount.scriptPour;
     const bool hadPourField = mount.pourVfx.IsValid();
     CloudMountPour::Step(world, body, mount, Feet(mount, bodyTransform.position), AxisRotation(1, FacingYaw(player)),

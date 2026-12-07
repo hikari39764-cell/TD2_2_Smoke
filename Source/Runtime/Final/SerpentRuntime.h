@@ -83,6 +83,23 @@ struct SerpentChaseRuntime {
     HIKARI::GameProjectFloat3 playerVelocity{};
 };
 
+// 吸い込まれる道：ひょうたんの口（長さ 0）から外へ、口の前の渦 → つなぎ → 吸い込みが始まった時の体（尾の先から頭へ）と
+// 続く折れ線。体はこの線の上を、頭を外へ向けたまま口の方へ滑る。
+struct SerpentAbsorbRuntime {
+    std::vector<HIKARI::GameProjectFloat3> points;
+    std::vector<float> arcs;
+    // 線の長さ、渦が終わる所（口からの長さ）、頭がいる所（口からの長さ）とその始めの値 (m)。
+    float total = 0.0f;
+    float funnelArc = 0.0f;
+    float headArc = 0.0f;
+    float startArc = 0.0f;
+    // 始めた時の体の長さ (m) と、始めてからの秒。
+    float length = 0.0f;
+    float seconds = 0.0f;
+    // 頭まで入りきった。
+    bool done = false;
+};
+
 // 攻撃を置く枠：攻撃を出した時のプレイヤーの所（origin）と、その時に飛んでいた水平の向き（forward）と右（right）。
 // 雷の列・霧の塊の位置は、この枠の右への位置 x と上への位置 y で決める。枠は出した後は動かない（プレイヤーが
 // 横・上下へ動けば、列・段から外れる）。前後だけは、落ちる・すれ違う時刻にプレイヤーがいる所へ合わせ続ける。
@@ -101,6 +118,8 @@ struct SerpentBoltPlan {
     // 落ちる断面の、枠の origin から前への長さ (m)。予兆の間は「プレイヤーが落ちる時刻にいる所」へ動かし続け、
     // 落ちる少し前に止める。
     float depth = 0.0f;
+    // 演出が両端を決めた雷（枠の無い雷のうち、頭に付いて動かさない物）。
+    bool pinned = false;
 };
 
 // 予約した雷の幕（同時に落ちる 1 組）。続けて来る幕は、時刻をずらして予約する。

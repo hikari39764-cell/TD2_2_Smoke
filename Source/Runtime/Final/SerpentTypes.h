@@ -21,6 +21,8 @@ enum class SerpentMode : uint8_t {
     Hidden,   // いない（演出の前）
     Scripted, // 演出：決まった道筋（Data/Final の表）を頭がたどる
     Chase,    // 追跡戦：規則が逃げる道筋を作る
+    Absorbed, // 締めの演出：ひょうたんの口へ、尾の先から引き込まれていく
+    Staged,   // 締めの演出の吸い込みの前：頭は演出（FinalEnding）が tick ごとに決めた所を通り、体はその跡から作る
 };
 
 struct SerpentSpinePoint {
@@ -95,6 +97,16 @@ struct SerpentState {
     float charge = 0.0f;
     // 吠えた tick からの秒（負は吠えていない。演出の拍 Final.Roar と、追跡戦の攻撃の始め）。
     float roarSeconds = -1.0f;
+    // 吸い込み：ひょうたんの口の位置と、口から外へ向く向き（世界。長さ 1）、流体の域を置く所（世界）、
+    // 進み（0 → 1。1 で頭まで入りきった）。absorbOpen は、吸い込みの場所が決まっている間（吸い込みが始まる少し前から。
+    // 見た目が、流体の域を先に出して煙を満たしておく）。
+    bool absorbOpen = false;
+    HIKARI::GameProjectFloat3 absorbMouth{};
+    HIKARI::GameProjectFloat3 absorbAxis{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 absorbCenter{};
+    float absorbProgress = 0.0f;
+    // 吸い込みで、いま一気に引かれている強さ（0〜1。こらえている間は 0）。見た目が、煙の流れとひょうたんの脈に使う。
+    float absorbSurge = 0.0f;
     size_t spineCount = 0;
     SerpentSpinePoint spine[kSerpentSpineCapacity]{};
     SerpentBolt bolts[kSerpentBoltCapacity]{};

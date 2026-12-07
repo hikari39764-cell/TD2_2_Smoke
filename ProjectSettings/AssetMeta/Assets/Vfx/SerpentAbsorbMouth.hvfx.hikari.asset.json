@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentAbsorbMouth",
+  "guid": "709c16baffcb4c024fd16e9dda5b775b",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentAbsorbMouth.hvfx",
+  "type": "VfxEffect"
+}

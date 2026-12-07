@@ -14,9 +14,42 @@ namespace Project_TD2_2 {
 inline constexpr int kSerpentChunkCapacity = 14;
 
 // 体の流体の煙（SerpentFluid）がフレームをまたいで持つ分。
+// 吸い込みの間に、体から口へ流れ込む煙の筋の枠。
+inline constexpr int kSerpentWispCapacity = 14;
+// 筋 1 本：体の面の 1 点から、口の軸の回りを巻きながら口へ入る。
+struct SerpentAbsorbWisp {
+    // 出し直した回数（形の種）、出てからの秒、口に入るまでの秒（0 は出ていない）、次に出るまで待つ残りの秒。
+    uint32_t serial = 0u;
+    float age = 0.0f;
+    float life = 0.0f;
+    float wait = 0.0f;
+    // 太さと濃さの倍率、道の揺れの位相。
+    float size = 1.0f;
+    float amount = 1.0f;
+    float wobble = 0.0f;
+    // 出た所：口から軸に沿った長さと、軸からの半径 (m)、軸に直角な 2 つの向き（出た所が e1 の側）、巻く回数。
+    float along = 0.0f;
+    float radius = 0.0f;
+    HIKARI::GameProjectFloat3 e1{1.0f, 0.0f, 0.0f};
+    HIKARI::GameProjectFloat3 e2{0.0f, 1.0f, 0.0f};
+    float turns = 0.0f;
+};
+
 struct SerpentFluidState {
     HIKARI::GameProjectVfxPlaybackHandle stageVfx{};
     HIKARI::GameProjectVfxPlaybackHandle bodyVfx{};
+    // 吸い込みの間の域と、口で煙を食べる源。口の位置・口から外へ向く向き・域を置いた所（大蛇が入りきった後も、残った
+    // 煙が口へ流れ込むまで使う）と、入りきってからの秒。
+    HIKARI::GameProjectVfxPlaybackHandle absorbVfx{};
+    HIKARI::GameProjectVfxPlaybackHandle absorbMouthVfx{};
+    HIKARI::GameProjectVfxPlaybackHandle absorbStreakVfx{};
+    HIKARI::GameProjectFloat3 absorbMouth{};
+    HIKARI::GameProjectFloat3 absorbAxis{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 absorbCenter{};
+    float absorbIdleSeconds = 0.0f;
+    SerpentAbsorbWisp wisps[kSerpentWispCapacity]{};
+    // 筋の道の揺れの大きさ（このフレームの項目の値）。
+    float wispWobble = 0.0f;
     // 胴と尾の煙の源（頭の側から順に）と、前のフレームに置いた所（跳んだ時は、出し直す）。
     HIKARI::GameProjectVfxPlaybackHandle chunkVfx[kSerpentChunkCapacity]{};
     HIKARI::GameProjectFloat3 chunkAt[kSerpentChunkCapacity]{};
@@ -421,6 +454,64 @@ struct SerpentLook : HIKARI::Component {
          "域と頭の域は弱く（SerpentFluidBody 0.5、SerpentHeadSmoke 0.35）、舞台の域（SerpentFluidStage）は 0 です。"
          "一度付いた風は何秒も（舞台の域では演出の間ずっと）残って、後から入れた煙を体から吹き離します（煙が透けて"
          "散らばり、流すたびに形が変わる）。")
+
+    FIELD(HIKARI::VfxAsset, fluidAbsorbEffect, {},
+          "吸い込みの間の流体の域（SerpentAbsorbField。ひょうたんの口と体を入れて、動かさない）",
+          HIKARI::Group("吸い込みの煙"))
+    FIELD(HIKARI::Vec3, fluidAbsorbSize, (HIKARI::Vec3{128.0f, 80.0f, 128.0f}),
+          "…域の大きさ (m。資産の域と同じ値にする。体のうち、この中にある所へ煙を入れる)")
+    FIELD(HIKARI::VfxAsset, fluidAbsorbMouthEffect, {},
+          "口で煙を食べる源（SerpentAbsorbMouth。口の位置に、口の向きで置く）")
+    FIELD(float, fluidAbsorbMouthScale, 3.0f, "…源の大きさ（資産の形に掛ける倍率。口の大きさに合わせる）",
+          HIKARI::Range(0.1f, 40.0f))
+    FIELD(HIKARI::VfxAsset, fluidAbsorbStreakEffect, {},
+          "口へ吸い込まれる気流の筋（SerpentAbsorbStreaks。口の位置に置く。吸い込まれている間だけ出す）")
+    FIELD(float, fluidAbsorbStreakHold, 0.45f, "…こらえている間の筋の量（エフェクトの入力 power）",
+          HIKARI::Range(0.0f, 4.0f))
+    FIELD(float, fluidAbsorbStreakSurge, 3.0f, "…一気に引かれている間の筋の量（エフェクトの入力 power）",
+          HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, fluidAbsorbLingerSeconds, 3.0f, "頭まで入りきった後、域を残す秒（残った煙が口へ流れ込み、消えるまで）",
+          HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, fluidAbsorbChunkAmount, 1.0f, "吸い込みの間、胴と尾の煙の源の量へ掛ける倍率",
+          HIKARI::Range(0.0f, 4.0f))
+    FIELD(float, fluidAbsorbNeckMeters, 26.0f,
+          "…口からこの長さより近い節は、近いほど煙を減らす (m。口へ向かって、煙の体を細く絞る)",
+          HIKARI::Range(1.0f, 120.0f))
+    FIELD(float, fluidAbsorbNeckAmount, 0.15f, "…口のすぐ前の節の煙の量（倍率）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fluidAbsorbSurgePower, 2.1f,
+          "一気に引かれている間に、口の吸い込み・引き・煙の筋を強める倍率（こらえている間は 0.55 倍）",
+          HIKARI::Range(1.0f, 4.0f))
+    FIELD(float, fluidAbsorbSinkSpeed, 50.0f,
+          "口が空気を吸い込む速さ (m/秒。口のまわりの煙が、口へ流れ込む。0 で吸わない)", HIKARI::Range(0.0f, 200.0f))
+    FIELD(float, fluidAbsorbSinkRadius, 8.0f, "…吸い込む球の半径 (m)", HIKARI::Range(0.5f, 60.0f))
+    FIELD(float, fluidAbsorbPull, 42.0f, "口の前の煙を、口へ引く強さ (m/秒²。口から遠いほど弱い。0 で引かない)",
+          HIKARI::Range(0.0f, 300.0f))
+    FIELD(float, fluidAbsorbPullReach, 40.0f, "…引く範囲の、口からの長さ (m)", HIKARI::Range(2.0f, 150.0f))
+    FIELD(float, fluidAbsorbSwirl, 34.0f, "口の前の煙を、口の軸の回りに回す強さ (m/秒²。0 で回さない)",
+          HIKARI::Range(0.0f, 300.0f))
+    FIELD(float, fluidAbsorbSwirlRadius, 9.0f, "…回す輪の半径 (m)", HIKARI::Range(1.0f, 60.0f))
+    FIELD(int, fluidAbsorbWisps, 12, "体から口へ流れ込む煙の筋の数", HIKARI::Range(0, kSerpentWispCapacity))
+    FIELD(
+        float, fluidAbsorbWispStrength, 260.0f,
+        "…筋の煙の濃さ（1 秒に足す濃さ。筋ごとに 0.5〜1.3 倍に変わり、道の途中でも濃淡が付く。濃すぎると、黒い管に見える）",
+        HIKARI::Range(0.0f, 4000.0f))
+    FIELD(float, fluidAbsorbWispRadius, 2.2f,
+          "…筋の太さ（半径 m。筋ごとに 0.6〜1.4 倍に変わり、口へ近づくほど細くなる）", HIKARI::Range(0.1f, 10.0f))
+    FIELD(float, fluidAbsorbWispSeconds, 1.7f, "…体を離れてから口に入るまでの秒（筋ごとに前後する）",
+          HIKARI::Range(0.2f, 10.0f))
+    FIELD(float, fluidAbsorbWispTurns, 2.4f, "…口に入るまでに、口の軸の回りを回る回数", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, fluidAbsorbWispReach, 55.0f,
+          "…筋が出る所：体のうち、尾の先（口の側）からこの長さまで (m。遠い所から出すと、筋が長く薄くなる)",
+          HIKARI::Range(5.0f, 200.0f))
+    FIELD(float, fluidAbsorbWispWobble, 0.3f, "…筋の道の揺れ（軸からの半径に対する割合。0 でなめらかな渦）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, fluidAbsorbWispCarry, 0.6f,
+          "…筋が、まわりの空気を連れて行く割合（筋の進む速さに対して。0 で連れて行かない）", HIKARI::Range(0.0f, 1.0f))
+    NOTE("締めの演出で、大蛇がひょうたんへ吸い込まれる間の煙です。体の煙の源は、口へ続く渦の道を体と一緒に滑り、"
+         "口では「口で煙を食べる源」が実際に煙を消します。煙を力で遠くから運ぶことはしません：口の吸い込み・引き・"
+         "回しは、口の近くの煙の流れを見せるための物で、強くしすぎると煙が域の外へ飛びます。体から離れた所の流れは、"
+         "煙の筋（体の面から口へ、巻きながら飛ぶ煙の点）で見せます。色・濃さ・消える速さは、域の資産"
+         "（SerpentAbsorbField）で調整します。")
 
     FIELD(HIKARI::Color3, lookEyeColor, (HIKARI::Color3{1.0f, 0.3f, 0.05f}), "目の光の色", HIKARI::Group("目"))
     FIELD(float, lookEyeIntensity, 7.0f, "目の光の強さ（画面の白が 1。0 で目を出さない）", HIKARI::Range(0.0f, 64.0f))

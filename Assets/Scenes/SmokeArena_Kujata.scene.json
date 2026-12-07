@@ -413,6 +413,19 @@
             }
           },
           "type": "TD2_2.FinalPhase"
+        },
+        {
+          "id": 96,
+          "properties": {
+            "endingSequence": {
+              "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
+            },
+            "endingStageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 995
+            }
+          },
+          "type": "TD2_2.FinalEnding"
         }
       ],
       "editorLocked": false,
@@ -1873,6 +1886,33 @@
       }
     },
     {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 995,
+      "name": "EndingStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
       "components": [
         {
           "id": 1,
@@ -1905,6 +1945,15 @@
             },
             "coreTailModel4": {
               "$hikari.assetGuid": "63d55d1444cd8eb42dc8f19cb735980c"
+            },
+            "fluidAbsorbEffect": {
+              "$hikari.assetGuid": "d1542e0b20b38dfee000c1908316c9b7"
+            },
+            "fluidAbsorbMouthEffect": {
+              "$hikari.assetGuid": "709c16baffcb4c024fd16e9dda5b775b"
+            },
+            "fluidAbsorbStreakEffect": {
+              "$hikari.assetGuid": "f99e89262e358815e6827bb1b1c497b2"
             },
             "fluidBodyEffect": {
               "$hikari.assetGuid": "a006cde4f4168c5f43228d17a7bcca48"

@@ -72,6 +72,13 @@ struct CloudMountExternal {
     CloudMountWalls walls{};
     // 降りられない（第 3 段階の間。Mount を押しても雲を消さない）。
     bool blockDismount = false;
+    // 演出が飛び方を決める（第 3 段階の締めの演出）：入れてある間は、入力・ブースト・範囲・空気の壁・上限の速さを見ず、
+    // 速度を scriptVelocity（世界 m/s）にする。scriptBoost が 0.5 以上の間はブーストの見た目（雲の勢い・弾き出し）。
+    // scriptFacing が長さ 0 でなければ、体の向きをそれにする（水平）。
+    bool scripted = false;
+    HIKARI::GameProjectFloat3 scriptVelocity{};
+    float scriptBoost = 0.0f;
+    HIKARI::GameProjectFloat3 scriptFacing{};
     // 残り tick（制限を入れた側の tick と、使う側の次の tick に届くように 2 を入れる）。
     int ticks = 0;
 };
@@ -564,6 +571,14 @@ struct CloudMount : HIKARI::Component {
     float pourVfxIdle = 0.0f;
     // 外からの飛行の制限（第 3 段階の追跡戦の霧切れ・被弾の遅れ。毎 tick 入れ直される）。
     CloudMountExternal external{};
+    // 演出が描画のフレームごとに決める雲の根（第 3 段階の締めの演出。CloudMountVisuals が読む）：showRootFrame が
+    // 今の描画のフレームの番号の間は、体の中心が showRootCenter にあるものとして雲を置き、向き（度。+Z が 0、+X が 90）
+    // と旋回の傾き（度。右が下がる向きが正）もこれにする。固定 tick の体は少し遅れて付いて来るので、速く動く舞台の上で
+    // 雲ががたつかないよう、描画の時刻の位置をそのまま使う。
+    uint64_t showRootFrame = ~0ull;
+    HIKARI::GameProjectFloat3 showRootCenter{};
+    float showRootYaw = 0.0f;
+    float showRootBank = 0.0f;
     // 立った時の、体の中心から足元までの高さ。地面に立っている間に測る（測る前は Player のカプセルの半分）。
     float standOffset = 0.85f;
     // ログ用：この tick に提出した縦の速さと重力の差し替え、提出が受け入れられたか。

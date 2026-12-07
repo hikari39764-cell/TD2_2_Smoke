@@ -20,6 +20,21 @@ public:
     // 追跡戦の動きへ切り替える（位置・向き・速さは今のまま続ける）。jumpSeconds が 0 以上なら、先に決まった道筋を
     // その秒まで一度に進める（演出を飛ばした時）。まだ現れていなければ、現れさせてから（秒が負なら表の終わりまで）。
     static void BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds);
+    // 吸い込みの場所を先に知らせる（始める 1〜2 秒前。動きは変えない）：見た目が、流体の域を出して煙を満たしておく。
+    static void PrepareAbsorb(Serpent& serpent, HIKARI::GameProjectFloat3 mouth, HIKARI::GameProjectFloat3 axis,
+                              uint64_t tick);
+    // ひょうたんへ吸い込まれる動きへ切り替える（締めの演出）：mouth は口の位置、axis は口から外へ向く向き（世界）。
+    // 今の体の線から始める。出ている攻撃は消す。現れていない時は何もしない。
+    static void BeginAbsorb(Serpent& serpent, HIKARI::GameProjectFloat3 mouth, HIKARI::GameProjectFloat3 axis,
+                            uint64_t tick);
+    // 締めの演出：吸い込みの前、頭を演出が決めた所で動かす段へ切り替える（位置・向き・速さ・体の長さは今のまま続ける）。
+    // 出ている攻撃は消す。現れていない・吸い込まれている時は何もしない。
+    static void BeginStaged(Serpent& serpent, uint64_t tick);
+    // …その段の 1 tick：頭を position へ置き、velocity（m/秒）を進む向きと速さにする（世界。大蛇の tick より前に呼ぶ）。
+    static void StepStaged(Serpent& serpent, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectFloat3 velocity,
+                           float dt);
+    // 締めの演出を飛ばした時：大蛇をその場で消す（雷・体の煙・吸い込みの域も止まる）。
+    static void Vanish(Serpent& serpent, uint64_t tick);
     // 演出の資産の時刻（Final.Erupt からの秒）と流す速さを渡す（演出が流れている間、毎 tick）。
     static void SyncScriptClock(Serpent& serpent, float seconds, float rate);
     static const char* ModeName(SerpentMode mode);
