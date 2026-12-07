@@ -86,9 +86,9 @@ void SerpentBoltEffects::Step(HIKARI::WorldView& world, const SerpentState* serp
     if (serpent != nullptr && look.lookEnabled && serpent->mode != SerpentMode::Hidden)
         for (const SerpentBolt& bolt : serpent->bolts)
             Fire(world, bolt, look, 1.0f);
-    // 入りの演出で吠えた時の雷。
+    // 入りの演出で吠えた時・拍 Final.Bolt の雷。
     for (size_t index = 0; index < look.state.showStrikeCount; ++index)
-        Fire(world, look.state.showStrikes[index], look, look.showRoarGain);
+        Fire(world, look.state.showStrikes[index], look, look.state.showStrikeGains[index]);
     if (!look.state.boltShake.active)
         return;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView, Player& player) {

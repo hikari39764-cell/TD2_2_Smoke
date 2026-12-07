@@ -124,9 +124,10 @@ struct SerpentLookState {
     std::array<uint32_t, 32> boltFired{};
     size_t boltFiredNext = 0;
     Feedback::CameraShake boltShake{};
-    // 入りの演出で吠えた時の雷のうち、このフレームに落ちている物（FinalShowShape が入れ、SerpentBoltEffects が落ちた
-    // 瞬間の効果を出す）。
+    // 入りの演出で吠えた時・拍 Final.Bolt の雷のうち、このフレームに落ちている物と、その太さと明るさの倍率
+    // （FinalShowShape が入れ、SerpentBoltEffects が落ちた瞬間の効果を出す）。
     std::array<SerpentBolt, 6> showStrikes{};
+    std::array<float, 6> showStrikeGains{};
     size_t showStrikeCount = 0;
 };
 
@@ -646,6 +647,13 @@ struct SerpentLook : HIKARI::Component {
     FIELD(int, showRoarBolts, 3, "吠えた時に体から落ちる雷の数（0 で出さない）", HIKARI::Range(0, 6))
     FIELD(float, showRoarReach, 42.0f, "吠えた時の雷の長さ (m)", HIKARI::Range(5.0f, 120.0f))
     FIELD(float, showRoarGain, 0.7f, "吠えた時の雷の太さと明るさ（雷に対する倍率）", HIKARI::Range(0.05f, 2.0f))
+    FIELD(int, showBoltCount, 4, "回っている間の雷（演出の拍 Final.Bolt）の数（0 で出さない）", HIKARI::Range(0, 6),
+          HIKARI::Tip(
+              "頭の後ろ 14 m から 10 m おきの体から、少しずつ遅らせて落ちる。落とす時刻は演出の資産の拍で決める。"))
+    FIELD(float, showBoltReach, 50.0f, "回っている間の雷の長さ (m)", HIKARI::Range(5.0f, 120.0f))
+    FIELD(float, showBoltGain, 0.9f, "回っている間の雷の太さと明るさ（雷に対する倍率）", HIKARI::Range(0.05f, 2.0f))
+    FIELD(float, showBoltDown, 1.0f, "回っている間の雷の下への寄せ（0 で体から外へ。大きいほど真下へ）",
+          HIKARI::Range(0.0f, 4.0f), HIKARI::Tip("吠えた時の雷は 0.55。"))
     NOTE("入りの演出の間（大蛇が決まった道筋をたどっている間）だけの見た目です。当たりはありません。追跡戦の雷と霧は"
          "上の「雷」「吐き出す霧の塊」で調整します。")
 

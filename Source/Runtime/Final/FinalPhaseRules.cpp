@@ -38,8 +38,8 @@ constexpr float kGoneScale = 0.001f;
 
 // イベント区間の名前 → 拍。
 constexpr std::array<std::string_view, kFinalCueCount> kCueNames{
-    "Final.Stagger", "Final.Shot", "Final.Impact", "Final.Tip",    "Final.Gone",  "Final.Rumble", "Final.Erupt",
-    "Final.Roar",    "Final.Coil", "Final.Flee",   "Final.Summon", "Final.Mount", "Final.Settle"};
+    "Final.Stagger", "Final.Shot", "Final.Impact", "Final.Tip",  "Final.Gone",   "Final.Rumble", "Final.Erupt",
+    "Final.Roar",    "Final.Coil", "Final.Bolt",   "Final.Flee", "Final.Summon", "Final.Mount",  "Final.Settle"};
 constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 

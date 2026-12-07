@@ -139,6 +139,11 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
         WithSerpent([&](Serpent& serpent) { SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick); });
         break;
     case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
+    case FinalCue::Bolt:
+        // 飛ばした時は、残りの拍をまとめて済ませるので落とさない。
+        if (!final.state.skipped)
+            WithSerpent([&](Serpent& serpent) { SerpentRules::ShowBolt(serpent, frame.boss.tick); });
+        break;
     case FinalCue::Summon: {
         const CloudScriptPath path = CloudPath(final);
         state.cloudSummoned =

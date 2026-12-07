@@ -109,6 +109,12 @@ void SerpentRules::Roar(Serpent& serpent, uint64_t tick) {
                               ModeName(serpent.state.mode));
 }
 
+void SerpentRules::ShowBolt(Serpent& serpent, uint64_t tick) {
+    serpent.state.showBoltSeconds = 0.0f;
+    GameLog::InfoBounded<128>("Serpent", "ShowBolt tick=%llu mode=%s", static_cast<unsigned long long>(tick),
+                              ModeName(serpent.state.mode));
+}
+
 void SerpentRules::BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds) {
     const SerpentMode from = serpent.state.mode;
     // 現れる拍を見ずに来た時も、崖の下から現れさせ、決まった道筋を（秒が無ければ表の終わりまで）進めてから。
@@ -222,6 +228,8 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
         serpent.clock += dt;
         if (state.roarSeconds >= 0.0f)
             state.roarSeconds += dt;
+        if (state.showBoltSeconds >= 0.0f)
+            state.showBoltSeconds += dt;
         SerpentPlayerView view = SerpentChaseRules::CollectPlayer(world, serpent, dt);
         if (state.mode == SerpentMode::Scripted) {
             SerpentMotion::StepScripted(serpent, dt);

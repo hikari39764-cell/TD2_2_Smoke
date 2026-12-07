@@ -26,6 +26,7 @@ enum class FinalCue {
     Erupt,   // 黒い煙の柱が噴き上がる：大蛇が決まった道筋をたどり始める
     Roar,    // 大蛇の目が光り、吠える（roarSeconds を 0 から数える）
     Coil,    // 場の上を回る（見た目の拍）
+    Bolt,    // 回っている間に、体から雷を落とす（大蛇の showBoltSeconds を 0 から数える）
     Flee,    // 逃げる（見た目の拍）
     Summon,  // 筋斗雲が遠くから飛んで来る（まだ乗らない）
     Mount,   // 雲が足元に着いて乗る：ここからプレイヤーは Ride、筋斗雲は Riding（位置は跳ばない）
