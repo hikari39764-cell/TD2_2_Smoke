@@ -1,3 +1,2 @@
-# 戦いの HUD の字（ボスの名前）。名前を変えたら、この一覧に字を足して MakeSpriteFont.ps1 を流し直し、字の並びを場面の SpriteFont.glyphs に貼る。
-灰燼の処刑人、アスケラッド
+# 戦場の画面の字（設定画面）。文を変えたら、この一覧に字を足して MakeSpriteFont.ps1 を流し直し、字の並びを場面の SpriteFont.glyphs に貼る。
 設定画面全ウィンドウ音量戻る

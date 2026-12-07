@@ -2100,14 +2100,9 @@
             "atlas": {
               "$hikari.assetGuid": "2731a4a6826e73f0f4577aef1c74494a"
             },
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~灰燼の処刑人、アスケラッド設定画面全ウィン音量戻る"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る"
           },
           "type": "TD2_2.SpriteFont"
-        },
-        {
-          "id": 2,
-          "properties": {},
-          "type": "TD2_2.Flow"
         },
         {
           "id": 3,
@@ -2119,7 +2114,7 @@
       "editorVisible": true,
       "enabled": true,
       "id": 998,
-      "name": "Battle HUD",
+      "name": "Settings Screen",
       "parent": null,
       "sourcePrefabId": "",
       "transform": {
