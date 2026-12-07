@@ -64,7 +64,6 @@
         "order": "random"
       },
       "children": [
-        7,
         9,
         13,
         15,
@@ -74,26 +73,6 @@
         23,
         103
       ]
-    },
-    {
-      "id": 7,
-      "type": "Score",
-      "name": "斜め切り下ろし（3）",
-      "params": {
-        "score": 3
-      },
-      "children": [
-        8
-      ]
-    },
-    {
-      "id": 8,
-      "type": "Project_TD2_2.BossMove",
-      "name": "斜め切り下ろし",
-      "params": {
-        "move": "斜め切り下ろし",
-        "pick": "always"
-      }
     },
     {
       "id": 9,
@@ -261,7 +240,6 @@
         "order": "random"
       },
       "children": [
-        28,
         30,
         34,
         36,
@@ -275,26 +253,6 @@
         105,
         114
       ]
-    },
-    {
-      "id": 28,
-      "type": "Score",
-      "name": "斜め切り下ろし（3）",
-      "params": {
-        "score": 3
-      },
-      "children": [
-        29
-      ]
-    },
-    {
-      "id": 29,
-      "type": "Project_TD2_2.BossMove",
-      "name": "斜め切り下ろし",
-      "params": {
-        "move": "斜め切り下ろし",
-        "pick": "always"
-      }
     },
     {
       "id": 30,
@@ -502,7 +460,6 @@
         "order": "random"
       },
       "children": [
-        53,
         55,
         59,
         61,
@@ -511,30 +468,9 @@
         67,
         69,
         71,
-        75,
         99,
         116
       ]
-    },
-    {
-      "id": 53,
-      "type": "Score",
-      "name": "斜め切り下ろし（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        54
-      ]
-    },
-    {
-      "id": 54,
-      "type": "Project_TD2_2.BossMove",
-      "name": "斜め切り下ろし",
-      "params": {
-        "move": "斜め切り下ろし",
-        "pick": "always"
-      }
     },
     {
       "id": 55,
@@ -697,26 +633,6 @@
       }
     },
     {
-      "id": 75,
-      "type": "Score",
-      "name": "煙弾速射（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        76
-      ]
-    },
-    {
-      "id": 76,
-      "type": "Project_TD2_2.BossMove",
-      "name": "煙弾速射",
-      "params": {
-        "move": "煙弾速射",
-        "pick": "always"
-      }
-    },
-    {
       "id": 77,
       "type": "Sequence",
       "name": "射程の外：弾が届かない（15 m〜）",
@@ -744,7 +660,6 @@
       "children": [
         80,
         82,
-        86,
         101
       ]
     },
@@ -785,26 +700,6 @@
       "name": "突進横",
       "params": {
         "move": "突進横",
-        "pick": "always"
-      }
-    },
-    {
-      "id": 86,
-      "type": "Score",
-      "name": "煙弾速射（1）",
-      "params": {
-        "score": 1
-      },
-      "children": [
-        87
-      ]
-    },
-    {
-      "id": 87,
-      "type": "Project_TD2_2.BossMove",
-      "name": "煙弾速射",
-      "params": {
-        "move": "煙弾速射",
         "pick": "always"
       }
     },
