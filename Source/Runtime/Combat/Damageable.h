@@ -61,6 +61,9 @@ struct Damageable : HIKARI::Component {
     bool IsAlive() const { return Health() > 0.0f; }
     float Health() const;
     float LastDamage() const { return lastDamage_; }
+    // 最後に受け付けた命中の、倍率を掛ける前の威力と、押す世界の向き（長さ 1）。
+    float LastRawDamage() const { return lastRawDamage_; }
+    HIKARI::Vec3 LastDirection() const { return lastDirection_; }
 
 private:
     void EnsureStarted();

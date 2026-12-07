@@ -1,6 +1,7 @@
 #include "FlowHud.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "../Common/FieldValues.h"
 #include "../Common/UiLayout.h"
@@ -19,6 +20,7 @@ constexpr uint64_t kIdSmokeBack = 0x14;
 constexpr uint64_t kIdSmoke = 0x15;
 constexpr uint64_t kIdFireShotBack = 0x16;
 constexpr uint64_t kIdFireShot = 0x17;
+constexpr uint64_t kIdSmokeTick = 0x30;
 constexpr uint64_t kIdBossBack = 0x20;
 constexpr uint64_t kIdBoss = 0x21;
 constexpr uint64_t kIdHealSquare = 0x100;
@@ -26,6 +28,7 @@ constexpr uint64_t kIdFade = 0x1000;
 // 重ね順。底、中身、小さな印、画面全体の色の順に上へ。
 constexpr int kOrderBack = 0;
 constexpr int kOrderFill = 1;
+constexpr int kOrderMark = 2;
 constexpr int kOrderFade = 100;
 
 bool Rect(const HIKARI::UiView& ui, uint64_t id, int order, float x, float y, float width, float height,
@@ -57,10 +60,43 @@ HIKARI::GameProjectFloat3 SmokeColor(const Flow& flow, const FlowHudValues& valu
     return {base.x + (lit.x - base.x) * k, base.y + (lit.y - base.y) * k, base.z + (lit.z - base.z) * k};
 }
 
-// 底の上に、割合だけの長さの中身を重ねる。
+// 煙の条の目盛り：1 発ぶんの煙ごとに、条の上へ細い線を引く（両端には引かない）。
+bool SmokeTicks(const HIKARI::UiView& ui, const Flow& flow, const FlowHudValues& values, float y) {
+    // 条がこれより多く割れる時は、線が詰まって読めないので引かない。
+    constexpr int kMaxParts = 12;
+    if (!flow.smokeBarTicks || !(values.shotSmokeCost > 0.0f) || !(values.gourdCapacity > values.shotSmokeCost))
+        return true;
+    const int parts = static_cast<int>(std::ceil(values.gourdCapacity / values.shotSmokeCost - 0.001f));
+    if (parts > kMaxParts)
+        return true;
+    bool accepted = true;
+    for (int index = 1; index < parts; ++index) {
+        const float at = values.shotSmokeCost * static_cast<float>(index) / values.gourdCapacity;
+        const float x = flow.playerBarX + flow.playerBarWidth * at - flow.smokeBarTickWidth * 0.5f;
+        accepted = Rect(ui, kIdSmokeTick + static_cast<uint64_t>(index), kOrderMark, x, y, flow.smokeBarTickWidth,
+                        flow.smokeBarHeight, ToGP(flow.smokeBarTickColor), flow.smokeBarTickOpacity) &&
+                   accepted;
+    }
+    return accepted;
+}
+
+// 空撃ちの直後に、条の底を光らせる強さ（1 → 0。光らせない条・時間が過ぎた後は 0）。
+float DryFireFlash(const Flow& flow, const FlowHudValues& values, bool staminaBar) {
+    const float seconds = flow.dryFireFlashSeconds;
+    if (!(seconds > 0.0f) || values.dryFireStamina != staminaBar || values.dryFireSeconds >= seconds)
+        return 0.0f;
+    return 1.0f - std::max(0.0f, values.dryFireSeconds) / seconds;
+}
+
+// 底の上に、割合だけの長さの中身を重ねる。flash（0〜1）の分だけ、底を空撃ちの色へ寄せて濃くする。
 bool Bar(const HIKARI::UiView& ui, const Flow& flow, uint64_t backId, uint64_t fillId, float x, float y, float width,
-         float height, float ratio, HIKARI::GameProjectFloat3 color) {
-    const bool back = Rect(ui, backId, kOrderBack, x, y, width, height, ToGP(flow.backColor), flow.backOpacity);
+         float height, float ratio, HIKARI::GameProjectFloat3 color, float flash = 0.0f) {
+    const HIKARI::GameProjectFloat3 base = ToGP(flow.backColor);
+    const HIKARI::GameProjectFloat3 lit = ToGP(flow.dryFireFlashColor);
+    const bool back =
+        Rect(ui, backId, kOrderBack, x, y, width, height,
+             {base.x + (lit.x - base.x) * flash, base.y + (lit.y - base.y) * flash, base.z + (lit.z - base.z) * flash},
+             flow.backOpacity + (1.0f - flow.backOpacity) * flash);
     const bool fill = Rect(ui, fillId, kOrderFill, x, y, width * ratio, height, color, 1.0f);
     return back && fill;
 }
@@ -76,15 +112,17 @@ bool FlowHud::DrawPlayer(const HIKARI::UiView& ui, const Flow& flow, const FlowH
     bool accepted = Bar(ui, flow, kIdPlayerBack, kIdHealth, flow.playerBarX, healthY, flow.playerBarWidth,
                         flow.healthBarHeight, Ratio(values.playerHealth, values.playerMaxHealth),
                         values.playerBurn > 0.0f ? ToGP(flow.burningHealthColor) : ToGP(flow.healthColor));
-    accepted =
-        Bar(ui, flow, kIdStaminaBack, kIdStamina, flow.playerBarX, staminaY, flow.playerBarWidth, flow.staminaBarHeight,
-            Ratio(values.playerStamina, values.playerMaxStamina), ToGP(flow.staminaColor)) &&
-        accepted;
+    accepted = Bar(ui, flow, kIdStaminaBack, kIdStamina, flow.playerBarX, staminaY, flow.playerBarWidth,
+                   flow.staminaBarHeight, Ratio(values.playerStamina, values.playerMaxStamina), ToGP(flow.staminaColor),
+                   DryFireFlash(flow, values, true)) &&
+               accepted;
     // 火弾の間は、煙の条の色を変え、すぐ下に残り時間の細い条を出す（文字は出さない）。
     const bool fireShot = values.fireShotSeconds > 0.0f;
     accepted = Bar(ui, flow, kIdSmokeBack, kIdSmoke, flow.playerBarX, smokeY, flow.playerBarWidth, flow.smokeBarHeight,
-                   Ratio(values.gourdSmoke, values.gourdCapacity), SmokeColor(flow, values, fireShot)) &&
+                   Ratio(values.gourdSmoke, values.gourdCapacity), SmokeColor(flow, values, fireShot),
+                   DryFireFlash(flow, values, false)) &&
                accepted;
+    accepted = SmokeTicks(ui, flow, values, smokeY) && accepted;
     if (fireShot) {
         accepted = Bar(ui, flow, kIdFireShotBack, kIdFireShot, flow.playerBarX,
                        flow.playerBarBottom + flow.fireShotBarGap, flow.playerBarWidth, flow.fireShotBarHeight,

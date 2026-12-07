@@ -134,6 +134,18 @@ struct BossRuntime : HIKARI::Component {
     bool stunPending = false;
     // 怯んだ回数（見た目が怯みの始まりを知るため）。
     uint32_t flinchCount = 0;
+    // 待機の怯み：数えている命中（発）、最後に数えた時刻（秒）、怯んで動けない残り (F)、次に怯める時刻（秒）、怯んだ
+    // 回数（見た目が始まりを知るため）。
+    float idleStaggerMeter = 0.0f;
+    float idleStaggerHitSeconds = -1000.0f;
+    int idleStaggerLeft = 0;
+    float idleStaggerReadySeconds = 0.0f;
+    uint32_t idleStaggerCount = 0;
+    // 当たりの揺れ（見た目だけ。BossAnimFlinch が読む）：受け付けた命中の数、最後の命中が押す向き（世界）と、倍率を掛ける
+    // 前の威力。
+    uint32_t hitShakeCount = 0;
+    HIKARI::GameProjectFloat3 hitShakeDirection{0.0f, 0.0f, 1.0f};
+    float hitShakeDamage = 0.0f;
     float flinchReadySeconds = 0.0f;
     bool recoveryBoosted = false;
     // 規則が立て、描画フレームの手応え（BossFeedback）が使ったら消す要求（崩れ・叩きつけの爆発・斬撃を放った）。

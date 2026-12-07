@@ -55,7 +55,8 @@ bool GourdShotRules::IsWindingUp(const GourdShot& shot) { return shot.phase == G
 
 bool GourdShotRules::IsChaining(const GourdShot& shot) {
     // 後隙を延ばして連射を待つのと同じ見方（GourdShotSystem の EndRecovery）。
-    return shot.phase == GourdShotPhase::Recovery && (shot.attackHeld || shot.attackBuffer > 0) &&
+    // 単発（rapidFire 切）は連射を待たない：後隙が明けたら終え、押し続けていれば構え直す。
+    return shot.rapidFire && shot.phase == GourdShotPhase::Recovery && (shot.attackHeld || shot.attackBuffer > 0) &&
            shot.processedTick <= shot.nextFireTick;
 }
 

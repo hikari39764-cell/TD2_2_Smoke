@@ -249,7 +249,7 @@ void ActMotion(BossFrame& frame, const BossMove& move, const BossSegmentProgress
     if (!g.hit) {
         if (move.type == BossMoveType::String)
             BossMoveExecutor::FaceRate(frame, boss.stringGapTurnRate);
-        // 回転連撃は、刀と刀の間に spinTurnRate で向き直る（既定の 0 は向き直らず、クリップの回りだけで斬る）。
+        // 回転連撃は、刀と刀の間に spinTurnRate でプレイヤーへ向き直る（0 なら向き直らず、クリップの回りだけで斬る）。
         else if (move.type == BossMoveType::SpinCombo)
             BossMoveExecutor::FaceRate(frame, boss.spinTurnRate);
         // 溜めの間は、プレイヤーの方へ向き続ける（歩くだけでは剣気の線から外れられない）。放つ直前は

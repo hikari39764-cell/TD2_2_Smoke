@@ -140,9 +140,9 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd, c
     // 実時間で進める（噛む・呑み込む瞬間の止めの間も、寄りと輪は動き続ける）。
     const float dt = std::max(0.0f, frame.unscaledDt);
     const Pulse pulse = StepPulse(gourd, dt);
-    // 欲しい寄り：吸っている間は吸い込みの視野角と同じ寄り（満杯で吸えない間は 0 のまま）。斬撃を引き込んでいる間は、
-    // 入り切る直前へ向けて足す（呑み込みの一拍へつなぐ）。
-    const float absorb = VectorMath::Smoothstep(gourd.absorbBlend);
+    // 欲しい寄り：斬撃を引き込んでいる間、入り切る直前へ向けて強める（呑み込みの一拍へつなぐ）。霧を吸っているだけの間は
+    // screenAbsorbShare の分だけ（既定は 0＝出さない。満杯で吸えない間は 0 のまま）。
+    const float absorb = VectorMath::Smoothstep(gourd.absorbBlend) * std::max(0.0f, gourd.screenAbsorbShare);
     const float wanted = absorb + gourd.screenPullShare * gourd.pullBlend * gourd.pullBlend;
     if (!(wanted > 0.0f) && !(gourd.screenHold > 0.0f) && !(pulse.strength > 0.0f)) {
         gourd.screenFxShown = false;

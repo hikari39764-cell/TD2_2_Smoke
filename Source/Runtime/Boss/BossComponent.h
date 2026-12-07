@@ -49,6 +49,20 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, poiseFlinchCooldownSeconds, 8.0f, "体勢：怯みの後、次の怯みを出さない秒数", HIKARI::Range(0.0f, 60.0f))
     FIELD(std::string, poiseFlinchMove, "怯み跳び", "体勢：怯んで跳ぶ技（技の表の名前）")
+    // 待機の怯み：技を出していない間（歩き・構え）に続けて当てられると、短くのけぞって動けなくなる。技の途中は
+    // 出さない（技は打ち切らない）。体の受けの動き（BossBody の animHitClip）がこれに合わせて流れる。
+    FIELD(float, idleStaggerHits, 3.0f, "待機の怯み：続けて何発ぶん当てると怯むか (0 で出さない)",
+          HIKARI::Range(0.0f, 100.0f),
+          HIKARI::Tip(
+              "技を出していない間だけ怯みます（技の途中は当てられても止まりません。その間に当てた分は数えません）。"
+              "威力 idleStaggerDamage の弾を 1 発と数え、弱まった弾は少なく、火弾は多く数えます。"))
+    FIELD(float, idleStaggerDamage, 120.0f, "…この威力の命中を 1 発とみなす", HIKARI::Range(0.01f, 100000.0f))
+    FIELD(float, idleStaggerForgetSeconds, 3.5f, "…これだけ当てないと、数えた分を忘れる (秒)",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(int, idleStaggerFrames, 48, "…怯んで動けない長さ (F)", HIKARI::Range(1, 600))
+    FIELD(float, idleStaggerCooldownSeconds, 7.0f, "…怯んだ後、次に怯まない秒数", HIKARI::Range(0.0f, 120.0f))
+    FIELD(float, idleStaggerPushScale, 1.6f, "…怯ませた当たりの押しの倍率", HIKARI::Range(0.0f, 5.0f))
+    FIELD(int, idleStaggerStopFrames, 6, "…怯ませた当たりの止め (F)", HIKARI::Range(0, 30))
     FIELD(bool, breakDuringWindup, false, "技の打ち切り：前隙に「崩せる被弾数」を当てると打ち切る")
     FIELD(bool, stunInterruptsMove, false, "気絶値が技の途中で満ちたら、連段の終わりを待たずにすぐ気絶させる")
     FIELD(float, recoveryDamageScale, 1.3f, "戻り（後隙）に当てた弾の威力の倍率", HIKARI::Range(0.0f, 5.0f))
@@ -96,8 +110,8 @@ struct Boss : BossRuntime {
     FIELD(float, stunDamageScale, 1.5f, "気絶中に受けるダメージ (倍)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, stunDecayDelaySeconds, 4.0f, "気絶値が減り始めるまで (秒)", HIKARI::Range(0.0f, 120.0f))
     FIELD(float, stunDecayPerSecond, 20.0f, "気絶値が 1 秒に減る量", HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, stunPerShot, 22.0f, "気絶値：煙弾 1 発", HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, stunReferenceDamage, 40.0f, "…この威力の命中を 1 発とみなす（砲撃の基礎威力）",
+    FIELD(float, stunPerShot, 44.0f, "気絶値：煙弾 1 発", HIKARI::Range(0.0f, 10000.0f))
+    FIELD(float, stunReferenceDamage, 120.0f, "…この威力の命中を 1 発とみなす（砲撃の基礎威力）",
           HIKARI::Range(0.01f, 100000.0f))
     NOTE("気絶値は受けた威力に比例してたまります（遠くで弱まった弾は少なく）。気絶中はたまりません。")
     FIELD(float, selectFarDistance, 20.0f, "距離重み 1.0 になる距離 (m)", HIKARI::Range(0.1f, 200.0f),
@@ -422,14 +436,21 @@ struct Boss : BossRuntime {
     FIELD(float, piercePartPush, 10.0f, "駆ける体が、足元の場の霧を左右へ割る速さ (m/s。0 で割らない)",
           HIKARI::Range(0.0f, 40.0f))
     FIELD(float, piercePartRadius, 2.0f, "…割る押しの半径 (m)", HIKARI::Range(0.1f, 6.0f))
-    FIELD(float, spinTurnRate, 0.0f,
+    // 刀ごとに、斬る前にプレイヤーの方へ向き直る：刀と刀の間は spinTurnRate で向き直り、当たりの窓の少し前（技の表の
+    // 「追尾を止める F」）で向きを止める。クリップの中で体が回る分は、狙いのずれの表の角度だけ体をねじって合わせる
+    // （spinAimTwistMax まで）。ねじりは当たりの窓の spinAimTwistLeadFrames F 前から始め、振り始める前に終える（振る間は
+    // 向きもねじりも動かさない：振りながら回って見えないように）。
+    FIELD(float, spinTurnRate, 240.0f,
           "刀と刀の間にプレイヤーへ向き直る速さ (度/秒。0 で向き直らない：1 刀目の前で決めた向きから、クリップの回り"
           "だけで斬る)",
           HIKARI::Range(0.0f, 3600.0f), HIKARI::Group("回転連撃（最後の刀を刺して場の火を引爆）", false))
-    FIELD(float, spinAimTwistMax, 0.0f,
-          "狙いのずれでねじる上限 (度。0 でねじらない。大きくすると刀ごとに体をプレイヤーへねじって合わせる)",
+    FIELD(float, spinAimTwistMax, 150.0f,
+          "狙いのずれでねじる上限 (度。0 でねじらない。刀ごとに、斬る前に体をプレイヤーへねじって合わせる)",
           HIKARI::Range(0.0f, 180.0f))
-    FIELD(int, spinAimTwistLeadFrames, 30, "狙いのずれのねじりを始める、当たりの窓の何 F 前 (F)", HIKARI::Range(0, 240))
+    FIELD(
+        int, spinAimTwistLeadFrames, 60,
+        "狙いのずれのねじりを始める、当たりの窓の何 F 前 (F。短いと、ねじり終わる前に振り始めて、回りながら斬って見える)",
+        HIKARI::Range(0, 240))
     FIELD(float, spinWindupRate, 0.55f,
           "前隙のクリップを流す速さ（1 で元の速さ。小さいほど振り上げがゆっくりになり、前兆が長く見える）",
           HIKARI::Range(0.2f, 1.0f), HIKARI::Step(0.05f))

@@ -154,11 +154,11 @@
               "$hikariRef": "SceneObject",
               "id": 3
             },
-            "moveSpeed": 5.2,
+            "moveSpeed": 4.0,
             "rollActionCancelFrame": 42,
             "rollFrames": 42,
-            "sprintSpeed": 5.2,
-            "sprintStaminaPerSecond": 0.0
+            "sprintSpeed": 6.2,
+            "sprintStaminaPerSecond": 12.0
           },
           "type": "TD2_2.Player"
         },
@@ -624,18 +624,18 @@
         {
           "id": 4,
           "properties": {
-            "damage": 80.0,
+            "damage": 120.0,
             "moveCancelFrames": 36,
-            "recoilDistance": 0.5,
+            "recoilDistance": 1.0,
             "recoveryFrames": 36,
             "rollCancelFrames": 36,
             "shotMoveScale": 0.0,
-            "smokeCost": 10.0,
-            "staminaCost": 12.0,
+            "smokeCost": 25.0,
+            "staminaCost": 20.0,
             "trailEffect": {
               "$hikari.assetGuid": "281dcd4c8fd928f86c5454b9d5f63a0b"
             },
-            "windupFrames": 12
+            "windupFrames": 16
           },
           "type": "TD2_2.GourdShot"
         }

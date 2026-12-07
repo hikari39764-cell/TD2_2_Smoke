@@ -196,6 +196,8 @@ void ApplyCarryAxis(Gourd& gourd, Vec3 facing) {
 
 // 吸い込みはプレイヤーの向き、通常時はロック先かカメラの正面へ向ける。
 // 描画時だけ、砲撃の向きの指定を通常時の照準より優先する。
+// 吸っている間の口は、体の向きの前（absorbAimDownDegrees だけ下）へ向ける。霧を集める足元の中心（sink）は口の向きと
+// 別で、霧はそこから口へ持ち上がる。
 void MouthPose(HIKARI::WorldView& world, const Gourd& gourd, const Player& player, Vec3 playerPosition, Vec3 position,
                Vec3 facing, Vec3 camera, const Vec3* aimOverride, Vec3& sink, Vec3& aim, Vec3& mouth) {
     const auto lockTarget = world.FindObject(PlayerRules::GetLockTarget(player));
@@ -207,7 +209,9 @@ void MouthPose(HIKARI::WorldView& world, const Gourd& gourd, const Player& playe
                                        : camera;
     sink = {position.x + horizontal.x * gourd.absorbForwardDistance, playerPosition.y + gourd.absorbHeightOffset,
             position.z + horizontal.z * gourd.absorbForwardDistance};
-    aim = gourd.absorbing ? Normalize(Difference(sink, position), horizontal)
+    const float down = gourd.absorbAimDownDegrees * VectorMath::kRadiansPerDegree;
+    const Vec3 absorbAim{horizontal.x * std::cos(down), -std::sin(down), horizontal.z * std::cos(down)};
+    aim = gourd.absorbing ? absorbAim
           : absorbPose    ? horizontal
           : aimOverride   ? *aimOverride
           : hasLock       ? Normalize(Difference(target.position, position), horizontal)

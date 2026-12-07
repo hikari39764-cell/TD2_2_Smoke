@@ -8,19 +8,19 @@ namespace Project_TD2_2 {
 
 // 発射規則から独立した見た目と手応え。GourdShot がデータとして所有する。
 struct GourdFeedback {
-    // 連射の間も画面が震え続けないよう、発射のたびに短く押し戻す。
-    // 自分の通常攻撃でカメラを揺らさない（揺れ幅 0）。後ろへ少し押されて戻るだけ。
-    int cameraFrames = 6;
-    float cameraKickDistance = 0.04f;
-    float cameraShakeAmplitude = 0.0f;
-    float cameraShakeFrequency = 22.0f;
-    float cameraFovDegrees = 0.3f;
-    int chromaFrames = 4;
-    float chromaPixels = 1.0f;
+    // 発射のたびに、カメラを短く後ろへ押し戻す。後退の幅・視野角・揺れ幅・戻るまでの F・色ずれの幅は、発射のたびに
+    // GourdShot の「発射の手応え」の項目から写す（押し続けの連射の 2 発目からは弱めた値）。
+    int cameraFrames = 10;
+    float cameraKickDistance = 0.16f;
+    float cameraShakeAmplitude = 0.03f;
+    float cameraShakeFrequency = 26.0f;
+    float cameraFovDegrees = 1.4f;
+    int chromaFrames = 5;
+    float chromaPixels = 1.8f;
     float chromaContrast = 0.04f;
-    int rumbleFrames = 10;
-    float rumbleLow = 0.6f;
-    float rumbleHigh = 0.35f;
+    int rumbleFrames = 14;
+    float rumbleLow = 0.85f;
+    float rumbleHigh = 0.5f;
     // 火弾の倍率はカメラの後退と視野角にだけ掛ける。
     float fireCameraScale = 1.6f;
     float fireChromaScale = 1.5f;
