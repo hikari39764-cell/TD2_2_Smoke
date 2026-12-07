@@ -14,6 +14,7 @@
       "children": [
         90,
         120,
+        130,
         2,
         89
       ]
@@ -68,11 +69,9 @@
         9,
         13,
         15,
-        17,
         19,
         21,
-        23,
-        103
+        23
       ]
     },
     {
@@ -132,26 +131,6 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 17,
-      "type": "Score",
-      "name": "範囲爆発二連撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        18
-      ]
-    },
-    {
-      "id": 18,
-      "type": "Project_TD2_2.BossMove",
-      "name": "範囲爆発二連撃",
-      "params": {
-        "move": "範囲爆発二連撃",
         "pick": "rotate"
       }
     },
@@ -244,15 +223,11 @@
         30,
         34,
         36,
-        38,
         40,
         42,
         44,
         46,
-        48,
-        97,
-        105,
-        114
+        48
       ]
     },
     {
@@ -312,26 +287,6 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 38,
-      "type": "Score",
-      "name": "範囲爆発二連撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        39
-      ]
-    },
-    {
-      "id": 39,
-      "type": "Project_TD2_2.BossMove",
-      "name": "範囲爆発二連撃",
-      "params": {
-        "move": "範囲爆発二連撃",
         "pick": "rotate"
       }
     },
@@ -464,13 +419,10 @@
         55,
         59,
         61,
-        63,
         65,
         67,
         69,
-        71,
-        99,
-        116
+        71
       ]
     },
     {
@@ -530,26 +482,6 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 63,
-      "type": "Score",
-      "name": "範囲爆発二連撃（1）",
-      "params": {
-        "score": 1
-      },
-      "children": [
-        64
-      ]
-    },
-    {
-      "id": 64,
-      "type": "Project_TD2_2.BossMove",
-      "name": "範囲爆発二連撃",
-      "params": {
-        "move": "範囲爆発二連撃",
         "pick": "rotate"
       }
     },
@@ -660,8 +592,7 @@
       },
       "children": [
         80,
-        82,
-        101
+        82
       ]
     },
     {
@@ -765,106 +696,6 @@
       }
     },
     {
-      "id": 97,
-      "type": "Score",
-      "name": "貫通攻撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        98
-      ]
-    },
-    {
-      "id": 98,
-      "type": "Project_TD2_2.BossMove",
-      "name": "貫通攻撃",
-      "params": {
-        "move": "貫通攻撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 99,
-      "type": "Score",
-      "name": "貫通攻撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        100
-      ]
-    },
-    {
-      "id": 100,
-      "type": "Project_TD2_2.BossMove",
-      "name": "貫通攻撃",
-      "params": {
-        "move": "貫通攻撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 101,
-      "type": "Score",
-      "name": "貫通攻撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        102
-      ]
-    },
-    {
-      "id": 102,
-      "type": "Project_TD2_2.BossMove",
-      "name": "貫通攻撃",
-      "params": {
-        "move": "貫通攻撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 103,
-      "type": "Score",
-      "name": "回転連撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        104
-      ]
-    },
-    {
-      "id": 104,
-      "type": "Project_TD2_2.BossMove",
-      "name": "回転連撃",
-      "params": {
-        "move": "回転連撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 105,
-      "type": "Score",
-      "name": "回転連撃（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        106
-      ]
-    },
-    {
-      "id": 106,
-      "type": "Project_TD2_2.BossMove",
-      "name": "回転連撃",
-      "params": {
-        "move": "回転連撃",
-        "pick": "rotate"
-      }
-    },
-    {
       "id": 107,
       "type": "Selector",
       "name": "かわし返しの技（重みで選ぶ）",
@@ -939,46 +770,6 @@
       }
     },
     {
-      "id": 114,
-      "type": "Score",
-      "name": "炎爆（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        115
-      ]
-    },
-    {
-      "id": 115,
-      "type": "Project_TD2_2.BossMove",
-      "name": "炎爆",
-      "params": {
-        "move": "炎爆",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 116,
-      "type": "Score",
-      "name": "炎爆（2）",
-      "params": {
-        "score": 2
-      },
-      "children": [
-        117
-      ]
-    },
-    {
-      "id": 117,
-      "type": "Project_TD2_2.BossMove",
-      "name": "炎爆",
-      "params": {
-        "move": "炎爆",
-        "pick": "rotate"
-      }
-    },
-    {
       "id": 120,
       "type": "Sequence",
       "name": "後隙からかわして返す",
@@ -1027,6 +818,88 @@
       "params": {
         "move": "避けながら攻撃1",
         "pick": "always"
+      }
+    },
+    {
+      "id": 130,
+      "type": "Sequence",
+      "name": "大技",
+      "note": "HP の区切りを切った次の手と、フェーズ 2 の決めた手数ごとに大技を出す。区切りと手数は「大技の番」の節で変える。大技はここと、霞歩でかわした後の回転連撃だけが出す（間合いの帯の抽選には入れない）。回転連撃と炎爆は技の表の発生条件でフェーズ 2 から。",
+      "children": [
+        131,
+        132,
+        137
+      ]
+    },
+    {
+      "id": 131,
+      "type": "Project_TD2_2.BossBigDue",
+      "params": {
+        "health1": 75.0,
+        "health2": 50.0,
+        "health3": 25.0,
+        "movesMin": 5,
+        "movesMax": 6,
+        "movesPhase": 2
+      }
+    },
+    {
+      "id": 132,
+      "type": "Selector",
+      "name": "大技を選ぶ（距離重み）",
+      "params": {
+        "order": "random"
+      },
+      "children": [
+        133,
+        134,
+        135,
+        136
+      ]
+    },
+    {
+      "id": 133,
+      "type": "Project_TD2_2.BossMove",
+      "name": "範囲爆発二連撃",
+      "params": {
+        "move": "範囲爆発二連撃",
+        "pick": "big"
+      }
+    },
+    {
+      "id": 134,
+      "type": "Project_TD2_2.BossMove",
+      "name": "貫通攻撃",
+      "params": {
+        "move": "貫通攻撃",
+        "pick": "big"
+      }
+    },
+    {
+      "id": 135,
+      "type": "Project_TD2_2.BossMove",
+      "name": "回転連撃",
+      "params": {
+        "move": "回転連撃",
+        "pick": "big"
+      }
+    },
+    {
+      "id": 136,
+      "type": "Project_TD2_2.BossMove",
+      "name": "炎爆",
+      "params": {
+        "move": "炎爆",
+        "pick": "big"
+      }
+    },
+    {
+      "id": 137,
+      "type": "Project_TD2_2.BossWait",
+      "name": "大技の後の待ち",
+      "params": {
+        "minFrames": 20,
+        "maxFrames": 60
       }
     }
   ]

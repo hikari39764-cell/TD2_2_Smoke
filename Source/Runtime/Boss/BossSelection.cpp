@@ -59,6 +59,13 @@ bool BossSelection::SkipsForVariety(const Boss& boss, int row) {
     return static_cast<float>(mixed % 100ull) < boss.rotateSkipPercent;
 }
 
+float BossSelection::BigWeight(const Boss& boss, int row, const BossSituation& situation) {
+    if (!CanPerform(boss, row, situation))
+        return 0.0f;
+    const float weight = DistanceFit(boss, *BossRules::GetMove(boss, row), situation, boss.selectPower);
+    return row == boss.brain.lastBig ? weight * 0.2f : weight;
+}
+
 float BossSelection::NeutralWeight(const Boss& boss, int row, const BossSituation& situation) {
     const BossMove* move = BossRules::GetMove(boss, row);
     if (move == nullptr || move->use != BossMoveUse::Start || !CanPerform(boss, row, situation))
@@ -170,6 +177,22 @@ void BossSelection::NoteStarted(Boss& boss, int row, int chain) {
         boss.brain.earlierStarted = {boss.brain.lastStarted, boss.brain.earlierStarted[0]};
         boss.brain.lastStarted = row;
         boss.brain.lastStartedSeconds = boss.clockSeconds;
+    }
+    // 大技の番（行動ツリーの「大技の番」）の覚え。体勢の怯みで取り消された大技は始まらないので、番は残る。
+    if (chain == 0) {
+        BossBrainMemory& memory = boss.brain;
+        if (row == memory.bigPending) {
+            GameLog::InfoBounded<192>("Boss", "BigStart tick=%llu move=%s crossed=%d moves=%d",
+                                      static_cast<unsigned long long>(boss.tick), move->name.c_str(),
+                                      memory.bigCrossed, memory.movesSinceBig);
+            memory.bigServed = std::max(memory.bigServed, memory.bigCrossed);
+            memory.lastBig = row;
+            memory.movesSinceBig = 0;
+            memory.bigTargetMoves = 0;
+        } else if (!BossMoveTable::IsMoveType(move->type)) {
+            ++memory.movesSinceBig;
+        }
+        memory.bigPending = -1;
     }
     // 反応の枝が頼んだ技か（コンボの続きは前の技のまま）。
     if (chain == 0) {

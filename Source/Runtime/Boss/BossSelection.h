@@ -15,6 +15,8 @@ public:
     static float NeutralWeight(const Boss& boss, int row, const BossSituation& situation);
     // 偏り防止（選び方 rotate）：直前の技は rotateBlockSeconds の間、2 つ前・3 つ前の技は rotateSkipPercent の確率で見送る。
     static bool SkipsForVariety(const Boss& boss, int row);
+    // 大技の重み（選び方 big）：距離重みがいまの距離に近いほど大きく、直前の大技は出にくい。出せない行は 0。
+    static float BigWeight(const Boss& boss, int row, const BossSituation& situation);
     // 連続攻撃への割り込みの重み（候補は発生条件に連続攻撃がある行）。recovering は後隙の間で、
     // いまの技のコンボ先に候補があれば、その行だけを 1、ほかを 0 にする。
     static float InterruptWeight(const Boss& boss, int row, const BossSituation& situation, bool recovering);
