@@ -70,6 +70,9 @@
             "logoImage": {
               "$hikari.assetGuid": "8a33f4089e8b51642e3aef612a69dc13"
             },
+            "music": {
+              "$hikari.assetGuid": "187cc446c193b3946b7588b11ce8d918"
+            },
             "startScene": {
               "$hikari.assetGuid": "a3c3ee3ba2d420afff05ff8fc9e6916f"
             }

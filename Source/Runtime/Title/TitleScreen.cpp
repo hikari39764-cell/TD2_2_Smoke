@@ -153,6 +153,8 @@ void TitleScreen::OnStart() {
     navigateHeld = false;
     left = false;
     SetUiInput(true);
+    if (music.IsSet() && !HIKARI::Audio::PlayMusic(music, musicFadeSeconds).IsPlaying())
+        GameLog::Warn("Title", "[TitleScreen] 曲を流せません");
     GameLog::Info("Title", "Start");
 }
 
@@ -202,8 +204,12 @@ void TitleScreen::Update(float dt) {
                 if (settings != nullptr)
                     settings->openRequested = true;
                 chosen = -1;
-            } else if (chosen == kStartButton)
-                BeginStart(*this);
+            } else {
+                // 画面を覆っていく間に曲も消す。
+                HIKARI::Audio::StopMusic(chosen == kStartButton ? startLeaveSeconds : fadeOutSeconds);
+                if (chosen == kStartButton)
+                    BeginStart(*this);
+            }
         }
     } else if (chosen >= 0) {
         leaveTime += dt;

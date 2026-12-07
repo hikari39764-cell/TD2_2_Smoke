@@ -105,6 +105,10 @@ struct TitleScreen : HIKARI::Component {
           "…煙が届いた所の暗い色の物（吊るす線・ボタン）が薄れて消えるまで (秒。白い煙の上に暗く残さない)",
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
 
+    FIELD(HIKARI::Sound, music, {}, "タイトルで流す曲（空なら流さない）", HIKARI::Group("音"))
+    FIELD(float, musicFadeSeconds, 2.0f, "…曲が上がるまでの時間 (秒。はじめる・やめるの後は、覆いきるまでで消える)",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+
     void OnStart() override;
     void Update(float dt) override;
     void OnDestroy() override;
