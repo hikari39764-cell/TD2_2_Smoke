@@ -9,6 +9,8 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Game/Ui.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
+#include "../Common/VfxPlayback.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 
@@ -110,6 +112,33 @@ void Cover(SpriteFont& font, HIKARI::Color color) {
 
 void SetUiInput(bool active) { HIKARI::Input::SetContext(kUiContext, active); }
 
+// はじめるを押した後、画面の横 x (px) にある暗い色の物の濃さ（1 で元のまま、0 で消えた）。広がる煙は画面の右の端から
+// 左へ進むので、煙が届く頃から薄れ始める（白い煙の上に、暗い染みとして残らないように）。
+float FloodAlpha(const TitleScreen& title, float x) {
+    if (title.chosen != kStartButton)
+        return 1.0f;
+    const float arrive = title.floodSweepSeconds * std::clamp(1.0f - x / kScreenWidth, 0.0f, 1.0f);
+    if (title.leaveTime <= arrive)
+        return 1.0f;
+    const float gone = Ramp(title.leaveTime - arrive, title.floodSoftSeconds);
+    return 1.0f - gone * gone * (3.0f - 2.0f * gone);
+}
+
+// はじめるを押した：次の場面に開幕の演出を頼み、煙を広げる効果を 1 度出す。
+void BeginStart(const TitleScreen& title) {
+    if (SessionMemory* memory = CurrentSessionMemory())
+        memory->openingPending = true;
+    if (!title.floodEffect.IsSet())
+        return;
+    const HIKARI::Entity at = title.floodAt.IsAlive() ? title.floodAt : title.Self();
+    HIKARI::GameProjectTransform transform{};
+    if (!HIKARI::Extend::ObjectOf(at).GetWorldTransform(transform))
+        return;
+    HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+    if (!VfxPlayback::PlayOneShot(world, title.floodEffect, transform.position))
+        GameLog::Warn("Title", "[TitleScreen] 煙を広げる効果を出せません");
+}
+
 } // namespace
 
 void TitleScreen::OnStart() {
@@ -159,17 +188,29 @@ void TitleScreen::Update(float dt) {
         if (chosen >= 0) {
             selected = chosen;
             GameLog::InfoBounded<96>("Title", "Choose button=%s", chosen == kStartButton ? "Start" : "Quit");
+            if (chosen == kStartButton)
+                BeginStart(*this);
         }
     } else if (chosen >= 0) {
         leaveTime += dt;
     }
+
+    // はじめるを押した後は、カメラも物も動かさず、右の流れ落ちる煙の所から、煙だけが左へ広がって画面を覆って行く
+    // （BeginStart で出した効果が、場面に置いてある空の流体の域 Title Flood Domain へ煙を注ぐ）。暗い色の物は、煙が届く頃に薄れて消える：題字の後ろの明るみは押してすぐ（黒い地の上では
+    // ほとんど見えず、煙の上では暗い染みになる）、吊るす線とボタンは、その横の位置へ煙が届く頃。題字は白いので、煙に溶ける
+    // ままにする。
+    const bool starting = chosen == kStartButton;
+    const float glowGone = starting ? Ramp(leaveTime, floodSoftSeconds) : 0.0f;
+    const float glowAlpha = 1.0f - glowGone * glowGone * (3.0f - 2.0f * glowGone);
+    const float threadAlpha = FloodAlpha(*this, kanjiCenterX);
+    const float buttonAlpha = FloodAlpha(*this, buttonLeftX + buttonWidth * 0.5f);
 
     // 地（a が 0 なら塗らず、後ろの 3D の場面を見せる）と、題字の後ろのぼけた明るみ。
     if (backColor.a > 0.0f)
         Cover(*font, backColor);
     // 楕円 1 枚では縁で明るさに段が出るので、大きさを少しずつ縮めた薄い楕円を重ねて、段を細かく散らす。
     if (glowColor.a > 0.0f) {
-        const HIKARI::Color layer = Faded(glowColor, 1.0f / static_cast<float>(kGlowLayers));
+        const HIKARI::Color layer = Faded(glowColor, glowAlpha / static_cast<float>(kGlowLayers));
         for (int i = 0; i < kGlowLayers; ++i) {
             const float scale = 1.0f - kGlowShrink * static_cast<float>(i);
             const float width = glowWidth * scale, height = glowHeight * scale;
@@ -186,7 +227,7 @@ void TitleScreen::Update(float dt) {
         // 窓が 16:9 より縦に長い時も切れて見えないよう、論理の画面の上より外から引く。
         const float threadBottom = kanjiTopY - threadGap;
         SpriteText::Box(*font, kanjiCenterX - threadWidth * 0.5f, -kScreenHeight, threadWidth,
-                        std::max(0.0f, threadBottom + kScreenHeight), threadColor);
+                        std::max(0.0f, threadBottom + kScreenHeight), Faded(threadColor, threadAlpha));
     }
     DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanjiColor, 0.0f, split);
     DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanjiColor, split, 1.0f);
@@ -202,17 +243,27 @@ void TitleScreen::Update(float dt) {
         const float middle = ButtonCenterY(*this, button);
         const bool isSelected = button == selected;
         if (isSelected && markWidth > 0.0f && markColor.a > 0.0f)
-            SpriteText::Box(*font, buttonLeftX, middle - markHeight * 0.5f, markWidth, markHeight, markColor);
+            SpriteText::Box(*font, buttonLeftX, middle - markHeight * 0.5f, markWidth, markHeight,
+                            Faded(markColor, buttonAlpha));
         Spaced(*font, ButtonText(*this, button), ButtonTextX(*this), middle - textSize * 0.5f, textSize, spacing,
-               isSelected ? selectedColor : textColor, true);
+               Faded(isSelected ? selectedColor : textColor, buttonAlpha), true);
     }
 
-    // 始めは黒のまま待ってから黒から現れ、押した後は黒くなっていく。黒くなりきったら移る。
+    // 始めは黒のまま待ってから黒から現れる。押した後は覆っていき、覆いきったら移る：はじめるは、煙が広がる間を置いて
+    // から leaveColor で（startLeaveSeconds）、やめるは黒で（fadeOutSeconds）。
     const float fadeIn = waiting ? 1.0f : 1.0f - Ramp(time - blackHoldSeconds, fadeInSeconds);
-    const float fadeOut = chosen >= 0 ? Ramp(leaveTime, fadeOutSeconds) : 0.0f;
-    const float black = std::max(fadeIn, fadeOut);
+    const float fadeOut = chosen >= 0 ? Ramp(leaveTime, starting ? startLeaveSeconds : fadeOutSeconds) : 0.0f;
+    const float black = std::max(fadeIn, starting ? 0.0f : fadeOut);
     if (black > 0.0f)
         Cover(*font, HIKARI::Color{0.0f, 0.0f, 0.0f, black});
+    if (starting) {
+        const float start = std::clamp(leaveCoverStart, 0.0f, 1.0f);
+        const float share =
+            start < 1.0f ? std::clamp((fadeOut - start) / (1.0f - start), 0.0f, 1.0f) : (fadeOut >= 1.0f ? 1.0f : 0.0f);
+        const float smooth = share * share * (3.0f - 2.0f * share);
+        if (smooth > 0.0f)
+            Cover(*font, Faded(leaveColor, smooth));
+    }
     if (chosen < 0 || left || fadeOut < 1.0f)
         return;
     left = true;

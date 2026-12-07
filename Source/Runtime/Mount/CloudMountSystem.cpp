@@ -41,13 +41,6 @@ constexpr int kCameraEffectPriority = 300;
 // 速度感の全画面の効果の送り手（Action Post の経路はこの送り手だけが使う。優先度は競う相手が無いので 0）。
 constexpr uint64_t kSpeedFxSource = 0x5444324D04ull;
 constexpr int kSpeedFxPriority = 0;
-// 効果資産 FlightSpeed.hposteffect の、コードが毎フレーム送る値の置き場所（資産の params と同じ slot・channel）。
-// slot 0：x 強さ・y と z 流れの中心（UV）。slot 1：x と y 体を守る楕円の中心（UV）・z 半径（画面の高さを 1）・w 有効。
-// ほかの slot は資産（プロファイル）の値のまま（channel の印 0 は資産の値を残す）。
-constexpr uint32_t kSpeedFxFrameSlot = 0u;
-constexpr uint32_t kSpeedFxFrameMask = 1u | 2u | 4u;
-constexpr uint32_t kSpeedFxGuardSlot = 1u;
-constexpr uint32_t kSpeedFxGuardMask = 1u | 2u | 4u | 8u;
 // 流れの中心を進む向きから決める時の速さの下限 (m/s)。これより遅いと前の中心のまま。
 constexpr float kSpeedFxMinimumHeadingSpeed = 0.5f;
 // 確かめのログで進む向きを遠くの点として SDK の写し方と突き合わせる時の距離 (m)。
@@ -354,32 +347,6 @@ void SubmitCameraEffects(HIKARI::WorldView& world, CloudMount& mount, const Play
                               static_cast<int>(blurAccepted), static_cast<double>(shake));
 }
 
-// 直前に描いたフレームのカメラ（姿勢・画角・横縦比）。描いたことが無ければ false。
-bool ReadSpeedFxView(HIKARI::WorldView& world, HIKARI::GameProjectCameraViewSnapshot& snapshot,
-                     CloudMountSpeedFxView& view) {
-    if (!world.GetCamera().TryGetViewSnapshot(snapshot))
-        return false;
-    const auto& pose = snapshot.pose;
-    const Vec3 zero{};
-    const Vec3 forward = VectorMath::Normalize(VectorMath::Difference(pose.target, pose.eye), zero);
-    const Vec3 up = pose.up;
-    // 画面の右＝前 × 上、画面の上＝右 × 前（前が +Z の時、右は −X）。SDK の ProjectWorldToScreen と同じ点に写ることを
-    // 確かめのログ（probeHeading・probeGuard）で確かめた。
-    const Vec3 right = VectorMath::Normalize(VectorMath::Cross(forward, up), zero);
-    const Vec3 screenUp = VectorMath::Cross(right, forward);
-    const float fov = snapshot.lens.verticalFovRadians;
-    if ((forward.x == 0.0f && forward.y == 0.0f && forward.z == 0.0f) ||
-        (right.x == 0.0f && right.y == 0.0f && right.z == 0.0f) || !(fov > 0.0f) || !(snapshot.aspectRatio > 0.0f))
-        return false;
-    view.eye = pose.eye;
-    view.forward = forward;
-    view.right = right;
-    view.up = screenUp;
-    view.tanHalfFov = std::tan(fov * 0.5f);
-    view.aspect = snapshot.aspectRatio;
-    return true;
-}
-
 // SDK の写し方（確かめ用）：世界の点の、場面の描画範囲の中の UV。写せなければ (-1,-1)。
 void ProbeOnScreen(const HIKARI::GameProjectCameraViewSnapshot& snapshot, Vec3 point, float& u, float& v) {
     u = v = -1.0f;
@@ -396,27 +363,15 @@ void ProbeOnScreen(const HIKARI::GameProjectCameraViewSnapshot& snapshot, Vec3 p
     v = (result.y - rect.top) / height;
 }
 
-// 体を守る楕円（画面の UV と、画面の高さを 1 とした半径）。
-struct SpeedFxGuard {
-    float u = 0.0f;
-    float v = 0.0f;
-    float radius = 0.0f;
-    bool enabled = false;
-};
+using SpeedFxGuard = CloudMountSpeedFxGuard;
 
 // 速度感の Action Post をこのフレームの分として送る。出していなかった所から出し始めたら数える（エンジンは効果の準備を
 // し直す。確かめ用）。
 void SendSpeedFx(HIKARI::WorldView& world, CloudMount& mount, float amount, const SpeedFxGuard& guard, bool wasAccepted,
                  const HIKARI::FrameContext& frame) {
-    HIKARI::GameProjectActionPostFrameRequest request{};
-    request.sourceId = kSpeedFxSource;
-    request.priority = kSpeedFxPriority;
-    request.values[kSpeedFxFrameSlot] = {amount, mount.speedFxCenterU, mount.speedFxCenterV, 0.0f};
-    request.channelMasks[kSpeedFxFrameSlot] = kSpeedFxFrameMask;
-    request.values[kSpeedFxGuardSlot] = {guard.u, guard.v, guard.radius, guard.enabled ? 1.0f : 0.0f};
-    request.channelMasks[kSpeedFxGuardSlot] = kSpeedFxGuardMask;
     mount.speedFxAccepted =
-        world.GetPresentationVfx().SubmitActionPostProfile(std::string_view(mount.speedFxProfile.guid), request);
+        CloudMountSpeedFx::Submit(world, std::string_view(mount.speedFxProfile.guid), kSpeedFxSource, kSpeedFxPriority,
+                                  amount, mount.speedFxCenterU, mount.speedFxCenterV, guard);
     if (mount.speedFxAccepted)
         ++mount.speedFxSubmits;
     if (!mount.speedFxAccepted || wasAccepted)
@@ -445,7 +400,7 @@ void SubmitSpeedFx(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMou
     }
     HIKARI::GameProjectCameraViewSnapshot snapshot{};
     CloudMountSpeedFxView view{};
-    const bool hasView = ReadSpeedFxView(world, snapshot, view);
+    const bool hasView = CloudMountSpeedFx::ReadView(world, snapshot, view);
     float headingU = -1.0f;
     float headingV = -1.0f;
     const float speed = VectorMath::Length(mount.velocity);

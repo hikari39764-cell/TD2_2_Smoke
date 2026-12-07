@@ -1315,6 +1315,93 @@
       }
     },
     {
+      "components": [],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 996,
+      "name": "OpeningStage",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.85,
+          -205.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 97,
+          "properties": {
+            "fogEffect": {
+              "$hikari.assetGuid": "493e489c473d7c698a59b2305b185d97"
+            },
+            "fogEulerDegrees": [
+              30.0,
+              0.0,
+              0.0
+            ],
+            "fogOffset": [
+              0.0,
+              210.47,
+              -227.223
+            ],
+            "landEffect": {
+              "$hikari.assetGuid": "b1b1872b1206bf7e1ff805416645c175"
+            },
+            "sequence": {
+              "$hikari.assetGuid": "5f31efeaf5a900ee9c8c1e7b66dd4d44"
+            },
+            "speedProfile": {
+              "$hikari.assetGuid": "0b62bd7baa7d48e4a65dc8867fd3d990"
+            },
+            "stageObject": {
+              "$hikariRef": "SceneObject",
+              "id": 996
+            }
+          },
+          "type": "TD2_2.Opening"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 997,
+      "name": "Opening",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3400.0,
+          -205.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
       "components": [
         {
           "id": 1,

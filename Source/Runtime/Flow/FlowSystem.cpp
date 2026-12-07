@@ -12,6 +12,7 @@
 #include "../Boss/BossShowPlayback.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
+#include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "FlowComponent.h"
@@ -208,10 +209,11 @@ void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         return;
     const FlowHudValues values = ReadHudValues(actors);
     const HIKARI::UiView ui = world.GetUi();
-    // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）は、プレイヤーの条を出さない（画面を演出だけにする）。
+    // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）と開幕の演出の間は、プレイヤーの条を出さない（画面を
+    // 演出だけにする）。
     float cinematic = 0.0f;
     cinematic = HIKARI::Params::GetFloat(kBossCinematicVariable, cinematic);
-    bool accepted = cinematic >= 0.5f || FlowHud::DrawPlayer(ui, flow, values);
+    bool accepted = cinematic >= 0.5f || OpeningRules::Blocking() || FlowHud::DrawPlayer(ui, flow, values);
     // ボスの HP の条：戦いの間。ボスが「出さない」と書いている間（登場の演出の見得まで）は出さない。
     float bossBar = 1.0f;
     bossBar = HIKARI::Params::GetFloat(kBossBarShownVariable, bossBar);

@@ -1,0 +1,14 @@
+{
+  "displayName": "Title Smoke Flood",
+  "guid": "b06aad65a6d9b50f5ff6501f56ada3b6",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/TitleSmokeFlood.hvfx",
+  "type": "VfxEffect"
+}

@@ -6,6 +6,7 @@
 #include "HIKARI/Extend/World.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameSession.h"
+#include "../Opening/OpeningRules.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 #include "TutorialFlow.h"
@@ -112,6 +113,8 @@ void DrawDone(SpriteFont& font, const TutorialHud& hud, const TutorialFlow& flow
 } // namespace
 
 void TutorialHudSystem::LateUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (OpeningRules::Blocking())
+        return;
     if (!GameSession::IsPlaying(frame))
         return;
     ComponentLookup::ForEachGame<TutorialHud>([&](HIKARI::ObjectView object, TutorialHud& hud) {

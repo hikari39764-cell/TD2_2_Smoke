@@ -12,6 +12,7 @@
 #include "../Common/VfxPlayback.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
+#include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "../Stage/StageBarrier.h"
@@ -261,6 +262,8 @@ void ShowFieldFog(HIKARI::WorldView& world, TutorialFlow& flow, const PlayerRef&
 } // namespace
 
 void TutorialFlowSystem::FixedUpdate(HIKARI::WorldView&, const HIKARI::FrameContext& frame) {
+    if (OpeningRules::Blocking())
+        return;
     if (!GameSession::IsPlayingFixed(frame))
         return;
     const PlayerRef player = FindPlayer();

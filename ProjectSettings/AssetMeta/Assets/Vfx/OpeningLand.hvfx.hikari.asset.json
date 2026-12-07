@@ -1,0 +1,14 @@
+{
+  "displayName": "Opening Land",
+  "guid": "b1b1872b1206bf7e1ff805416645c175",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/OpeningLand.hvfx",
+  "type": "VfxEffect"
+}

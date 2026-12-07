@@ -1,0 +1,13 @@
+{
+  "displayName": "Opening",
+  "guid": "5f31efeaf5a900ee9c8c1e7b66dd4d44",
+  "importSettings": {
+    "runtimeLoader": "SequenceAssetStore",
+    "sourceAuthoritative": true
+  },
+  "importerId": "SequenceAssetImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Sequences/Opening.hsequence",
+  "type": "Sequence"
+}

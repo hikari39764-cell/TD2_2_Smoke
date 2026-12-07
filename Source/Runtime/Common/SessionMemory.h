@@ -13,6 +13,10 @@ struct SessionMemory {
     bool tutorialDone = false;
     // 最後に渡り終えた島の渡りの物体の名前（やり直しでは、その渡りの戻り場所から始める。空なら初めの所から）。
     std::string crossedStage;
+    // タイトルで「はじめる」を押した（次の場面の開幕の演出が 1 度だけ読んで消す）。
+    bool openingPending = false;
+    // 開幕の演出を、この Play でもう流したか（やり直しでは流さない）。
+    bool openingSeen = false;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。
