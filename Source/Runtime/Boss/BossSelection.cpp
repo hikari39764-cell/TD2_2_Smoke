@@ -47,6 +47,18 @@ bool BossSelection::CanPerform(const Boss& boss, int row, const BossSituation& s
            BossMoveConditionHolds(move->when, situation) && BossKasumiStep::Allows(boss, *move);
 }
 
+bool BossSelection::SkipsForVariety(const Boss& boss, int row) {
+    const BossBrainMemory& memory = boss.brain;
+    // 直前の技は、しばらく出さない。時間を切るのは、ほかに出せる技が無い間合いで止まり続けないため。
+    if (row == memory.lastStarted)
+        return boss.clockSeconds - memory.lastStartedSeconds < boss.rotateBlockSeconds;
+    if (row != memory.earlierStarted[0] && row != memory.earlierStarted[1])
+        return false;
+    // 固定 tick と行から決める 0〜99 の数（同じ流れなら同じ結果）。
+    const uint64_t mixed = (boss.tick * 2654435761ull + static_cast<uint64_t>(row) * 40503ull) >> 7;
+    return static_cast<float>(mixed % 100ull) < boss.rotateSkipPercent;
+}
+
 float BossSelection::NeutralWeight(const Boss& boss, int row, const BossSituation& situation) {
     const BossMove* move = BossRules::GetMove(boss, row);
     if (move == nullptr || move->use != BossMoveUse::Start || !CanPerform(boss, row, situation))
@@ -154,8 +166,11 @@ void BossSelection::NoteStarted(Boss& boss, int row, int chain) {
     const BossMove* move = BossRules::GetMove(boss, row);
     if (move == nullptr)
         return;
-    if (chain == 0 && move->use == BossMoveUse::Start)
+    if (chain == 0 && move->use == BossMoveUse::Start) {
+        boss.brain.earlierStarted = {boss.brain.lastStarted, boss.brain.earlierStarted[0]};
         boss.brain.lastStarted = row;
+        boss.brain.lastStartedSeconds = boss.clockSeconds;
+    }
     // 反応の枝が頼んだ技か（コンボの続きは前の技のまま）。
     if (chain == 0) {
         boss.reactionMoveKey = boss.pendingReactionKey;

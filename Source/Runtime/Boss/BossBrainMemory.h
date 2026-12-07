@@ -26,6 +26,9 @@ struct BossReactionMemory {
 struct BossBrainMemory {
     // 直前に始動した技の行（中立の技選びで重みを減らす）。無ければ -1。
     int lastStarted = -1;
+    // lastStarted を始めた時刻（秒）と、その前に始動した 2 つの行（偏りを抑える技選びで使う）。
+    float lastStartedSeconds = 0.0f;
+    std::array<int, 2> earlierStarted{-1, -1};
     // 待機中・移動中に撃たれた回数。突進系を出すと 0 に戻る。
     int moveHits = 0;
     // ボスに当たった時刻（秒）。新しいものから kBossHitMemory 個まで（輪にして使う）。

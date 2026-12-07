@@ -121,6 +121,11 @@ struct Boss : BossRuntime {
     FIELD(float, selectPower, 2.0f, "得意な距離へのかたより（重みの指数。大きいほど距離に合う技ばかり出る）",
           HIKARI::Range(0.0f, 8.0f))
     FIELD(float, selectRepeatScale, 0.5f, "直前に始動した技の重み (倍)", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    // 行動ツリーの「選び方」が rotate の節に効く（同じ技を続けない・偏らせない）。
+    FIELD(float, rotateBlockSeconds, 8.0f, "偏り防止：直前の技を、始めてからこの秒数は続けて出さない（0 で切）",
+          HIKARI::Range(0.0f, 60.0f), HIKARI::Step(0.5f))
+    FIELD(float, rotateSkipPercent, 60.0f, "偏り防止：2 つ前・3 つ前の技を見送る確率 (%)", HIKARI::Range(0.0f, 100.0f),
+          HIKARI::Step(1.0f))
     FIELD(float, moveHitBoost, 1.0f, "待機・移動中の被弾 1 回ごとの突進系の重み (+倍)", HIKARI::Range(0.0f, 10.0f))
     FIELD(int, moveHitMax, 5, "…数える被弾の上限 (回)", HIKARI::Range(0, 40))
     FIELD(float, interruptPower, 3.0f, "割り込みの技の、得意な距離へのかたより（重みの指数）",

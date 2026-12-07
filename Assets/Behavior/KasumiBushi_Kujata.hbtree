@@ -13,6 +13,7 @@
       },
       "children": [
         90,
+        120,
         2,
         89
       ]
@@ -91,7 +92,7 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -111,7 +112,7 @@
       "name": "三連撃",
       "params": {
         "move": "三連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -131,7 +132,7 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -151,7 +152,7 @@
       "name": "範囲爆発二連撃",
       "params": {
         "move": "範囲爆発二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -171,7 +172,7 @@
       "name": "二連撃からの三連撃目",
       "params": {
         "move": "二連撃からの三連撃目",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -191,7 +192,7 @@
       "name": "斜め切り下ろしからの回転切り下ろし",
       "params": {
         "move": "斜め切り下ろしからの回転切り下ろし",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -211,7 +212,7 @@
       "name": "後ろへ下がる",
       "params": {
         "move": "後ろへ下がる",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -271,7 +272,7 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -291,7 +292,7 @@
       "name": "三連撃",
       "params": {
         "move": "三連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -311,7 +312,7 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -331,7 +332,7 @@
       "name": "範囲爆発二連撃",
       "params": {
         "move": "範囲爆発二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -351,7 +352,7 @@
       "name": "二連撃からの三連撃目",
       "params": {
         "move": "二連撃からの三連撃目",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -371,7 +372,7 @@
       "name": "斜め切り下ろしからの回転切り下ろし",
       "params": {
         "move": "斜め切り下ろしからの回転切り下ろし",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -391,7 +392,7 @@
       "name": "ジャンプ二段",
       "params": {
         "move": "ジャンプ二段",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -411,7 +412,7 @@
       "name": "突進横",
       "params": {
         "move": "突進横",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -431,7 +432,7 @@
       "name": "横歩き",
       "params": {
         "move": "横歩き",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -489,7 +490,7 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -509,7 +510,7 @@
       "name": "三連撃",
       "params": {
         "move": "三連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -529,7 +530,7 @@
       "name": "五連撃",
       "params": {
         "move": "五連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -549,7 +550,7 @@
       "name": "範囲爆発二連撃",
       "params": {
         "move": "範囲爆発二連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -569,7 +570,7 @@
       "name": "二連撃からの三連撃目",
       "params": {
         "move": "二連撃からの三連撃目",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -589,7 +590,7 @@
       "name": "斜め切り下ろしからの回転切り下ろし",
       "params": {
         "move": "斜め切り下ろしからの回転切り下ろし",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -609,7 +610,7 @@
       "name": "突進横",
       "params": {
         "move": "突進横",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -629,7 +630,7 @@
       "name": "ジャンプ二段",
       "params": {
         "move": "ジャンプ二段",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -680,7 +681,7 @@
       "name": "間合いを詰める",
       "params": {
         "move": "間合いを詰める",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -700,7 +701,7 @@
       "name": "突進横",
       "params": {
         "move": "突進横",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -737,7 +738,7 @@
       "id": 91,
       "type": "Project_TD2_2.BossPlayerShooting",
       "params": {
-        "withinFrames": 8,
+        "withinFrames": 30,
         "aimedOnly": true,
         "minStreak": 1
       }
@@ -753,7 +754,7 @@
       "params": {
         "label": "撃てばかわして返す",
         "chance": 100.0,
-        "cooldown": 1.5,
+        "cooldown": 1.0,
         "rerollSeconds": 0.5,
         "cutRecovery": false,
         "delayMinFrames": 2,
@@ -780,7 +781,7 @@
       "name": "貫通攻撃",
       "params": {
         "move": "貫通攻撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -800,7 +801,7 @@
       "name": "貫通攻撃",
       "params": {
         "move": "貫通攻撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -820,7 +821,7 @@
       "name": "貫通攻撃",
       "params": {
         "move": "貫通攻撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -840,7 +841,7 @@
       "name": "回転連撃",
       "params": {
         "move": "回転連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -860,7 +861,7 @@
       "name": "回転連撃",
       "params": {
         "move": "回転連撃",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -882,7 +883,7 @@
       "type": "Score",
       "name": "避けながら攻撃1（5）",
       "params": {
-        "score": 5
+        "score": 4
       },
       "children": [
         109
@@ -922,7 +923,7 @@
       "type": "Score",
       "name": "霞歩から回転連撃（2）",
       "params": {
-        "score": 2
+        "score": 3
       },
       "children": [
         113
@@ -954,7 +955,7 @@
       "name": "炎爆",
       "params": {
         "move": "炎爆",
-        "pick": "always"
+        "pick": "rotate"
       }
     },
     {
@@ -974,6 +975,57 @@
       "name": "炎爆",
       "params": {
         "move": "炎爆",
+        "pick": "rotate"
+      }
+    },
+    {
+      "id": 120,
+      "type": "Sequence",
+      "name": "後隙からかわして返す",
+      "note": "技の後隙の間に撃とうとしたら、半分の確率でかわして斬り返す（後隙の最初の Boss.recoveryGuardFrames は動かない）。確率と間隔は下の「反応の間隔」の節で変える。",
+      "children": [
+        121,
+        122,
+        123,
+        124
+      ]
+    },
+    {
+      "id": 121,
+      "type": "Project_TD2_2.BossPlayerShooting",
+      "params": {
+        "withinFrames": 30,
+        "aimedOnly": true,
+        "minStreak": 1
+      }
+    },
+    {
+      "id": 122,
+      "type": "Project_TD2_2.BossStepReady"
+    },
+    {
+      "id": 123,
+      "type": "Project_TD2_2.BossReaction",
+      "name": "後隙からかわして返す",
+      "params": {
+        "label": "後隙からかわして返す",
+        "chance": 50.0,
+        "cooldown": 4.0,
+        "rerollSeconds": 0.5,
+        "cutRecovery": true,
+        "delayMinFrames": 2,
+        "delayMaxFrames": 6,
+        "duringWalk": true,
+        "hitSeconds": 0.0,
+        "hitScale": 0.3
+      }
+    },
+    {
+      "id": 124,
+      "type": "Project_TD2_2.BossMove",
+      "name": "避けながら攻撃1",
+      "params": {
+        "move": "避けながら攻撃1",
         "pick": "always"
       }
     }

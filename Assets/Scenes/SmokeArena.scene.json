@@ -292,9 +292,13 @@
               "$hikari.assetGuid": "e125c8dff410f1dd43a0d549ce2dd442"
             },
             "kamaeFrames": 20,
+            "kasumiStepDodgeLockSeconds": 3.0,
+            "kasumiStepDodgeMax": 3,
             "knifeMistBullet": true,
             "movesPath": "Boss/kasumi_bushi_moves_kujata.csv",
             "pierceDashRate": 3.0,
+            "poiseFlinchCooldownSeconds": 5.0,
+            "poiseFlinchShare": 0.4,
             "raiseFrames": 12,
             "ringEffect": {
               "$hikari.assetGuid": "d23ce9fd5ed7a272c1b504aeee2a3231"

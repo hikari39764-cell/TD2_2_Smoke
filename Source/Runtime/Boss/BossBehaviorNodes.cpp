@@ -124,19 +124,26 @@ enum : uint32_t { kMoveName, kMovePick };
 constexpr ParamDesc kMoveParams[] = {
     {"move", ValueType::Text, "技（表の行の名前）", 0.0, "", false, nullptr,
      "技の表（Data/Boss の CSV）の「ボス行動」の名前をそのまま書く。"},
-    {"pick", ValueType::Text, "選び方", 0.0, "neutral", false, "neutral|interrupt|always",
+    {"pick", ValueType::Text, "選び方", 0.0, "neutral", false, "neutral|interrupt|always|rotate",
      "neutral：中立の技選び（距離重みで重みを付ける）。interrupt：連続攻撃への割り込み。"
-     "always：重みを付けず、発生条件を満たせば出す。"},
+     "always：重みを付けず、発生条件を満たせば出す。"
+     "rotate：always と同じだが、直前の技を続けず、最近の技はときどき見送る（ボスの項目「偏り防止」）。"},
 };
 
-enum class PickMode { Neutral, Interrupt, Always };
+enum class PickMode { Neutral, Interrupt, Always, Rotate };
 
 PickMode ModeOf(std::string_view text) {
-    return text == "interrupt" ? PickMode::Interrupt : text == "always" ? PickMode::Always : PickMode::Neutral;
+    return text == "interrupt" ? PickMode::Interrupt
+           : text == "always"  ? PickMode::Always
+           : text == "rotate"  ? PickMode::Rotate
+                               : PickMode::Neutral;
 }
 
 const char* ModeName(PickMode mode) {
-    return mode == PickMode::Interrupt ? "interrupt" : mode == PickMode::Always ? "always" : "neutral";
+    return mode == PickMode::Interrupt ? "interrupt"
+           : mode == PickMode::Always  ? "always"
+           : mode == PickMode::Rotate  ? "rotate"
+                                       : "neutral";
 }
 
 float WeightOf(PickMode mode, const BossThought& thought, int row) {
@@ -145,6 +152,11 @@ float WeightOf(PickMode mode, const BossThought& thought, int row) {
     case PickMode::Interrupt:
         return BossSelection::InterruptWeight(thought.boss, row, thought.situation,
                                               thought.moment == BossBrainMoment::Recovery);
+    case PickMode::Rotate:
+        return BossSelection::CanPerform(thought.boss, row, thought.situation) &&
+                       !BossSelection::SkipsForVariety(thought.boss, row)
+                   ? 1.0f
+                   : 0.0f;
     default: return BossSelection::CanPerform(thought.boss, row, thought.situation) ? 1.0f : 0.0f;
     }
 }

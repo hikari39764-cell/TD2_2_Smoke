@@ -13,6 +13,8 @@ public:
     // 中立の技選びの重み：(1 − |距離重み − いまの距離 ÷ 基準の距離|) を下限で切って指数を掛ける。
     // 直前に始動した技は減らし、待機・移動中に撃たれた分だけ突進系を増やす。始動技でない行・出せない行は 0。
     static float NeutralWeight(const Boss& boss, int row, const BossSituation& situation);
+    // 偏り防止（選び方 rotate）：直前の技は rotateBlockSeconds の間、2 つ前・3 つ前の技は rotateSkipPercent の確率で見送る。
+    static bool SkipsForVariety(const Boss& boss, int row);
     // 連続攻撃への割り込みの重み（候補は発生条件に連続攻撃がある行）。recovering は後隙の間で、
     // いまの技のコンボ先に候補があれば、その行だけを 1、ほかを 0 にする。
     static float InterruptWeight(const Boss& boss, int row, const BossSituation& situation, bool recovering);
