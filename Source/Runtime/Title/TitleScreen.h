@@ -1,16 +1,19 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "HIKARI/Game.h"
+#include "../Ranking/RankingStore.h"
 
 namespace Project_TD2_2 {
 
 // タイトル画面（配置は「縦に吊るす」）。暗い地の右寄りに、漢字の題字の「霧」と「咲」を縦に重ね、上から細い線で
-// 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・設定・やめる）を縦に並べる。
+// 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・ランキング・設定・やめる）を縦に並べる。
 // 霧と咲は一枚の題字の絵を左右に分けて描く。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の
 // SpriteFont で描く。マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
-// はじめるを押すと、ボタンが「チュートリアルから・ボス戦から・戻る」に替わる。
+// はじめるを押すと、ボタンが「チュートリアルから・ボス戦から・戻る」に替わる。ランキングを押すと、同じ物体の
+// 「ランキングの表」で順位表を開く（戻る・取り消しの入力で閉じる）。
 // 地は 3D の場面（Title の場面のカメラ・黒い空の環境・流れ落ちる煙の特殊効果）で、この部品はその上に描く。
 struct TitleScreen : HIKARI::Component {
     HIKARI_COMPONENT(TitleScreen, "タイトル画面")
@@ -47,6 +50,7 @@ struct TitleScreen : HIKARI::Component {
     FIELD(HIKARI::Color, logoColor, (HIKARI::Color{0.93f, 0.91f, 0.86f, 0.55f}), "英字の題字の色（薄さは a）")
 
     FIELD(std::string, startText, "はじめる", "はじめるボタンの文", HIKARI::Group("ボタン"))
+    FIELD(std::string, rankingText, "ランキング", "ランキングボタンの文（同じ物体の「ランキングの表」で順位表を開く）")
     FIELD(std::string, settingsText, "設定", "設定ボタンの文（同じ物体の「設定画面」を開く）")
     FIELD(std::string, quitText, "やめる", "やめるボタンの文")
     FIELD(std::string, tutorialStartText, "チュートリアルから",
@@ -54,11 +58,12 @@ struct TitleScreen : HIKARI::Component {
           HIKARI::Tip("はじめるを押すと、ボタンがこの 3 つ（チュートリアルから・ボス戦から・戻る）に替わります。"))
     FIELD(std::string, bossStartText, "ボス戦から",
           "…ボス戦から始める（開幕の演出とチュートリアルを飛ばし、ボスの島の入口から）")
-    FIELD(std::string, backText, "戻る", "…はじめるを押す前のボタンへ戻る（UI の取り消しの入力でも戻る）")
+    FIELD(std::string, backText, "戻る",
+          "…はじめるを押す前のボタンへ戻る（UI の取り消しの入力でも戻る）。順位表を閉じる時の文も同じ")
     FIELD(HIKARI::SceneAsset, startScene, {}, "はじめるで移る場面")
     FIELD(float, buttonLeftX, 160.0f, "ボタンの左端（選んでいる印の棒の位置、px）", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
-    FIELD(float, buttonTopY, 764.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, buttonTopY, 680.0f, "一つ目のボタンの真ん中の縦の位置 (px)", HIKARI::Range(0.0f, 1080.0f),
           HIKARI::Step(1.0f))
     FIELD(float, buttonGap, 96.0f, "ボタンとボタンの間（真ん中から真ん中まで、px）", HIKARI::Range(0.0f, 500.0f),
           HIKARI::Step(1.0f))
@@ -122,9 +127,11 @@ struct TitleScreen : HIKARI::Component {
 
     // 動いている間の状態（保存しない）。
     int selected = 0;
-    int chosen = -1;        // 押して場面を離れるボタン（-1 はまだ。はじめるは 0、やめるは 2）
-    bool startMenu = false; // はじめるの後の選び（チュートリアルから・ボス戦から・戻る）を出している
-    bool fromBoss = false;  // ボス戦から始める
+    int chosen = -1;          // 押して場面を離れるボタン（-1 はまだ。はじめるは 0、やめるは 3）
+    bool startMenu = false;   // はじめるの後の選び（チュートリアルから・ボス戦から・戻る）を出している
+    bool fromBoss = false;    // ボス戦から始める
+    bool rankingOpen = false; // 順位表を開いている
+    std::vector<RankingEntry> ranking;
     float time = 0.0f;      // 始まってから（1 フレームに数える時間には上限がある）
     float leaveTime = 0.0f; // 押してから
     bool navigateHeld = false;

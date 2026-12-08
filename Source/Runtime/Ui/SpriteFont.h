@@ -21,7 +21,12 @@ struct SpriteFont : HIKARI::Component {
     FIELD(int, columns, 32, "絵の横のマスの数（ツールの Columns と同じ）", HIKARI::Range(1, 256))
     static constexpr float emShare = 0.78f;       // マスに対する字の大きさの割合（ツールの EmScale と同じ）
     static constexpr float wideAdvance = 1.04f;   // 全角の字の送り（字の大きさに対する割合）
-    static constexpr float narrowAdvance = 0.56f; // 半角の字の送り（字の大きさに対する割合）
+    static constexpr float narrowAdvance = 0.56f; // 半角の字の送り（数字と空白。幅の無い時は全部の半角）
+    FIELD(std::string, narrowWidths, {},
+          "半角の字の幅（ツールが出す .widths.txt の中身。空白〜~ の 95 個）。あれば英字・記号はこの幅で並べる",
+          HIKARI::Group("並べ方"))
+    FIELD(float, narrowGap, 0.06f, "幅で並べる半角の字と字の間（字の大きさに対する割合）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Step(0.01f))
 
     // 字（Unicode の番号）からマスの番号を引く表。glyphs が変わると作り直す（SpriteText が持つ）。
     std::unordered_map<uint32_t, int> lookup;
@@ -29,6 +34,11 @@ struct SpriteFont : HIKARI::Component {
     bool lookupBuilt = false;
     // 並びの字の数（この次のマスが白い四角、その次が楕円）。
     int glyphCount = 0;
+    // narrowWidths を読んだ表（空白〜~。0 は幅が無い）。narrowWidths が変わると作り直す。
+    float widths[95]{};
+    std::string widthsSource;
+    bool widthsBuilt = false;
+    bool hasWidths = false;
 };
 
 } // namespace Project_TD2_2

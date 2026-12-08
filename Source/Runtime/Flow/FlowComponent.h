@@ -12,6 +12,8 @@ namespace Project_TD2_2 {
 inline constexpr std::string_view kFightStateVariable = "Fight.State";
 // 戦いの段（Int。1・2：ボスの HP の条の何本目、3：第 3 段階＝大蛇の追跡戦）。ボスの段の番号をそのまま出す。
 inline constexpr std::string_view kFightStageVariable = "Fight.Stage";
+// 戦いの時計の合計（秒。演出・ポーズの間は進まない）。
+inline constexpr std::string_view kFightSecondsVariable = "Fight.Seconds";
 
 // 1 戦の流れの段階。値は Fight.State の値と同じ。
 enum class FlowPhase { Waiting, Fighting, Lost, Won };

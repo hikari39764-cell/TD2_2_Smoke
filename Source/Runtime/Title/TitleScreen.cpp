@@ -11,6 +11,7 @@
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 #include "../Common/VfxPlayback.h"
+#include "../Ranking/RankingBoard.h"
 #include "../Settings/SettingsMenu.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
@@ -20,11 +21,13 @@ namespace {
 
 constexpr float kScreenWidth = 1920.0f;
 constexpr float kScreenHeight = 1080.0f;
-constexpr int kButtonCount = 3;
+constexpr int kMainButtonCount = 4;
 constexpr int kStartButton = 0;
-constexpr int kSettingsButton = 1;
-constexpr int kQuitButton = 2;
+constexpr int kRankingButton = 1;
+constexpr int kSettingsButton = 2;
+constexpr int kQuitButton = 3;
 // はじめるの後の選びのボタン。
+constexpr int kStartMenuCount = 3;
 constexpr int kTutorialButton = 0;
 constexpr int kBossButton = 1;
 constexpr int kBackButton = 2;
@@ -94,12 +97,15 @@ void DrawImage(const HIKARI::Texture& texture, float centerX, float centerY, flo
 
 float ButtonTextX(const TitleScreen& title) { return title.buttonLeftX + title.markWidth + title.markGap; }
 
+int ButtonCount(const TitleScreen& title) { return title.startMenu ? kStartMenuCount : kMainButtonCount; }
+
 const std::string& ButtonText(const TitleScreen& title, int button) {
     if (title.startMenu)
         return button == kTutorialButton ? title.tutorialStartText
                : button == kBossButton   ? title.bossStartText
                                          : title.backText;
     return button == kStartButton      ? title.startText
+           : button == kRankingButton  ? title.rankingText
            : button == kSettingsButton ? title.settingsText
                                        : title.quitText;
 }
@@ -137,6 +143,27 @@ float FloodAlpha(const TitleScreen& title, float x) {
     return 1.0f - gone * gone * (3.0f - 2.0f * gone);
 }
 
+// 順位表：後ろを暗くして、見出し・10 件・戻る（選んでいる字の色と左の印）を描く。
+void DrawRanking(const TitleScreen& title, const RankingBoard& board, SpriteFont& font) {
+    Cover(font, board.titleShadeColor);
+    RankingBoardDraw::Table(board, font, title.ranking, -1, board.titleHeadingY, board.titleRowTopY, 1.0f);
+    const float width = SpriteText::Measure(font, title.backText, title.textSize);
+    const float left = board.centerX - width * 0.5f;
+    SpriteText::Draw(font, title.backText, left, board.titleBackY - title.textSize * 0.5f, title.textSize,
+                     title.selectedColor);
+    if (title.markWidth > 0.0f && title.markColor.a > 0.0f)
+        SpriteText::Box(font, left - title.markGap - title.markWidth, board.titleBackY - title.markHeight * 0.5f,
+                        title.markWidth, title.markHeight, title.markColor);
+}
+
+// 順位表を開いている間の操作：戻るの押せる範囲（マウス）・決定・取り消しで閉じる。閉じたら true。
+bool ControlRanking(const TitleScreen& title, const RankingBoard& board) {
+    const float top = board.titleBackY - title.buttonHeight * 0.5f;
+    const float left = board.centerX - title.buttonWidth * 0.5f;
+    const bool clicked = HIKARI::Ui::Button("", left, top, title.buttonWidth, title.buttonHeight);
+    return clicked || HIKARI::Input::Pressed(kSubmitAction) || HIKARI::Input::Pressed(kCancelAction);
+}
+
 // 始め方を選んだ：Play の覚え書きを初めからにして、次の場面に始め方を頼み、煙を広げる効果を 1 度出す。
 // チュートリアルからは開幕の演出を頼む。ボス戦からは、チュートリアルを終えたことにして（開幕の演出も流れない）、
 // ボスの島の戻り場所へ移すことを頼む（TutorialFlowSystem が読む）。
@@ -165,6 +192,8 @@ void TitleScreen::OnStart() {
     chosen = -1;
     startMenu = false;
     fromBoss = false;
+    rankingOpen = false;
+    ranking.clear();
     time = 0.0f;
     leaveTime = 0.0f;
     navigateHeld = false;
@@ -186,21 +215,29 @@ void TitleScreen::Update(float dt) {
     // 選ぶ・押す（押した後と、始めに黒のまま待っている間は受けない）。
     const bool waiting = time < blackHoldSeconds;
     SettingsMenu* settings = Get<SettingsMenu>();
-    // 設定画面が開いている間は、後ろのボタンは受けない。
-    const bool covered = settings != nullptr && (settings->open || settings->openRequested);
+    const RankingBoard* board = Get<RankingBoard>();
+    // 順位表を開いている間は、戻るだけを受ける。
+    if (rankingOpen && (board == nullptr || ControlRanking(*this, *board))) {
+        rankingOpen = false;
+        navigateHeld = true;
+        GameLog::Info("Title", "RankingClose");
+    }
+    // 設定画面・順位表が開いている間は、後ろのボタンは受けない。
+    const bool covered = rankingOpen || (settings != nullptr && (settings->open || settings->openRequested));
+    const int buttonCount = ButtonCount(*this);
     if (chosen < 0 && !waiting && !covered) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
         if (!navigateHeld && std::abs(vertical) >= kNavigatePress) {
             navigateHeld = true;
             // 上へ倒すと前のボタン、下へ倒すと次のボタン（端で回る）。
-            selected = (selected + (vertical > 0.0f ? kButtonCount - 1 : 1)) % kButtonCount;
+            selected = (selected + (vertical > 0.0f ? buttonCount - 1 : 1)) % buttonCount;
         } else if (navigateHeld && std::abs(vertical) <= kNavigateRelease) {
             navigateHeld = false;
         }
         float pointerX = 0.0f, pointerY = 0.0f;
         const bool hasPointer = PointerAt(pointerX, pointerY);
         int pressed = -1;
-        for (int button = 0; button < kButtonCount; ++button) {
+        for (int button = 0; button < buttonCount; ++button) {
             const float boxLeft = buttonLeftX;
             const float boxTop = ButtonCenterY(*this, button) - buttonHeight * 0.5f;
             if (hasPointer && pointerX >= boxLeft && pointerX <= boxLeft + buttonWidth && pointerY >= boxTop &&
@@ -235,11 +272,18 @@ void TitleScreen::Update(float dt) {
             selected = pressed;
             GameLog::InfoBounded<96>("Title", "Choose button=%s",
                                      pressed == kStartButton      ? "Start"
+                                     : pressed == kRankingButton  ? "Ranking"
                                      : pressed == kSettingsButton ? "Settings"
                                                                   : "Quit");
             if (pressed == kStartButton) {
                 startMenu = true;
                 selected = kTutorialButton;
+            } else if (pressed == kRankingButton) {
+                if (board != nullptr) {
+                    rankingOpen = true;
+                    ranking = RankingStore::Load();
+                    GameLog::InfoBounded<64>("Title", "RankingOpen count=%d", static_cast<int>(ranking.size()));
+                }
             } else if (pressed == kSettingsButton) {
                 if (settings != nullptr)
                     settings->openRequested = true;
@@ -296,7 +340,7 @@ void TitleScreen::Update(float dt) {
 
     // ボタンの字（左揃え）。選んでいるボタンは明るい字にし、字の左に縦の棒を立てる。
     const float spacing = textSize * letterSpacing;
-    for (int button = 0; button < kButtonCount; ++button) {
+    for (int button = 0; button < buttonCount; ++button) {
         const float middle = ButtonCenterY(*this, button);
         const bool isSelected = button == selected;
         if (isSelected && markWidth > 0.0f && markColor.a > 0.0f)
@@ -305,6 +349,9 @@ void TitleScreen::Update(float dt) {
         Spaced(*font, ButtonText(*this, button), ButtonTextX(*this), middle - textSize * 0.5f, textSize, spacing,
                Faded(isSelected ? selectedColor : textColor, buttonAlpha), true);
     }
+
+    if (rankingOpen && board != nullptr)
+        DrawRanking(*this, *board, *font);
 
     // 始めは黒のまま待ってから黒から現れる。押した後は覆っていき、覆いきったら移る：はじめるは、煙が広がる間を置いて
     // から leaveColor で（startLeaveSeconds）、やめるは黒で（fadeOutSeconds）。

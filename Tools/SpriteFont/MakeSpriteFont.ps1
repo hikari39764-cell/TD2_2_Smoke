@@ -6,7 +6,9 @@
       -CharsFile Tools/SpriteFont/TutorialFont.chars.txt -Out Assets/UI/Tutorial/TutorialFont.png `
       -FontFile <ZenAntiqueSoft-Regular.ttf の場所>
 
-出力：png と、字の並び（一覧のファイルの .chars.txt を .glyphs.txt に替えた所）。字の並びをシーンの SpriteFont.glyphs に貼る（ゲームはこの順で png を引く）。
+出力：png と、字の並び（一覧のファイルの .chars.txt を .glyphs.txt に替えた所）と、半角の字の幅（.widths.txt）。
+字の並びをシーンの SpriteFont.glyphs に、半角の字の幅を SpriteFont.narrowWidths に貼る（ゲームはこの順で png を引き、
+半角の英字・記号はこの幅で並べる。数字はタイムが揺れないよう、いつも narrowAdvance で並べる）。
 半角の英数字と記号（空白〜~）はいつも先頭に入る。一覧の字はその後に、初めて出た順で並ぶ（重なりと # で始まる行は除く）。
 最後の字の次のマスは白い四角、その次は縁へ透ける白い楕円（四角や文の後ろの影に使う）。
 ゲームの字体は Zen Antique Soft（Google Fonts、SIL Open Font License。https://github.com/google/fonts の
@@ -69,6 +71,8 @@ $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb([int](255
 $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
 $fill = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
 $em = [single]($Cell * $EmScale)
+# 半角（空白〜~）の字の、縁取りを含めた幅（字の大きさに対する割合）。空白は 0（ゲームは narrowAdvance で送る）。
+$widths = New-Object System.Collections.Generic.List[string]
 
 for ($i = 0; $i -lt $glyphs.Count; $i++) {
     $x = ($i % $Columns) * $Cell
@@ -76,6 +80,11 @@ for ($i = 0; $i -lt $glyphs.Count; $i++) {
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
     $rect = New-Object System.Drawing.RectangleF ([single]$x), ([single]$y), ([single]$Cell), ([single]$Cell)
     $path.AddString($glyphs[$i], $family, [int]$style, $em, $rect, $format)
+    if ($i -lt 95) {
+        $bounds = $path.GetBounds()
+        $width = if ($bounds.Width -gt 0) { ($bounds.Width + 2.0 * $Outline) / $em } else { 0.0 }
+        $widths.Add(([double]$width).ToString("0.000", [System.Globalization.CultureInfo]::InvariantCulture))
+    }
     if ($Outline -gt 0) { $graphics.DrawPath($pen, $path) }
     $graphics.FillPath($fill, $path)
     $path.Dispose()
@@ -103,4 +112,6 @@ $utf8 = New-Object System.Text.UTF8Encoding $false
 $charsPath = (Resolve-Path $CharsFile).Path
 $glyphsPath = if ($charsPath -match "\.chars\.txt$") { $charsPath -replace "\.chars\.txt$", ".glyphs.txt" } else { $charsPath + ".glyphs.txt" }
 [System.IO.File]::WriteAllText($glyphsPath, $joined, $utf8)
+$widthsPath = $glyphsPath -replace "\.glyphs\.txt$", ".widths.txt"
+[System.IO.File]::WriteAllText($widthsPath, [string]::Join(" ", $widths), $utf8)
 Write-Output ("glyphs={0} columns={1} rows={2} cell={3}" -f $glyphs.Count, $Columns, $rows, $Cell)
