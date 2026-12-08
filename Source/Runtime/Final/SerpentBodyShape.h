@@ -50,8 +50,9 @@ public:
 class SerpentBoltShape final {
 public:
     static void Build(const SerpentState& serpent, const SerpentLook& look, SerpentBodyFrame& out);
-    // 雷を 1 本足す（段階は bolt.phase）。gain は、落ちた瞬間と残る光の幅と明るさの倍率。
-    static void Add(const SerpentBolt& bolt, const SerpentLook& look, float gain, SerpentBodyFrame& out);
+    // 雷を 1 本足す（段階は bolt.phase）。gain は、落ちた瞬間と残る光の幅と明るさの倍率。thin は、幅だけの倍率。
+    static void Add(const SerpentBolt& bolt, const SerpentLook& look, float gain, SerpentBodyFrame& out,
+                    float thin = 1.0f);
     // 光の折れ線を 1 本足す。幅 (m) と明るさ（lightTo は終わりの倍率）は、始めから終わりへ変える。
     static void AddLine(const HIKARI::GameProjectFloat3* points, size_t count, float widthFrom, float widthTo,
                         HIKARI::GameProjectFloat3 light, float lightTo, SerpentBodyFrame& out);
@@ -63,7 +64,8 @@ public:
     // フレームに 1 度。規則の雷（serpent.bolts）のうち、落ちた瞬間のものに効果を出し、カメラの揺れを進める。
     static void Step(HIKARI::WorldView& world, const SerpentState* serpent, SerpentLook& look, float dt);
     // 落ちた瞬間の雷 1 本に、まだ出していなければ効果を出す（演出の雷は、こちらを直接呼ぶ）。gain は大きさと揺れの倍率。
-    static void Fire(HIKARI::WorldView& world, const SerpentBolt& bolt, SerpentLook& look, float gain);
+    static void Fire(HIKARI::WorldView& world, const SerpentBolt& bolt, SerpentLook& look, float gain,
+                     bool arena = false);
 };
 
 struct FinalPhase;

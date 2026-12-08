@@ -10,7 +10,8 @@
     "Vfx",
     "ActionPresentation",
     "Cinematics",
-    "Animation"
+    "Animation",
+    "Water"
   ],
   "startupSceneGuid": "aaed3b66bc23bb45d2f1cbb9f0b52d96",
   "version": 5

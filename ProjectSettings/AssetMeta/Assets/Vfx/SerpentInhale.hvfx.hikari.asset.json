@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentInhale",
+  "guid": "394f6f91170475629c4483e66bf3525c",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentInhale.hvfx",
+  "type": "VfxEffect"
+}

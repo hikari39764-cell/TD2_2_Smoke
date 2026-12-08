@@ -106,7 +106,7 @@ void StepMoveForward(Player& player, bool active, bool hasLine, Vec3 lineForward
 LockShot MakeLockShot(HIKARI::WorldView& world, const Player& player, float sideOffset, float distance);
 void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, float dt, const LockShot* shot);
 void DrawLockMarker(HIKARI::WorldView& world, Player& player, const HIKARI::GameProjectCameraPose& pose, bool show,
-                    Vec3 point);
+                    Vec3 point, float dt);
 
 // --- 自由視点（PlayerCameraFree.cpp） ---
 

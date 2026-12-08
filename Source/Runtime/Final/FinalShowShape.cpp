@@ -81,6 +81,14 @@ constexpr float kRoarBurstRadius = 4.0f;
 // 番号の土台（雷の形の種。規則の雷の番号と重ならないよう大きくする）。
 constexpr uint32_t kArcSerialBase = 0x40000000u;
 constexpr uint32_t kRoarSerialBase = 0x50000000u;
+constexpr uint32_t kShowBoltSerialBase = 0x51000000u;
+constexpr uint32_t kAbsorbBoltSerialBase = 0x52000000u;
+// 吸い込みの雷：残る光の長さ（秒。吠えた時より長く、口の中へ消えて行くように）。
+constexpr float kAbsorbFadeSeconds = 0.7f;
+// 種の土台（吠えた時と拍 Final.Bolt で、雷の向きと形を変える）。
+constexpr uint32_t kRoarSeedBase = 71u;
+constexpr uint32_t kShowBoltSeedBase = 131u;
+constexpr uint32_t kAbsorbBoltSeedBase = 211u;
 
 // 体の上の、頭から arc m の所（背骨の点の間は直線）と、そこの尾へ向かう向き。
 void BodyPoint(const SerpentState& serpent, float arc, Vec3& point, Vec3& tangent) {
@@ -294,15 +302,36 @@ void AddArcs(const SerpentState& serpent, const SerpentLook& look, SerpentBodyFr
     }
 }
 
-// 吠えた時の雷：頭の後ろの体から、外と下へ、少しずつ遅らせて落ちる。
-void AddRoarBolts(const SerpentState& serpent, SerpentLook& look, SerpentBodyFrame& out) {
-    if (serpent.roarSeconds < 0.0f || look.state.scriptSeconds < 0.0f)
+// 落ちている雷を、落ちた瞬間の効果を出す並びへ入れる。
+void Register(SerpentLook& look, const SerpentBolt& bolt, float gain) {
+    SerpentLookState& state = look.state;
+    if (bolt.phase != SerpentBoltPhase::Strike || state.showStrikeCount >= state.showStrikes.size())
         return;
-    const int count = std::clamp(look.showRoarBolts, 0, 6);
+    state.showStrikes[state.showStrikeCount] = bolt;
+    state.showStrikeGains[state.showStrikeCount] = gain;
+    ++state.showStrikeCount;
+}
+
+// 体から落ちる雷のひとまとまり（吠えた時・拍 Final.Bolt）。
+struct BoltBurst {
+    float seconds = -1.0f; // 落とし始めてからの秒（負は出さない）
+    int count = 0;
+    float reach = 0.0f;
+    float gain = 1.0f;
+    float down = 0.0f; // 下への寄せ
+    uint32_t seedBase = 0u;
+    uint32_t serialBase = 0u;
+};
+
+// 頭の後ろの体から、外と下へ、少しずつ遅らせて落ちる。
+void AddBoltBurst(const SerpentState& serpent, SerpentLook& look, const BoltBurst& burst, SerpentBodyFrame& out) {
+    if (burst.seconds < 0.0f || look.state.scriptSeconds < 0.0f)
+        return;
+    const int count = std::clamp(burst.count, 0, 6);
     for (int index = 0; index < count; ++index) {
-        const uint32_t seed = static_cast<uint32_t>(index) + 71u;
+        const uint32_t seed = static_cast<uint32_t>(index) + burst.seedBase;
         SerpentBolt bolt{};
-        if (!SetPhase(bolt, serpent.roarSeconds - kRoarStagger * static_cast<float>(index), kRoarStrikeSeconds,
+        if (!SetPhase(bolt, burst.seconds - kRoarStagger * static_cast<float>(index), kRoarStrikeSeconds,
                       kRoarFadeSeconds))
             continue;
         Vec3 point;
@@ -310,16 +339,80 @@ void AddRoarBolts(const SerpentState& serpent, SerpentLook& look, SerpentBodyFra
         BodyPoint(serpent, kRoarArcFrom + kRoarArcStep * static_cast<float>(index), point, tangent);
         // 体のまわりへ順に振り分け、下へ寄せる。
         const Vec3 outward = Around(tangent, Mix(seed, 41u));
-        const Vec3 away = Normalize(Add(outward, Vec3{0.0f, -kRoarDownBias, 0.0f}), outward);
+        const Vec3 away = Normalize(Add(outward, Vec3{0.0f, -burst.down, 0.0f}), outward);
         bolt.origin = Add(point, Scale(outward, serpent.bodyRadius * kArcSurface));
-        bolt.target = Add(bolt.origin, Scale(away, look.showRoarReach * Lerp(0.75f, 1.25f, Unit(Mix(seed, 42u)))));
+        bolt.target = Add(bolt.origin, Scale(away, burst.reach * Lerp(0.75f, 1.25f, Unit(Mix(seed, 42u)))));
         bolt.radius = kRoarBurstRadius;
-        bolt.serial = kRoarSerialBase + seed;
-        SerpentBoltShape::Add(bolt, look, look.showRoarGain, out);
-        SerpentLookState& state = look.state;
-        if (bolt.phase == SerpentBoltPhase::Strike && state.showStrikeCount < state.showStrikes.size())
-            state.showStrikes[state.showStrikeCount++] = bolt;
+        bolt.serial = burst.serialBase + seed;
+        SerpentBoltShape::Add(bolt, look, burst.gain, out);
+        Register(look, bolt, burst.gain);
     }
+}
+
+// 吠えた時の雷。
+void AddRoarBolts(const SerpentState& serpent, SerpentLook& look, SerpentBodyFrame& out) {
+    AddBoltBurst(serpent, look,
+                 {serpent.roarSeconds, look.showRoarBolts, look.showRoarReach, look.showRoarGain, kRoarDownBias,
+                  kRoarSeedBase, kRoarSerialBase},
+                 out);
+}
+
+// 拍 Final.Bolt の雷（回っている間）。
+void AddShowBolts(const SerpentState& serpent, SerpentLook& look, SerpentBodyFrame& out) {
+    AddBoltBurst(serpent, look,
+                 {serpent.showBoltSeconds, look.showBoltCount, look.showBoltReach, look.showBoltGain, look.showBoltDown,
+                  kShowBoltSeedBase, kShowBoltSerialBase},
+                 out);
+}
+
+// 締めの吸い込み：引きが始まるたびに、体の口の側から遠い所まで、ひょうたんの口へ雷が走る（口で弾ける）。
+// 口へ一斉に飛び込む気流の筋の合図（absorbImplodeTimer）も、ここで数え始める。
+void AddAbsorbBolts(const SerpentState& serpent, SerpentLook& look, float dt, SerpentBodyFrame& out) {
+    SerpentLookState& state = look.state;
+    const float trigger = look.absorbBoltTrigger;
+    const bool started = serpent.absorbSurge >= trigger && state.absorbSurgeSeen < trigger;
+    state.absorbSurgeSeen = serpent.absorbSurge;
+    if (started) {
+        ++state.absorbBoltRound;
+        state.absorbBoltSeconds = 0.0f;
+        state.absorbImplodeTimer = 0.0f;
+    } else {
+        if (state.absorbBoltSeconds >= 0.0f)
+            state.absorbBoltSeconds += dt;
+        if (state.absorbImplodeTimer >= 0.0f)
+            state.absorbImplodeTimer += dt;
+    }
+    if (state.absorbBoltSeconds < 0.0f || serpent.spineCount < 2 || serpent.presence <= 0.0f)
+        return;
+    const int count = std::clamp(look.absorbBoltCount, 0, 6);
+    const float nearest = std::max(look.absorbBoltNear, 0.0f);
+    const float farthest = std::max(look.absorbBoltFar, nearest);
+    for (int index = 0; index < count; ++index) {
+        const uint32_t seed = Mix(state.absorbBoltRound, static_cast<uint32_t>(index) + kAbsorbBoltSeedBase);
+        SerpentBolt bolt{};
+        if (!SetPhase(bolt, state.absorbBoltSeconds - look.absorbBoltStagger * static_cast<float>(index),
+                      kRoarStrikeSeconds, kAbsorbFadeSeconds))
+            continue;
+        // 口の側から順に遠くへ（1 本ごとに少しずらす）。体が短くなった後は、頭から。
+        const float u = (static_cast<float>(index) + Unit(Mix(seed, 51u)) * 0.6f) / static_cast<float>(count);
+        Vec3 point;
+        Vec3 tangent;
+        BodyPoint(serpent, std::max(serpent.bodyLength - Lerp(nearest, farthest, u), 0.0f), point, tangent);
+        const Vec3 outward = Around(tangent, Mix(seed, 52u));
+        bolt.origin = Add(point, Scale(outward, serpent.bodyRadius * kArcSurface));
+        bolt.target = serpent.absorbMouth;
+        bolt.radius = look.absorbBoltBurst;
+        bolt.serial = kAbsorbBoltSerialBase + state.absorbBoltRound * 8u + static_cast<uint32_t>(index);
+        SerpentBoltShape::Add(bolt, look, look.absorbBoltGain, out);
+        Register(look, bolt, look.absorbBoltGain);
+    }
+}
+
+void ResetAbsorbBolts(SerpentLook& look) {
+    SerpentLookState& state = look.state;
+    state.absorbSurgeSeen = 0.0f;
+    state.absorbBoltSeconds = -1.0f;
+    state.absorbImplodeTimer = -1.0f;
 }
 
 } // namespace
@@ -332,11 +425,16 @@ void FinalShowShape::Build(const SerpentState* serpent, const FinalPhase* final,
         return;
     if (final != nullptr)
         AddTracer(*final, look, out);
+    if (serpent != nullptr && serpent->mode == SerpentMode::Absorbed)
+        AddAbsorbBolts(*serpent, look, dt, out);
+    else
+        ResetAbsorbBolts(look);
     if (serpent == nullptr || serpent->mode != SerpentMode::Scripted)
         return;
     AddSplash(*serpent, look, out);
     AddArcs(*serpent, look, out);
     AddRoarBolts(*serpent, look, out);
+    AddShowBolts(*serpent, look, out);
 }
 
 } // namespace Project_TD2_2

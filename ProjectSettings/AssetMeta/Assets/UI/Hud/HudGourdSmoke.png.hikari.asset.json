@@ -1,0 +1,21 @@
+{
+  "displayName": "HudGourdSmoke",
+  "guid": "7f0112aa4c0a4d9fbe2368bdc771197b",
+  "importSettings": {
+    "allowResize": false,
+    "colorSpace": "Srgb",
+    "compression": "BC7",
+    "debugOutputFormat": "DDS",
+    "dimension": "Texture2D",
+    "forcePowerOfTwo": false,
+    "maxSize": 4096,
+    "mipPolicy": "Generate",
+    "outputFormat": "HTEX",
+    "usage": "Auto"
+  },
+  "importerId": "TextureImporter",
+  "importerVersion": 8,
+  "metaVersion": 1,
+  "sourcePath": "Assets/UI/Hud/HudGourdSmoke.png",
+  "type": "Texture"
+}

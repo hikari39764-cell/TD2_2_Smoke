@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 
+#include "HIKARI/Project/EnvironmentTypes.h"
 #include "HIKARI/Project/SequenceTypes.h"
 #include "HIKARI/Project/ValueTypes.h"
 
@@ -12,8 +13,10 @@ namespace Project_TD2_2 {
 // 設定ではなく、第 3 段階の入りの演出の段と実行時の状態を持つ（設定の項目は FinalPhaseComponent.h）。
 
 // 演出の段：始めの頼み → 演出の資産を流す → ゲームのカメラへ渡す → 済み（その後は追跡戦）。規則（FinalPhaseRules）が
-// 固定 tick ごとに進め、見た目が読む。
-enum class FinalBeat { None, Begin, Show, Settle, Done };
+// 固定 tick ごとに進め、見た目が読む。島の上の戦い（finalGroundFight）では、入り（資産を Final.Fight まで流す）の
+// 渡しの後に戦い（Fight）、大蛇の HP が空になると逃げる（Flee）、続き（資産を Final.Fight から流す）の演技と渡しを
+// 経て済み。
+enum class FinalBeat { None, Begin, Show, Settle, Fight, Flee, Done };
 
 // 演出の資産（Sequence）のイベント区間の名前で決まる拍。名前は「Final.<拍>」。時刻は資産が決め、コードは名前で読む。
 enum class FinalCue {
@@ -26,7 +29,10 @@ enum class FinalCue {
     Erupt,   // 黒い煙の柱が噴き上がる：大蛇が決まった道筋をたどり始める
     Roar,    // 大蛇の目が光り、吠える（roarSeconds を 0 から数える）
     Coil,    // 場の上を回る（見た目の拍）
+    Bolt,    // 回っている間に、体から雷を落とす（大蛇の showBoltSeconds を 0 から数える）
     Flee,    // 逃げる（見た目の拍）
+    Glare,   // 島の縁の下から上がった大蛇が、プレイヤーをにらむ：目が強く光る（glareSeconds を 0 から数える）
+    Fight,   // 島の上の戦い：入りの演出は区間の始めで終わり、大蛇は島の外周を回り始める（続きは区間の終わりから流す）
     Summon,  // 筋斗雲が遠くから飛んで来る（まだ乗らない）
     Mount,   // 雲が足元に着いて乗る：ここからプレイヤーは Ride、筋斗雲は Riding（位置は跳ばない）
     Settle,  // カメラをゲーム（騎乗）のカメラへ戻し始め、止めていた操作を返し、大蛇を追跡戦へ
@@ -54,15 +60,17 @@ struct FinalClipCues {
     size_t count = 0;
 };
 
-// レンズの効果の区間（演出の資産のイベント区間 Focus:…・Blur:…）。
+// レンズの効果の区間（演出の資産のイベント区間 Focus:…・Blur:…・Chase:…）。
+enum class FinalLensClipKind : uint8_t { Focus, Blur, Chase };
 struct FinalLensClip {
     float start = 0.0f;
     float length = 0.0f;
     // ピント：a0 → a1 が距離 (m)、b0 が強さ（ぼかしの倍率）。ぼかし：a0 がシャッター角 (度)、b0 が長さの上限 (画素)。
+    // 追い撮りのぶれ：a0 が強さ（1 で部品のシャッター角のまま）。
     float a0 = 0.0f;
     float a1 = 0.0f;
     float b0 = 0.0f;
-    bool blur = false;
+    FinalLensClipKind kind = FinalLensClipKind::Focus;
 };
 inline constexpr size_t kFinalLensClipCapacity = 64;
 struct FinalLensClips {
@@ -78,6 +86,8 @@ struct FinalLensState {
     float focusWeight = 0.0f;
     float shutter = -1.0f;
     float pixels = -1.0f;
+    // 追い撮りのぶれの強さ（区間 Chase の強さへ実時間で寄せる。区間の外は 0）。
+    float chase = 0.0f;
 };
 
 // レンズの効果の設定（演出の部品の項目を写したもの。入りの演出は final*、締めの演出は ending* の項目）。
@@ -93,6 +103,65 @@ struct FinalLensSettings {
     float motionBlurShutter = 200.0f;
     float motionBlurMaxPixels = 28.0f;
     float motionBlurBlendSeconds = 0.12f;
+};
+
+// 島の上の戦いのカメラの実行時の状態（FinalArenaCamera。保存しない）。
+struct FinalArenaCameraState {
+    // 前に入れた見せ方（ならしの元）と、入れたか。
+    bool active = false;
+    // 真上を通った後、ゆっくり追い直す残りの秒。
+    float recoverLeft = 0.0f;
+    bool overhead = false;
+    // 最後に見えていた頭の点（縁の下に隠れた間は、ここを向いたまま）。
+    HIKARI::GameProjectFloat3 lastSeen{};
+    bool seen = false;
+    // 振り向けの残りの秒と、前の tick の技（出し始めを見つける）。
+    float glanceLeft = 0.0f;
+    int lastAttack = 0;
+    int lastMove = 0;
+    // 確かめ用の記録の数え。
+    int traceTick = 0;
+};
+
+// 島の上の戦いの巻き付きの見せ方のカット：天へ伸びる（プレイヤーの肩越しに見上げる）→ 螺旋で降りる（空の高い所から
+// 島ごと）→ 叩きつけと咆哮（プレイヤーの後ろの低い所から）→ ゲームのカメラへ戻す。
+enum class FinalCoilShot { None, Rise, Wrap, Slam, Return };
+
+// 巻き付きの見せ方の実行時の状態（FinalCoilShow。保存しない）。カットと置く所は規則の tick が決め、カメラの姿勢は
+// 描画のフレームが決める。
+struct FinalCoilShowState {
+    // いまのカット（規則の tick が決める）と、そのカットに入ってからの秒（規則の時計）。
+    FinalCoilShot shot = FinalCoilShot::None;
+    float shotSeconds = 0.0f;
+    // いまのカットの長さ（大蛇の動きの秒。カメラの寄り・画角の変わりをこの間に済ませる）。
+    float shotLength = 1.0f;
+    // この戦いで見せたか（巻き付きは 1 度だけ。大蛇が巻き付く前へ戻れば、また見せる）。
+    bool shown = false;
+    // プレイヤーの所（毎 tick）と、見せ始めのプレイヤーから頭への水平の向き（長さ 1）。
+    HIKARI::GameProjectFloat3 player{};
+    HIKARI::GameProjectFloat3 axis{0.0f, 0.0f, 1.0f};
+    // 島の中心（高さはプレイヤーの所）、螺旋の回る向き（+1 が上から見て反時計回り）、螺旋を降り切る輪の上の点
+    // （高さはプレイヤーの所）。
+    HIKARI::GameProjectFloat3 center{};
+    int direction = 1;
+    HIKARI::GameProjectFloat3 wrapLand{};
+    // 1・2 カット目のカメラの高さの下限（カメラを置く所の下の地面から少し上。地面が見つからなければ下限なし）。
+    float riseFloor = -1.0e30f;
+    float wrapFloor = -1.0e30f;
+    // 叩きつけの頭の所と、吠える所、3 カット目のカメラの所（輪の内の地面の上）。
+    HIKARI::GameProjectFloat3 slamHead{};
+    HIKARI::GameProjectFloat3 roarAt{};
+    HIKARI::GameProjectFloat3 slamEye{};
+    // 描画の側：前のフレームのカット（変わったら置き直す）、カットに入ってからの秒（描画の時計）、ならした見る点と
+    // プレイヤーの所、最後に出した姿勢（戻しの元）。
+    FinalCoilShot drawnShot = FinalCoilShot::None;
+    float drawClock = 0.0f;
+    HIKARI::GameProjectFloat3 aim{};
+    HIKARI::GameProjectFloat3 anchor{};
+    bool lastValid = false;
+    HIKARI::GameProjectFloat3 lastEye{};
+    HIKARI::GameProjectFloat3 lastTarget{0.0f, 0.0f, 1.0f};
+    float lastFov = 1.0f;
 };
 
 // 第 3 段階の入りの演出の実行時の状態（保存しない）。
@@ -140,6 +209,10 @@ struct FinalPhaseState {
     bool skipped = false;
     // 追跡戦で大蛇の頭に追い付いて、撃破にした。
     bool won = false;
+    // 島の上の戦い：続き（資産を Final.Fight から流す）に入ったか。資産に Final.Fight が無く、戦いをせずこれまでどおり
+    // 追跡戦へ入るか。
+    bool outro = false;
+    bool fightMissing = false;
     // 確かめ用の吸い込み：始めたか、ひょうたんの口の位置と、口から外へ向く向き（世界）。
     bool testAbsorbPrepared = false;
     bool testAbsorbBegun = false;
@@ -152,9 +225,40 @@ struct FinalPhaseState {
     float filmFov = 1.0f;
     float settleClock = 0.0f;
     HIKARI::GameProjectFloat3 focus{};
+    // 入りの最後の咆哮で吹き飛ばす（島の上の戦いの入りの渡しの段）：するか、飛び始める所・着く所・飛ぶ向き（水平。
+    // 長さ 1）、着いた所を見せるカメラ（目・狙う所）、プレイヤーを置いたか、飛ばしたか（その時の段の F）、着いた所の
+    // 土ぼこりを出したか。
+    bool blast = false;
+    HIKARI::GameProjectFloat3 blastFrom{};
+    HIKARI::GameProjectFloat3 blastLand{};
+    HIKARI::GameProjectFloat3 blastAway{1.0f, 0.0f, 0.0f};
+    HIKARI::GameProjectFloat3 blastEye{};
+    HIKARI::GameProjectFloat3 blastTarget{};
+    bool blastPlaced = false;
+    bool blastThrown = false;
+    int blastThrownFrame = 0;
+    bool blastLanded = false;
+    // ひょうたんの目覚めのカット：口から炎を噴かせたか、カメラの枠を決めたか（体の中心・前の向き）、このフレームのカメラ。
+    bool awakenIgnited = false;
+    bool awakenFramed = false;
+    HIKARI::GameProjectFloat3 awakenCenter{};
+    HIKARI::GameProjectFloat3 awakenFront{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 awakenEye{};
+    HIKARI::GameProjectFloat3 awakenTarget{};
     // 見た目：ボスの骨格の体・プレイヤーへ演出のクリップを頼んでいるか（止める時に 1 度だけ外す）。
     bool bossClipShown = false;
     bool playerClipShown = false;
+    // 島の上の戦いの暗さ：進み（0〜1）、色調整を送った時の進み（負は置き換えていない）、置き換える前の色調整、
+    // 煙のむらが流れた量 (m)。
+    float gloom = 0.0f;
+    float gloomSent = -1.0f;
+    bool gloomBaseSeen = false;
+    HIKARI::GameProjectColorGrading gloomBase{};
+    HIKARI::GameProjectColorGrading gloomGrading{};
+    HIKARI::GameProjectFloat3 hazeDrift{};
+    // 記録を 1 度だけ出したか（暗さが満ちた・霞の箱を出せなかった）。
+    bool gloomFullLogged = false;
+    bool gloomFogWarned = false;
 };
 
 } // namespace Project_TD2_2

@@ -221,7 +221,8 @@ void DrawClock(const SettingsMenu& menu, SpriteFont& font) {
     if (menu.onTitle || !menu.data.showClock || FlowCutscene::Playing())
         return;
     const auto state = static_cast<FlowPhase>(HIKARI::Params::GetInt(kFightStateVariable, 0));
-    if (state == FlowPhase::Waiting)
+    // 戦いの前と、勝ち負けが決まった後（決着の画面にタイムが出る）は出さない。
+    if (state != FlowPhase::Fighting)
         return;
     const std::string text = BattleClock::Format(HIKARI::Params::GetFloat(kFightSecondsVariable, 0.0f));
     SpriteText::Draw(font, text, menu.clockRight - SpriteText::Measure(font, text, menu.clockSize), menu.clockTop,

@@ -13,6 +13,19 @@ namespace Project_TD2_2 {
 
 // 設定ではなく、第 3 段階の締めの演出の段と実行時の状態を持つ（設定の項目は FinalEndingComponent.h）。
 
+// 追い撮りのぶれ（FinalChaseBlur）の実行時の状態：前のフレームに読んだカメラ（流れを出す元）と、模型に分類の印を
+// 付けているか。
+struct FinalChaseBlurState {
+    bool hasPrevious = false;
+    bool masked = false;
+    HIKARI::GameProjectFloat3 eye{};
+    HIKARI::GameProjectFloat3 forward{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 right{1.0f, 0.0f, 0.0f};
+    HIKARI::GameProjectFloat3 up{0.0f, 1.0f, 0.0f};
+    float tanHalfFov = 0.5f;
+    float aspect = 16.0f / 9.0f;
+};
+
 // 演出の段：まだ → 演出の資産を流す → ゲームのカメラへ渡す → 済み。始められなかった時は Failed（追跡戦の勝ち方へ戻す。
 // もう始めない）。規則（FinalEndingRules）が固定 tick ごとに進め、見た目（FinalEndingShow）が読む。
 enum class FinalEndingBeat { None, Show, Settle, Done, Failed };
@@ -99,6 +112,7 @@ struct FinalEndingState {
     std::array<bool, kFinalEndingCueCount> acted{};
     FinalClipCues playerClips;
     FinalLensState lens;
+    FinalChaseBlurState chase;
     int showTicks = 0;
     // 規則の時計：拍を見る資産の時刻（ruleSeconds）と、固定 tick ごとに進める時刻（tickSeconds。資産の時刻は描画の
     // フレームごとにしか進まないので、体と頭を tick ごとに動かす時はこちら）。見た目の時計（showSeconds）は描画の

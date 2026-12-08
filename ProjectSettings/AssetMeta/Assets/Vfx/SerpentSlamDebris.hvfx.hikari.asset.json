@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentSlamDebris",
+  "guid": "0ccebd3df5fd05f7eea59b99ec223fef",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentSlamDebris.hvfx",
+  "type": "VfxEffect"
+}

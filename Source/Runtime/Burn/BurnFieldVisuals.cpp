@@ -277,12 +277,14 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
     field.blastFlip ^= 1u;
     for (uint32_t index = 0; index < count; ++index) {
         const BurnBlast& blast = field.blasts[index];
-        const bool smoke = blast.kind == BurnBlastKind::Smoke;
+        const bool haze = blast.kind == BurnBlastKind::Haze;
+        const bool smoke = blast.kind == BurnBlastKind::Smoke || haze;
         const float radius = std::max(0.3f, blast.radius);
         const HIKARI::GameProjectFloat3 center = blast.position;
         const uint64_t slot = static_cast<uint64_t>(index) * 2u + field.blastFlip;
-        const float fuelStrength =
-            smoke ? field.smokeBlastStrength * field.smokeBlastFuelShare : field.blastFuel * field.hitFuelScale;
+        const float fuelStrength = haze    ? 0.0f
+                                   : smoke ? field.smokeBlastStrength * field.smokeBlastFuelShare
+                                           : field.blastFuel * (blast.kind == BurnBlastKind::Burst ? 1.0f : field.hitFuelScale);
         HIKARI::GameProjectFluidInteraction fuel{};
         fuel.kind = Kind::Fuel;
         fuel.position = center;
@@ -304,7 +306,8 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
             FluidSubmit::Send(world, object.GetHandle(), kBlastSmokeBase + slot, puff, field.fluidAccepted);
         }
         // 向きの無い衝撃：火の域では塊を外へ膨らませ、霞の塊は場の霧を押す（当たった所の霧はボスの側が押す）。
-        const float pushSpeed = smoke ? field.smokeBlastPush : field.blastPush * 0.6f;
+        const bool still = haze || blast.kind == BurnBlastKind::Kindle;
+        const float pushSpeed = still ? 0.0f : smoke ? field.smokeBlastPush : field.blastPush * 0.6f;
         if (pushSpeed > 0.0f) {
             const auto push = FluidSubmit::Push(Kind::Impulse, center, radius * 1.5f, {}, pushSpeed,
                                                 smoke ? FluidChannels::kFog : FluidChannels::kFire);

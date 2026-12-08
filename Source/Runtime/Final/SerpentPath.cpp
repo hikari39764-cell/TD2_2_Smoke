@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "HIKARI/Project/ProjectDataView.h"
+#include "../Common/ProjectDataText.h"
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
 
@@ -18,31 +19,8 @@ using Vec3 = HIKARI::GameProjectFloat3;
 // 表が読めない時に回る輪の中心（舞台の空間。崖の外の、縁より少し上）。
 constexpr Vec3 kFallbackCenter{0.0f, 20.0f, -40.0f};
 
-class TextSink final : public HIKARI::IProjectDataTextSink {
-public:
-    void Receive(const HIKARI::ProjectDataReadResult& result, std::string_view utf8Text) override {
-        ok = result.Succeeded();
-        text.assign(utf8Text.data(), utf8Text.size());
-    }
-    bool ok = false;
-    std::string text;
-};
-
-// 1 行の 4 つの数（t,x,y,z）。数でない行（見出し）は false。
-bool ParseRow(std::string_view line, float values[4]) {
-    std::string row(line);
-    const char* cursor = row.c_str();
-    for (int i = 0; i < 4; ++i) {
-        char* end = nullptr;
-        values[i] = std::strtof(cursor, &end);
-        if (end == cursor || !std::isfinite(values[i]))
-            return false;
-        cursor = end;
-        while (*cursor == ',' || *cursor == ' ' || *cursor == '\t')
-            ++cursor;
-    }
-    return true;
-}
+using ProjectDataText::ParseRow;
+using ProjectDataText::TextSink;
 
 void ParseTable(const std::string& text, SerpentShowPath& path) {
     size_t start = 0;
@@ -53,7 +31,7 @@ void ParseTable(const std::string& text, SerpentShowPath& path) {
         std::string_view line(text.data() + start, end - start);
         start = end + 1;
         float v[4]{};
-        if (!ParseRow(line, v))
+        if (!ParseRow(line, v, 4))
             continue;
         // 時刻は増えて行く行だけを使う。
         if (!path.times.empty() && v[0] <= path.times.back())

@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentBreath",
+  "guid": "9c7f3248abf7b89e89d14737db89b605",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentBreath.hvfx",
+  "type": "VfxEffect"
+}

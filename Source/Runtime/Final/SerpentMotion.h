@@ -14,6 +14,20 @@ void ResetTrail(Serpent& serpent);
 // ゆっくり戻す（真上・真下を向いている間は戻さない）。頭の通った所を記録し、背骨を作り直す。
 void SetHead(Serpent& serpent, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectFloat3 velocity, float dt);
 
+// 首の構え（技の間、首を頭の通った跡ではなく姿勢で作る）。
+// 始める：頭から length m 後ろの背骨の点を胸（首の付け根）にする。体がまだ短ければ構えず、偽を返す。
+bool BeginNeck(Serpent& serpent, float length);
+// 構えの間の 1 tick：頭を position へ置き、forward（長さ 1）へ向ける。首は胸から頭へ、長さを保った曲線で渡す（頭を
+// 胸へ引けば弧を描いてたわみ、首の長さより遠くへ出せば伸び切って胸を引きずり、胴が後からついて来る）。lift は首が
+// たわむ向きを上へ起こす量（0 で体の向きのまま。1 で 45 度ほど）、side は横へ逃がす量（S 字。左が正）。構えていない間は
+// SetHead と同じ。
+void PoseHead(Serpent& serpent, HIKARI::GameProjectFloat3 position, HIKARI::GameProjectFloat3 forward, float lift,
+              float side, float dt);
+// 構えの間、胸を進む向きへ meters 進める（首がたわみ、胴が後から押し上がって来る。その tick の PoseHead の前に呼ぶ）。
+void AdvanceChest(Serpent& serpent, float meters);
+// 終える：今の首の形を頭の通った跡へ写し、頭が先頭に戻る（SetHead を呼んでも、同じことをしてから進める）。
+void EndNeck(Serpent& serpent);
+
 // 決まった道筋の 1 tick（時刻は演出の資産の時刻にならして合わせる）。
 void StepScripted(Serpent& serpent, float dt);
 // 決まった道筋を seconds 秒まで一度に進めた姿にする（演出を飛ばした時。体もその道筋の上に伸ばす）。
@@ -43,8 +57,6 @@ float LoopNearestArcAround(const SerpentChaseRuntime& chase, HIKARI::GameProject
 HIKARI::GameProjectFloat3 LoopTangent(const SerpentChaseRuntime& chase, float arc);
 // 体の上の、頭から arc m の点（背骨の点の間は直線。体の長さを超えれば尾）。
 HIKARI::GameProjectFloat3 BodyPoint(const SerpentState& state, float arc);
-// 体の上の、point にいちばん近い点の、頭からの長さ (m)。
-float BodyNearestArc(const SerpentState& state, HIKARI::GameProjectFloat3 point);
 
 } // namespace SerpentMotion
 } // namespace Project_TD2_2

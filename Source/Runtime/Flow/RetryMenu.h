@@ -70,7 +70,6 @@ struct RetryMenu : HIKARI::Component {
     // 動いている間の状態（保存しない）。
     bool shown = false;
     bool won = false;
-    HIKARI::Color backdrop{0.0f, 0.0f, 0.0f, 0.0f}; // 負け・勝ちの画面の色（出ている間は Flow が描かず、ここで描く）。
     float clearSeconds = 0.0f; // 勝った時のタイム（秒）。
     std::array<RetryChoice, 4> options{};
     int count = 0;
@@ -83,11 +82,10 @@ struct RetryMenu : HIKARI::Component {
 namespace RetryMenuRules {
 // 場面にやり直しの選びがあるか（無ければ Flow はこれまでどおり決まった秒の後にやり直す）。
 bool Present();
-// 選びを出す（もう出ていれば何もしない）。beforeBoss はボス戦の前に負けた、stage は負けた時のボスの段。backdrop は
-// 負けの画面の色（濃くなりきった時の色と不透明度）。出ている間は選びの一番下に描く。
-void Offer(bool beforeBoss, int stage, HIKARI::Color backdrop);
-// 勝った時の選びを出す（もう出ていれば何もしない）。seconds はクリアのタイム、backdrop は勝ちの画面の色。
-void OfferWin(float seconds, HIKARI::Color backdrop);
+// 選びを出す（もう出ていれば何もしない）。beforeBoss はボス戦の前に負けた、stage は負けた時のボスの段。
+void Offer(bool beforeBoss, int stage);
+// 勝った時の選びを出す（もう出ていれば何もしない）。seconds はクリアのタイム。
+void OfferWin(float seconds);
 // 選ばれたやり直し方を 1 度だけ返す（まだなら None）。
 RetryChoice Take();
 // 出ているか（出ている間は設定画面を開かない）。

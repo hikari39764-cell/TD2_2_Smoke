@@ -24,25 +24,19 @@ struct TutorialHud : HIKARI::Component {
     FIELD(std::string, healGoal, "[X／R]　回復", "課題 7：回復")
     FIELD(std::string, doneText, "門が開いた", "全部終わった時の文")
 
-    FIELD(float, centerX, 960.0f, "文の真ん中の横の位置 (px。画面は 1920 × 1080)", HIKARI::Range(0.0f, 1920.0f),
-          HIKARI::Step(1.0f), HIKARI::Group("置き方"))
-    FIELD(float, bottomY, 1036.0f, "一番下の行の下端 (px)", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
-    FIELD(float, textSize, 32.0f, "字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
-    FIELD(float, lineGap, 14.0f, "行の間 (px)", HIKARI::Range(0.0f, 100.0f), HIKARI::Step(1.0f))
-    FIELD(float, backWidthScale, 1.8f, "文の後ろの影の幅（一番長い行の幅に対する倍率、0 で影なし）",
-          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
-    FIELD(float, backHeightScale, 2.6f, "文の後ろの影の高さ（行の高さの合計に対する倍率）", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, shadowOffset, 2.0f, "影のずれ (px、0 で影なし)", HIKARI::Range(0.0f, 20.0f), HIKARI::Step(0.5f))
+    static constexpr float centerX = 960.0f;       // 文の真ん中の横の位置 (px。画面は 1920 × 1080)
+    static constexpr float bottomY = 1036.0f;      // 一番下の行の下端 (px)
+    static constexpr float textSize = 32.0f;       // 字の大きさ (px)
+    static constexpr float lineGap = 14.0f;        // 行の間 (px)
+    static constexpr float backWidthScale = 1.8f;  // 文の後ろの影の幅（一番長い行の幅に対する倍率、0 で影なし）
+    static constexpr float backHeightScale = 2.6f; // 文の後ろの影の高さ（行の高さの合計に対する倍率）
+    FIELD(float, shadowOffset, 2.0f, "影のずれ (px、0 で影なし)", HIKARI::Range(0.0f, 20.0f), HIKARI::Step(0.5f),
+          HIKARI::Group("置き方"))
 
-    FIELD(float, fadeInSeconds, 0.6f, "課題の文が現れる時間 (秒)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f),
-          HIKARI::Group("間"))
-    FIELD(float, doneDim, 0.35f, "できた行の濃さ（1 で変えない、0 で消す）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, doneSeconds, 4.0f, "全部終わった時の文を出しておく時間 (秒)", HIKARI::Range(0.0f, 60.0f),
-          HIKARI::Step(0.1f))
-    FIELD(float, fadeOutSeconds, 1.0f, "全部終わった時の文が消えていく時間 (秒)", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Step(0.1f))
+    static constexpr float fadeInSeconds = 0.6f;  // 課題の文が現れる時間 (秒)
+    static constexpr float doneDim = 0.35f;       // できた行の濃さ（1 で変えない、0 で消す）
+    static constexpr float doneSeconds = 4.0f;    // 全部終わった時の文を出しておく時間 (秒)
+    static constexpr float fadeOutSeconds = 1.0f; // 全部終わった時の文が消えていく時間 (秒)
 
     FIELD(HIKARI::Color, textColor, (HIKARI::Color{0.96f, 0.95f, 0.92f, 1.0f}), "文の色", HIKARI::Group("色"))
     FIELD(HIKARI::Color, keyColor, (HIKARI::Color{0.78f, 0.77f, 0.74f, 1.0f}), "ボタンの名前の色")

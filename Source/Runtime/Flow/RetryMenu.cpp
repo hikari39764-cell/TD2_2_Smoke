@@ -123,10 +123,7 @@ int Control(RetryMenu& menu) {
 void Draw(const RetryMenu& menu, SpriteFont& font) {
     const float alpha = menu.appearSeconds > 0.0f ? std::clamp(menu.shownSeconds / menu.appearSeconds, 0.0f, 1.0f)
                                                   : 1.0f;
-    // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る。負け・勝ちの画面の色も、出ている間は
-    // ここで（選びの字と同じ立即式の並びの中で）塗る。Flow の重ね順の決まった矩形は、立即式の画像の一部より上に
-    // 来て、選びの字を覆ってしまうため。
-    SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f, menu.backdrop);
+    // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る（後ろの決着の画面の上に暗さを重ねる）。
     SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f,
                     Faded(menu.won ? menu.winShadeColor : menu.shadeColor, alpha));
     if (menu.won) {
@@ -178,12 +175,11 @@ bool Present() {
     return present;
 }
 
-void Offer(bool beforeBoss, int stage, HIKARI::Color backdrop) {
+void Offer(bool beforeBoss, int stage) {
     ForEachMenu([&](RetryMenu& menu) {
         if (menu.shown || menu.chosen != RetryChoice::None)
             return;
         menu.won = false;
-        menu.backdrop = backdrop;
         menu.count = 0;
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Title;
         if (beforeBoss)
@@ -199,12 +195,11 @@ void Offer(bool beforeBoss, int stage, HIKARI::Color backdrop) {
     });
 }
 
-void OfferWin(float seconds, HIKARI::Color backdrop) {
+void OfferWin(float seconds) {
     ForEachMenu([&](RetryMenu& menu) {
         if (menu.shown || menu.chosen != RetryChoice::None)
             return;
         menu.won = true;
-        menu.backdrop = backdrop;
         menu.clearSeconds = seconds;
         menu.count = 0;
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Title;

@@ -238,6 +238,7 @@ void Step(Serpent& serpent, float dt) {
     state.headForward = forward;
     state.headUp = Normalize(Difference(Vec3{0.0f, 1.0f, 0.0f}, Scale(forward, forward.y)), state.headUp);
     state.speed = slide;
+    state.bodySpeed = slide;
     // 口へ近づいたら、絞り込まれて細くなる。
     // 一気に引かれている間は、引き伸ばされて細くなる（こらえている間は、少し太く戻る）。
     state.bodyRadius = serpent.bodyRadius *

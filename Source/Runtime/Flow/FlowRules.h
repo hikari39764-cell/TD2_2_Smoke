@@ -30,8 +30,6 @@ public:
     static const char* Step(Flow& flow, const FlowObservation& observation);
     // 負け・勝ちの段階で、やり直す時間になったか。
     static bool IsRestartDue(const Flow& flow, float fixedDt);
-    // 負け・勝ちの段階の画面の色の濃さ（0〜1。段階に入ってからの時間で決まる）。それ以外の段階は 0。
-    static float GetFade(const Flow& flow, float fixedDt);
     static int SecondsToTicks(float seconds, float fixedDt);
 };
 

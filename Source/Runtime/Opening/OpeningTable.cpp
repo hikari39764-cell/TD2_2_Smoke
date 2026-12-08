@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "HIKARI/Project/ProjectDataView.h"
+#include "../Common/ProjectDataText.h"
 #include "../Boss/BossMath.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
@@ -25,31 +26,8 @@ constexpr float kHeadingSpan = 1.0f / FixedTick::kPerSecond;
 // これより動きが小さい時は、止まっているとみなす (m)。
 constexpr float kHeadingMinimum = 1.0e-4f;
 
-class TextSink final : public HIKARI::IProjectDataTextSink {
-public:
-    void Receive(const HIKARI::ProjectDataReadResult& result, std::string_view utf8Text) override {
-        ok = result.Succeeded();
-        text.assign(utf8Text.data(), utf8Text.size());
-    }
-    bool ok = false;
-    std::string text;
-};
-
-// 1 行の count 個の数（コンマ区切り）。数でない行（見出し）・足りない行は false。
-bool ParseRow(std::string_view line, float* values, size_t count) {
-    const std::string row(line);
-    const char* cursor = row.c_str();
-    for (size_t i = 0; i < count; ++i) {
-        char* end = nullptr;
-        values[i] = std::strtof(cursor, &end);
-        if (end == cursor || !std::isfinite(values[i]))
-            return false;
-        cursor = end;
-        while (*cursor == ',' || *cursor == ' ' || *cursor == '\t')
-            ++cursor;
-    }
-    return true;
-}
+using ProjectDataText::ParseRow;
+using ProjectDataText::TextSink;
 
 Quat NormalizeQuat(Quat q) {
     const float length = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);

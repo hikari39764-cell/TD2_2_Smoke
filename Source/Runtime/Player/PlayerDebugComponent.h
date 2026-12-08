@@ -14,7 +14,7 @@ struct PlayerDebug : HIKARI::Component {
     FIELD(int, damageAtTick, -1, "最初の被弾 tick（-1 は無効）", HIKARI::Range(-1, 7200))
     FIELD(float, damageAmount, 20.0f, "被弾ダメージ", HIKARI::Range(0.0f, 100000.0f))
     FIELD(PlayerDamageKind, damageKind, PlayerDamageKind::Stagger, "被弾の種類")
-    FIELD(HIKARI::Vec3, damageDirection, (HIKARI::Vec3{0.0f, 0.0f, -1.0f}), "押される世界方向")
+    static constexpr HIKARI::Vec3 damageDirection = HIKARI::Vec3{0.0f, 0.0f, -1.0f}; // 押される世界方向
     FIELD(int, damageRepeatInterval, 0, "被弾の繰り返し間隔（F、0 は一度）", HIKARI::Range(0, 7200))
     FIELD(int, damageRepeatCount, 1, "被弾の試行回数", HIKARI::Range(1, 7200))
     FIELD(int, traceEveryFrames, 1, "ログ間隔（F、0 は出力なし）", HIKARI::Range(0, 7200))
@@ -24,7 +24,7 @@ struct PlayerDebug : HIKARI::Component {
     FIELD(int, lockAtTick, -1, "動作ロック開始 tick（-1 は無効）", HIKARI::Range(-1, 7200))
     FIELD(int, lockFrames, 36, "動作ロック時間（F）", HIKARI::Range(0, 7200))
     FIELD(int, recoilAtTick, -1, "反動開始 tick（-1 は無効）", HIKARI::Range(-1, 7200))
-    FIELD(HIKARI::Vec3, recoilDirection, (HIKARI::Vec3{0.0f, 0.0f, -1.0f}), "反動の世界方向")
+    static constexpr HIKARI::Vec3 recoilDirection = HIKARI::Vec3{0.0f, 0.0f, -1.0f}; // 反動の世界方向
     FIELD(float, recoilDistance, 2.0f, "反動距離（m）", HIKARI::Range(0.0f, 100.0f))
     FIELD(int, recoilFrames, 8, "反動時間（F）", HIKARI::Range(1, 7200))
 

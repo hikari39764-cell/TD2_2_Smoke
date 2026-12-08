@@ -1,22 +1,5 @@
 {
   "durationSeconds": 3600.0,
-  "loop": true,
-  "version": 15,
-  "name": "Player Body Mist",
-  "inputs": [
-    {
-      "defaultValue": 1.0,
-      "id": "input.amount",
-      "name": "amount",
-      "type": "Float"
-    },
-    {
-      "defaultValue": 1.0,
-      "id": "input.glow",
-      "name": "glow",
-      "type": "Float"
-    }
-  ],
   "emitters": [
     {
       "activeDuration": 0.0,
@@ -52,6 +35,8 @@
         "fadePower": 1.0,
         "mode": "None",
         "samples": 12,
+        "speedFadeEnd": 0.0,
+        "speedFadeStart": 0.0,
         "tailColor": [
           1.0,
           1.0,
@@ -70,10 +55,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -255,7 +238,7 @@
           "transform": {
             "position": [
               0.0,
-              1.1,
+              1.100000023841858,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -271,65 +254,65 @@
           }
         },
         "fluidDomain": {
-          "ambientStrength": 1.2,
-          "anisotropy": 0.3,
+          "ambientStrength": 1.2000000476837158,
+          "anisotropy": 0.30000001192092896,
           "boundary": "Open",
           "buoyancy": 0.5,
           "burnRate": 10.0,
           "castShadows": false,
           "cellColor": false,
+          "channel": "Channel7",
           "combustion": false,
           "densityDissipation": 2.0,
-          "detailScale": 0.06,
+          "detailScale": 0.05999999865889549,
           "detailStrength": 0.5,
           "domainSize": [
-            2.4,
-            2.6,
-            2.4
+            6.630000114440918,
+            2.990000009536743,
+            2.4000000953674316
           ],
           "emissionColor": [
-            0.06,
-            0.62,
-            0.62
+            0.05999999865889549,
+            0.6200000047683716,
+            0.6200000047683716
           ],
           "emissionHotColor": [
-            0.62,
+            0.6200000047683716,
             1.0,
-            0.92
+            0.9200000166893005
           ],
-          "emissionHotTemperature": 1.2,
+          "emissionHotTemperature": 1.2000000476837158,
           "emissionIntensity": 320000.0,
-          "emissionTemperature": 0.12,
-          "expansionPerBurn": 0.3,
+          "emissionTemperature": 0.11999999731779099,
+          "expansionPerBurn": 0.30000001192092896,
           "extinction": 3.5,
           "fuelPerBurn": 1.0,
           "heatPerBurn": 2.5,
           "id": "module.fluidDomain.84de96bf0608c79bd0254a92f0bb6812",
-          "ignitionTemperature": 0.3,
-          "inertia": 0.15,
+          "ignitionTemperature": 0.30000001192092896,
+          "inertia": 0.15000000596046448,
           "maxSubsteps": 2,
-          "multipleScattering": 0.8,
+          "multipleScattering": 0.800000011920929,
           "prewarmSeconds": 1.0,
           "priority": 88,
-          "relativeWind": 0.05,
+          "relativeWind": 0.05000000074505806,
           "resolution": 48,
           "scatteringColor": [
-            0.52,
-            0.76,
-            0.74
+            0.6857216954231262,
+            0.9139785170555115,
+            0.12776042520999908
           ],
-          "smokePerBurn": 0.6,
+          "smokePerBurn": 0.6000000238418579,
           "substepRate": 60.0,
           "temperatureDissipation": 1.5,
           "vorticity": 2.0,
-          "weight": 0.55,
-          "channel": "Channel7"
+          "weight": 0.550000011920929
         },
         "forces": {
           "collisionPlaneEnabled": false,
           "collisionPlaneHeight": 0.0,
           "collisionThickness": 0.5,
-          "drag": 0.6,
+          "drag": 0.6000000238418579,
           "field": {
             "attraction": 0.0,
             "axis": [
@@ -921,6 +904,8 @@
         "fadePower": 1.0,
         "mode": "None",
         "samples": 12,
+        "speedFadeEnd": 0.0,
+        "speedFadeStart": 0.0,
         "tailColor": [
           1.0,
           1.0,
@@ -962,10 +947,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -1147,7 +1130,7 @@
           "transform": {
             "position": [
               0.0,
-              -0.020000000000000018,
+              -0.019999999552965164,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -1164,8 +1147,9 @@
         },
         "fluidSource": {
           "absorption": 0.0,
-          "emissionNoise": 0.4,
-          "emissionNoiseScale": 0.35,
+          "channel": "Default",
+          "emissionNoise": 0.4000000059604645,
+          "emissionNoiseScale": 0.3499999940395355,
           "forceMode": "Acceleration",
           "fuelFraction": 0.0,
           "guideStrength": 0.0,
@@ -1173,17 +1157,17 @@
           "id": "module.fluidSource.2115f148439cb2c3c931d06b70d9688c",
           "outflow": 0.0,
           "radialSpeed": 0.0,
-          "temperature": 0.15,
+          "shapeFill": 1.0,
+          "shapeFillAxis": "PositiveY",
+          "shapeFillSoftness": 0.25,
+          "shapeModel": "",
+          "shapeOffset": 0.0,
+          "temperature": 0.15000000596046448,
           "velocity": [
             0.0,
             0.0,
             0.0
-          ],
-          "shapeModel": "",
-          "shapeFill": 1.0,
-          "shapeFillAxis": "PositiveY",
-          "shapeFillSoftness": 0.25,
-          "shapeOffset": 0.0
+          ]
         },
         "forces": {
           "collisionPlaneEnabled": false,
@@ -1202,7 +1186,7 @@
               0.0,
               0.0
             ],
-            "evolution": 0.3,
+            "evolution": 0.30000001192092896,
             "frequency": 1.0,
             "radius": 0.0,
             "turbulence": 0.0,
@@ -1708,20 +1692,20 @@
         },
         "shape": {
           "boxHalfExtents": [
-            0.1,
-            0.16,
-            0.06
+            0.10000000149011612,
+            0.1599999964237213,
+            0.05999999865889549
           ],
-          "circleArcDegrees": 50.4,
+          "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 7.988957375916041,
+          "circleInnerRadius": 7.988957405090332,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.5dd7912100f099ca1b577635ba3042de",
           "radius": {
-            "maximum": 9.08895737591604,
-            "minimum": 9.08895737591604,
+            "maximum": 9.088957786560059,
+            "minimum": 9.088957786560059,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -1781,6 +1765,8 @@
         "fadePower": 1.0,
         "mode": "None",
         "samples": 12,
+        "speedFadeEnd": 0.0,
+        "speedFadeStart": 0.0,
         "tailColor": [
           1.0,
           1.0,
@@ -1822,10 +1808,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -2007,8 +1991,8 @@
           "transform": {
             "position": [
               0.0,
-              0.31999999999999984,
-              0.01
+              0.3199999928474426,
+              0.009999999776482582
             ],
             "rotationEulerDegrees": [
               0.0,
@@ -2024,8 +2008,9 @@
         },
         "fluidSource": {
           "absorption": 0.0,
-          "emissionNoise": 0.8,
-          "emissionNoiseScale": 0.35,
+          "channel": "Default",
+          "emissionNoise": 0.800000011920929,
+          "emissionNoiseScale": 0.3499999940395355,
           "forceMode": "Acceleration",
           "fuelFraction": 0.0,
           "guideStrength": 0.0,
@@ -2033,17 +2018,17 @@
           "id": "module.fluidSource.915fff709c269478b10ef1ad2ac6057a",
           "outflow": 0.0,
           "radialSpeed": 0.0,
-          "temperature": 1.2,
-          "velocity": [
-            0.0,
-            0.45,
-            0.0
-          ],
-          "shapeModel": "",
           "shapeFill": 1.0,
           "shapeFillAxis": "PositiveY",
           "shapeFillSoftness": 0.25,
-          "shapeOffset": 0.0
+          "shapeModel": "",
+          "shapeOffset": 0.0,
+          "temperature": 1.2000000476837158,
+          "velocity": [
+            0.0,
+            0.44999998807907104,
+            0.0
+          ]
         },
         "forces": {
           "collisionPlaneEnabled": false,
@@ -2062,7 +2047,7 @@
               0.0,
               0.0
             ],
-            "evolution": 0.3,
+            "evolution": 0.30000001192092896,
             "frequency": 1.0,
             "radius": 0.0,
             "turbulence": 0.0,
@@ -2572,16 +2557,16 @@
             0.5,
             0.5
           ],
-          "circleArcDegrees": 50.4,
+          "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 7.988957375916041,
+          "circleInnerRadius": 7.988957405090332,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.d265469812a0be4db8eb8101d2a8d666",
           "radius": {
-            "maximum": 0.08,
-            "minimum": 0.08,
+            "maximum": 0.07999999821186066,
+            "minimum": 0.07999999821186066,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -2641,6 +2626,8 @@
         "fadePower": 1.0,
         "mode": "None",
         "samples": 12,
+        "speedFadeEnd": 0.0,
+        "speedFadeStart": 0.0,
         "tailColor": [
           1.0,
           1.0,
@@ -2671,10 +2658,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -2856,7 +2841,7 @@
           "transform": {
             "position": [
               0.0,
-              -0.6400000000000001,
+              -0.6399999856948853,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -2873,8 +2858,9 @@
         },
         "fluidSource": {
           "absorption": 0.0,
-          "emissionNoise": 0.6,
-          "emissionNoiseScale": 0.35,
+          "channel": "Default",
+          "emissionNoise": 0.6000000238418579,
+          "emissionNoiseScale": 0.3499999940395355,
           "forceMode": "Acceleration",
           "fuelFraction": 0.0,
           "guideStrength": 0.0,
@@ -2882,17 +2868,17 @@
           "id": "module.fluidSource.b8205b731c52b7f9be64f09ada5ae0cd",
           "outflow": 0.0,
           "radialSpeed": 0.0,
-          "temperature": 0.0,
-          "velocity": [
-            0.0,
-            -0.7,
-            0.0
-          ],
-          "shapeModel": "",
           "shapeFill": 1.0,
           "shapeFillAxis": "PositiveY",
           "shapeFillSoftness": 0.25,
-          "shapeOffset": 0.0
+          "shapeModel": "",
+          "shapeOffset": 0.0,
+          "temperature": 0.0,
+          "velocity": [
+            0.0,
+            -0.699999988079071,
+            0.0
+          ]
         },
         "forces": {
           "collisionPlaneEnabled": false,
@@ -2911,7 +2897,7 @@
               0.0,
               0.0
             ],
-            "evolution": 0.3,
+            "evolution": 0.30000001192092896,
             "frequency": 1.0,
             "radius": 0.0,
             "turbulence": 0.0,
@@ -3421,16 +3407,16 @@
             0.5,
             0.5
           ],
-          "circleArcDegrees": 50.4,
+          "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 7.988957375916041,
+          "circleInnerRadius": 7.988957405090332,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.9d42938e6d0ef64c8ac785228ad9e05f",
           "radius": {
-            "maximum": 0.15,
-            "minimum": 0.15,
+            "maximum": 0.15000000596046448,
+            "minimum": 0.15000000596046448,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -3490,6 +3476,8 @@
         "fadePower": 1.0,
         "mode": "None",
         "samples": 12,
+        "speedFadeEnd": 0.0,
+        "speedFadeStart": 0.0,
         "tailColor": [
           1.0,
           1.0,
@@ -3520,10 +3508,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -3705,7 +3691,7 @@
           "transform": {
             "position": [
               0.0,
-              -0.8500000000000001,
+              -0.8500000238418579,
               0.0
             ],
             "rotationEulerDegrees": [
@@ -3722,8 +3708,9 @@
         },
         "fluidSource": {
           "absorption": 0.0,
-          "emissionNoise": 0.7,
-          "emissionNoiseScale": 0.35,
+          "channel": "Default",
+          "emissionNoise": 0.699999988079071,
+          "emissionNoiseScale": 0.3499999940395355,
           "forceMode": "Acceleration",
           "fuelFraction": 0.0,
           "guideStrength": 0.0,
@@ -3731,17 +3718,17 @@
           "id": "module.fluidSource.f57393c4592a61d1a962b8179e6b2d11",
           "outflow": 0.0,
           "radialSpeed": 0.0,
-          "temperature": 0.0,
-          "velocity": [
-            0.0,
-            -0.4,
-            0.0
-          ],
-          "shapeModel": "",
           "shapeFill": 1.0,
           "shapeFillAxis": "PositiveY",
           "shapeFillSoftness": 0.25,
-          "shapeOffset": 0.0
+          "shapeModel": "",
+          "shapeOffset": 0.0,
+          "temperature": 0.0,
+          "velocity": [
+            0.0,
+            -0.4000000059604645,
+            0.0
+          ]
         },
         "forces": {
           "collisionPlaneEnabled": false,
@@ -3760,7 +3747,7 @@
               0.0,
               0.0
             ],
-            "evolution": 0.3,
+            "evolution": 0.30000001192092896,
             "frequency": 1.0,
             "radius": 0.0,
             "turbulence": 0.0,
@@ -4270,16 +4257,16 @@
             0.5,
             0.5
           ],
-          "circleArcDegrees": 50.4,
+          "circleArcDegrees": 50.400001525878906,
           "circleEmitOnEdge": false,
-          "circleInnerRadius": 7.988957375916041,
+          "circleInnerRadius": 7.988957405090332,
           "coneAngleDegrees": 30.0,
           "cylinderHeight": 1.0,
           "edgeLength": 1.0,
           "id": "module.shape.1167f4d630790a3372e6353f91842a07",
           "radius": {
-            "maximum": 0.12,
-            "minimum": 0.12,
+            "maximum": 0.11999999731779099,
+            "minimum": 0.11999999731779099,
             "mode": "Constant",
             "randomGroup": 0
           },
@@ -4305,5 +4292,22 @@
       "specialOutputs": [],
       "startDelay": 0.0
     }
-  ]
+  ],
+  "inputs": [
+    {
+      "defaultValue": 1.0,
+      "id": "input.amount",
+      "name": "amount",
+      "type": "Float"
+    },
+    {
+      "defaultValue": 1.0,
+      "id": "input.glow",
+      "name": "glow",
+      "type": "Float"
+    }
+  ],
+  "loop": true,
+  "name": "Player Body Mist",
+  "version": 15
 }

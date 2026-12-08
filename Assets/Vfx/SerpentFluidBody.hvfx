@@ -271,18 +271,18 @@
             128.0
           ],
           "emissionColor": [
-            0.2,
-            0.34,
-            0.75
+            1.0,
+            0.13,
+            0.012
           ],
           "emissionHotColor": [
-            0.8,
-            0.92,
+            0.62,
+            0.6,
             1.0
           ],
-          "emissionHotTemperature": 8.0,
-          "emissionIntensity": 90000.0,
-          "emissionTemperature": 2.5,
+          "emissionHotTemperature": 6.0,
+          "emissionIntensity": 40000.0,
+          "emissionTemperature": 1.7,
           "expansionPerBurn": 0.0,
           "extinction": 4.5,
           "fuelPerBurn": 1.0,
@@ -303,8 +303,8 @@
           ],
           "smokePerBurn": 0.3,
           "substepRate": 60.0,
-          "temperatureDissipation": 5.0,
-          "vorticity": 3.0,
+          "temperatureDissipation": 3.0,
+          "vorticity": 2.6,
           "weight": 0.0,
           "channel": "Channel5"
         },
@@ -312,7 +312,7 @@
           "collisionPlaneEnabled": false,
           "collisionPlaneHeight": 0.0,
           "collisionThickness": 0.5,
-          "drag": 0.5,
+          "drag": 0.65,
           "field": {
             "attraction": 0.0,
             "axis": [
@@ -328,7 +328,7 @@
             "evolution": 1.5,
             "frequency": 0.3,
             "radius": 0.0,
-            "turbulence": 3.0,
+            "turbulence": 2.6,
             "vortex": 0.0
           },
           "fluidCoupling": 0.0,
@@ -1123,7 +1123,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 5.0,
+          "absorption": 14.0,
           "emissionNoise": 0.0,
           "emissionNoiseScale": 0.3,
           "forceMode": "Acceleration",

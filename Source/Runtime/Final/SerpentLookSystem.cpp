@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -8,6 +9,7 @@
 #include "HIKARI/Project/GameFlowViews.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
+#include "../Common/VectorMath.h"
 #include "FinalPhaseComponent.h"
 #include "SerpentBodyModels.h"
 #include "SerpentBodyRender.h"
@@ -46,6 +48,42 @@ std::string FindShader(const HIKARI::WorldView& world, std::u8string_view shader
     return {};
 }
 
+// 描く大蛇の状態：規則の前の tick の終わり（drawnFrom）と今の状態の間を、描画のフレームの時刻 alpha（0〜1）で補う。
+// 補わないと、描画と tick の数が合わないフレームで頭と体が 1 tick ぶんと 2 tick ぶんを行き来して進み、なめらかに動く
+// カメラに対して大蛇が震える（頭の煙の域と胴の煙の源も一緒に跳ねて、煙がちらつく）。動きの種類が変わった時と、
+// 置き直し（1 tick で drawJumpMeters より大きく動いた）は補わない。
+void Blend(const Serpent& rules, float alpha, SerpentState& out) {
+    const SerpentState& now = rules.state;
+    out = now;
+    if (!rules.drawBetweenTicks || !rules.drawnFromValid)
+        return;
+    const SerpentState& from = rules.drawnFrom;
+    if (from.mode != now.mode || from.mode == SerpentMode::Hidden ||
+        VectorMath::Length(VectorMath::Difference(now.headPosition, from.headPosition)) > rules.drawJumpMeters)
+        return;
+    const float t = VectorMath::Clamp01(alpha);
+    const auto turn = [t](HIKARI::GameProjectFloat3 a, HIKARI::GameProjectFloat3 b) {
+        return VectorMath::TurnToward(VectorMath::Normalize(a, b), VectorMath::Normalize(b, a), t);
+    };
+    out.headPosition = VectorMath::Lerp(from.headPosition, now.headPosition, t);
+    out.headForward = turn(from.headForward, now.headForward);
+    out.headUp = turn(from.headUp, now.headUp);
+    out.faceForward = turn(FaceForward(from), FaceForward(now));
+    out.faceUp = turn(FaceUp(from), FaceUp(now));
+    out.faceOwn = true;
+    out.speed = VectorMath::Lerp(from.speed, now.speed, t);
+    out.bodyRadius = VectorMath::Lerp(from.bodyRadius, now.bodyRadius, t);
+    out.bodyLength = VectorMath::Lerp(from.bodyLength, now.bodyLength, t);
+    out.presence = VectorMath::Lerp(from.presence, now.presence, t);
+    out.charge = VectorMath::Lerp(from.charge, now.charge, t);
+    // 背骨の点は頭から決まった長さごとに取り直しているので、同じ番号どうしを補う（前の tick に無かった点は今のまま）。
+    const size_t shared = std::min(from.spineCount, now.spineCount);
+    for (size_t i = 0; i < shared; ++i) {
+        out.spine[i].position = VectorMath::Lerp(from.spine[i].position, now.spine[i].position, t);
+        out.spine[i].age = VectorMath::Lerp(from.spine[i].age, now.spine[i].age, t);
+    }
+}
+
 } // namespace
 
 // 大蛇の見た目。描画の面（SerpentBodyRender）を世界に登録し、毎フレーム、煙の管（体・霧の塊）と雷の折れ線を作って渡す。
@@ -60,6 +98,7 @@ struct SerpentLookLate : HIKARI::System {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         render_ = std::make_unique<SerpentBodyRender>();
         frame_ = std::make_unique<SerpentBodyFrame>();
+        drawn_ = std::make_unique<SerpentState>();
         registered_ = world.AddRenderSurfaceExtension(*render_);
         if (!registered_)
             GameLog::Warn("Serpent", "大蛇の描画を世界に登録できません");
@@ -86,7 +125,8 @@ struct SerpentLookLate : HIKARI::System {
             } else {
                 ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& rules) {
                     if (serpent == nullptr) {
-                        serpent = &rules.state;
+                        Blend(rules, HIKARI::Extend::CurrentFrame().fixedInterpolationAlpha, *drawn_);
+                        serpent = drawn_.get();
                         rulesPart = &rules;
                     }
                 });
@@ -137,11 +177,14 @@ struct SerpentLookLate : HIKARI::System {
         registered_ = false;
         render_.reset();
         frame_.reset();
+        drawn_.reset();
     }
 
 private:
     std::unique_ptr<SerpentBodyRender> render_;
     std::unique_ptr<SerpentBodyFrame> frame_;
+    // 描く大蛇の状態（規則の tick の間を補った物）。
+    std::unique_ptr<SerpentState> drawn_;
     bool registered_ = false;
     bool shaderSearched_ = false;
 };

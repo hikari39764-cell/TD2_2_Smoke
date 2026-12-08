@@ -135,6 +135,7 @@ bool SerpentPreview::Step(SerpentLook& look, float dt) {
     SerpentState& serpent = state.preview;
     serpent.mode = SerpentMode::Scripted;
     serpent.speed = speed;
+    serpent.bodySpeed = speed;
     serpent.bodyRadius = look.previewRadius;
     serpent.bodyLength = std::min(look.previewLength, distance);
     serpent.presence = 1.0f;

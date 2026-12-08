@@ -1,0 +1,14 @@
+{
+  "displayName": "Win Word Smoke",
+  "guid": "a86cb245e2d94590b75968c860039b54",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/WinWordSmoke.hvfx",
+  "type": "VfxEffect"
+}

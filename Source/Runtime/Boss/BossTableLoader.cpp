@@ -7,21 +7,14 @@
 #include <vector>
 
 #include "HIKARI/Project/ProjectDataView.h"
+#include "../Common/ProjectDataText.h"
 #include "BossFrame.h"
 #include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-class TextSink final : public HIKARI::IProjectDataTextSink {
-public:
-    void Receive(const HIKARI::ProjectDataReadResult& result, std::string_view utf8Text) override {
-        ok = result.Succeeded();
-        text.assign(utf8Text.data(), utf8Text.size());
-    }
-    bool ok = false;
-    std::string text;
-};
+using ProjectDataText::TextSink;
 
 BossTiming TimingOf(const Boss& boss) {
     BossTiming timing;

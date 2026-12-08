@@ -79,6 +79,15 @@ inline Vec3 TurnToward(Vec3 from, Vec3 to, float t) {
     return Add(Scale(from, std::cos(angle)), Scale(Cross(axis, from), std::sin(angle)));
 }
 
+// 単位方向 from を to へ、最大 maxAngle（ラジアン）だけ回す。開きが maxAngle 以下か、ほぼ同じ向き（minAngle 以下）なら
+// to をそのまま返す。
+inline Vec3 TurnAtMost(Vec3 from, Vec3 to, float maxAngle, float minAngle) {
+    const float angle = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
+    if (angle <= maxAngle || angle <= minAngle)
+        return to;
+    return TurnToward(from, to, maxAngle / angle);
+}
+
 // y 軸まわりの回転（向き yaw は +Z が 0、+X が 90 度）。
 inline Vec3 RotateY(Vec3 v, float angle) {
     const float c = std::cos(angle), s = std::sin(angle);
@@ -148,6 +157,13 @@ inline Quat RotationFromAxes(Vec3 x, Vec3 y, Vec3 z) {
     }
     const float s = std::sqrt(1.0f + z.z - x.x - y.y) * 2.0f;
     return {(z.x + x.z) / s, (z.y + y.z) / s, 0.25f * s, (x.y - y.x) / s};
+}
+
+// value の 3 つの成分を target[0..2] へ写す（描く側へ渡す float 3 つの並び）。
+inline void Store(float target[3], Vec3 value) {
+    target[0] = value.x;
+    target[1] = value.y;
+    target[2] = value.z;
 }
 
 } // namespace Project_TD2_2::VectorMath

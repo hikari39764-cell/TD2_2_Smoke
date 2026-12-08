@@ -15,6 +15,8 @@
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
+#include "../Gourd/GourdShotComponent.h"
+#include "../Gourd/GourdShotVisuals.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerLook.h"
 #include "../Player/PlayerRules.h"
@@ -103,6 +105,62 @@ void DrivePlayer(FinalPhase& final, float ahead) {
     state.playerClipShown = clip != nullptr;
 }
 
+// ひょうたんの目覚めのカット（吹き飛んだ先のカットの後）：プレイヤーに、ひょうたんを両手で胸の前に持つ姿をさせ、口へ
+// 煙と火の粉を集め、カメラを前の低い所に置いて寄せる。カメラの枠（体の中心と前の向き）は、カットの始めに決めて動かさ
+// ない（クリップの体の揺れで、カメラが揺れない）。
+void ShowAwaken(FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    const float length = FinalPhaseRules::AwakenLength(final);
+    const float clock = state.settleClock - FinalPhaseRules::AwakenStart(final);
+    if (state.beat != FinalBeat::Settle || length <= 0.0f || clock < -final.finalAwakenHoldLeadSeconds || clock >= length)
+        return;
+    // カットの少し前から、構えの姿にしておく（遠くから撮っている間に、ひょうたんが背中から手へ移る）。
+    const float u = VectorMath::Clamp01(clock / length);
+    Vec3 mouth{};
+    Vec3 held{};
+    bool holding = false;
+    ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView, Gourd& gourd) {
+        // 口は大蛇の頭へ向ける（向けるのは PlayerLook。手に持っている間だけ効く）。
+        GourdRules::SetAimOverride(gourd, VectorMath::Difference(state.focus, gourd.drawPosition));
+        mouth = gourd.drawMouthPosition;
+        held = gourd.drawPosition;
+        holding = true;
+    });
+    ComponentLookup::ForEachGame<PlayerLook>([&](HIKARI::ObjectView, PlayerLook& look) {
+        look.cinematicBlendOut = final.finalClipBlendOutSeconds;
+        look.cinematicAim = true;
+        look.cinematicClip = final.finalAwakenClip.empty() ? look.attackClip : final.finalAwakenClip;
+        look.cinematicNormalized = VectorMath::Lerp(final.finalAwakenClipFrom, final.finalAwakenClipTo, u);
+    });
+    state.playerClipShown = true;
+    if (clock < 0.0f || !holding)
+        return;
+    if (!state.awakenIgnited && final.finalAwakenGather > 0.0f)
+        ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView, GourdShot& shot) {
+            GourdShotVisuals::RequestGather(shot, final.finalAwakenGather * (0.4f + 0.6f * VectorMath::Smoothstep(u * 2.0f)));
+        });
+    // カメラの枠（狙う所と、プレイヤーの前の向き）は、カットの始めに決めて動かさない（構えの体の揺れで、カメラが揺れない）。
+    if (!state.awakenFramed) {
+        ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView, Player& player) {
+            if (state.awakenFramed)
+                return;
+            state.awakenFramed = true;
+            state.awakenFront = BossMath::FlatNormalize(PlayerRules::GetFacing(player), {0.0f, 0.0f, 1.0f});
+        });
+        if (!state.awakenFramed)
+            return;
+        state.awakenCenter = BossMath::Add(VectorMath::Lerp(held, mouth, 0.5f), {0.0f, final.finalAwakenTargetHeight, 0.0f});
+    }
+    const Vec3 front = state.awakenFront;
+    // プレイヤーの右（前が +Z の時に −X）。
+    const Vec3 right{-front.z, 0.0f, front.x};
+    const float away = final.finalAwakenCameraFront - final.finalAwakenCameraPush * VectorMath::Smoothstep(u);
+    state.awakenTarget = state.awakenCenter;
+    state.awakenEye = BossMath::Add(BossMath::Add(BossMath::Add(state.awakenCenter, BossMath::Mul(front, away)),
+                                                  BossMath::Mul(right, final.finalAwakenCameraSide)),
+                                    {0.0f, final.finalAwakenCameraHeight, 0.0f});
+}
+
 } // namespace
 
 void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
@@ -137,6 +195,7 @@ void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
         state.focus = Focus(final);
     // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（変わり目の演出と同じ）。
     DrivePlayer(final, state.showSeconds + dt * rate);
+    ShowAwaken(final);
 }
 
 void DriveBoss(BossBody& look, FinalPhase* final, float seconds) {

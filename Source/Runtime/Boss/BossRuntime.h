@@ -37,6 +37,11 @@ struct BossRuntime : HIKARI::Component {
     float shownMaxHealth = 0.0f;
     // HP の条を出すか（Boss.BarShown へ書く）。
     float shownBar = 1.0f;
+    // 条に出す値の置き換え（第 3 段階の島の上の戦いの大蛇の HP・最大 HP・戦いに入ってからの秒）。barMaxHealth が 0 以下
+    // なら置き換えない。勝ち負けの判定はボスの HP（shownHealth）を読むので、こちらは条に出すだけ。
+    float barHealth = 0.0f;
+    float barMaxHealth = 0.0f;
+    float barSeconds = 0.0f;
     // 登場の演出の間か（Boss.Cinematic へ書く）。
     float shownCinematic = 0.0f;
     // Boss.Phase・Boss.PhaseSeconds へ書く値（固定 tick ごとに写す）。

@@ -33,14 +33,12 @@ constexpr float kMistBillow = 2.6f;
 constexpr float kMistDetail = 0.9f;
 constexpr float kMistErosion = 1.1f;
 constexpr float kMistHardness = 3.5f;
+// 煙火弾の芯が後ろへ引く尾の長さ（半径に対する倍率）。
+constexpr float kBallCoreTrail = 2.2f;
 // 霧の塊の太さを横切る間に数える回数。
 constexpr float kMistSteps = 10.0f;
 
-void Store(float target[3], Vec3 value) {
-    target[0] = value.x;
-    target[1] = value.y;
-    target[2] = value.z;
-}
+using VectorMath::Store;
 
 } // namespace
 
@@ -50,6 +48,13 @@ void SerpentMistShape::Build(const SerpentState& serpent, const SerpentLook& loo
     for (const SerpentMist& mist : serpent.mists) {
         if (mist.phase == SerpentMistPhase::None || mist.phase == SerpentMistPhase::Absorbed || mist.radius <= 0.0f)
             continue;
+        // 細い筋は流体の煙だけで見せる。島の上の戦いの煙火弾は、玉のエフェクト（火）の中に、小さめの黒い煙の芯を置く
+        // （mistBallCore。0 で芯を出さない。芯があると、火の玉が実体のある塊に見える）。
+        const bool ball = serpent.mode == SerpentMode::Arena && look.mistBallEffect.IsSet();
+        // 弾けた後は芯を出さない（爆発は、場の火の域の火球と煙が見せる）。
+        if (mist.look == SerpentMistLook::Wisp ||
+            (ball && (look.mistBallCore <= 0.0f || mist.phase == SerpentMistPhase::Burst)))
+            continue;
         if (out.tubeCount >= kSerpentTubeCapacity || out.ringCount + kMistRings > kSerpentRingPool)
             break;
         // 段階ごとの現れ方・太さ・尾の長さ。
@@ -57,7 +62,7 @@ void SerpentMistShape::Build(const SerpentState& serpent, const SerpentLook& loo
         puff.position = mist.position;
         puff.direction = Normalize(mist.velocity, Vec3{0.0f, 0.0f, 1.0f});
         puff.presence = 1.0f;
-        puff.trail = std::max(look.mistTrail, 1.2f);
+        puff.trail = ball ? kBallCoreTrail : std::max(look.mistTrail, 1.2f);
         float swell = 1.0f;
         switch (mist.phase) {
         case SerpentMistPhase::Fly: puff.presence = Clamp01(mist.phaseSeconds / kMistAppearSeconds); break;
@@ -81,14 +86,16 @@ void SerpentMistShape::Build(const SerpentState& serpent, const SerpentLook& loo
         default: break;
         }
         // 流体の煙の域の中では、流体の煙の玉が見せる（煙の管の塊は、域の外でだけ出す）。
-        puff.presence *= 1.0f - SerpentMistFluid::Cover(look, mist.position);
-        puff.radius = mist.radius * look.mistRadiusScale * swell;
-        puff.color = look.mistColor;
+        if (!ball)
+            puff.presence *= 1.0f - SerpentMistFluid::Cover(look, mist.position);
+        puff.radius = mist.radius * look.mistRadiusScale * swell * (ball ? std::min(look.mistBallCore, 1.5f) : 1.0f);
+        // 煙火弾の芯は、体と同じ黒い煙で、中は光らせない（火は玉のエフェクトが見せる。追跡戦の霧の塊の紫の光は出さない）。
+        puff.color = ball ? look.lookSmokeColor : look.mistColor;
         puff.density = look.mistDensity;
         puff.glowColor = look.mistGlowColor;
-        puff.glowIntensity = look.mistGlowIntensity;
+        puff.glowIntensity = ball ? 0.0f : look.mistGlowIntensity;
         // 中の光は、ほぼ途切れずにゆっくりまたたく（吸える霧の印）。
-        puff.flashChance = 0.85f;
+        puff.flashChance = ball ? 0.0f : 0.85f;
         puff.serial = mist.serial;
         AddPuff(puff, look, out);
     }
