@@ -1,5 +1,6 @@
 #include "FinalPhaseStage.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -174,6 +175,101 @@ void PlacePlayer(BossFrame& frame, FinalPhase& final) {
         static_cast<unsigned long long>(frame.boss.tick), static_cast<int>(placed), static_cast<double>(at.x),
         static_cast<double>(at.y), static_cast<double>(at.z), static_cast<double>(stand.ground),
         static_cast<double>(stand.halfHeight), stand.groundFound ? "ray" : "stage");
+}
+
+void TestMoveInward(BossFrame& frame, float centerX, float centerZ, float meters) {
+    const HIKARI::ObjectView object = frame.world.FindObject(frame.playerObject);
+    HIKARI::GameProjectTransform transform{};
+    if (meters <= 0.0f || !object.IsValid() || !object.GetWorldTransform(transform))
+        return;
+    Vec3 at = transform.position;
+    const float dx = centerX - at.x;
+    const float dz = centerZ - at.z;
+    const float flat = std::hypot(dx, dz);
+    if (flat < 1.0e-3f)
+        return;
+    // いまの足もとの地面からの高さを保って、寄せた所の地面の上へ置く。
+    float here = at.y;
+    const bool stood = FindGround(frame.world, at, frame.playerObject.value, here);
+    const float lift = stood ? at.y - here : 0.0f;
+    const float move = std::min(meters, flat);
+    at.x += dx / flat * move;
+    at.z += dz / flat * move;
+    float ground = at.y;
+    bool found = false;
+    // 高低があるので、上から何段か探す。
+    for (float above = 30.0f; above >= 0.0f && !found; above -= 15.0f)
+        found = FindGround(frame.world, {at.x, at.y + above, at.z}, frame.playerObject.value, ground);
+    if (found)
+        at.y = ground + lift;
+    const bool placed = Teleport(frame.world, frame.playerObject, at, transform.rotation, 1u);
+    GameLog::InfoBounded<200>("Boss", "FinalTestInward tick=%llu ok=%d ground=%d at=(%.2f,%.2f,%.2f)",
+                              static_cast<unsigned long long>(frame.boss.tick), static_cast<int>(placed),
+                              static_cast<int>(found), static_cast<double>(at.x), static_cast<double>(at.y),
+                              static_cast<double>(at.z));
+}
+
+bool PlanBlast(BossFrame& frame, FinalPhase& final, float centerX, float centerZ) {
+    FinalPhaseState& state = final.state;
+    const HIKARI::ObjectView object = frame.world.FindObject(frame.playerObject);
+    HIKARI::GameProjectTransform transform{};
+    if (frame.player == nullptr || !object.IsValid() || !object.GetWorldTransform(transform))
+        return false;
+    const Vec3 here = transform.position;
+    const float dx = here.x - centerX;
+    const float dz = here.z - centerZ;
+    const float flat = std::hypot(dx, dz);
+    const float land = std::max(final.finalBlastLandMeters, 0.0f);
+    const float knock = std::min(std::max(final.finalBlastKnockMeters, 0.0f), flat - land);
+    // 着く所の近くにもういる（真ん中にいる）なら、飛ばさない。
+    if (knock < 2.0f)
+        return false;
+    const Vec3 out{dx / flat, 0.0f, dz / flat};
+    Vec3 landAt{centerX + out.x * land, here.y, centerZ + out.z * land};
+    // 着く所の地面（高低があるので、上から何段か探す）。
+    float ground = here.y;
+    bool found = false;
+    for (float above = 30.0f; above >= -30.0f && !found; above -= 15.0f)
+        found = FindGround(frame.world, {landAt.x, here.y + above, landAt.z}, frame.playerObject.value, ground);
+    if (!found)
+        return false;
+    landAt.y = ground;
+    state.blastLand = landAt;
+    state.blastFrom = {landAt.x + out.x * knock, ground, landAt.z + out.z * knock};
+    state.blastAway = {-out.x, 0.0f, -out.z};
+    // カメラ：着く所の奥（場の真ん中の向こう側）の低い所から、飛んで来るプレイヤー越しに、奥の大蛇を見上げる。
+    const Vec3 side{-out.z, 0.0f, out.x};
+    const float back = std::max(final.finalBlastCameraBack, 1.0f);
+    state.blastEye = {landAt.x - out.x * back + side.x * final.finalBlastCameraSide,
+                      ground + std::max(final.finalBlastCameraHeight, 0.2f),
+                      landAt.z - out.z * back + side.z * final.finalBlastCameraSide};
+    // カメラの下の地面が着く所より高い時（起伏の上）は、その地面からも同じだけ上げる（土手や草の中に埋まらない）。
+    float eyeGround = ground;
+    bool eyeFound = false;
+    for (float above = 30.0f; above >= -30.0f && !eyeFound; above -= 15.0f)
+        eyeFound = FindGround(frame.world, {state.blastEye.x, here.y + above, state.blastEye.z},
+                              frame.playerObject.value, eyeGround);
+    if (eyeFound)
+        state.blastEye.y = std::max(state.blastEye.y, eyeGround + std::max(final.finalBlastCameraHeight, 0.2f));
+    state.blastTarget = {landAt.x + out.x * knock, state.blastEye.y + final.finalBlastCameraLookUp,
+                         landAt.z + out.z * knock};
+    return true;
+}
+
+void PlaceAt(BossFrame& frame, Vec3 at, Vec3 facing) {
+    if (frame.player == nullptr || frame.playerObject.value == 0u)
+        return;
+    const BossPhaseShiftRules::PlayerStand stand =
+        BossPhaseShiftRules::MeasurePlayerStand(frame.world, frame.playerObject, at, at.y);
+    at.y = stand.ground + stand.halfHeight;
+    PlayerRules::SettleForCinematic(*frame.player);
+    const Vec3 flat = FlatNormalize(facing, Forward(0.0f));
+    const bool placed = Teleport(frame.world, frame.playerObject, at, YawRotation(YawOf(flat)), 1u);
+    PlayerRules::FaceDirection(*frame.player, flat);
+    GameLog::InfoBounded<200>("Boss", "FinalPlaceAt tick=%llu ok=%d at=(%.2f,%.2f,%.2f) ground=%.3f",
+                              static_cast<unsigned long long>(frame.boss.tick), static_cast<int>(placed),
+                              static_cast<double>(at.x), static_cast<double>(at.y), static_cast<double>(at.z),
+                              static_cast<double>(stand.ground));
 }
 
 uint32_t Bind(HIKARI::WorldView& world, const Boss& boss, const FinalPhase& final, Bindings& out) {

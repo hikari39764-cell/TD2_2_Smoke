@@ -14,13 +14,20 @@ namespace Project_TD2_2 {
 // 煙の形（煙の頭の基準の大きさ・煙の芯の太さ）は、モデルの大きさとは別に決める：モデルを替えても、煙は変わらない。
 class SerpentBodyModels final {
 public:
-    // 頭のモデルの目の位置（頭の中心から、前・上・左右。m）。
+    // 目の位置（頭の中心から、前・上・左右。m）。頭を煙で作っている時は、煙の頭の形の面の上の目で、shaped が真：
+    // 右目の長い方の向き axis と外へ開く向き facing（どちらも 横・上・前 の成分。長さ 1。左目は横を逆にする）も決まる。
     struct EyePlace {
         float forward = 0.0f;
         float up = 0.0f;
         float side = 0.0f;
+        bool shaped = false;
+        HIKARI::GameProjectFloat3 axis{1.0f, 0.0f, 0.0f};
+        HIKARI::GameProjectFloat3 facing{0.0f, 0.0f, 1.0f};
     };
     static EyePlace Eye(const SerpentLook& look, float radius);
+    // 煙の頭の中の点（頭の形のモデルの 1 単位。x 横・y 上・z 前。モデルの原点から）を、世界の位置にする。
+    static HIKARI::GameProjectFloat3 SmokeHeadPoint(const SerpentState& serpent, const SerpentLook& look, float radius,
+                                                    HIKARI::GameProjectFloat3 model);
     // 頭のモデルを置く所：位置・向き・大きさ（モデルの 1 単位の長さ m）。頭の煙のエフェクトも、ここへ置く。
     static HIKARI::GameProjectTransform HeadTransform(const SerpentState& serpent, const SerpentLook& look,
                                                       float radius);

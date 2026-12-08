@@ -1,0 +1,121 @@
+{
+ "asset": {
+  "generator": "c-b56cb4 make_word_model.py",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "WinWord"
+  }
+ ],
+ "materials": [
+  {
+   "name": "WinWord",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.1,
+     0.1,
+     0.1,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "WinWord",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5544,
+   "type": "VEC3",
+   "min": [
+    -4.613065326633166,
+    -1.7487437185929648,
+    -0.4
+   ],
+   "max": [
+    4.552763819095477,
+    1.6884422110552764,
+    0.4
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5544,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5544,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5125,
+   "count": 8316,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 66528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 66528,
+   "byteLength": 66528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 133056,
+   "byteLength": 44352,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 177408,
+   "byteLength": 33264,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 210672,
+   "uri": "WinWord.bin"
+  }
+ ]
+}

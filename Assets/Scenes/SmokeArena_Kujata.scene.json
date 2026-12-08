@@ -150,15 +150,19 @@
               "id": 4
             },
             "knockbackDistance": 2.0,
+            "lockMarkerImage": {
+              "$hikari.assetGuid": "fc173413129a42439a90a60f9d7dbe79"
+            },
             "lockTarget": {
               "$hikariRef": "SceneObject",
               "id": 3
             },
-            "moveSpeed": 4.0,
+            "moveSpeed": 4.8,
             "rollActionCancelFrame": 42,
             "rollFrames": 42,
-            "sprintSpeed": 6.2,
-            "sprintStaminaPerSecond": 12.0
+            "sprintSpeed": 7.6,
+            "sprintStaminaPerSecond": 12.0,
+            "staminaDelayFrames": 32
           },
           "type": "TD2_2.Player"
         },
@@ -291,9 +295,13 @@
               "$hikari.assetGuid": "e125c8dff410f1dd43a0d549ce2dd442"
             },
             "kamaeFrames": 20,
+            "kasumiStepDodgeLockSeconds": 3.0,
+            "kasumiStepDodgeMax": 3,
             "knifeMistBullet": true,
             "movesPath": "Boss/kasumi_bushi_moves_kujata.csv",
             "pierceDashRate": 3.0,
+            "poiseFlinchCooldownSeconds": 5.0,
+            "poiseFlinchShare": 0.4,
             "raiseFrames": 12,
             "ringEffect": {
               "$hikari.assetGuid": "d23ce9fd5ed7a272c1b504aeee2a3231"
@@ -421,6 +429,9 @@
         {
           "id": 96,
           "properties": {
+            "endingChaseProfile": {
+              "$hikari.assetGuid": "f71ae9a0078a489d9ae6c0f57846c83b"
+            },
             "endingSequence": {
               "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
             },
@@ -628,6 +639,42 @@
         {
           "id": 4,
           "properties": {
+            "awakenBlurProfile": {
+              "$hikari.assetGuid": "0b62bd7baa7d48e4a65dc8867fd3d990"
+            },
+            "awakenChargeEffect": {
+              "$hikari.assetGuid": "d774bce1f46546b162c47800ccc9daf5"
+            },
+            "awakenCometEffect": {
+              "$hikari.assetGuid": "058203129718af79c9a973ac33c8b29c"
+            },
+            "awakenFireChargeEffect": {
+              "$hikari.assetGuid": "1981f30edb3d0b4861cd24ca63e3b6da"
+            },
+            "awakenFireCometEffect": {
+              "$hikari.assetGuid": "bf12ecb0aeaeac135cc9a6af74db65a5"
+            },
+            "awakenFireImpactBlastEffect": {
+              "$hikari.assetGuid": "6bb7c4a694af0bf197aac5ce8edc8659"
+            },
+            "awakenFireImpactEffect": {
+              "$hikari.assetGuid": "f70da2e7fe39afe9212386708d569418"
+            },
+            "awakenFireMuzzleEffect": {
+              "$hikari.assetGuid": "8195ffa9b4c73f629b1df247ae5adcbd"
+            },
+            "awakenFxProfile": {
+              "$hikari.assetGuid": "c8463f755a645863d09f0117d5e8c5e4"
+            },
+            "awakenImpactBlastEffect": {
+              "$hikari.assetGuid": "c4f5f32dc55c21339c86f404dc731dc4"
+            },
+            "awakenImpactEffect": {
+              "$hikari.assetGuid": "cde1767005b14bf4eb2c5d70e68e89e1"
+            },
+            "awakenMuzzleEffect": {
+              "$hikari.assetGuid": "dafb11a2a97a4cb11663a7292ea1290e"
+            },
             "damage": 120.0,
             "moveCancelFrames": 36,
             "recoilDistance": 1.0,
@@ -639,7 +686,7 @@
             "trailEffect": {
               "$hikari.assetGuid": "281dcd4c8fd928f86c5454b9d5f63a0b"
             },
-            "windupFrames": 16
+            "windupFrames": 36
           },
           "type": "TD2_2.GourdShot"
         }
@@ -2052,11 +2099,47 @@
             "fluidChunkEffect": {
               "$hikari.assetGuid": "962e9223a47dbd980af311850c1773eb"
             },
+            "fluidCoilEffect": {
+              "$hikari.assetGuid": "5b206a565598b4835c52ce247c012167"
+            },
+            "fluidWallEffect": {
+              "$hikari.assetGuid": "d54329e0f6bf3e93e88a8de2ea748353"
+            },
             "fluidStageEffect": {
               "$hikari.assetGuid": "5f1aff361a746071bb96e11dfb2f026c"
             },
             "mistFieldEffect": {
               "$hikari.assetGuid": "e3138c54350020ecb13b8f0857bc5d37"
+            },
+            "breathEffect": {
+              "$hikari.assetGuid": "9c7f3248abf7b89e89d14737db89b605"
+            },
+            "breathGroundEffect": {
+              "$hikari.assetGuid": "09d03e5888a6c05af450e8a25b567ffa"
+            },
+            "inhaleFlowEffect": {
+              "$hikari.assetGuid": "394f6f91170475629c4483e66bf3525c"
+            },
+            "arenaBoltStrikeEffect": {
+              "$hikari.assetGuid": "5106487f6e39afa565039c3c48a4277e"
+            },
+            "boltWarnEffect": {
+              "$hikari.assetGuid": "e6e1225bd01cd93ca73fa75b2cb1b16f"
+            },
+            "roarBlurProfile": {
+              "$hikari.assetGuid": "0b62bd7baa7d48e4a65dc8867fd3d990"
+            },
+            "biteShockEffect": {
+              "$hikari.assetGuid": "afc35b427698914262eddc1311815e3e"
+            },
+            "slamDebrisEffect": {
+              "$hikari.assetGuid": "0ccebd3df5fd05f7eea59b99ec223fef"
+            },
+            "mistBallEffect": {
+              "$hikari.assetGuid": "41f27eac0e97abe25fae936760df3082"
+            },
+            "mistBurstEffect": {
+              "$hikari.assetGuid": "3fa65d446b471876969568b4509a1610"
             }
           },
           "type": "TD2_2.SerpentLook"
@@ -2074,6 +2157,293 @@
           62.57,
           3342.41,
           76.72
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "flameImage": {
+              "$hikari.assetGuid": "75cf8920d2304d0aaf39059209bbe20c"
+            },
+            "gourdCork": {
+              "$hikari.assetGuid": "6eafd39734754184b8d8c5abcd7be959"
+            },
+            "gourdDryFlash": {
+              "$hikari.assetGuid": "f43e2ab38c124e1d9b2ac1de201af810"
+            },
+            "gourdEmpty": {
+              "$hikari.assetGuid": "f966accbf4b147d69d08e4055b429855"
+            },
+            "gourdFire": {
+              "$hikari.assetGuid": "4a106836178641f3b20b4d35d2ad1e9a"
+            },
+            "gourdFireGlow": {
+              "$hikari.assetGuid": "309974c311864b6f8e26fd06e194a64e"
+            },
+            "gourdFullFlash": {
+              "$hikari.assetGuid": "60aab9e119954fd7a41ed1dc4082dbbb"
+            },
+            "gourdRim": {
+              "$hikari.assetGuid": "cb68f836a37b40798b739dfb28973193"
+            },
+            "gourdRimFire": {
+              "$hikari.assetGuid": "ec6199bf9e1e48ff8eca1684264add76"
+            },
+            "gourdSmoke": {
+              "$hikari.assetGuid": "7f0112aa4c0a4d9fbe2368bdc771197b"
+            },
+            "gourdWash": {
+              "$hikari.assetGuid": "bd0f419e2a1f4e77840a38495f3fc102"
+            },
+            "healOff1": {
+              "$hikari.assetGuid": "eb918336178748b09f74f9f7854af41d"
+            },
+            "healOff2": {
+              "$hikari.assetGuid": "0bd23aa672324805bd6259ffd0cb0546"
+            },
+            "healOff3": {
+              "$hikari.assetGuid": "0dba201fb7cc4baeafc66d3d9745851f"
+            },
+            "healOn1": {
+              "$hikari.assetGuid": "793cc8e2e11543d79d6bcdc14ae1d836"
+            },
+            "healOn2": {
+              "$hikari.assetGuid": "de1be37038df44e1b128a8c947dc7a65"
+            },
+            "healOn3": {
+              "$hikari.assetGuid": "b63cf9338572443783b0ab57528c7fe1"
+            },
+            "hpBurn": {
+              "$hikari.assetGuid": "a41718791ce4413c847f559e69718bd6"
+            },
+            "hpBurnEmbers": {
+              "$hikari.assetGuid": "c8dce32f361b4b65a250050c508a842b"
+            },
+            "hpBurnGlow": {
+              "$hikari.assetGuid": "dd2cfe48f38b48e9917d59045a309ce4"
+            },
+            "hpFill": {
+              "$hikari.assetGuid": "47522842539b4a4d94e94080c1454564"
+            },
+            "hpFrame": {
+              "$hikari.assetGuid": "bbf0ae04e7b340158bef430959d39e8f"
+            },
+            "hpGroove": {
+              "$hikari.assetGuid": "1747cca3fac24dd3a1f08a39d94199b6"
+            },
+            "hpTrail": {
+              "$hikari.assetGuid": "61fbaa5578104b5a8df984516f42b92b"
+            },
+            "hpWash": {
+              "$hikari.assetGuid": "fac774a960594689a694eda8307acc03"
+            },
+            "staminaDryFlash": {
+              "$hikari.assetGuid": "a28c4f257551431887d18c62a180b7cf"
+            },
+            "staminaFill": {
+              "$hikari.assetGuid": "b46980f139c2462781d8ba6d76329791"
+            },
+            "staminaGroove": {
+              "$hikari.assetGuid": "89fdceed04514bfd879c3aa09a459a66"
+            },
+            "staminaTrail": {
+              "$hikari.assetGuid": "3f86d0225c4545b588c872a419d2162e"
+            },
+            "staminaWash": {
+              "$hikari.assetGuid": "57ec3ea376cb4c3dbf2aeda146a952dc"
+            }
+          },
+          "type": "TD2_2.PlayerHud"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "digits": {
+              "$hikari.assetGuid": "8fe7f77937534466aa4b885d9147b74e"
+            },
+            "fillOne": {
+              "$hikari.assetGuid": "ee895ccee7f442bca0efdf85107b107d"
+            },
+            "fillTwo": {
+              "$hikari.assetGuid": "1ee263a543ea445e882b0ee877cdb99a"
+            },
+            "frame": {
+              "$hikari.assetGuid": "07f0edc653074686baae15b2285ca8d5"
+            },
+            "groove": {
+              "$hikari.assetGuid": "e76e2fc22dee45b59b897254192204e3"
+            },
+            "trail": {
+              "$hikari.assetGuid": "f518db52491f411bab82983a4e9019e3"
+            },
+            "twoEmbers": {
+              "$hikari.assetGuid": "bc8e1d57d049496ca79b67f02154f8db"
+            },
+            "twoGlow": {
+              "$hikari.assetGuid": "98e5eb4d54d64805aa0c3020c0f9c0da"
+            },
+            "wash": {
+              "$hikari.assetGuid": "84e9ee2baa514fffb4cc2f51d0fb68f5"
+            }
+          },
+          "type": "TD2_2.BossHud"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "deathBand": {
+              "$hikari.assetGuid": "5bc9c7b044f74fb39052781ffdd49c15"
+            },
+            "deathVignette": {
+              "$hikari.assetGuid": "54057b260d5e42568aa81039275f416d"
+            },
+            "deathWord": {
+              "$hikari.assetGuid": "bcb3951d919f4683a3b0c583516f907d"
+            },
+            "winBand": {
+              "$hikari.assetGuid": "ce3e54f889d14f428105a69a87e4cf1c"
+            },
+            "winImpactProfile": {
+              "$hikari.assetGuid": "9e45ffde0ff4c6ee90345798c55b262f"
+            },
+            "winLight": {
+              "$hikari.assetGuid": "fb074236b13d4a0db9dfd354f980689f"
+            },
+            "winSmokeEffect": {
+              "$hikari.assetGuid": "a86cb245e2d94590b75968c860039b54"
+            },
+            "winWord": {
+              "$hikari.assetGuid": "0494596e3a3d47af96ada5997517c4f6"
+            }
+          },
+          "type": "TD2_2.FightEndScreen"
+        },
+        {
+          "id": 4,
+          "properties": {},
+          "type": "TD2_2.HudPreview"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 1000,
+      "name": "Combat HUD",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "atlas": {
+              "$hikari.assetGuid": "2731a4a6826e73f0f4577aef1c74494a"
+            },
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る描質優先速度力尽きたタイトルにやり直すボス戦から第二三形態"
+          },
+          "type": "TD2_2.SpriteFont"
+        },
+        {
+          "id": 3,
+          "properties": {},
+          "type": "TD2_2.SettingsMenu"
+        },
+        {
+          "id": 4,
+          "properties": {
+            "titleScene": {
+              "$hikari.assetGuid": "aaed3b66bc23bb45d2f1cbb9f0b52d96"
+            }
+          },
+          "type": "TD2_2.RetryMenu"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 998,
+      "name": "Settings Screen",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "stageOneMusic": {
+              "$hikari.assetGuid": "20fc9dca261747529ee8cc4ca358b323"
+            },
+            "stageThreeMusic": {
+              "$hikari.assetGuid": "771ad141fe6c40f9bb65857e2cd2c556"
+            },
+            "stageTwoMusic": {
+              "$hikari.assetGuid": "9b71b983863547c89ea38892849cf3de"
+            }
+          },
+          "type": "TD2_2.BattleMusic"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 999,
+      "name": "Battle Music",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
         ],
         "rotationEulerDeg": [
           0.0,

@@ -19,13 +19,9 @@ struct SpriteFont : HIKARI::Component {
     FIELD(HIKARI::Texture, atlas, {}, "文字の絵（png）", HIKARI::Group("文字の絵"))
     FIELD(std::string, glyphs, {}, "字の並び（ツールが出す .glyphs.txt の中身。png のマスと同じ順）")
     FIELD(int, columns, 32, "絵の横のマスの数（ツールの Columns と同じ）", HIKARI::Range(1, 256))
-    FIELD(int, cellPixels, 64, "1 マスの画素（ツールの Cell と同じ）", HIKARI::Range(8, 1024))
-    FIELD(float, emShare, 0.78f, "マスに対する字の大きさの割合（ツールの EmScale と同じ）", HIKARI::Range(0.1f, 1.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, wideAdvance, 1.04f, "全角の字の送り（字の大きさに対する割合）", HIKARI::Range(0.1f, 3.0f),
-          HIKARI::Step(0.01f), HIKARI::Group("並べ方"))
-    FIELD(float, narrowAdvance, 0.56f, "半角の字の送り（字の大きさに対する割合）", HIKARI::Range(0.1f, 3.0f),
-          HIKARI::Step(0.01f))
+    static constexpr float emShare = 0.78f;       // マスに対する字の大きさの割合（ツールの EmScale と同じ）
+    static constexpr float wideAdvance = 1.04f;   // 全角の字の送り（字の大きさに対する割合）
+    static constexpr float narrowAdvance = 0.56f; // 半角の字の送り（字の大きさに対する割合）
 
     // 字（Unicode の番号）からマスの番号を引く表。glyphs が変わると作り直す（SpriteText が持つ）。
     std::unordered_map<uint32_t, int> lookup;

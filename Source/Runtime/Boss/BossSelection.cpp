@@ -47,6 +47,25 @@ bool BossSelection::CanPerform(const Boss& boss, int row, const BossSituation& s
            BossMoveConditionHolds(move->when, situation) && BossKasumiStep::Allows(boss, *move);
 }
 
+bool BossSelection::SkipsForVariety(const Boss& boss, int row) {
+    const BossBrainMemory& memory = boss.brain;
+    // 直前の技は、しばらく出さない。時間を切るのは、ほかに出せる技が無い間合いで止まり続けないため。
+    if (row == memory.lastStarted)
+        return boss.clockSeconds - memory.lastStartedSeconds < boss.rotateBlockSeconds;
+    if (row != memory.earlierStarted[0] && row != memory.earlierStarted[1])
+        return false;
+    // 固定 tick と行から決める 0〜99 の数（同じ流れなら同じ結果）。
+    const uint64_t mixed = (boss.tick * 2654435761ull + static_cast<uint64_t>(row) * 40503ull) >> 7;
+    return static_cast<float>(mixed % 100ull) < boss.rotateSkipPercent;
+}
+
+float BossSelection::BigWeight(const Boss& boss, int row, const BossSituation& situation) {
+    if (!CanPerform(boss, row, situation))
+        return 0.0f;
+    const float weight = DistanceFit(boss, *BossRules::GetMove(boss, row), situation, boss.selectPower);
+    return row == boss.brain.lastBig ? weight * 0.2f : weight;
+}
+
 float BossSelection::NeutralWeight(const Boss& boss, int row, const BossSituation& situation) {
     const BossMove* move = BossRules::GetMove(boss, row);
     if (move == nullptr || move->use != BossMoveUse::Start || !CanPerform(boss, row, situation))
@@ -154,8 +173,27 @@ void BossSelection::NoteStarted(Boss& boss, int row, int chain) {
     const BossMove* move = BossRules::GetMove(boss, row);
     if (move == nullptr)
         return;
-    if (chain == 0 && move->use == BossMoveUse::Start)
+    if (chain == 0 && move->use == BossMoveUse::Start) {
+        boss.brain.earlierStarted = {boss.brain.lastStarted, boss.brain.earlierStarted[0]};
         boss.brain.lastStarted = row;
+        boss.brain.lastStartedSeconds = boss.clockSeconds;
+    }
+    // 大技の番（行動ツリーの「大技の番」）の覚え。体勢の怯みで取り消された大技は始まらないので、番は残る。
+    if (chain == 0) {
+        BossBrainMemory& memory = boss.brain;
+        if (row == memory.bigPending) {
+            GameLog::InfoBounded<192>("Boss", "BigStart tick=%llu move=%s crossed=%d moves=%d",
+                                      static_cast<unsigned long long>(boss.tick), move->name.c_str(),
+                                      memory.bigCrossed, memory.movesSinceBig);
+            memory.bigServed = std::max(memory.bigServed, memory.bigCrossed);
+            memory.lastBig = row;
+            memory.movesSinceBig = 0;
+            memory.bigTargetMoves = 0;
+        } else if (!BossMoveTable::IsMoveType(move->type)) {
+            ++memory.movesSinceBig;
+        }
+        memory.bigPending = -1;
+    }
     // 反応の枝が頼んだ技か（コンボの続きは前の技のまま）。
     if (chain == 0) {
         boss.reactionMoveKey = boss.pendingReactionKey;

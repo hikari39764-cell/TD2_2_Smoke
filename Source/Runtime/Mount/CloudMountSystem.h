@@ -32,10 +32,6 @@ bool ScriptSummon(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle play
 // waitForScript の場面はここから使えるようになる。
 CloudScriptResult ScriptMount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, float lift,
                               float liftSeconds, uint64_t tick);
-// 雲を降ろす（第 3 段階の追跡戦で霧が尽きた）：乗っている・呼んでいる時は解除へ移す（自分で降りた時と同じ散り方。
-// 降りた後の落下は受け止めない）。why は記録に出す訳。移したら true。
-bool ScriptDismount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject, const char* why,
-                    uint64_t tick);
 
 } // namespace CloudMountSystem
 } // namespace Project_TD2_2

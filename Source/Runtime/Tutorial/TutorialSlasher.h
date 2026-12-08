@@ -52,89 +52,61 @@ struct TutorialSlasher : HIKARI::Component {
          "斬撃の見た目はボスの煙の斬撃のエフェクトを、幅に合わせて縮めて使います。")
     FIELD(HIKARI::VfxAsset, slashEffect, {}, "斬撃のエフェクト（ボスの煙の斬撃。局所 +X が飛ぶ向き、+Y が刃の幅）",
           HIKARI::Group("見た目"))
-    FIELD(float, effectWidth, 11.0f, "エフェクトが作られている幅 (m。斬撃の幅 ÷ これ が大きさの倍率)",
-          HIKARI::Range(0.5f, 50.0f), HIKARI::Step(0.5f))
-    FIELD(float, fadeSeconds, 0.25f, "斬撃が消えた後、霧が消えるまで見せる時間 (秒)", HIKARI::Range(0.0f, 3.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, impactSeconds, 0.2f, "当たった時に刃が砕けて散る時間 (秒)", HIKARI::Range(0.0f, 2.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, hitSpeedScale, 0.15f, "当たった後の霧が進む速さ（元の速さに対する割合）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, glowFadeSeconds, 0.1f, "刃が消える時に光の層が縮んで消えるまで (秒)", HIKARI::Range(0.01f, 1.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, edgeOnHideDegrees, 10.0f, "正面から見た刃の芯の線を消す角度 (度。視線と飛ぶ向きの間がこれ以下で 0)",
-          HIKARI::Range(0.0f, 45.0f), HIKARI::Step(1.0f))
-    FIELD(float, edgeOnFullDegrees, 30.0f, "…この角度 (度) 以上はそのままの明るさ", HIKARI::Range(0.0f, 90.0f),
-          HIKARI::Step(1.0f))
+    static constexpr float effectWidth = 11.0f;    // エフェクトが作られている幅 (m。斬撃の幅 ÷ これ が大きさの倍率)
+    static constexpr float fadeSeconds = 0.25f;    // 斬撃が消えた後、霧が消えるまで見せる時間 (秒)
+    static constexpr float impactSeconds = 0.2f;   // 当たった時に刃が砕けて散る時間 (秒)
+    static constexpr float hitSpeedScale = 0.15f;  // 当たった後の霧が進む速さ（元の速さに対する割合）
+    static constexpr float glowFadeSeconds = 0.1f; // 刃が消える時に光の層が縮んで消えるまで (秒)
+    // 正面から見た刃の芯の線を消す角度 (度。視線と飛ぶ向きの間がこれ以下で 0)
+    static constexpr float edgeOnHideDegrees = 10.0f;
+    static constexpr float edgeOnFullDegrees = 30.0f; // …この角度 (度) 以上はそのままの明るさ
 
     FIELD(HIKARI::VfxAsset, bodySmoke, {}, "カカシに漂う黒い煙のエフェクト（ボスの胴の煙を縮めたもの。空なら出さない）",
           HIKARI::Group("カカシの煙"))
-    FIELD(float, bodySmokeAmount, 1.5f, "煙の量（倍率）", HIKARI::Range(0.0f, 8.0f), HIKARI::Step(0.05f))
-    FIELD(float, bodySmokeHeat, 1.0f, "煙の熱さ（1 で光らない）", HIKARI::Range(0.0f, 64.0f), HIKARI::Step(0.1f))
-    FIELD(float, bodySmokeRange, 70.0f, "プレイヤーがこの水平距離の内にいる間だけ煙を出す (m。流体域の枠を空ける)",
-          HIKARI::Range(1.0f, 1000.0f), HIKARI::Step(1.0f))
+    static constexpr float bodySmokeAmount = 1.5f; // 煙の量（倍率）
+    static constexpr float bodySmokeHeat = 1.0f;   // 煙の熱さ（1 で光らない）
+    // プレイヤーがこの水平距離の内にいる間だけ煙を出す (m。流体域の枠を空ける)
+    static constexpr float bodySmokeRange = 70.0f;
 
-    FIELD(float, windupSeconds, 1.2f, "撃つ前の動きの時間 (秒。溜め＋回転。終わった時に斬撃が出る。0 で動かない)",
-          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f), HIKARI::Group("撃つ前の動き"))
-    FIELD(float, anticipateShare, 0.3f, "そのうち溜めの割合（縮んで少し逆に回る）", HIKARI::Range(0.0f, 0.9f),
-          HIKARI::Step(0.05f))
-    FIELD(float, windupTurns, 3.0f, "大回転の量 (回転。整数だと元の向きで撃つ)", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Step(0.25f))
-    FIELD(float, counterTurns, 0.12f, "溜めで逆に回る量 (回転)", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
-    FIELD(float, windupTiltDegrees, 25.0f, "回る間に Z 軸まわりへ傾く角度 (度。溜めでは反対へ 3 割傾く)",
-          HIKARI::Range(0.0f, 80.0f), HIKARI::Step(1.0f))
-    FIELD(float, squash, 0.3f, "溜めで縦に縮む量（0.3 で高さ 0.7 倍。横は太る）", HIKARI::Range(0.0f, 0.8f),
-          HIKARI::Step(0.05f))
-    FIELD(float, stretch, 0.35f, "回り終わりに縦に伸びる量（0.35 で高さ 1.35 倍。横は細る）", HIKARI::Range(0.0f, 2.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, recoverSeconds, 0.5f, "撃った後、弾みながら元の大きさへ戻るまで (秒)", HIKARI::Range(0.0f, 3.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, recoverBounces, 1.5f, "戻る間に弾む回数", HIKARI::Range(0.0f, 6.0f), HIKARI::Step(0.25f))
+    // 撃つ前の動きの時間 (秒。溜め＋回転。終わった時に斬撃が出る。0 で動かない)
+    static constexpr float windupSeconds = 1.2f;
+    static constexpr float anticipateShare = 0.3f;    // そのうち溜めの割合（縮んで少し逆に回る）
+    static constexpr float windupTurns = 3.0f;        // 大回転の量 (回転。整数だと元の向きで撃つ)
+    static constexpr float counterTurns = 0.12f;      // 溜めで逆に回る量 (回転)
+    static constexpr float windupTiltDegrees = 25.0f; // 回る間に Z 軸まわりへ傾く角度 (度。溜めでは反対へ 3 割傾く)
+    static constexpr float squash = 0.3f;             // 溜めで縦に縮む量（0.3 で高さ 0.7 倍。横は太る）
+    static constexpr float stretch = 0.35f;           // 回り終わりに縦に伸びる量（0.35 で高さ 1.35 倍。横は細る）
+    static constexpr float recoverSeconds = 0.5f;     // 撃った後、弾みながら元の大きさへ戻るまで (秒)
+    static constexpr float recoverBounces = 1.5f;     // 戻る間に弾む回数
 
-    FIELD(float, firstDelay, 1.0f, "撃ち始めてから最初の斬撃まで (秒)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f),
+    static constexpr float firstDelay = 1.0f; // 撃ち始めてから最初の斬撃まで (秒)
+    static constexpr float interval = 2.6f;   // 斬撃の間隔 (秒。回り始めから次に回り始めるまで)
+    static constexpr float speed = 14.0f;     // 飛ぶ速さ (m/s)
+    static constexpr float width = 6.0f;      // 刃の幅 (m)
+    static constexpr float thickness = 0.5f;  // 刃の厚み (m。当たりの太さ)
+    FIELD(float, range, 30.0f, "飛ぶ距離 (m。ここで消える)", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f),
           HIKARI::Group("撃ち方"))
-    FIELD(float, interval, 2.6f, "斬撃の間隔 (秒。回り始めから次に回り始めるまで)", HIKARI::Range(0.3f, 20.0f),
-          HIKARI::Step(0.1f))
-    FIELD(float, speed, 14.0f, "飛ぶ速さ (m/s)", HIKARI::Range(1.0f, 100.0f), HIKARI::Step(0.5f))
-    FIELD(float, width, 6.0f, "刃の幅 (m)", HIKARI::Range(0.5f, 30.0f), HIKARI::Step(0.5f))
-    FIELD(float, thickness, 0.5f, "刃の厚み (m。当たりの太さ)", HIKARI::Range(0.05f, 5.0f), HIKARI::Step(0.05f))
-    FIELD(float, range, 30.0f, "飛ぶ距離 (m。ここで消える)", HIKARI::Range(1.0f, 200.0f), HIKARI::Step(1.0f))
-    FIELD(float, spawnForward, 1.2f, "斬撃が生まれる所（カカシからプレイヤーの方へ、m）", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Step(0.1f))
-    FIELD(float, aimHeight, 0.2f, "斬撃の高さ（プレイヤーの原点から、m）", HIKARI::Range(-3.0f, 3.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, minPlayerDistance, 5.0f,
-          "プレイヤーがこの水平距離より近い時は撃たない (m。生まれた所ですぐ当たらないように)",
-          HIKARI::Range(0.0f, 50.0f), HIKARI::Step(0.5f))
-    FIELD(float, maxPlayerDistance, 40.0f, "プレイヤーがこの水平距離より遠い時は撃たない (m)",
-          HIKARI::Range(1.0f, 500.0f), HIKARI::Step(1.0f))
+    static constexpr float spawnForward = 1.2f; // 斬撃が生まれる所（カカシからプレイヤーの方へ、m）
+    static constexpr float aimHeight = 0.2f;    // 斬撃の高さ（プレイヤーの原点から、m）
+    // プレイヤーがこの水平距離より近い時は撃たない (m。生まれた所ですぐ当たらないように)
+    static constexpr float minPlayerDistance = 5.0f;
+    static constexpr float maxPlayerDistance = 40.0f; // プレイヤーがこの水平距離より遠い時は撃たない (m)
 
-    FIELD(float, damage, 8.0f, "当たった時のダメージ", HIKARI::Range(0.0f, 1000.0f), HIKARI::Step(0.5f),
-          HIKARI::Group("当たり"))
-    FIELD(float, minHealthShare, 0.3f, "HP をこの割合より下げない（チュートリアルで倒れないように）",
-          HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
-    FIELD(float, playerHitLow, -0.41f, "プレイヤーの当たり：下端（原点から m）", HIKARI::Range(-5.0f, 5.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, playerHitHigh, 0.95f, "プレイヤーの当たり：上端（原点から m）", HIKARI::Range(-5.0f, 5.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, playerHitRadius, 0.44f, "プレイヤーの当たり：半径 (m)", HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.01f))
+    static constexpr float damage = 8.0f;           // 当たった時のダメージ
+    static constexpr float minHealthShare = 0.3f;   // HP をこの割合より下げない（チュートリアルで倒れないように）
+    static constexpr float playerHitLow = -0.41f;   // プレイヤーの当たり：下端（原点から m）
+    static constexpr float playerHitHigh = 0.95f;   // プレイヤーの当たり：上端（原点から m）
+    static constexpr float playerHitRadius = 0.44f; // プレイヤーの当たり：半径 (m)
 
-    FIELD(float, absorbSmoke, 25.0f, "吸い込みで 1 つ吸った時にひょうたんへ入る煙", HIKARI::Range(0.0f, 200.0f),
-          HIKARI::Step(1.0f), HIKARI::Group("吸い込み"))
-    FIELD(float, catchRange, 5.0f, "吸える距離（口から刃の一番近い所まで、m）", HIKARI::Range(0.0f, 50.0f),
-          HIKARI::Step(0.1f))
-    FIELD(float, catchAngle, 60.0f, "吸える角度（吸う向きから片側、度）", HIKARI::Range(0.0f, 180.0f),
-          HIKARI::Step(1.0f))
-    FIELD(float, catchNear, 1.5f, "向きを問わず吸える近さ (m)", HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
-    FIELD(float, pullSeconds, 0.3f, "捕まえた斬撃が口へ入りきるまで (秒)", HIKARI::Range(0.02f, 3.0f),
-          HIKARI::Step(0.02f))
-    FIELD(float, pullEndScale, 0.12f, "入りきる時の大きさ（元の幅に対する割合）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, pullFly, 0.6f, "引き込みの間の刃の霧の量（飛んでいる時を 1 として）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, pullPinch, 0.45f, "入りきる時の刃の細さ（厚み・前後の倍率）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.05f))
-    FIELD(float, biteGlow, 0.9f, "捕まえた瞬間に光の層を膨らませる量", HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
+    static constexpr float absorbSmoke = 25.0f;  // 吸い込みで 1 つ吸った時にひょうたんへ入る煙
+    static constexpr float catchRange = 5.0f;    // 吸える距離（口から刃の一番近い所まで、m）
+    static constexpr float catchAngle = 60.0f;   // 吸える角度（吸う向きから片側、度）
+    static constexpr float catchNear = 1.5f;     // 向きを問わず吸える近さ (m)
+    static constexpr float pullSeconds = 0.3f;   // 捕まえた斬撃が口へ入りきるまで (秒)
+    static constexpr float pullEndScale = 0.12f; // 入りきる時の大きさ（元の幅に対する割合）
+    static constexpr float pullFly = 0.6f;       // 引き込みの間の刃の霧の量（飛んでいる時を 1 として）
+    static constexpr float pullPinch = 0.45f;    // 入りきる時の刃の細さ（厚み・前後の倍率）
+    static constexpr float biteGlow = 0.9f;      // 捕まえた瞬間に光の層を膨らませる量
 
     // 撃つか（課題の流れが毎 tick 入れる）。
     STATE(bool, firing, false)

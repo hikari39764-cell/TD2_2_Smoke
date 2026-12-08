@@ -50,6 +50,8 @@ constexpr float kBranchLight = 0.45f;
 constexpr float kTwigWidth = 0.28f;
 constexpr float kTwigLight = 0.3f;
 constexpr float kBurstWidth = 0.5f;
+// 細い雷（島の上の戦い）の、落ちた所で弾ける放電の長さと幅の倍率。
+constexpr float kNearBurstScale = 0.55f;
 constexpr float kBurstLight = 0.65f;
 // 本線に重なる、もう 1 本の道（少しずれて走る影の線）の幅と明るさ。
 constexpr float kGhostWidth = 0.55f;
@@ -57,10 +59,15 @@ constexpr float kGhostLight = 0.4f;
 // 落ちた瞬間の最初の一打ち：この秒の間、幅と明るさを上げる。
 constexpr float kFirstFlashSeconds = 0.05f;
 constexpr float kFirstFlashGain = 1.7f;
-// 残る光の間の打ち直し（戻り雷）：残りの時間の割合、強さ、長さ（割合）。
-constexpr std::array<float, 2> kRestrikeAt{0.2f, 0.46f};
-constexpr std::array<float, 2> kRestrikeGain{0.85f, 0.5f};
-constexpr float kRestrikeLength = 0.09f;
+// 残る光の間の打ち直し（戻り雷）：雷ごとに 2〜4 回。打つ所は残りの時間のこの割合の間に散らし、強さは最初から最後へ
+// 下げる。長さは残りの時間に対する割合。
+constexpr uint32_t kRestrikeMin = 2u;
+constexpr uint32_t kRestrikeMax = 4u;
+constexpr float kRestrikeFrom = 0.12f;
+constexpr float kRestrikeTo = 0.72f;
+constexpr float kRestrikeFirstGain = 0.9f;
+constexpr float kRestrikeLastGain = 0.38f;
+constexpr float kRestrikeLength = 0.08f;
 // 残る光で、枝が見えている間（残り方がこれより上）。
 constexpr float kBranchFadeFrom = 0.45f;
 // 道を横切る長い線（追跡戦）の枝・迷い枝の長さを決める時に、雷の長さとして使う上限 (m。線が長くても枝は伸ばさない)。
@@ -269,9 +276,9 @@ void AddCharge(const SerpentBolt& bolt, const SerpentLook& look, Vec3 color, Ser
 
 // 落ちた瞬間と残る光。本線は同じ道を走り直すたびに細かい形が変わり、少しずれた影の線が重なる。枝は 1 本ずつ別々に
 // またたき、先に小枝が出る。落ちた所では放電が弾け、出る所（体の上）では放電が這う（道を横切る長い線は、両端が
-// 遠いので出さない）。残る光の間に、2 度打ち直す。strength は残り方（1 が落ちた瞬間）。gain は幅と明るさの倍率。
+// 遠いので出さない）。残る光の間に、雷ごとに 2〜4 度打ち直す。strength は残り方（1 が落ちた瞬間）。gain は幅と明るさの倍率。
 void AddStrike(const SerpentBolt& bolt, const SerpentLook& look, Vec3 color, float strength, bool striking, float gain,
-               SerpentBodyFrame& out) {
+               float thin, SerpentBodyFrame& out) {
     const uint32_t reshape = Reshape(bolt.phaseSeconds, striking ? kStrikeReshape : kFadeReshape) + (striking ? 0u : 64u);
     const float jag = JagOf(bolt, look);
     std::array<Vec3, kMainPoints> path{};
@@ -286,16 +293,22 @@ void AddStrike(const SerpentBolt& bolt, const SerpentLook& look, Vec3 color, flo
         pulse *= 1.0f + (kFirstFlashGain - 1.0f) * swell;
     } else {
         const float elapsed = 1.0f - strength;
-        for (size_t index = 0; index < kRestrikeAt.size(); ++index) {
-            const float local = (elapsed - kRestrikeAt[index]) / kRestrikeLength;
+        // 回数と打つ所は雷ごとに決まる（同じ雷の中では動かない）。区間を回数で割り、それぞれの中で少しずらす。
+        const uint32_t count = kRestrikeMin + Mix(bolt.serial, 4111u) % (kRestrikeMax - kRestrikeMin + 1u);
+        const float slot = (kRestrikeTo - kRestrikeFrom) / static_cast<float>(count);
+        for (uint32_t index = 0u; index < count; ++index) {
+            const float at = kRestrikeFrom + slot * (static_cast<float>(index) + Lerp(0.1f, 0.7f, Unit(Mix(bolt.serial, 4127u + index))));
+            const float local = (elapsed - at) / kRestrikeLength;
             if (local >= 0.0f && local < 1.0f) {
-                const float hit = kRestrikeGain[index] * (1.0f - local);
+                const float order = count > 1u ? static_cast<float>(index) / static_cast<float>(count - 1u) : 0.0f;
+                const float hit = Lerp(kRestrikeFirstGain, kRestrikeLastGain, order) * (1.0f - local);
                 pulse = std::max(pulse, hit);
                 swell = std::max(swell, hit * 0.6f);
             }
         }
     }
-    const float width = look.boltWidth * gain * (striking ? 1.0f + 0.2f * swell : 0.3f + 0.7f * std::max(strength, swell));
+    const float width =
+        look.boltWidth * gain * thin * (striking ? 1.0f + 0.2f * swell : 0.3f + 0.7f * std::max(strength, swell));
     const Vec3 light = Scale(color, (bolt.line ? look.boltLineIntensity : look.boltIntensity) * gain * pulse * flicker);
     // 道を横切る長い線：落ちた瞬間に、線ぜんたいが帯になって光る（残る光の間は、淡く残って消える）。
     if (bolt.line && look.boltLineFlashIntensity > 0.0f) {
@@ -359,14 +372,16 @@ void AddStrike(const SerpentBolt& bolt, const SerpentLook& look, Vec3 color, flo
     if (bolt.line || (!striking && swell <= 0.0f))
         return;
     const float burst = striking ? 1.0f : swell;
-    // 落ちた所で弾ける放電（当たる半径まで届く。走り直すたびに向きが変わる）。
+    // 落ちた所で弾ける放電（当たる半径まで届く。走り直すたびに向きが変わる）。細い雷（島の上の戦い）では、プレイヤーの
+    // 足もとで見るので、短く細くする（太く長いと、地面に描いた白い折れ線に見える）。
+    const float near = thin < 1.0f ? kNearBurstScale : 1.0f;
     for (uint32_t arc = 0u; arc < kBurstArcs; ++arc) {
         const uint32_t seed = Mix(Mix(bolt.serial, reshape / 2u), arc + 301u);
-        const Vec3 end =
-            Add(bolt.target, Scale(RandomDirection(seed), std::max(bolt.radius, 0.5f) * Lerp(0.6f, 1.25f, Unit(Mix(seed, 4u)))));
+        const Vec3 end = Add(bolt.target, Scale(RandomDirection(seed), std::max(bolt.radius, 0.5f) * near *
+                                                                         Lerp(0.6f, 1.25f, Unit(Mix(seed, 4u)))));
         std::array<Vec3, kBurstPoints> points{};
         Jagged(bolt.target, end, 0.24f, seed, reshape, points);
-        Append(out, points.data(), points.size(), width * kBurstWidth, width * kBurstWidth * 0.25f,
+        Append(out, points.data(), points.size(), width * kBurstWidth * near, width * kBurstWidth * 0.25f * near,
                Scale(light, kBurstLight * burst), 0.25f);
     }
     // 出る所で這う放電（体の煙の表を走る）。
@@ -390,18 +405,21 @@ void SerpentBoltShape::Build(const SerpentState& serpent, const SerpentLook& loo
     out.boltShape[3] = 0.3f;
     if (!look.lookEnabled || serpent.mode == SerpentMode::Hidden)
         return;
+    // 島の上の戦いの落雷は、芯を細くする（太い白い帯にしない）。
+    const float thin = serpent.mode == SerpentMode::Arena ? std::max(look.arenaBoltWidthScale, 0.05f) : 1.0f;
     for (const SerpentBolt& bolt : serpent.bolts)
-        Add(bolt, look, 1.0f, out);
+        Add(bolt, look, 1.0f, out, thin);
 }
 
-void SerpentBoltShape::Add(const SerpentBolt& bolt, const SerpentLook& look, float gain, SerpentBodyFrame& out) {
+void SerpentBoltShape::Add(const SerpentBolt& bolt, const SerpentLook& look, float gain, SerpentBodyFrame& out,
+                           float thin) {
     const Vec3 color{look.boltColor.r, look.boltColor.g, look.boltColor.b};
     switch (bolt.phase) {
     case SerpentBoltPhase::Charge: AddCharge(bolt, look, color, out); break;
-    case SerpentBoltPhase::Strike: AddStrike(bolt, look, color, 1.0f, true, gain, out); break;
+    case SerpentBoltPhase::Strike: AddStrike(bolt, look, color, 1.0f, true, gain, thin, out); break;
     case SerpentBoltPhase::Fade:
         AddStrike(bolt, look, color, 1.0f - Clamp01(bolt.phaseSeconds / std::max(bolt.phaseLength, 0.01f)), false, gain,
-                  out);
+                  thin, out);
         break;
     default: break;
     }

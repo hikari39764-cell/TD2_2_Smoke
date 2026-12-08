@@ -262,7 +262,7 @@
           "castShadows": false,
           "cellColor": false,
           "combustion": false,
-          "densityDissipation": 3.2,
+          "densityDissipation": 4.0,
           "detailScale": 1.2,
           "detailStrength": 1.0,
           "domainSize": [
@@ -284,7 +284,7 @@
           "emissionIntensity": 60000.0,
           "emissionTemperature": 1.0,
           "expansionPerBurn": 0.0,
-          "extinction": 9.0,
+          "extinction": 6.0,
           "fuelPerBurn": 1.0,
           "heatPerBurn": 2.5,
           "id": "module.fluidDomain.410cb825ce17b9a1b44a8ceb30444527",
@@ -306,7 +306,7 @@
           "temperatureDissipation": 6.0,
           "vorticity": 3.5,
           "weight": 0.0,
-          "channel": "Default"
+          "channel": "Channel4"
         },
         "forces": {
           "collisionPlaneEnabled": false,

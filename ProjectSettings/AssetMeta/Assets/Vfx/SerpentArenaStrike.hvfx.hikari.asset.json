@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentArenaStrike",
+  "guid": "5106487f6e39afa565039c3c48a4277e",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentArenaStrike.hvfx",
+  "type": "VfxEffect"
+}

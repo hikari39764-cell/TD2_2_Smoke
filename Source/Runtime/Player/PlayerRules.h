@@ -18,6 +18,10 @@ public:
     // 無敵・死亡・無効な量では false。
     static bool ApplyDamage(Player& player, float amount, HIKARI::GameProjectFloat3 direction, PlayerDamageKind kind,
                             float knockbackDistance = 0.0f);
+    // ダメージ無しで吹き飛ばす（演出の突風など。無敵・演出の間でも飛ぶ。HP・ヒットストップ・被弾の手応えは変えない）。
+    // direction は押す世界方向（水平）、distance は吹っ飛びの距離 (m)。押された向きの反対を向いて飛び、ダウンして
+    // 起き上がる（被弾の吹っ飛びと同じ動き）。死亡・無効な値では何もしない。
+    static void BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance);
     // 炎上で続けて受けるダメージ（種類は Burn）。HP だけを減らし、のけぞり・ヒットストップ・向きの変化・入力の取り
     // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。
@@ -112,6 +116,8 @@ public:
     // その描画フレームだけカメラの追い方・見上げの限度・見せ方（距離・画角・傾きなど）を差し替える。
     // 続ける間は毎フレーム要求する。止めると、見せ方と限度の外の見上げは要求の releaseSeconds で Player の値へ戻る。
     static void RequestCamera(Player& player, const PlayerCameraRequest& request);
+    // 大きい相手と戦う間の見せ方を入れる（lock.active が偽なら、普段の見せ方へ戻す）。値が有限でなければ入れない。
+    static void SetGiantLock(Player& player, const PlayerGiantLock& lock);
     static HIKARI::GameProjectFloat3 GetCameraLook(const Player& player);
     // 演出のカメラ（ボスの登場・変わり目）：その描画フレームだけ、カメラをこの姿勢にしてゲームのカメラと混ぜる。
     static void RequestCinematic(Player& player, const PlayerCinematicRequest& request);

@@ -62,6 +62,7 @@ void StepAbsorb(Gourd& gourd) {
     // 筋斗雲に乗ったまま吸える（第 3 段階の追跡戦の間だけ、大蛇の規則が開ける）。
     const bool rideOpen = gourd.rideAbsorbTicks > 0;
     gourd.rideAbsorbTicks = std::max(0, gourd.rideAbsorbTicks - 1);
+    gourd.serpentMistTicks = std::max(0, gourd.serpentMistTicks - 1);
     gourd.playerValid = WithPlayer(gourd, [&](HIKARI::ObjectView, Player& player) {
         // ローリングの移動が終わった後なら、吸い込み（押し続け・先行入力）でローリングの残りを打ち切って構えへ移る。
         if (gourd.enabled && gourd.absorbPhase == GourdAbsorbPhase::Idle && GourdRules::WantsAbsorb(gourd))

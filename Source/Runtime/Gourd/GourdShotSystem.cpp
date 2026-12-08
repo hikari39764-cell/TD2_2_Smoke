@@ -9,6 +9,7 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
+#include "../Common/ShotTargets.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Player/PlayerRules.h"
@@ -94,18 +95,72 @@ bool AssistPoint(HIKARI::WorldView& world, const GourdShot& shot, const Gourd& g
     return found;
 }
 
+// 狙った相手（目覚めた弾が追う的）：物体と、その物体の位置から狙う点へのずれ。
+struct AimTarget {
+    HIKARI::GameProjectObjectHandle object{};
+    Vec3 offset{};
+};
+
+// 目覚めた砲撃の、ロックしていない時の狙い：ロックできる相手のうち、カメラの正面（水平）にいちばん近い相手。向きと距離の
+// 限りは無い（構えの間に体がそちらへ振り向く）。候補が無ければ false。
+bool AwakenedPoint(HIKARI::WorldView& world, const Gourd& gourd, const Player& player, Vec3 cameraForward,
+                   Vec3& outPoint, AimTarget& outTarget) {
+    const float flat = std::hypot(cameraForward.x, cameraForward.z);
+    const Vec3 forward = flat > 0.0f ? Vec3{cameraForward.x / flat, 0.0f, cameraForward.z / flat} : Vec3{0.0f, 0.0f, 1.0f};
+    float bestDot = -2.0f;
+    bool found = false;
+    auto consider = [&](HIKARI::GameProjectObjectHandle handle) {
+        const HIKARI::ObjectView candidate = world.FindObject(handle);
+        HIKARI::GameProjectTransform transform{};
+        if (!candidate.IsValid() || !candidate.GetWorldTransform(transform))
+            return;
+        const Vec3 offset{transform.position.x - gourd.position.x, 0.0f, transform.position.z - gourd.position.z};
+        const float distance = std::hypot(offset.x, offset.z);
+        const float dot = distance > 0.0f ? (offset.x * forward.x + offset.z * forward.z) / distance : 1.0f;
+        if (dot <= bestDot)
+            return;
+        bestDot = dot;
+        outPoint = LockPoint(transform, player);
+        outTarget.object = handle;
+        outTarget.offset = Difference(outPoint, transform.position);
+        found = true;
+    };
+    const size_t count = PlayerRules::GetLockCandidateCount(player);
+    for (size_t i = 0; i < count; ++i)
+        consider(PlayerRules::GetLockCandidate(player, i));
+    if (count == 0)
+        consider(PlayerRules::GetLockCandidateTarget(player));
+    return found;
+}
+
 // ロックオン中は対象へ。ロックしていない時は照準補助の相手へ、いなければカメラの正面（画面の中央）へ撃つ。
 // カメラは上から見下ろすので、正面へ撃つ時の下向きは aimMinVertical までにして足元へ撃ち込まないようにする。
-Vec3 Aim(HIKARI::WorldView& world, const GourdShot& shot, const Gourd& gourd, const Player& player) {
+// outTarget には、狙った相手を入れる（ロックの対象か、目覚めた砲撃が選んだ相手。いなければ空のまま）。
+Vec3 Aim(HIKARI::WorldView& world, const GourdShot& shot, const Gourd& gourd, const Player& player,
+         AimTarget* outTarget = nullptr) {
     const auto fallback = PlayerRules::FlatNormalize(PlayerRules::GetFacing(player));
-    const auto target = world.FindObject(PlayerRules::GetLockTarget(player));
+    const HIKARI::GameProjectObjectHandle locked = PlayerRules::GetLockTarget(player);
+    const auto target = world.FindObject(locked);
     HIKARI::GameProjectTransform transform{};
-    if (target.IsValid() && target.GetWorldTransform(transform))
-        return Normalize(Difference(LockPoint(transform, player), gourd.position), fallback);
+    if (target.IsValid() && target.GetWorldTransform(transform)) {
+        const Vec3 point = LockPoint(transform, player);
+        if (outTarget != nullptr)
+            *outTarget = {locked, Difference(point, transform.position)};
+        return Normalize(Difference(point, gourd.position), fallback);
+    }
     HIKARI::GameProjectCameraPose pose{};
     if (!world.GetCamera().GetControlPose(pose))
         return fallback;
     Vec3 forward = Normalize(Difference(pose.target, pose.eye), fallback);
+    if (GourdShotRules::IsAwakened(shot)) {
+        Vec3 point{};
+        AimTarget chosen{};
+        if (AwakenedPoint(world, gourd, player, forward, point, chosen)) {
+            if (outTarget != nullptr)
+                *outTarget = chosen;
+            return Normalize(Difference(point, gourd.position), fallback);
+        }
+    }
     Vec3 assisted{};
     if (AssistPoint(world, shot, gourd, player, forward, assisted))
         return Normalize(Difference(assisted, gourd.position), fallback);
@@ -135,7 +190,8 @@ bool IsProjectileSlotFree(const GourdProjectile& projectile) {
 GourdShotBlock BlockedReason(const GourdShot& shot, const Gourd& gourd, const Player& player) {
     if (shot.staminaCost > 0.0f && PlayerRules::GetStamina(player) <= 0.0f)
         return GourdShotBlock::NoStamina;
-    if (shot.smokeCost > 0.0f && GourdRules::GetSmoke(gourd) < shot.smokeCost)
+    const float smokeCost = GourdShotRules::GetSmokeCost(shot);
+    if (smokeCost > 0.0f && GourdRules::GetSmoke(gourd) < smokeCost)
         return GourdShotBlock::NoSmoke;
     const bool hasFreeSlot = std::any_of(shot.projectiles.begin(), shot.projectiles.end(), IsProjectileSlotFree);
     return hasFreeSlot ? GourdShotBlock::None : GourdShotBlock::NoProjectileSlot;
@@ -155,7 +211,7 @@ bool CanPay(GourdShot& shot, const Gourd& gourd, const Player& player) {
 
 // 空いている弾の枠に、1 発を出す。
 void SpawnProjectile(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Vec3 origin, Vec3 direction,
-                     float groundClearance, bool fire, bool lead) {
+                     float groundClearance, bool fire, bool lead, bool awakened, const AimTarget& target) {
     const auto slot = std::find_if(shot.projectiles.begin(), shot.projectiles.end(), IsProjectileSlotFree);
     if (slot == shot.projectiles.end())
         return;
@@ -172,11 +228,21 @@ void SpawnProjectile(GourdShot& shot, HIKARI::GameProjectObjectHandle player, Ve
     projectile.direction = {direction.x * 1.0f + direction.z * 0.0f, direction.y,
                             direction.z * 1.0f - direction.x * 0.0f};
     projectile.ignoredPlayer = player;
-    projectile.speed = shot.initialSpeed;
-    projectile.radius = shot.projectileRadius;
+    projectile.speed = awakened ? std::max(shot.awakenSpeed, 1.0f) : shot.initialSpeed;
+    projectile.radius = awakened ? shot.awakenRadius : shot.projectileRadius;
     projectile.groundClearance = groundClearance;
     projectile.fire = fire;
     projectile.lead = lead;
+    projectile.awakened = awakened;
+    // 的を追う設定（awakenHomingDegrees が 0 より上）の時だけ、追う相手を覚える。既定は追わない：撃った時に狙った所へ
+    // まっすぐ飛び、動く相手には外れることがある。
+    if (awakened && shot.awakenHomingDegrees > 0.0f) {
+        projectile.homing = target.object;
+        projectile.homingOffset = target.offset;
+        // 追う相手がいる時は、少し上へ撃ち出す（山なりに出て、相手へ曲がって行く）。
+        if (target.object.value != 0u && shot.awakenLoft > 0.0f)
+            projectile.direction = Normalize(Add(projectile.direction, Vec3{0.0f, shot.awakenLoft, 0.0f}), projectile.direction);
+    }
 }
 
 bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::ObjectView playerObject, Player& player) {
@@ -186,9 +252,13 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     // 両方を先に照合する。煙不足でスタミナだけを失わず、0 の費用は制限そのものを外す。
     if (shot.staminaCost > 0.0f && !PlayerRules::TryConsumeStamina(player, shot.staminaCost, true))
         return false;
-    if (shot.smokeCost > 0.0f && !GourdRules::TryConsumeSmoke(gourd, shot.smokeCost))
+    const float smokeCost = GourdShotRules::GetSmokeCost(shot);
+    if (smokeCost > 0.0f && !GourdRules::TryConsumeSmoke(gourd, smokeCost))
         return false;
-    const Vec3 direction = Aim(world, shot, gourd, player);
+    // 目覚めた弾かは、発射の瞬間に決める。
+    const bool awakened = GourdShotRules::IsAwakened(shot);
+    AimTarget aimed{};
+    const Vec3 direction = Aim(world, shot, gourd, player, &aimed);
     // 火弾かは発射の瞬間に決める（飛んでいる間にヒョウタンの火弾の状態が切れても、この弾は火弾のまま）。
     const bool fire = GourdRules::IsFireShot(gourd);
     // 押し続けている間だけ連射が速くなる。構えからの一発目と、離した後の一発目は最初の間隔から。
@@ -203,18 +273,24 @@ bool Fire(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, HIKARI::Objec
     const bool grounded =
         GourdShotGround::Find(world, origin, shot.impactGroundReach, playerObject.GetHandle().value, ground);
     SpawnProjectile(shot, playerObject.GetHandle(), origin, direction, grounded ? origin.y - ground.y : -1.0f, fire,
-                    shot.chainShots <= 1);
-    GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, fire, origin, direction, 1.0f);
+                    shot.chainShots <= 1, awakened, aimed);
+    GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, fire, origin, direction, 1.0f, awakened);
     GourdShotFogReturn::MarkFire(shot, origin, shot.muzzleFireFrames);
     PlayerRules::LockActions(player, shot.recoveryFrames);
-    PlayerRules::AddRecoil(player, Scale(direction, -1.0f), shot.recoilDistance, shot.recoilFrames,
-                           shot.recoilEasePower);
+    // 目覚めた砲撃は、反動で大きく押し戻される（水平にだけ。上へ撃っても地面へ押し込まない）。
+    if (awakened)
+        PlayerRules::AddRecoil(player, PlayerRules::FlatNormalize(Scale(direction, -1.0f)), shot.awakenRecoilDistance,
+                               shot.awakenRecoilFrames, shot.recoilEasePower);
+    else
+        PlayerRules::AddRecoil(player, Scale(direction, -1.0f), shot.recoilDistance, shot.recoilFrames,
+                               shot.recoilEasePower);
     // 火弾はヒョウタンの跳ねだけを大きくする（プレイヤーの反動＝立ち位置は変えない）。
     GourdRules::AddRecoil(gourd, Scale(direction, -1.0f),
                           shot.gourdRecoilDistance * (fire ? shot.fireGourdRecoilScale : 1.0f), shot.gourdRecoilFrames);
     shot.phase = GourdShotPhase::Recovery;
     shot.lastShotTick = shot.processedTick;
     shot.lastShotFire = fire;
+    shot.lastShotAwakened = awakened;
     shot.nextFireTick =
         shot.processedTick + static_cast<uint64_t>(GourdShotRules::GetRepeatFrames(shot, shot.chainShots));
     shot.recoveryEndTick = shot.processedTick + static_cast<uint64_t>(shot.recoveryFrames);
@@ -291,16 +367,17 @@ void BeginWindup(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, Player
         return;
     // 吸い込みの後隙からは撃てる。後で走る GourdSystem が後隙を続けないように、ここで打ち切る。
     GourdRules::CancelAbsorbRecovery(gourd);
+    // 目覚めた砲撃は、溜めが長い。
+    const int windupFrames = GourdShotRules::GetWindupFrames(shot);
     shot.phase = GourdShotPhase::Windup;
     shot.beginTick = shot.processedTick;
-    shot.nextFireTick = shot.beginTick + static_cast<uint64_t>(shot.windupFrames);
+    shot.nextFireTick = shot.beginTick + static_cast<uint64_t>(windupFrames);
     shot.attackBuffer = 0;
     // 発射 tick の PlayerSystem（実行順が前）が先に走るため、その境界までロックをつなぐ。
     // 発射時刻は増やさず、同じ tick の Fire が後隙のロックに置き換える。
-    PlayerRules::LockActions(player, shot.windupFrames + 1);
+    PlayerRules::LockActions(player, windupFrames + 1);
     // 押した瞬間から構えが見えるように、発射までヒョウタンを後ろへ引く。発射の反動がそこから続く。
-    GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.gourdWindupPull,
-                          shot.windupFrames);
+    GourdRules::AddRecoil(gourd, Scale(Aim(world, shot, gourd, player), -1.0f), shot.gourdWindupPull, windupFrames);
     LogPhase(shot, "Begin");
 }
 
@@ -407,7 +484,11 @@ bool ApplyHit(HIKARI::WorldView& world, const GourdShot& shot, const GourdProjec
         push = std::max(push, shot.fireHitCameraScale);
         stop = std::max(stop, shot.fireHitStopFrames);
     }
-    if (accepted && (projectile.lead || projectile.fire))
+    if (projectile.awakened) {
+        push = std::max(push, shot.awakenHitCameraScale);
+        stop = std::max(stop, shot.awakenHitStopFrames);
+    }
+    if (accepted && (projectile.lead || projectile.fire || projectile.awakened))
         damageable->Boost(push, stop);
     health = damageable->Health();
     return accepted;
@@ -430,6 +511,31 @@ void LogProjectile(const GourdShot& shot, const GourdProjectile& projectile, con
         static_cast<double>(projectile.position.z));
 }
 
+// 目覚めた弾：狙った相手の今の所へ、awakenHomingDegrees (度/秒) まで向きを変える。相手が後ろへ回ったら追わない
+// （通り過ぎた弾が引き返して回り続けない）。
+void Home(HIKARI::WorldView& world, const GourdShot& shot, GourdProjectile& projectile, float dt) {
+    if (shot.awakenHomingDegrees <= 0.0f || projectile.homing.value == 0u)
+        return;
+    const HIKARI::ObjectView target = world.FindObject(projectile.homing);
+    HIKARI::GameProjectTransform transform{};
+    if (!target.IsValid() || !target.GetWorldTransform(transform))
+        return;
+    const Vec3 to = Difference(Add(transform.position, projectile.homingOffset), projectile.position);
+    const float distance = VectorMath::Length(to);
+    if (distance < 0.5f)
+        return;
+    const Vec3 want = Scale(to, 1.0f / distance);
+    const float cosine = std::clamp(VectorMath::Dot(projectile.direction, want), -1.0f, 1.0f);
+    if (cosine <= 0.0f)
+        return;
+    const float angle = std::acos(cosine);
+    if (angle <= 1.0e-4f)
+        return;
+    const float limit = shot.awakenHomingDegrees * VectorMath::kRadiansPerDegree * dt;
+    projectile.direction =
+        Normalize(VectorMath::TurnToward(projectile.direction, want, std::min(1.0f, limit / angle)), want);
+}
+
 void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdShot& shot, GourdProjectile& projectile,
                     float dt) {
     if (projectile.spawnedTick == shot.processedTick) {
@@ -437,49 +543,79 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
         LogProjectile(shot, projectile, "ProjectileSpawn");
         return;
     }
-    const float speed = GourdShotRules::GetSpeedAtDistance(shot, projectile.distance);
-    const float step = std::min(speed * dt, std::max(0.0f, shot.range - projectile.distance));
+    // 目覚めた弾は、遠くまで同じ速さ・同じ大きさで飛び、的を追う。
+    const bool special = projectile.awakened;
+    const float range = special ? std::max(shot.awakenRange, 1.0f) : shot.range;
+    if (special)
+        Home(world, shot, projectile, dt);
+    const float speed =
+        special ? std::max(shot.awakenSpeed, 1.0f) : GourdShotRules::GetSpeedAtDistance(shot, projectile.distance);
+    const float step = std::min(speed * dt, std::max(0.0f, range - projectile.distance));
     HIKARI::GameProjectPhysicsShapeCastQuery query{};
     query.shape.type = HIKARI::GameProjectPhysicsShapeType::Sphere;
-    query.shape.radius = GourdShotRules::GetRadiusAtDistance(shot, projectile.distance);
+    query.shape.radius =
+        special ? std::max(shot.awakenRadius, 0.01f) : GourdShotRules::GetRadiusAtDistance(shot, projectile.distance);
     query.startPosition = projectile.position;
     query.direction = projectile.direction;
     query.maxDistance = step;
     query.filter.ignoredObjectHandle = projectile.ignoredPlayer.value;
     query.filter.includeTriggers = 0;
     HIKARI::GameProjectPhysicsHit hit{};
-    const bool didHit = step > 0.0f && world.GetPhysicsQueries().ShapeCast(query, hit) &&
-                        hit.objectHandle != owner.GetHandle().value &&
-                        hit.objectHandle != projectile.ignoredPlayer.value;
-    const float traveled = didHit ? std::clamp(hit.distance, 0.0f, step) : step;
-    projectile.distance = std::min(shot.range, projectile.distance + traveled);
+    const bool physicsHit = step > 0.0f && world.GetPhysicsQueries().ShapeCast(query, hit) &&
+                            hit.objectHandle != owner.GetHandle().value &&
+                            hit.objectHandle != projectile.ignoredPlayer.value;
+    // 物理の当たりを持たない的（大蛇）も、物理で当たった所までの通り道で調べる（地面や岩の向こうには当てない）。
+    const float reach = physicsHit ? std::clamp(hit.distance, 0.0f, step) : step;
+    ShotTargets::Hit target{};
+    const bool targetHit = step > 0.0f && ShotTargets::Sweep(projectile.position, projectile.direction, reach,
+                                                             query.shape.radius, shot.processedTick, target);
+    const bool didHit = physicsHit || targetHit;
+    const uint64_t hitObject = targetHit ? target.owner : hit.objectHandle;
+    const float traveled = targetHit ? target.distance : reach;
+    projectile.distance = std::min(range, projectile.distance + traveled);
     projectile.position = Add(projectile.position, Scale(projectile.direction, traveled));
-    projectile.speed = GourdShotRules::GetSpeedAtDistance(shot, projectile.distance);
-    projectile.radius = GourdShotRules::GetRadiusAtDistance(shot, projectile.distance);
-    projectile.densityScale = GourdShotRules::GetDensityAtDistance(shot, projectile.distance);
+    projectile.speed = special ? speed : GourdShotRules::GetSpeedAtDistance(shot, projectile.distance);
+    projectile.radius = special ? query.shape.radius : GourdShotRules::GetRadiusAtDistance(shot, projectile.distance);
+    projectile.densityScale = special ? 1.0f : GourdShotRules::GetDensityAtDistance(shot, projectile.distance);
     if (didHit) {
         float health = 0.0f;
-        const bool accepted = ApplyHit(world, shot, projectile, hit.objectHandle, health);
-        LogProjectile(shot, projectile, "ProjectileHit", hit.objectHandle, accepted, health);
+        bool accepted = false;
+        if (targetHit) {
+            // 威力は弾の規則のまま渡し、部位ごとの割合は的の持ち主が決める。
+            ShotTargets::Report(target, GourdShotRules::GetProjectileDamage(shot, projectile), projectile.direction,
+                                projectile.lead || projectile.fire || projectile.awakened, projectile.position,
+                                projectile.fire);
+            accepted = true;
+        } else {
+            accepted = ApplyHit(world, shot, projectile, hitObject, health);
+        }
+        LogProjectile(shot, projectile, targetHit ? "ProjectileHitTarget" : "ProjectileHit", hitObject, accepted,
+                      health);
         projectile.active = false;
         projectile.waitingForVisualUpdate = true;
-        // 遠くで当たるほど威力が落ちる規則に合わせ、命中の派手さも射程端へ向けて抑える。
-        const float farBlend = GourdShotRules::GetFalloffFraction(shot, projectile.distance);
+        // 遠くで当たるほど威力が落ちる規則に合わせ、命中の派手さも射程端へ向けて抑える（目覚めた弾は落ちない）。
+        const float farBlend = special ? 0.0f : GourdShotRules::GetFalloffFraction(shot, projectile.distance);
         // 体に重なる所で爆ぜると隠れて小さく暗く見えるので、飛んで来た距離を超えない範囲で手前へ戻す。
-        const float standoff = std::min(shot.impactStandoff, projectile.distance);
+        const float standoff =
+            std::min(special ? shot.awakenImpactStandoff : shot.impactStandoff, projectile.distance);
         const Vec3 burst = Add(projectile.position, Scale(projectile.direction, -standoff));
+        // 目覚めた弾が大蛇に当たった時に、流体の爆発も出すかは項目で決める（出さなくても、大蛇の煙の域の中で炎を噴く）。
         GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Impact, projectile.fire, burst, projectile.direction,
-                                     1.0f - (1.0f - shot.impactFarScale) * farBlend);
+                                     1.0f - (1.0f - shot.impactFarScale) * farBlend, special,
+                                     !(special && targetHit) || shot.awakenImpactOnTarget,
+                                     targetHit && target.part == ShotTargets::Part::Head);
         GourdShotFogReturn::MarkFire(shot, burst, shot.impactFireFrames);
         projectile.flashFramesLeft = shot.shellFlashFrames;
-        projectile.fadeFramesLeft = std::max(shot.shellFadeFrames, shot.shellFlashFrames);
-        AddGroundPush(world, shot, projectile.position, hit.objectHandle);
-        GourdShotFogReturn::Queue(world, shot, projectile, hit.objectHandle);
-    } else if (projectile.distance >= shot.range) {
+        // 目覚めた弾の火の玉は、尾の粒子が消えるまで資産を残す（発するのは止める）。
+        projectile.fadeFramesLeft = special ? std::max(shot.awakenCometFadeFrames, shot.shellFlashFrames)
+                                            : std::max(shot.shellFadeFrames, shot.shellFlashFrames);
+        AddGroundPush(world, shot, projectile.position, hitObject);
+        GourdShotFogReturn::Queue(world, shot, projectile, hitObject);
+    } else if (projectile.distance >= range) {
         LogProjectile(shot, projectile, "Dissipate");
         projectile.active = false;
         projectile.waitingForVisualUpdate = true;
-        projectile.fadeFramesLeft = shot.shellFadeFrames;
+        projectile.fadeFramesLeft = special ? shot.awakenCometFadeFrames : shot.shellFadeFrames;
         AddGroundPush(world, shot, projectile.position, 0);
         GourdShotFogReturn::Queue(world, shot, projectile, 0);
     } else if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick)) {
@@ -556,6 +692,7 @@ void GourdShotSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameCon
 }
 
 void GourdShotSystem::OnWorldDetached(HIKARI::WorldView& world) {
+    ShotTargets::Clear();
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView, GourdShot& shot) {
         GourdShotVisuals::Stop(world, shot);
         GourdShotFogReturn::Clear(shot);

@@ -287,7 +287,7 @@
                     9.0,
                     11.0,
                     14.0,
-                    1.0
+                    0.6
                   ],
                   "id": "emitter.839da29dce39baa29d85f78406ffa30f.c0",
                   "time": 0.0
@@ -297,7 +297,7 @@
                     4.95,
                     6.050000000000001,
                     7.700000000000001,
-                    0.7
+                    0.42
                   ],
                   "id": "emitter.839da29dce39baa29d85f78406ffa30f.c1",
                   "time": 0.15
@@ -307,7 +307,7 @@
                     1.8,
                     2.2,
                     2.8000000000000003,
-                    0.3
+                    0.18
                   ],
                   "id": "emitter.839da29dce39baa29d85f78406ffa30f.c2",
                   "time": 0.5
@@ -1763,21 +1763,21 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 10.0
+                    "value": 5.5
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sx.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.2,
-                    "value": 20.0
+                    "value": 11.0
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sx.2",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 15.0
+                    "value": 8.25
                   }
                 ],
                 "randomOffset": {
@@ -1795,21 +1795,21 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 10.0
+                    "value": 5.5
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sy.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.2,
-                    "value": 20.0
+                    "value": 11.0
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sy.2",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 15.0
+                    "value": 8.25
                   }
                 ],
                 "randomOffset": {
@@ -1827,21 +1827,21 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 10.0
+                    "value": 5.5
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sz.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.2,
-                    "value": 20.0
+                    "value": 11.0
                   },
                   {
                     "id": "emitter.839da29dce39baa29d85f78406ffa30f.sz.2",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 15.0
+                    "value": 8.25
                   }
                 ],
                 "randomOffset": {
@@ -4198,8 +4198,8 @@
           "enabled": true,
           "id": "module.basic.724cbf2edd3b1a6c39da832e3ecce9dc",
           "lifetime": {
-            "maximum": 0.8,
-            "minimum": 0.25,
+            "maximum": 0.55,
+            "minimum": 0.18,
             "mode": "RandomRange",
             "randomGroup": 0
           },
@@ -4473,7 +4473,7 @@
           "friction": 0.4000000059604645,
           "gravity": [
             0.0,
-            -12.0,
+            -22.0,
             0.0
           ],
           "id": "module.forces.19e2a4eae5648302c9a175ce2e529398",
@@ -4833,14 +4833,14 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 0.14
+                    "value": 0.063
                   },
                   {
                     "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sx.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 0.03
+                    "value": 0.0135
                   }
                 ],
                 "randomOffset": {
@@ -4858,14 +4858,14 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 1.6
+                    "value": 0.72
                   },
                   {
                     "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sy.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 0.4
+                    "value": 0.18
                   }
                 ],
                 "randomOffset": {
@@ -4883,14 +4883,14 @@
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 0.0,
-                    "value": 0.14
+                    "value": 0.063
                   },
                   {
                     "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.sz.1",
                     "inTangent": 0.0,
                     "outTangent": 0.0,
                     "time": 1.0,
-                    "value": 0.03
+                    "value": 0.0135
                   }
                 ],
                 "randomOffset": {
@@ -5032,7 +5032,7 @@
         "spawn": {
           "burstTimeline": [
             {
-              "count": 48,
+              "count": 32,
               "id": "emitter.74a420ab3d6f368de5e6eda19df636a0.burst0",
               "time": 0.0
             }
@@ -5573,7 +5573,7 @@
         },
         "renderCommon": {
           "blendMode": "Additive",
-          "colorTextureAssetGuid": "engine.vfx.texture.spark_dot",
+          "colorTextureAssetGuid": "engine.vfx.texture.particle_soft",
           "depthBias": 0.0003499999875202775,
           "depthMode": "WorldOccluded",
           "detailNoiseTextureAssetGuid": "",

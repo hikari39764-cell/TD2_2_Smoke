@@ -229,9 +229,10 @@ float3 SerpentEyeSpace(float3 value, float3 axis, float squeeze)
 }
 
 // 目 1 つの光を、視線の区間 [from, to] で足し合わせた量。目の真ん中を短い方へ横切ると 1。center は、視線が目に
-// 一番近づく所までの距離（そこまでの煙で遮る）。
+// 一番近づく所までの距離（そこまでの煙で遮る）。lengthwise は、その所の、目の長い方に沿った位置（−1〜1 が目の
+// 端から端）。crossing は、視線が目の芯にどれだけ近いか（芯を通ると 1、短い方の半径だけ離れると 1/e）。
 float SerpentEyeAmount(float3 camera, float3 ray, float3 eye, float3 axis, float squeeze, float radius, float from,
-                       float to, out float center)
+                       float to, out float center, out float lengthwise, out float crossing)
 {
     const float3 scaledRay = SerpentEyeSpace(ray, axis, squeeze);
     const float scale = max(length(scaledRay), 1.0e-3f);
@@ -239,9 +240,11 @@ float SerpentEyeAmount(float3 camera, float3 ray, float3 eye, float3 axis, float
     const float3 toEye = SerpentEyeSpace(eye - camera, axis, squeeze);
     const float along = dot(toEye, direction);
     center = along / scale;
+    lengthwise = dot(camera + ray * center - eye, axis) * (1.0f - squeeze) / max(radius, 1.0e-3f);
     const float miss = max(dot(toEye, toEye) - along * along, 0.0f);
     const float inverse = 1.0f / max(radius, 1.0e-3f);
     const float across = exp(-miss * inverse * inverse);
+    crossing = across;
     if (across < 1.0e-3f)
     {
         return 0.0f;
@@ -420,12 +423,16 @@ float4 SurfaceDepthAwarePS(SerpentVertex input) : SV_TARGET
     float eyeCenterB = 0.0f;
     float eyeAmountA = 0.0f;
     float eyeAmountB = 0.0f;
+    float eyeAlongA = 0.0f;
+    float eyeAlongB = 0.0f;
+    float eyeCrossA = 0.0f;
+    float eyeCrossB = 0.0f;
     if (eyed)
     {
         eyeAmountA = SerpentEyeAmount(camera, ray, values.row[0].xyz, values.row[4].xyz, eyeSqueeze, eyeRadius, from,
-                                      to, eyeCenterA);
+                                      to, eyeCenterA, eyeAlongA, eyeCrossA);
         eyeAmountB = SerpentEyeAmount(camera, ray, values.row[1].xyz, values.row[5].xyz, eyeSqueeze, eyeRadius, from,
-                                      to, eyeCenterB);
+                                      to, eyeCenterB, eyeAlongB, eyeCrossB);
     }
     // 頭のモデルがある時：目の光は、目が向いている側（前と外）から見た時だけ描く。後ろや反対側からは、頭に隠れる
     // （頭を流体の煙で作っている時は、煙の管の煙が無いので、こうしないと頭の後ろから目の光が透けて見える）。
@@ -549,13 +556,40 @@ float4 SurfaceDepthAwarePS(SerpentVertex input) : SV_TARGET
             break;
         }
     }
-    // 目：はっきりした形の光（縁を締める）と、まわりの淡いにじみ、真ん中の白く焼けた芯。
-    const float eyeA = smoothstep(0.3f, 0.72f, eyeAmountA) * eyeClearA;
-    const float eyeB = smoothstep(0.3f, 0.72f, eyeAmountB) * eyeClearB;
-    const float eyeSoft = eyeAmountA * eyeClearA + eyeAmountB * eyeClearB;
+    // 目：焼けた獣の目。両端がとがった細長い形で、縁は赤く締まり、瞳の側ほど明るく白く焼ける。真ん中に、レンズ形の
+    // 縦の瞳が暗く残る。熾火のように、むらがゆっくり流れ、細かく明るさが揺らぐ。まわりへは、淡くにじむだけ。
+    const float eyeTime = gSerpentTimeNoise.x;
+    const float eyeFlicker = 0.88f + 0.12f * sin(eyeTime * 21.0f) * sin(eyeTime * 6.7f + 1.3f);
     const float eyeLuminance = dot(gSerpentEye.rgb, float3(0.2126f, 0.7152f, 0.0722f));
-    shine += gSerpentEye.rgb * (eyeA + eyeB + eyeSoft * 0.18f) +
-             float3(1.0f, 0.82f, 0.55f) * (eyeLuminance * 0.8f * (eyeA * eyeA * eyeA + eyeB * eyeB * eyeB));
+    const float3 eyeHot = float3(1.0f, 0.84f, 0.56f) * (eyeLuminance * 2.4f);
+    float3 eyeLight = 0.0f.xxx;
+    {
+        const float eyeAlongs[2] = {eyeAlongA, eyeAlongB};
+        const float eyeAmounts[2] = {eyeAmountA, eyeAmountB};
+        const float eyeCrosses[2] = {eyeCrossA, eyeCrossB};
+        const float eyeClears[2] = {eyeClearA, eyeClearB};
+        for (int side = 0; side < 2; ++side)
+        {
+            const float along = eyeAlongs[side];
+            const float shape = eyeAmounts[side] * sqrt(saturate(1.0f - along * along * 0.5f));
+            const float rim = smoothstep(0.36f, 0.5f, shape);
+            const float core = smoothstep(0.58f, 0.95f, shape);
+            // 視線が芯からどれだけ離れているか（0 が芯、1 が縁）。
+            const float off = saturate(sqrt(-log(max(eyeCrosses[side], 1.0e-3f))) / 1.1f);
+            // 瞳：芯の所でいちばん広く、縁へ細くなるレンズ形。
+            const float pupilHalf = 0.1f * sqrt(saturate(1.0f - off * off)) + 0.012f;
+            const float pupil = lerp(0.05f, 1.0f, smoothstep(pupilHalf * 0.6f, pupilHalf * 1.5f, abs(along)));
+            // 虹彩：瞳の側が明るく、両端へ暗く沈む。熾火のむら（長い方に沿った縞が、ゆっくり流れる）。
+            const float iris = lerp(0.45f, 1.0f, exp(-along * along * 2.2f));
+            const float phase = side == 0 ? 0.0f : 2.1f;
+            const float mottle = 0.8f + 0.2f * sin(along * 9.0f + phase + sin(eyeTime * 1.7f + phase) * 1.4f) *
+                                            sin(off * 6.0f - eyeTime * 2.3f + phase);
+            eyeLight += (gSerpentEye.rgb * (rim * iris) + eyeHot * (core * iris * iris)) *
+                        (pupil * mottle * eyeClears[side]);
+        }
+    }
+    const float eyeSoft = eyeAmountA * eyeClearA + eyeAmountB * eyeClearB;
+    shine += eyeLight * eyeFlicker + gSerpentEye.rgb * (eyeSoft * 0.1f);
 
     const float opacity = 1.0f - transmittance;
     if (opacity <= 0.002f && dot(shine, 1.0f.xxx) <= 1.0e-4f)

@@ -1,0 +1,14 @@
+{
+  "displayName": "GourdAwakenMuzzle",
+  "guid": "dafb11a2a97a4cb11663a7292ea1290e",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/GourdAwakenMuzzle.hvfx",
+  "type": "VfxEffect"
+}

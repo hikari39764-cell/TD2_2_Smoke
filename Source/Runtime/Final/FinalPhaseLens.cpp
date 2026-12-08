@@ -24,6 +24,7 @@ constexpr int kPriority = Feedback::kBreakPriority - 10;
 constexpr int kBarOrder = 90;
 constexpr std::string_view kFocusPrefix = "Focus:";
 constexpr std::string_view kBlurPrefix = "Blur:";
+constexpr std::string_view kChasePrefix = "Chase:";
 
 // 「:」で区切った数を、前から順に読む（読めない所は、渡された値のまま）。
 void ReadValues(std::string_view text, float* values, size_t count) {
@@ -44,11 +45,11 @@ float Blend(float now, bool wanted, float unscaledSeconds, float fadeSeconds) {
 }
 
 // seconds が入っている区間のうち、後から始まった物。
-const FinalLensClip* ClipAt(const FinalLensClips& clips, float seconds, bool blur) {
+const FinalLensClip* ClipAt(const FinalLensClips& clips, float seconds, FinalLensClipKind kind) {
     const FinalLensClip* best = nullptr;
     for (size_t index = 0; index < clips.count; ++index) {
         const FinalLensClip& clip = clips.items[index];
-        if (clip.blur != blur || seconds < clip.start || seconds > clip.start + clip.length)
+        if (clip.kind != kind || seconds < clip.start || seconds > clip.start + clip.length)
             continue;
         if (best == nullptr || clip.start >= best->start)
             best = &clip;
@@ -81,25 +82,30 @@ void SubmitBars(HIKARI::WorldView& world, const FinalLensSettings& settings, flo
 bool FinalPhaseLens::AddClip(FinalLensState& lens, std::string_view name, float start, float length) {
     const bool focus = name.starts_with(kFocusPrefix);
     const bool blur = name.starts_with(kBlurPrefix);
-    if (!focus && !blur)
+    const bool chase = name.starts_with(kChasePrefix);
+    if (!focus && !blur && !chase)
         return false;
     if (lens.clips.count >= lens.clips.items.size())
         return true;
     FinalLensClip clip;
     clip.start = start;
     clip.length = std::max(length, 0.0f);
-    clip.blur = blur;
+    clip.kind = focus ? FinalLensClipKind::Focus : blur ? FinalLensClipKind::Blur : FinalLensClipKind::Chase;
     if (focus) {
         float values[3] = {0.0f, -1.0f, 1.0f};
         ReadValues(name.substr(kFocusPrefix.size()), values, 3);
         clip.a0 = values[0];
         clip.a1 = values[1] > 0.0f ? values[1] : values[0];
         clip.b0 = values[2];
-    } else {
+    } else if (blur) {
         float values[2] = {0.0f, 0.0f};
         ReadValues(name.substr(kBlurPrefix.size()), values, 2);
         clip.a0 = values[0];
         clip.b0 = values[1];
+    } else {
+        float values[1] = {1.0f};
+        ReadValues(name.substr(kChasePrefix.size()), values, 1);
+        clip.a0 = std::max(values[0], 0.0f);
     }
     lens.clips.items[lens.clips.count++] = clip;
     return true;
@@ -113,7 +119,7 @@ void FinalPhaseLens::Submit(HIKARI::WorldView& world, const FinalLensSettings& s
         SubmitBars(world, settings, lens.bars);
 
     // ピント：区間の中は、距離を始め → 終わりへなめらかに寄せる。
-    const FinalLensClip* focus = showing ? ClipAt(lens.clips, seconds, false) : nullptr;
+    const FinalLensClip* focus = showing ? ClipAt(lens.clips, seconds, FinalLensClipKind::Focus) : nullptr;
     const bool focused = focus != nullptr && focus->b0 > 0.0f && focus->a0 > 0.0f;
     lens.focusWeight = Blend(lens.focusWeight, focused, unscaledSeconds, settings.focusFadeSeconds);
     if (focused && lens.focusWeight > 0.0f) {
@@ -135,13 +141,25 @@ void FinalPhaseLens::Submit(HIKARI::WorldView& world, const FinalLensSettings& s
         (void)world.GetCamera().SubmitDepthOfField(request);
     }
 
+    // 追い撮りのぶれ：区間（Chase）の中はその強さ、外は 0。動きのぼかしと同じ長さで実時間で寄せる（溜めの後の強めも
+    // なめらかに）。
+    const FinalLensClip* chase = showing ? ClipAt(lens.clips, seconds, FinalLensClipKind::Chase) : nullptr;
+    const float wantChase = chase != nullptr ? chase->a0 : 0.0f;
+    const float chaseEase =
+        settings.motionBlurBlendSeconds > 0.0f
+            ? std::clamp(std::max(0.0f, unscaledSeconds) / settings.motionBlurBlendSeconds, 0.0f, 1.0f)
+            : 1.0f;
+    lens.chase = VectorMath::Lerp(lens.chase, wantChase, chaseEase);
+    if (lens.chase < 1.0e-3f)
+        lens.chase = 0.0f;
+
     // 動きのぼかし：区間（Blur）の中はその強さ、ほかは既定の値。実時間で寄せる。
     if (!showing || !(settings.motionBlurShutter > 0.0f) || !(settings.motionBlurMaxPixels > 0.0f)) {
         lens.shutter = -1.0f;
         lens.pixels = -1.0f;
         return;
     }
-    const FinalLensClip* blur = ClipAt(lens.clips, seconds, true);
+    const FinalLensClip* blur = ClipAt(lens.clips, seconds, FinalLensClipKind::Blur);
     const float wantShutter = blur != nullptr ? blur->a0 : settings.motionBlurShutter;
     const float wantPixels = blur != nullptr ? blur->b0 : settings.motionBlurMaxPixels;
     if (lens.shutter < 0.0f || !(settings.motionBlurBlendSeconds > 0.0f)) {

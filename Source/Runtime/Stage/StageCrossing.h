@@ -15,18 +15,14 @@ struct StageCrossing : HIKARI::Component {
     FIELD(HIKARI::Entity, fogBox, {}, "霧で覆う範囲の物体（位置・向き・大きさが霧の箱）")
     FIELD(HIKARI::Entity, respawnPoint, {},
           "渡った後に負けた時、やり直しで始める所（物体の位置と向き。空ならやり直しは初めの所から）")
-    FIELD(float, coverSeconds, 4.0f, "霧が濃くなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f), HIKARI::Step(0.1f),
-          HIKARI::Group("霧"))
-    FIELD(HIKARI::Color3, fogColor, (HIKARI::Color3{0.92f, 0.93f, 0.95f}), "霧の色")
-    FIELD(float, fogDensity, 0.18f, "霧の濃さ（1 m あたり。0.18 で 20 m 先がほぼ見えない）", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, fogScattering, 2.5f, "霧の明るさ（光を散らす強さ）", HIKARI::Range(0.0f, 8.0f), HIKARI::Step(0.05f))
-    FIELD(float, fogEdgeFalloff, 0.5f, "箱の縁で薄くなる幅（箱の半分の長さに対する割合）", HIKARI::Range(0.0f, 1.0f),
-          HIKARI::Step(0.01f))
-    FIELD(float, fogNoiseStrength, 0.8f, "濃さのむら（0 で一様）", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
-    FIELD(float, fogNoiseScale, 0.02f, "むらの細かさ（1 m あたりの繰り返し。小さいほど大きな塊）",
-          HIKARI::Range(0.001f, 100.0f), HIKARI::Step(0.001f))
-    FIELD(HIKARI::Vec3, fogWind, (HIKARI::Vec3{1.5f, 0.0f, 0.5f}), "むらが流れる向きと速さ (m/秒)")
+    static constexpr float coverSeconds = 4.0f; // 霧が濃くなりきるまで (秒)
+    FIELD(HIKARI::Color3, fogColor, (HIKARI::Color3{0.92f, 0.93f, 0.95f}), "霧の色", HIKARI::Group("霧"))
+    static constexpr float fogDensity = 0.18f;      // 霧の濃さ（1 m あたり。0.18 で 20 m 先がほぼ見えない）
+    static constexpr float fogScattering = 2.5f;    // 霧の明るさ（光を散らす強さ）
+    static constexpr float fogEdgeFalloff = 0.5f;   // 箱の縁で薄くなる幅（箱の半分の長さに対する割合）
+    static constexpr float fogNoiseStrength = 0.8f; // 濃さのむら（0 で一様）
+    static constexpr float fogNoiseScale = 0.02f;   // むらの細かさ（1 m あたりの繰り返し。小さいほど大きな塊）
+    static constexpr HIKARI::Vec3 fogWind = HIKARI::Vec3{1.5f, 0.0f, 0.5f}; // むらが流れる向きと速さ (m/秒)
 
     // 渡り終えたか。
     STATE(bool, crossed, false)

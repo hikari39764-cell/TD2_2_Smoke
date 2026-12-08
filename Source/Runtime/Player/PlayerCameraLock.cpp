@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "HIKARI/Project/ActionViews.h"
+#include "HIKARI/Game/Ui.h"
 #include "HIKARI/Project/UiView.h"
 #include "../Common/UiLayout.h"
 #include "PlayerRules.h"
@@ -73,10 +74,14 @@ float ComposedYaw(const Player& player, Vec3 pivot, float lineYaw, const LockSho
     const float error = std::remainder(wantedYaw - player.cameraYaw, kTau);
     const float drift = ScreenShare(pivot, player.cameraYaw, shot, point) - ScreenShare(pivot, wantedYaw, shot, point);
     const bool outward = drift * shot.side < 0.0f;
-    const float dead = outward ? player.lockScreenDeadZone : player.lockScreenDeadZoneInner;
+    const PlayerGiantLock& giant = player.giantLock;
+    const float dead = giant.active ? (outward ? giant.deadZone : giant.deadZoneInner)
+                                    : (outward ? player.lockScreenDeadZone : player.lockScreenDeadZoneInner);
+    const float soft = giant.active ? giant.softZone : player.lockScreenSoftZone;
     const float size = std::abs(drift);
-    float share = size > kMinimumDriftSize ? FollowShare(size, dead, player.lockScreenSoftZone) / size : 1.0f;
-    const float maxLeft = player.lockScreenDeadZoneMaxAngle * kRadiansPerDegree;
+    float share = size > kMinimumDriftSize ? FollowShare(size, dead, soft) / size : 1.0f;
+    const float maxLeft =
+        (giant.active ? giant.deadZoneMaxAngle : player.lockScreenDeadZoneMaxAngle) * kRadiansPerDegree;
     if (std::abs(error) > maxLeft)
         share = std::max(share, 1.0f - maxLeft / std::abs(error));
     return player.cameraYaw + error * share;
@@ -101,6 +106,9 @@ bool LockPoint(HIKARI::WorldView& world, const Player& player, Vec3& outPoint) {
     if (!target.IsValid() || !target.GetWorldTransform(transform))
         return false;
     outPoint = PlayerRules::LockAimPoint(player, transform.position);
+    // 大きい相手：カメラは相手の側が決めた点を向く（照準は物体の位置のまま）。
+    if (player.giantLock.active)
+        outPoint = player.giantLock.aimPoint;
     return true;
 }
 
@@ -115,6 +123,13 @@ LockFraming StepLockFraming(Player& player, bool composing, float flatDistance, 
     const float n = player.lockNearness;
     const float w = player.lockAmount;
     LockFraming framing;
+    if (player.giantLock.active) {
+        const PlayerGiantLock& giant = player.giantLock;
+        framing.distanceAdd = w * (giant.distance - player.cameraDistance);
+        framing.rise = w * giant.rise;
+        framing.lookUp = w * giant.lookUp * kRadiansPerDegree;
+        return framing;
+    }
     framing.distanceAdd =
         w * (Lerp(player.lockCameraDistanceFar, player.lockCameraDistanceNear, n) - player.cameraDistance);
     framing.rise = w * Lerp(player.lockPivotRiseFar, player.lockPivotRiseNear, n);
@@ -268,23 +283,38 @@ void TrackTarget(Player& player, const CameraLimits& limits, Vec3 targetPoint, f
         if (player.lockReacquiring)
             StepReacquire(player, aimYaw, flatDistance, yawSeconds, yawMaxSpeed);
     }
-    if (flatDistance > kMinimumAimDistance)
+    float pitchFollow = player.lockPitchFollow;
+    bool holdYaw = false;
+    if (shot != nullptr && player.giantLock.active) {
+        // 大きい相手：距離の段で決めた見下ろし・見上げの限度・回る速さ。真上を通る・縁の下に隠れた間は向きを変えない。
+        const PlayerGiantLock& giant = player.giantLock;
+        yawSeconds = giant.yawSeconds;
+        yawMaxSpeed = giant.yawMaxSpeed;
+        basePitch = giant.pitch;
+        minPitch = giant.minPitch;
+        pitchFollow = giant.pitchFollow;
+        holdYaw = giant.holdYaw;
+    }
+    if (holdYaw)
+        player.cameraYawVelocity = 0.0f;
+    else if (flatDistance > kMinimumAimDistance)
         player.cameraYaw = SmoothDampAngle(player.cameraYaw, aimYaw, player.cameraYawVelocity, yawSeconds,
                                            yawMaxSpeed * kRadiansPerDegree, dt);
     const float elevation = std::atan2(targetPoint.y - pivot.y, flatDistance + player.cameraDistance);
     const float wantedPitch =
-        std::clamp(basePitch * kRadiansPerDegree - elevation * player.lockPitchFollow,
+        std::clamp(basePitch * kRadiansPerDegree - elevation * pitchFollow,
                    std::min(minPitch, limits.maxPitch) * kRadiansPerDegree, limits.maxPitch * kRadiansPerDegree);
     player.cameraPitchNow = SmoothDamp(player.cameraPitchNow, wantedPitch, player.cameraPitchVelocity,
                                        player.lockPitchSeconds, kNoSpeedLimit, dt);
 }
 
-// ロックの印：見る点に小さいひし形（縁取り付き）を出す。画面の大きさ・縦横比は直前に描けた画面の
+// ロックの印：見る点に印の絵（lockMarkerImage。無ければ縁取り付きの小さいひし形）を出す。不透明度は
+// lockMarkerOpacity から 1 までをゆっくり行き来する。画面の大きさ・縦横比は直前に描けた画面の
 // 写し（TryGetViewSnapshot）から、姿勢と画角はこのフレームに出した値を使う（写しの姿勢は 1 フレーム遅れるので、
 // 回っている間に印が対象からずれないように）。写しが無い時は 1920×1080 とみなす。
 // 出した印の位置（1920×1080 の画面の画素）は player.lockMarkerX・Y（出していない時は負。確かめの記録用）。
 void DrawLockMarker(HIKARI::WorldView& world, Player& player, const HIKARI::GameProjectCameraPose& pose, bool show,
-                    Vec3 point) {
+                    Vec3 point, float dt) {
     constexpr uint64_t kMarkerEdgeId = 0x5444325010ull;
     constexpr uint64_t kMarkerId = 0x5444325011ull;
     constexpr int kMarkerOrder = 50;
@@ -295,8 +325,11 @@ void DrawLockMarker(HIKARI::WorldView& world, Player& player, const HIKARI::Game
     const Vec3 kEdgeColor{0.05f, 0.04f, 0.04f};
     constexpr float kEdgeOpacityShare = 0.6f;
     player.lockMarkerX = player.lockMarkerY = -1.0f;
-    if (!show || player.lockMarkerOpacity <= 0.0f || player.lockMarkerSize <= 0.0f)
+    if (!show || player.lockMarkerOpacity <= 0.0f || player.lockMarkerSize <= 0.0f) {
+        player.lockMarkerClock = 0.0f;
         return;
+    }
+    player.lockMarkerClock += dt;
     HIKARI::GameProjectCameraViewSnapshot snapshot{};
     if (!world.GetCamera().TryGetViewSnapshot(snapshot) || snapshot.uiLogicalWidth == 0u ||
         snapshot.uiLogicalHeight == 0u) {
@@ -338,10 +371,21 @@ void DrawLockMarker(HIKARI::WorldView& world, Player& player, const HIKARI::Game
         request.tint = {color.x, color.y, color.z, opacity};
         world.GetUi().SubmitSprite(UiLayout::kSolidTexture, request);
     };
+    // 出始め（時計 0）は不透明度の値から、ゆっくり 1 まで上がって戻る。
+    const float breath =
+        0.5f - 0.5f * std::cos(player.lockMarkerClock * player.lockMarkerBreathRate * 2.0f * VectorMath::kPi);
+    const float opacity = player.lockMarkerOpacity + (1.0f - player.lockMarkerOpacity) * breath;
+    if (player.lockMarkerImage.IsSet()) {
+        const float side = player.lockMarkerImageSize;
+        HIKARI::Ui::ImageStyle style{};
+        style.tint = {1.0f, 1.0f, 1.0f, opacity};
+        (void)HIKARI::Ui::Image(player.lockMarkerImage, x - side * 0.5f, y - side * 0.5f, side, side, style);
+        return;
+    }
     const float size = player.lockMarkerSize;
-    diamond(kMarkerEdgeId, kMarkerOrder, size + kEdgePixels, kEdgeColor, player.lockMarkerOpacity * kEdgeOpacityShare);
+    diamond(kMarkerEdgeId, kMarkerOrder, size + kEdgePixels, kEdgeColor, opacity * kEdgeOpacityShare);
     const HIKARI::Color color = player.lockMarkerColor;
-    diamond(kMarkerId, kMarkerOrder + 1, size, {color.r, color.g, color.b}, player.lockMarkerOpacity);
+    diamond(kMarkerId, kMarkerOrder + 1, size, {color.r, color.g, color.b}, opacity);
 }
 
 } // namespace Project_TD2_2::PlayerCameraDetail

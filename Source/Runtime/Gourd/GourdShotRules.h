@@ -28,6 +28,13 @@ public:
     static HIKARI::GameProjectFloat3 GetAimDirection(const GourdShot& shot);
     // 炎の流体域の枠を count 個譲る（ほかの機能の斬撃のエフェクトが使う。描画のフレームごとに入れ直す）。
     static void ReserveFluidDomains(GourdShot& shot, size_t count);
+    // 最終段階の目覚めた砲撃にする・戻す（第 3 段階の規則が毎 tick 入れる）。
+    static void SetAwakened(GourdShot& shot, bool awakened);
+    // いま撃てば目覚めた弾になるか。
+    static bool IsAwakened(const GourdShot& shot);
+    // いまの構えの前隙 (F) と、一発の煙消費（目覚めている間は、その値）。
+    static int GetWindupFrames(const GourdShot& shot);
+    static float GetSmokeCost(const GourdShot& shot);
 };
 
 } // namespace Project_TD2_2

@@ -24,7 +24,6 @@ constexpr uint64_t kBodyBase = 10u;
 constexpr uint64_t kFlashBase = 40u;
 constexpr uint64_t kBoltBase = 44u;
 constexpr uint64_t kBreachBase = 60u;
-constexpr uint64_t kRoarId = 71u;
 constexpr uint64_t kBowBase = 80u;
 constexpr uint64_t kBoltBurstBase = 90u;
 constexpr uint64_t kPopBase = 100u;
@@ -36,10 +35,87 @@ constexpr uint64_t kWispBase = 130u;
 constexpr uint64_t kSinkId = 150u;
 constexpr uint64_t kPullBase = 151u;
 constexpr uint64_t kSwirlBase = 156u;
+// 輪の壁：滑る源の煙、割れ目の光、叩きつけた所から両側へ走る割れ目（それぞれ kWallSeepLimit・片側 kWallRunLimit まで）。
+constexpr uint64_t kWallBase = 170u;
+constexpr uint64_t kWallGlowBase = 184u;
+constexpr uint64_t kWallRunBase = 198u;
+constexpr int kWallSeepLimit = 12;
+// 輪の内側へ漂う壁の煙を消す球。
+constexpr uint64_t kWallDrainId = 205u;
+// 頭が地面に叩きつけられた時：外へ滑る源（kSlamLimit まで）、真ん中の湧き出し、地の霧を押しのける押し。
+constexpr uint64_t kSlamBase = 220u;
+constexpr uint64_t kSlamSwellId = 229u;
+constexpr uint64_t kSlamFogId = 230u;
+constexpr int kSlamLimit = 8;
+// 外へ滑る源を、地面からこの高さに置く (m)。
+constexpr float kSlamLift = 0.5f;
+// 逆吸い：口が地の霧を吸い込む力、口の前の霧を口へ引く力。
+constexpr uint64_t kInhaleSinkId = 210u;
+// 隙の間に頭の中へ灯す熱い煙、頭への命中の押しと光。
+constexpr uint64_t kExposeCoreId = 240u;
+constexpr uint64_t kHitBurstId = 241u;
+constexpr uint64_t kHitFlashId = 242u;
+// 頭の中に灯す熱い煙を置く所（煙の頭の形のモデルの 1 単位。横・上・前。両目の間の奥）。命中で光る熱い煙の球の
+// 半径（吹き飛ばす範囲に対する割合）と、隙の外の命中で押す範囲（同じ）。
+constexpr Vec3 kExposeCoreAt{0.0f, 0.15f, 0.9f};
+constexpr float kHitFlashShare = 0.4f;
+constexpr float kGuardPuffShare = 0.6f;
+// 頭の火：燃料を入れる点（煙の頭の形のモデルの 1 単位。モデルの原点から前・上・横へ。頭は後ろ −1.1 から鼻先 2.4、
+// 半幅 1.35、上 0.9・下 −0.9）と、球の大きさ・量の倍率。口の線に沿って、鼻先の下に 1 つ・両側の唇に 2 つ・口の端に
+// 2 つ、頭の上から首の後ろへ（たてがみ）5 つ。吠えた後に火が強いままの秒。たてがみの火が後ろへ流れる速さ（上へ昇る
+// 速さに対する割合）。
+constexpr uint64_t kFireBase = 250u;
+struct FirePoint {
+    float forward;
+    float up;
+    float side;
+    float size;
+    float amount;
+    bool crest;
+};
+constexpr FirePoint kFirePoints[] = {
+    {2.15f, -0.4f, 0.0f, 0.8f, 1.0f, false},   {1.55f, -0.5f, 0.55f, 0.9f, 1.0f, false},
+    {1.55f, -0.5f, -0.55f, 0.9f, 1.0f, false}, {0.8f, -0.4f, 1.05f, 0.9f, 0.8f, false},
+    {0.8f, -0.4f, -1.05f, 0.9f, 0.8f, false},  {0.2f, 0.9f, 0.0f, 0.9f, 0.8f, true},
+    {-0.3f, 0.94f, 0.0f, 1.0f, 1.0f, true},    {-0.8f, 0.94f, 0.0f, 1.1f, 1.0f, true},
+    {-1.3f, 0.9f, 0.0f, 1.1f, 0.9f, true},     {-1.9f, 0.8f, 0.0f, 1.0f, 0.7f, true},
+};
+constexpr float kRoarFireSeconds = 1.5f;
+// ブレス：口先（煙の頭の形のモデルの 1 単位。横・上・前）と、火・黒煙・先の火を入れる所の間（頭の大きさに対する倍率）。
+constexpr uint64_t kBreathJetBase = 262u;
+// 体のかすかな火（熱い煙を入れる枠）。
+constexpr uint64_t kEmberBase = 270u;
+constexpr Vec3 kBreathMouthAt{0.0f, -0.35f, 2.25f};
+constexpr float kBreathSmokeAhead = 0.7f;
+constexpr float kBreathFarAhead = 1.9f;
+// ブレスの流れのエフェクトを、吐き終えてから残す秒（黒煙の粒の寿命より長く）。
+constexpr float kBreathLingerSeconds = 3.6f;
+// 逆吸いの、口へ流れ込む土ぼこりのエフェクト：向ける地面の点の、地面からの高さ (m)。
+constexpr float kInhaleFlowLift = 1.0f;
+// 逆吸いで吸っている間、口の線の火を口の奥へ引き込む速さ（ふだん噴き出す速さに対する割合）。
+constexpr float kInhaleFireBack = 0.6f;
+constexpr float kCrestBackShare = 1.2f;
+// 頭の火が顔の方へ燃え広がり始める火の強さ（これより弱い間は、後ろ頭だけ）。
+constexpr float kFireSpreadFrom = 0.45f;
+constexpr uint64_t kInhalePullBase = 211u;
+constexpr int kWallRunLimit = 3;
+// 走る割れ目が通った所から、壁の源の煙が出始めるまでのぼかし（ラジアン）。
+constexpr float kWallRunEdge = 0.35f;
+// 輪の壁の源を、地面からこの高さに置く (m)。割れ目の光は、もっと地面すれすれ。
+constexpr float kWallSeepLift = 0.4f;
+constexpr float kWallGlowLift = 0.15f;
+// 弱った体の穴になる節を決める種。
+constexpr uint32_t kHoleSeed = 0x4f1e7a2du;
+// 弱った時の穴を空ける節と、体の中の稲光を入れる所は、体の前の方だけ（頭からの、長さに対する割合）。後ろは細くて
+// 煙が薄いので、穴や熱い煙が入ると、体が透けて見える。
+constexpr float kHoleFrontShare = 0.7f;
+constexpr float kFlashFrontShare = 0.65f;
 // 体から煙を噴き出させる送り物を使い回す数。
 constexpr uint32_t kPopSlots = 3u;
 // 頭の進んだ道のりを巻き戻す長さ (m。数が大きくなって刻みが粗くならないように)。
 constexpr float kTravelWrap = 4096.0f;
+// 体に付いて動く域の狙いを、背骨の上でならす点の数。
+constexpr int kAnchorSamples = 8;
 
 // 頭のすぐ後ろで、煙を外へ押しのける点の数。
 constexpr int kBowPoints = 3;
@@ -116,6 +192,14 @@ constexpr float kSolidFlashOff = 0.5f;
 constexpr float kSolidFlashSize = 0.6f;
 
 constexpr int kFlashSlots = 3;
+// 体のかすかな火：同時に入れる所の数、1 秒に入れ替わる回数、背骨からの距離と球の大きさ（どちらも煙の体の太さに対して）、
+// 強さ（bodyEmber に掛ける）、昇る速さ (m/秒)。
+constexpr int kEmberSlots = 6;
+constexpr float kEmberRate = 3.0f;
+constexpr float kEmberOff = 0.7f;
+constexpr float kEmberSize = 0.35f;
+constexpr float kEmberStrength = 20.0f;
+constexpr float kEmberRise = 2.0f;
 constexpr int kBreachPoints = 8;
 // 注入の強さの上限（エンジンの上限は 10000）。
 constexpr float kStrengthLimit = 4000.0f;
@@ -127,11 +211,20 @@ constexpr float kMinPassSpeed = 10.0f;
 constexpr float kArcPower = 1.35f;
 // 演出の太さと、煙の管の芯の太さを変える速さ（秒）。
 constexpr float kRadiusSeconds = 1.2f;
+// 入りの演出の太い体から、島の上の戦いの太さへ細らせる速さ（秒。速いと、外側の煙がまとめて剥がれて散る）。
+constexpr float kArenaRadiusSeconds = 3.0f;
 constexpr float kCoreSeconds = 0.5f;
-// 体に付いて動く域：頭が速すぎる状態がこの秒より続いたら、域を消す。
+// 体に付いて動く域：胴が速すぎる状態がこの秒より続いたら、域を消す（島の上の戦いは、突きの短い間では消さない）。
 constexpr float kBodyFastSeconds = 0.25f;
-// 吠えた時の押しを出す間（吠えた tick からの秒）。
-constexpr float kRoarWindow = 0.25f;
+constexpr float kArenaFastSeconds = 0.7f;
+// 流体が煙を入れられない首（域の端から出た所）を煙の管で見せる：これより長く空いたら見せ始める (m)、出し入れの秒。
+constexpr float kTubeGapMeters = 3.0f;
+constexpr float kTubeSeconds = 0.25f;
+constexpr float kTubeHoldSeconds = 0.8f;
+// 見せている首の管を縮める速さ (m/秒。伸ばすのはすぐ)。
+constexpr float kTubeShrinkSpeed = 15.0f;
+// 体に付いて動く域の狙いの所（頭からの割合）を、ふだんの値と、頭がプレイヤーのそばへ来ている間の値の間で寄せる秒。
+constexpr float kAnchorShareSeconds = 0.9f;
 // 胴と尾の煙の源：前のフレームからこれより大きく跳んだ源は、出し直す（動かすと、エンジンが前の所からの線分を掃いて
 // 煙を入れるので、跳んだ先まで煙の筋が引かれる）。頭の速さ × フレームの秒 × 倍率と、下限 (m)。
 constexpr float kChunkJumpScale = 3.0f;
@@ -248,7 +341,8 @@ struct Sender {
     SerpentFluidState& fluid;
     int sent = 0;
 
-    void Emit(uint64_t id, Vec3 position, float radius, float strength, Vec3 velocity, float heat) {
+    void Emit(uint64_t id, Vec3 position, float radius, float strength, Vec3 velocity, float heat,
+              uint32_t channels = FluidChannels::kSerpentBody) {
         if (strength <= 0.0f || radius <= 0.0f)
             return;
         HIKARI::GameProjectFluidInteraction emit{};
@@ -257,18 +351,34 @@ struct Sender {
         emit.extents = {std::max(radius, 0.01f), std::max(heat, 0.0f), 0.0f};
         emit.direction = velocity;
         emit.strength = std::min(strength, kStrengthLimit);
-        emit.channels = FluidChannels::kSerpentBody;
+        emit.channels = channels;
         FluidSubmit::Send(world, owner, id, emit, fluid.accepted);
         ++sent;
     }
 
+    // 燃料（域の燃焼が、炎と煤の煙にする）。heat は入れる時の温度（域の燃え始める温度より上なら、すぐ燃える）。
+    void Fuel(uint64_t id, Vec3 position, float radius, float strength, Vec3 velocity, float heat, uint32_t channels) {
+        if (strength <= 0.0f || radius <= 0.0f)
+            return;
+        HIKARI::GameProjectFluidInteraction fuel{};
+        fuel.kind = HIKARI::GameProjectFluidInteractionKind::Fuel;
+        fuel.position = position;
+        fuel.extents = {std::max(radius, 0.01f), std::max(heat, 0.0f), 0.0f};
+        fuel.direction = velocity;
+        fuel.strength = std::min(strength, kStrengthLimit);
+        fuel.channels = channels;
+        FluidSubmit::Send(world, owner, id, fuel, fluid.accepted);
+        ++sent;
+    }
+
     // 一度きりの押し：direction（長さ 1）へ speed (m/秒)。direction が 0 なら、中心から外へ広がる。
-    void Burst(uint64_t id, Vec3 position, float radius, float speed, Vec3 direction = {}) {
+    void Burst(uint64_t id, Vec3 position, float radius, float speed, Vec3 direction = {},
+               uint32_t channels = FluidChannels::kSerpentBody) {
         if (speed <= 0.0f || radius <= 0.0f)
             return;
         FluidSubmit::Send(world, owner, id,
                           FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Impulse, position, radius,
-                                            direction, speed, FluidChannels::kSerpentBody),
+                                            direction, speed, channels),
                           fluid.accepted);
         ++sent;
     }
@@ -280,11 +390,17 @@ void StopOne(HIKARI::WorldView& world, HIKARI::GameProjectVfxPlaybackHandle& han
     handle = {};
 }
 
-// 頭の煙（頭のモデルの輪郭に煙を満たす、頭に付いて動く細かい域）を出す・置き直す。amount は、煙の量の倍率。
-void PlaceHead(HIKARI::WorldView& world, const SerpentState& serpent, SerpentLook& look, float radius, float amount) {
+// 頭の煙（頭のモデルの輪郭に煙を満たす、頭に付いて動く細かい域）を出す・置き直す。amount は頭を包む煙の量の倍率、
+// eyes は目の熱い煙の量の倍率（隙の間に包む煙を薄くしても、目は暗くしない）、fire は頭の輪郭に沿って燃える燃料の量の
+// 倍率（資産の Head Fire の源）、spread はその火が頭の後ろから前へ広がっている割合（0〜1。1 で顔まで燃える）。
+void PlaceHead(HIKARI::WorldView& world, const SerpentState& serpent, SerpentLook& look, float radius, float amount,
+               float eyes, float fire, float spread) {
     HIKARI::GameProjectVfxPlaybackHandle& handle = look.state.fluid.headVfx;
     HIKARI::GameProjectVfxParameterOverrides parameters{};
     VfxParameters::SetFloat(parameters, "input.amount", amount);
+    VfxParameters::SetFloat(parameters, "input.eyes", eyes);
+    VfxParameters::SetFloat(parameters, "input.fire", fire);
+    VfxParameters::SetFloat(parameters, "input.spread", spread);
     const bool playing = handle.IsValid();
     if (!VfxPlayback::PlayOrUpdate(world, handle, look.coreHeadSmokeEffect,
                                    SerpentBodyModels::HeadTransform(serpent, look, radius), parameters) &&
@@ -322,7 +438,13 @@ Vec3 Limited(Vec3 vector, float limit) {
 // 一緒に滑る。域は回さない（回すと、中の煙が域と一緒に振り回される）。
 void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, SerpentLook& look, float dt) {
     SerpentFluidState& fluid = look.state.fluid;
-    const Vec3 target = path.Smooth(length * Clamp01(look.fluidBodyAnchorShare));
+    // 狙いは、背骨の 1 点ではなく、fluidBodyAnchorWindow の長さにわたる平均（体を伝う波で域が左右へ振られない）。
+    const float anchor = length * Clamp01(fluid.anchorShare);
+    const float window = std::min(std::max(look.fluidBodyAnchorWindow, 0.0f), 2.0f * std::min(anchor, path.total - anchor));
+    Vec3 target{};
+    for (int k = 0; k < kAnchorSamples; ++k)
+        target = Add(target, path.Smooth(anchor + window * ((static_cast<float>(k) + 0.5f) / kAnchorSamples - 0.5f)));
+    target = Scale(target, 1.0f / static_cast<float>(kAnchorSamples));
     if (fluid.bodyPlaced && Length(Difference(target, fluid.bodyCenter)) > look.fluidBodyRestartMeters) {
         // 煙の入った域は、一気に動かさない（中の煙がまるごと付いて来る）。域を消して、空の域を狙いの所へ出し直す。
         GameLog::InfoBounded<200>("Serpent", "FluidBodyRestart gap=%.1f target=(%.1f,%.1f,%.1f)",
@@ -336,6 +458,9 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
         fluid.bodyCenter = target;
         fluid.bodyVelocity = {};
         fluid.bodyPlaced = true;
+        fluid.bodyAgeSeconds = 0.0f;
+        GameLog::InfoBounded<160>("Serpent", "FluidBodyPlace target=(%.1f,%.1f,%.1f)", static_cast<double>(target.x),
+                                  static_cast<double>(target.y), static_cast<double>(target.z));
     } else if (dt > 1.0e-5f) {
         // 狙いが進む速さをならして先に進めてから、ずれを縮める（規則の tick と描画のフレームの数が違っても、域が
         // なめらかに動く。エンジンは域の動きから、煙を置いて行く風を見積もる）。域が動ける速さより速い狙いの動き
@@ -352,12 +477,21 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
         fluid.bodyCenter = Add(fluid.bodyCenter, Limited(Difference(wanted, fluid.bodyCenter), maxSpeed * dt));
     }
     fluid.bodyTarget = target;
+    fluid.bodyAgeSeconds += std::max(dt, 0.0f);
     Place(world, fluid.bodyVfx, look.fluidBodyEffect, fluid.bodyCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
 }
 
 // 体に付いて動く域の中で、その点に煙を入れてよい割合。域の端には、煙を吸って消す丸い殻（資産の Edge Absorb）が
 // あるので、その内側の丸い境（域の中心から面までを 1 として fluidBodyEmitShare）の手前 fluidEdgeFade (m) で 0 へ絞る。
 float InsideBody(const SerpentLook& look, Vec3 world) {
+    // 巻き付いた後の動かない域：端の吸い込みの殻が無いので、箱の面の手前 fluidCoilEdgeFade で絞るだけ。
+    if (look.state.fluid.coilActive) {
+        const Vec3 local = Difference(world, look.state.fluid.coilCenter);
+        const float room = std::min(look.fluidCoilSize.x * 0.5f - std::fabs(local.x),
+                                    std::min(look.fluidCoilSize.y * 0.5f - std::fabs(local.y),
+                                             look.fluidCoilSize.z * 0.5f - std::fabs(local.z)));
+        return Smoothstep(room / std::max(look.fluidCoilEdgeFade, 0.5f));
+    }
     const Vec3 local = Difference(world, look.state.fluid.bodyCenter);
     const float share = Length(Vec3{local.x / std::max(look.fluidBodySize.x * 0.5f, 0.01f),
                                     local.y / std::max(look.fluidBodySize.y * 0.5f, 0.01f),
@@ -374,6 +508,114 @@ bool InBox(Vec3 center, HIKARI::Vec3 size, Vec3 point) {
     const Vec3 local = Difference(point, center);
     return std::fabs(local.x) < size.x * 0.5f && std::fabs(local.y) < size.y * 0.5f &&
            std::fabs(local.z) < size.z * 0.5f;
+}
+
+// 輪の下の地面の高さ（規則が測った角度の間を補う。測っていなければ島の真ん中の高さ）。
+float WallGround(const SerpentState& serpent, float angle) {
+    if (!serpent.wallGroundKnown)
+        return serpent.wallCenter.y;
+    const float turns = angle / kTau;
+    const float u = (turns - std::floor(turns)) * static_cast<float>(kSerpentWallSamples);
+    const size_t a = static_cast<size_t>(u) % kSerpentWallSamples;
+    const size_t b = (a + 1u) % kSerpentWallSamples;
+    return Lerp(serpent.wallGround[a], serpent.wallGround[b], u - std::floor(u));
+}
+
+// 巻き付いた輪の壁の煙（壁だけの域へ入れる）：叩きつけた所から、輪に沿って割れ目が両側へ走り（壁が立ち上がる間に
+// 半周ずつ。反対側で出会う）、通った所の割れ目から煙が滲み出て昇る。源は輪の上を滑って回り（隣どうし逆向き）、通った
+// 割れ目に煙を置いて行く（止まった源は丸い玉になる）。いくつかの源は、地面すれすれに熱い細い煙も入れて、割れ目の奥を
+// 光らせる。
+void EmitWall(Sender& sender, const SerpentState& serpent, const SerpentLook& look, float dt) {
+    SerpentFluidState& fluid = sender.fluid;
+    const float rise = Clamp01(serpent.wallRise);
+    if (rise <= 0.0f || serpent.wallRadius <= 1.0f) {
+        fluid.wallSeconds = 0.0f;
+        fluid.wallFront = 0.0f;
+        return;
+    }
+    const float radius = serpent.wallRadius;
+    const Vec3 center = serpent.wallCenter;
+    if (fluid.wallSeconds <= 0.0f) {
+        // 立ち始め：叩きつけた頭のいる所から割れ目が走る。
+        fluid.wallStartAngle = std::atan2(serpent.headPosition.z - center.z, serpent.headPosition.x - center.x);
+        fluid.wallFront = 0.0f;
+    }
+    fluid.wallSeconds += dt;
+    constexpr uint32_t channel = FluidChannels::kSerpentWall;
+    // 輪の内側へ漂って来た壁の煙を消す（島の上に薄い煙が広がると、描画が重なった域を細かく歩き続ける）。域の中心から
+    // 輪の外 fluidWallDrainEdge まで届き、中心から二乗で弱まるので、輪の上の壁はほとんど削らない。
+    if (look.fluidWallDrain > 0.0f) {
+        HIKARI::GameProjectFluidInteraction drain =
+            FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force,
+                              Vec3{center.x, center.y + look.fluidWallHeight, center.z},
+                              std::max(radius + look.fluidWallDrainEdge, 1.0f), Vec3{}, 0.0f, channel);
+        drain.absorption = std::min(look.fluidWallDrain, 1000.0f);
+        FluidSubmit::Send(sender.world, sender.owner, kWallDrainId, drain, fluid.accepted);
+        ++sender.sent;
+    }
+    const auto ring = [&](float angle, float out, float lift) {
+        return Vec3{center.x + std::cos(angle) * out, WallGround(serpent, angle) + lift,
+                    center.z + std::sin(angle) * out};
+    };
+    // 割れ目の先（叩きつけた所から片側へ、半周に対する割合）と、このフレームに進んだ速さ (m/秒)。
+    const float front = rise;
+    const float runSpeed = dt > 0.0f ? radius * kPi * std::max(front - fluid.wallFront, 0.0f) / dt : 0.0f;
+    fluid.wallFront = front;
+    const int runners = std::clamp(look.fluidWallRunners, 0, kWallRunLimit);
+    if (front < 1.0f && runners > 0 && look.fluidWallRunDensity > 0.0f) {
+        const float r = std::max(look.fluidWallRunRadius, 0.3f);
+        const float up = std::max(look.fluidWallRunRise, 0.0f);
+        const float strength =
+            look.fluidWallRunDensity * std::max(runSpeed, kMinPassSpeed) / (2.0f * r * kFalloffMean);
+        for (int side = 0; side < 2; ++side) {
+            const float dir = side == 0 ? 1.0f : -1.0f;
+            const float angle = fluid.wallStartAngle + dir * kPi * front;
+            const Vec3 out{std::cos(angle), 0.0f, std::sin(angle)};
+            for (int k = 0; k < runners; ++k) {
+                const float offset = runners > 1 ? look.fluidWallRunSpread *
+                                                       (static_cast<float>(k) / static_cast<float>(runners - 1) - 0.5f) * 2.0f
+                                                 : 0.0f;
+                sender.Emit(kWallRunBase + static_cast<uint64_t>(side * kWallRunLimit + k),
+                            ring(angle, radius + offset, r * 0.5f), r, strength,
+                            Add(Vec3{0.0f, up, 0.0f}, Scale(out, up * 0.3f)), look.fluidWallHeat * 2.0f, channel);
+            }
+        }
+    }
+    // 割れ目がまだ通っていない所では、源の煙を出さない（叩きつけた所からの角度で決める）。
+    const auto opened = [&](float angle) {
+        if (front >= 1.0f)
+            return 1.0f;
+        float off = std::fmod(angle - fluid.wallStartAngle + kPi, kTau);
+        if (off < 0.0f)
+            off += kTau;
+        off = std::fabs(off - kPi);
+        return Smoothstep((kPi * front - off) / kWallRunEdge);
+    };
+    const int seeps = std::clamp(look.fluidWallSeeps, 0, kWallSeepLimit);
+    if (seeps == 0)
+        return;
+    const float slide = std::max(look.fluidWallSlideSpeed, 0.5f);
+    fluid.wallTurn = std::fmod(fluid.wallTurn + slide / radius * dt, kTau);
+    const float pace = std::max(slide, kMinPassSpeed);
+    const float share = Clamp01(look.fluidWallGlowShare);
+    const float glowRadius = std::max(look.fluidWallGlowRadius, 0.05f);
+    for (int k = 0; k < seeps; ++k) {
+        const float dir = (k % 2 == 0) ? 1.0f : -1.0f;
+        const float angle = kTau * static_cast<float>(k) / static_cast<float>(seeps) + dir * fluid.wallTurn;
+        const float vary = SerpentHash::Unit(SerpentHash::Mix(0x5eedu, static_cast<uint32_t>(k)));
+        const float wander = look.fluidWallWander *
+                             std::sin(fluid.wallSeconds * (0.6f + 0.5f * vary) + kTau * vary);
+        const float seep = std::max(look.fluidWallSeepRadius, 0.1f) * Lerp(0.8f, 1.2f, vary);
+        const float open = opened(angle);
+        sender.Emit(kWallBase + static_cast<uint64_t>(k), ring(angle, radius + wander, kWallSeepLift), seep,
+                    look.fluidWallDensity * pace / (2.0f * seep * kFalloffMean) * open,
+                    Vec3{0.0f, std::max(look.fluidWallRiseSpeed, 0.0f), 0.0f}, look.fluidWallHeat, channel);
+        // 割れ目の光：share の割合の源だけ（0.5 なら 1 つおき）。
+        if (share > 0.0f && std::fmod(static_cast<float>(k) * share, 1.0f) + share >= 1.0f - 1.0e-4f)
+            sender.Emit(kWallGlowBase + static_cast<uint64_t>(k), ring(angle, radius + wander, kWallGlowLift),
+                        glowRadius, look.fluidWallGlowDensity * pace / (2.0f * glowRadius * kFalloffMean) * open,
+                        Vec3{0.0f, 0.5f, 0.0f}, look.fluidWallGlowHeat, channel);
+    }
 }
 
 // 吸い込みの間の域と、口で煙を食べる源を出す・置き直す。大蛇が入りきった後も fluidAbsorbLingerSeconds の間は残し、
@@ -401,6 +643,11 @@ bool PlaceAbsorb(HIKARI::WorldView& world, const SerpentState* serpent, SerpentL
         VfxParameters::SetFloat(
             power, "input.power",
             Lerp(look.fluidAbsorbStreakHold, look.fluidAbsorbStreakSurge, Clamp01(serpent->absorbSurge)));
+        // 引きが始まった所で、遠くから口へ一斉に飛び込む筋（FinalShowShape が数え始める）。
+        const float implode = look.state.absorbImplodeTimer;
+        VfxParameters::SetFloat(
+            power, "input.implode",
+            implode >= 0.0f && implode < look.fluidAbsorbImplodeSeconds ? look.fluidAbsorbImplodeAmount : 0.0f);
         const bool streakPlaying = fluid.absorbStreakVfx.IsValid();
         if (!VfxPlayback::PlayOrUpdate(world, fluid.absorbStreakVfx, look.fluidAbsorbStreakEffect, at, power) &&
             streakPlaying)
@@ -576,6 +823,129 @@ void EmitAbsorb(Sender& sender, const SerpentLook& look, const Path* path, float
     }
 }
 
+// 島の上の戦いの逆吸い：大蛇の口へ吸い込まれる気流の筋（締めの演出と同じエフェクトを口に置く）と、口の前の地の霧・
+// 輪の壁の煙を口へ引く力、口で霧を吸い込んで消す力。体の煙の域へは送らない（頭の煙が崩れない）。
+void EmitInhale(HIKARI::WorldView& world, Sender& sender, const SerpentState& serpent, const SerpentLook& look) {
+    SerpentFluidState& fluid = sender.fluid;
+    const float inhale = serpent.mode == SerpentMode::Arena ? Clamp01(serpent.inhale) : 0.0f;
+    if (inhale <= 0.0f) {
+        StopOne(world, fluid.inhaleStreakVfx);
+        StopOne(world, fluid.inhaleFlowVfx);
+        return;
+    }
+    const Vec3 mouth = serpent.inhaleMouth;
+    const Vec3 axis = Normalize(serpent.inhaleAxis, Vec3{0.0f, 0.0f, 1.0f});
+    // 地面に沿って口へ流れ込む土ぼこりと火の粉：口に置き、局所の +Z を、吸い込まれる側の地面の点へ向ける（粒は、その
+    // 面の上を口へ向かって流れる）。
+    const bool flow = look.inhaleFlowEffect.IsSet();
+    if (flow) {
+        const Vec3 flat = Normalize(Vec3{axis.x, 0.0f, axis.z}, Vec3{0.0f, 0.0f, 1.0f});
+        const Vec3 ahead = Add(mouth, Scale(flat, std::max(look.inhaleFlowReach, 4.0f)));
+        const Vec3 forward =
+            Normalize(Difference(Vec3{ahead.x, serpent.inhaleFloor + kInhaleFlowLift, ahead.z}, mouth), flat);
+        const Vec3 right = Normalize(Cross(Vec3{0.0f, 1.0f, 0.0f}, forward), Vec3{1.0f, 0.0f, 0.0f});
+        HIKARI::GameProjectTransform at{};
+        at.position = mouth;
+        at.rotation = RotationFromAxes(right, Cross(forward, right), forward);
+        at.scale = {1.0f, 1.0f, 1.0f};
+        HIKARI::GameProjectVfxParameterOverrides power{};
+        VfxParameters::SetFloat(power, "input.power", inhale);
+        const bool playing = fluid.inhaleFlowVfx.IsValid();
+        if (!VfxPlayback::PlayOrUpdate(world, fluid.inhaleFlowVfx, look.inhaleFlowEffect, at, power) && playing)
+            fluid.inhaleFlowVfx = {};
+    } else {
+        StopOne(world, fluid.inhaleFlowVfx);
+    }
+    if (!flow && look.fluidAbsorbStreakEffect.IsSet() && look.fluidInhaleStreakPower > 0.0f) {
+        HIKARI::GameProjectTransform at{};
+        at.position = mouth;
+        at.rotation = RotationFromYAxis(axis);
+        at.scale = {1.0f, 1.0f, 1.0f};
+        HIKARI::GameProjectVfxParameterOverrides power{};
+        VfxParameters::SetFloat(power, "input.power", look.fluidInhaleStreakPower * inhale);
+        VfxParameters::SetFloat(power, "input.implode", 0.0f);
+        const bool playing = fluid.inhaleStreakVfx.IsValid();
+        if (!VfxPlayback::PlayOrUpdate(world, fluid.inhaleStreakVfx, look.fluidAbsorbStreakEffect, at, power) &&
+            playing)
+            fluid.inhaleStreakVfx = {};
+    } else {
+        StopOne(world, fluid.inhaleStreakVfx);
+    }
+    constexpr uint32_t channels = FluidChannels::kFog | FluidChannels::kSerpentWall | FluidChannels::kSerpentMist;
+    const auto send = [&](uint64_t id, const HIKARI::GameProjectFluidInteraction& interaction) {
+        FluidSubmit::Send(sender.world, sender.owner, id, interaction, fluid.accepted);
+        ++sender.sent;
+    };
+    if (look.fluidInhaleSinkSpeed > 0.0f) {
+        HIKARI::GameProjectFluidInteraction sink =
+            FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force, mouth,
+                              std::max(look.fluidInhaleSinkRadius, 0.5f), Vec3{}, -look.fluidInhaleSinkSpeed * inhale,
+                              channels);
+        sink.absorption = kSinkAbsorb;
+        send(kInhaleSinkId, sink);
+    }
+    if (look.fluidInhalePull > 0.0f) {
+        const float reach = std::max(look.fluidInhalePullReach, 2.0f);
+        for (int k = 0; k < kPullPoints; ++k)
+            send(kInhalePullBase + static_cast<uint64_t>(k),
+                 FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force,
+                                   Add(mouth, Scale(axis, reach * kPullAlong[k])), reach * kPullRadius[k],
+                                   Scale(axis, -1.0f), look.fluidInhalePull * inhale * kPullShare[k], channels));
+    }
+}
+
+// ブレスの流れのエフェクト：口先に置き、局所の +Z を吐く向きへ向ける（粒は世界に残るので、頭を振ると流れが遅れて
+// 曲がる）。吐き終えた後も、出ている煙が消えるまで（kBreathLingerSeconds）量 0 のまま残す。
+void PlaceBreath(HIKARI::WorldView& world, const SerpentState* serpent, SerpentLook& look, float dt) {
+    SerpentFluidState& fluid = look.state.fluid;
+    const float power = serpent != nullptr && look.lookEnabled && serpent->mode == SerpentMode::Arena
+                            ? Clamp01(serpent->breath)
+                            : 0.0f;
+    fluid.breathIdle = power > 0.0f ? 0.0f : fluid.breathIdle + dt;
+    const bool over = power <= 0.0f && fluid.breathIdle > kBreathLingerSeconds;
+    if (serpent == nullptr || !look.breathEffect.IsSet() || (power <= 0.0f && !fluid.breathVfx.IsValid()) || over) {
+        StopOne(world, fluid.breathVfx);
+    } else {
+        const Vec3 forward = Normalize(serpent->breathAxis, Vec3{0.0f, 0.0f, 1.0f});
+        Vec3 up = Difference(Vec3{0.0f, 1.0f, 0.0f}, Scale(forward, forward.y));
+        up = Normalize(up, Vec3{1.0f, 0.0f, 0.0f});
+        HIKARI::GameProjectTransform at{};
+        at.position = serpent->breathMouth;
+        at.rotation = RotationFromAxes(Cross(up, forward), up, forward);
+        at.scale = {1.0f, 1.0f, 1.0f};
+        HIKARI::GameProjectVfxParameterOverrides parameters{};
+        VfxParameters::SetFloat(parameters, "input.power", power);
+        const bool playing = fluid.breathVfx.IsValid();
+        if (!VfxPlayback::PlayOrUpdate(world, fluid.breathVfx, look.breathEffect, at, parameters) && playing)
+            fluid.breathVfx = {};
+    }
+    // 地面を這う火の波：吐いた火が地面に着いた所に置き、吐く向き（水平）へ向ける。粒は地面との当たり（画面の深度）に
+    // 頼らず、はじめから地面に沿って流れる（低い所から見ると、深度の当たりは外れて、粒が地面の下へ抜ける）。吐き終えた
+    // 後は、置いた所から動かさずに、量 0 のまま残す。
+    if (serpent == nullptr || !look.breathGroundEffect.IsSet() ||
+        (power <= 0.0f && !fluid.breathGroundVfx.IsValid()) || over) {
+        StopOne(world, fluid.breathGroundVfx);
+        return;
+    }
+    if (power > 0.0f) {
+        fluid.breathGroundAt = serpent->breathLand;
+        fluid.breathGroundFlat =
+            Normalize(Vec3{serpent->breathAxis.x, 0.0f, serpent->breathAxis.z}, fluid.breathGroundFlat);
+    }
+    const Vec3 flat = fluid.breathGroundFlat;
+    const Vec3 worldUp{0.0f, 1.0f, 0.0f};
+    HIKARI::GameProjectTransform land{};
+    land.position = fluid.breathGroundAt;
+    land.rotation = RotationFromAxes(Cross(worldUp, flat), worldUp, flat);
+    land.scale = {1.0f, 1.0f, 1.0f};
+    HIKARI::GameProjectVfxParameterOverrides landParameters{};
+    VfxParameters::SetFloat(landParameters, "input.power", power);
+    const bool landPlaying = fluid.breathGroundVfx.IsValid();
+    if (!VfxPlayback::PlayOrUpdate(world, fluid.breathGroundVfx, look.breathGroundEffect, land, landParameters) &&
+        landPlaying)
+        fluid.breathGroundVfx = {};
+}
+
 } // namespace
 
 bool SerpentFluid::SmokeBody(const SerpentLook& look) {
@@ -587,14 +957,22 @@ void SerpentFluid::Stop(HIKARI::WorldView& world, SerpentLook& look) {
     StopOne(world, look.state.fluid.stageVfx);
     StopOne(world, look.state.fluid.bodyVfx);
     StopOne(world, look.state.fluid.headVfx);
+    StopOne(world, look.state.fluid.coilVfx);
+    StopOne(world, look.state.fluid.wallVfx);
+    StopOne(world, look.state.fluid.inhaleStreakVfx);
+    StopOne(world, look.state.fluid.inhaleFlowVfx);
+    StopOne(world, look.state.fluid.breathVfx);
+    StopOne(world, look.state.fluid.breathGroundVfx);
     StopChunks(world, look.state.fluid, 0);
     look.state.fluid.bodyPlaced = false;
+    look.state.fluid.coilActive = false;
 }
 
 void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, const Serpent* rules,
                         const SerpentState* serpent, SerpentLook& look, float dt) {
     SerpentFluidState& fluid = look.state.fluid;
     dt = std::max(dt, 0.0f);
+    PlaceBreath(world, serpent, look, dt);
     const bool alive = look.fluidEnabled && look.lookEnabled && serpent != nullptr &&
                        serpent->mode != SerpentMode::Hidden && serpent->presence > 0.0f && serpent->spineCount >= 2 &&
                        serpent->bodyRadius > 0.0f;
@@ -605,7 +983,8 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         fluid.radiusScale = wantScale;
     else
         fluid.radiusScale =
-            Approach(fluid.radiusScale, scripted ? wantScale : look.fluidChaseRadiusScale, kRadiusSeconds, dt);
+            Approach(fluid.radiusScale, scripted ? wantScale : look.fluidChaseRadiusScale,
+                     serpent->mode == SerpentMode::Arena ? kArenaRadiusSeconds : kRadiusSeconds, dt);
 
     // 舞台の域：決まった道筋をたどっている間と、その後、残った煙が消えるまで。
     const bool stageKnown = rules != nullptr && rules->stageKnown && look.fluidStageEffect.IsSet();
@@ -616,11 +995,20 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     const bool stageWanted = look.fluidEnabled && stageKnown &&
                              (scripted || (fluid.stageVfx.IsValid() &&
                                            fluid.stageIdleSeconds < look.fluidStageLingerSeconds));
-    if (stageWanted)
-        Place(world, fluid.stageVfx, look.fluidStageEffect, rules->stageOrigin,
-              Quat{0.0f, std::sin(rules->stageYaw * 0.5f), 0.0f, std::cos(rules->stageYaw * 0.5f)});
-    else
+    if (stageWanted) {
+        // 演出が終わったら（戦いに入ったら）、舞台に残った煙を資産の Release の箱で消してから、域を止める。
+        HIKARI::GameProjectTransform transform{};
+        transform.position = rules->stageOrigin;
+        transform.rotation = Quat{0.0f, std::sin(rules->stageYaw * 0.5f), 0.0f, std::cos(rules->stageYaw * 0.5f)};
+        transform.scale = {1.0f, 1.0f, 1.0f};
+        HIKARI::GameProjectVfxParameterOverrides parameters{};
+        VfxParameters::SetBool(parameters, "input.release", !scripted);
+        const bool playing = fluid.stageVfx.IsValid();
+        if (!VfxPlayback::PlayOrUpdate(world, fluid.stageVfx, look.fluidStageEffect, transform, parameters) && playing)
+            fluid.stageVfx = {};
+    } else {
         StopOne(world, fluid.stageVfx);
+    }
     // 吸い込みの間の域（締めの演出）：大蛇が入りきった後も、残った煙が口へ流れ込むまで残る。
     const bool absorbOn = PlaceAbsorb(world, serpent, look, dt);
 
@@ -629,12 +1017,19 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     if (!alive) {
         StopOne(world, fluid.bodyVfx);
         StopOne(world, fluid.headVfx);
+        StopOne(world, fluid.coilVfx);
+        StopOne(world, fluid.wallVfx);
+        StopOne(world, fluid.inhaleStreakVfx);
+        StopOne(world, fluid.inhaleFlowVfx);
         StopChunks(world, fluid, 0);
         fluid.bodyPlaced = false;
+        fluid.coilActive = false;
         // 体をすべて流体の煙で作る時は、現れる時に煙の管を見せない（流体が覆えない間だけ、後から出す）。
         fluid.core = chunked ? look.fluidCoreScale : Approach(fluid.core, 1.0f, kCoreSeconds, dt);
         fluid.coverArc = 0.0f;
-        fluid.roarSent = false;
+        fluid.coverFrom = 0.0f;
+        fluid.tube = 0.0f;
+        fluid.tubeHold = 0.0f;
         fluid.sent = 0;
         if (absorbOn && serpent != nullptr && serpent->mode == SerpentMode::Absorbed) {
             Sender sender{world, owner.GetHandle(), fluid};
@@ -648,8 +1043,12 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     const Path path = SerpentSpinePath::Build(*serpent, serpent->headPosition);
     const Vec3 forward = Normalize(serpent->headForward, Vec3{0.0f, 0.0f, 1.0f});
     const Vec3 back = Scale(forward, -1.0f);
+    // 頭の形の向き（見る向き）。forward・back は進む向き（頭が押しのける煙と、行く先を開ける所）。
+    const Vec3 face = Normalize(FaceForward(*serpent), forward);
     const bool stageOn = fluid.stageVfx.IsValid();
-    const bool headInStage = stageOn && InStage(*rules, look, serpent->headPosition, 0.0f);
+    // 舞台の域で体を作るのは、決まった道筋をたどっている間だけ。戦いに入ったら、頭がまだ舞台の箱の中にいても、すぐ体に
+    // 付いて動く域へ移る（舞台の域は粗く、流れも弱まらないので、戦いの始めの体が角ばって乱れる）。
+    const bool headInStage = stageOn && scripted && InStage(*rules, look, serpent->headPosition, 0.0f);
 
     const float radius = serpent->bodyRadius * look.lookRadiusScale * fluid.radiusScale;
     const float headRadius = radius * look.lookHeadScale;
@@ -666,36 +1065,110 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     const float emitLength = chunked ? std::clamp(piecesEnd, std::min(5.0f, bodyLength), bodyLength)
                                      : std::min(bodyLength, std::max(look.fluidEmitLength, 5.0f));
 
+    // 島の上の戦いで弱った体：HP が減るほど体の煙が薄くなり（頭は半分だけ）、胴と尾の決まった節から順に穴が空く。
+    const float health = serpent->mode == SerpentMode::Arena ? Clamp01(serpent->health) : 1.0f;
+    const float hurt = Lerp(Clamp01(look.fluidHurtAmount), 1.0f, health);
+    const float holes = Clamp01(look.fluidHurtHoles) * (1.0f - health);
     // 体をすべて煙で見せる時：頭は、頭のモデルの輪郭に煙を満たす域で作る（雲海の下では出さない）。
     const bool smokeHead = look.coreEnabled && !look.coreSolidBody && look.coreHeadSmokeEffect.IsSet();
-    const float headAmount =
+    const float headWhole =
         smokeHead
-            ? Clamp01(serpent->presence) * std::max(look.coreHeadSmokeAmount, 0.0f) *
+            ? Lerp(hurt, 1.0f, 0.5f) * Clamp01(serpent->presence) * std::max(look.coreHeadSmokeAmount, 0.0f) *
                   Smoothstep((serpent->headPosition.y - look.lookSeaHeight) / std::max(look.lookSeaFade * 0.25f, 0.5f))
             : 0.0f;
+    // 隙の間は、頭を包む煙だけを薄くする（目と頭の中の火が見える）。
+    const float headAmount = headWhole * Lerp(1.0f, Clamp01(look.exposedHeadSmoke), Clamp01(serpent->exposed));
+    // 頭の火の強さ：島の上の戦いは規則が決め、それ以外（入りの演出・追跡戦）は決まった値。吠えた時は強まる。
+    float headFire = serpent->mode == SerpentMode::Arena ? Clamp01(serpent->fire) : Clamp01(look.headFireShow);
+    if (serpent->roarSeconds >= 0.0f)
+        headFire = std::max(headFire, 1.0f - Clamp01(serpent->roarSeconds / kRoarFireSeconds));
+    // 予備の間の燃え上がり（島の上の戦いだけ）：火の量・輪郭の火・燃え広がる広さ・目を、ふだんの上限より強くする。
+    const float flare = serpent->mode == SerpentMode::Arena ? Clamp01(serpent->windup) : 0.0f;
     if (headAmount > 0.0f)
-        PlaceHead(world, *serpent, look, radius, headAmount);
+        PlaceHead(world, *serpent, look, radius, headAmount,
+                  // 燃える目は、火が強まるほど燃え上がる（技のための間に、目で分かる）。
+                  headWhole * (std::max(look.headEyeIdle, 0.0f) + std::max(look.headEyeFlare, 0.0f) * headFire +
+                               std::max(look.headWindupEyes, 0.0f) * flare),
+                  headWhole * std::max(look.headFireShell, 0.0f) * headFire *
+                      (1.0f + std::max(look.headWindupShell, 0.0f) * flare),
+                  // ふだん（外周を回る弱い火）は後ろ頭だけが燃え、火が強まるにつれて目の後ろまで燃え広がる（顔は燃やさない）。
+                  Lerp(Lerp(Clamp01(look.headFireSpread), Clamp01(look.headFireSpreadMax),
+                            Smoothstep((headFire - kFireSpreadFrom) / (1.0f - kFireSpreadFrom))),
+                       std::max(Clamp01(look.headWindupSpread), Clamp01(look.headFireSpreadMax)), flare));
     else
         StopOne(world, fluid.headVfx);
 
     // 体に付いて動く域へ入れる煙は、頭が速すぎる間は止める（域が 60 m/秒より速く動くと、エンジンが域の速さを見積もらなく
     // なり、置いて行くはずの煙が域と一緒に流れる）。舞台の域は動かないので、速さに関係なく入れる。
+    // 速さは胴の速さで見る（首の構えの間は、頭だけが速く動いても、胴の煙はそのまま置ける）。
     const float slow =
-        1.0f - Smoothstep((serpent->speed - (look.fluidBodyMaxSpeed - 6.0f)) / 6.0f);
+        1.0f - Smoothstep((serpent->bodySpeed - (look.fluidBodyMaxSpeed - 6.0f)) / 6.0f);
+    const float fastLimit = serpent->mode == SerpentMode::Arena ? kArenaFastSeconds : kBodyFastSeconds;
     // 体に付いて動く域：頭が舞台の域の外にいる間。速すぎる状態が続く間は、域そのものを消す（域は舞台の域と同じ通り道で
     // 受けるので、まだ舞台の域の中にいる点が入れた煙まで受け取り、その煙が丸い塊のまま体に貼り付いて飛ぶ）。遅くなったら
     // 出し直す。
     fluid.bodyFastSeconds = slow > 0.0f ? 0.0f : fluid.bodyFastSeconds + dt;
+    // 島の上の戦いは、体が短いので域を体の真ん中に置く（首も尾も域に入る。頭の側へ寄せすぎた狙いだと首の煙が切れ、
+    // 頭と体が離れて見える）。
+    // 入りの演出の終わり（にらむ所。頭はほとんど止まっている）：体に付いて動く域を先に出し、舞台の域と重ねて体の煙で
+    // 満たしておく（戦いに入った瞬間に空の域へ移ると、体の煙がいったん消えて、舞台に残った煙だけが漂って見える）。
+    // 域は、始めから戦いの置き方で置く（戦いに入った瞬間に、煙の入った域が頭の方へ滑らない）。
+    const bool prefill = scripted && serpent->glareSeconds >= 0.0f;
+    // 島の上の戦いでは、技の間も同じ置き方のまま（頭の側へ寄せると、後ろの体が域の端から出て、煙が薄くなる）。
+    const float wantShare = serpent->mode == SerpentMode::Arena || prefill ? look.fluidBodyArenaShare
+                            : serpent->headFocus                           ? look.fluidBodyFocusShare
+                                                                           : look.fluidBodyAnchorShare;
+    fluid.anchorShare = fluid.anchorShare < 0.0f ? wantShare : Approach(fluid.anchorShare, wantShare, kAnchorShareSeconds, dt);
     // 吸い込みの間は、吸い込みの域だけにする（始まる前は、先に出してある吸い込みの域と重ねて、煙を満たしておく）。
     const bool absorbed = absorbOn && serpent->mode == SerpentMode::Absorbed;
-    if (look.fluidBodyEffect.IsSet() && !headInStage && !absorbed && fluid.bodyFastSeconds < kBodyFastSeconds) {
+    // 巻き付いた後：島の真ん中に置く動かない域を、体に付いて動く域の代わりに使う。巻き付く動きの間に先に出して、降りて
+    // 来る体の煙で満たしておき（出す瞬間の重さも、叩きつけの前に済ませる）、叩きつけた時に入れ替える。
+    const bool coilWanted = look.fluidCoilEffect.IsSet() && serpent->mode == SerpentMode::Arena &&
+                            (serpent->coiling || serpent->coiled);
+    if (coilWanted) {
+        if (!fluid.coilVfx.IsValid()) {
+            fluid.coilCenter = {serpent->wallCenter.x, serpent->wallCenter.y + look.fluidCoilHeight,
+                                serpent->wallCenter.z};
+            fluid.coilAgeSeconds = 0.0f;
+        }
+        Place(world, fluid.coilVfx, look.fluidCoilEffect, fluid.coilCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
+        fluid.coilAgeSeconds += dt;
+    } else {
+        StopOne(world, fluid.coilVfx);
+        fluid.coilAgeSeconds = 0.0f;
+    }
+    // 輪の壁の域：巻き付く動きの間に先に出しておく（出す瞬間の重さを、叩きつけの前に済ませる）。
+    const bool wallWanted = look.fluidWallEnabled && look.fluidWallEffect.IsSet() &&
+                            serpent->mode == SerpentMode::Arena && (serpent->coiling || serpent->coiled);
+    if (wallWanted) {
+        if (!fluid.wallVfx.IsValid())
+            fluid.wallCenter = {serpent->wallCenter.x, serpent->wallCenter.y + look.fluidWallHeight,
+                                serpent->wallCenter.z};
+        Place(world, fluid.wallVfx, look.fluidWallEffect, fluid.wallCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
+    } else {
+        StopOne(world, fluid.wallVfx);
+    }
+    fluid.coilActive = coilWanted && serpent->coiled && fluid.coilVfx.IsValid();
+    if (fluid.coilActive) {
+        if (fluid.bodyVfx.IsValid())
+            GameLog::InfoBounded<160>("Serpent", "FluidCoilTakeOver age=%.2f", static_cast<double>(fluid.coilAgeSeconds));
+        StopOne(world, fluid.bodyVfx);
+        fluid.bodyPlaced = false;
+    } else if (look.fluidBodyEffect.IsSet() && (!headInStage || prefill) && !absorbed &&
+               fluid.bodyFastSeconds < fastLimit) {
         PlaceBody(world, path, emitLength, look, dt);
     } else {
+        if (fluid.bodyPlaced && fluid.bodyFastSeconds >= fastLimit)
+            GameLog::InfoBounded<128>("Serpent", "FluidBodyFast speed=%.1f", static_cast<double>(serpent->bodySpeed));
         StopOne(world, fluid.bodyVfx);
         fluid.bodyPlaced = false;
     }
-    const bool bodyOn = fluid.bodyVfx.IsValid();
-    const bool covered = headInStage || absorbed || (bodyOn && slow > 0.5f);
+    const bool bodyOn = fluid.coilActive || fluid.bodyVfx.IsValid();
+    // 出し直した域は空なので、煙が満ちるまでは煙の管で体を見せる（すぐ消すと、遠くの体が一瞬まるごと消える）。
+    // 島の真ん中の域は、巻き付く間に先に満たしてあり、動かないので、頭の速さにも関わらない。
+    const bool filled = (fluid.coilActive ? fluid.coilAgeSeconds : fluid.bodyAgeSeconds) >=
+                        std::max(look.fluidBodyFillSeconds, 0.0f);
+    const bool covered = headInStage || absorbed || (bodyOn && filled && (fluid.coilActive || slow > 0.5f));
     fluid.core = Approach(fluid.core, covered ? look.fluidCoreScale : 1.0f, kCoreSeconds, dt);
 
     const float tailLength = std::max(std::min(look.lookTailLength, bodyLength * 0.6f), 0.05f);
@@ -714,9 +1187,11 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
             return presence * sea;
         if (absorbed)
             return 0.0f;
-        if (stageOn && InStage(*rules, look, at, 0.0f))
+        if (stageOn && scripted && InStage(*rules, look, at, 0.0f))
             return presence * sea * trailing;
-        return presence * sea * slow * (bodyOn ? InsideBody(look, at) : 0.0f);
+        if (fluid.coilActive)
+            return presence * sea * hurt * InsideBody(look, at);
+        return presence * sea * slow * hurt * (bodyOn ? InsideBody(look, at) : 0.0f);
     };
     // 中の実体（頭・体・尾のモデル）がある時：流体の煙は、頭と体が通る所に置いて行く。体は頭の通った道をたどるので、
     // 置いた煙の中を体が通り続け、煙がそのまま竜の体になる。強い押しは入れない（頭の後ろと体から押しのける・噴き出させる
@@ -740,6 +1215,144 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     fluid.accepted = true;
     if (absorbed)
         EmitAbsorb(sender, look, &path, bodyLength, radius, serpent->absorbSurge, dt);
+    if (fluid.wallVfx.IsValid() && serpent->coiled) {
+        EmitWall(sender, *serpent, look, dt);
+    } else {
+        fluid.wallSeconds = 0.0f;
+        fluid.wallFront = 0.0f;
+    }
+    EmitInhale(world, sender, *serpent, look);
+    // 隙の間：頭の中に熱い煙を灯す（頭の煙の域。薄くなった煙の奥で、目の後ろが光る）。
+    if (smokeHead && serpent->exposed > 0.0f && look.exposedCoreHeat > 0.0f)
+        sender.Emit(kExposeCoreId, SerpentBodyModels::SmokeHeadPoint(*serpent, look, radius, kExposeCoreAt),
+                    headScale * std::max(look.exposedCoreRadius, 0.05f),
+                    look.exposedCoreStrength * Clamp01(serpent->exposed), kStill, look.exposedCoreHeat,
+                    FluidChannels::kSerpentHead);
+    // 頭の火：口の中・口の端・頭の上で燃える（頭の煙の域へ燃料を入れ、域の燃焼が炎と煤の煙にする）。
+    if (smokeHead && headAmount > 0.0f && look.headFireFuel > 0.0f) {
+        const float fire = headFire;
+        const float inhaling = serpent->mode == SerpentMode::Arena ? Clamp01(serpent->inhale) : 0.0f;
+        const float fireRadius = headScale * std::max(look.headFireRadius, 0.05f);
+        const Vec3 rise{0.0f, std::max(look.headFireRise, 0.0f), 0.0f};
+        uint64_t id = kFireBase;
+        for (const FirePoint& point : kFirePoints) {
+            // 口の線の火は、火が強まってから漏れ始める（ふだんの顔は黒い煙のまま）。
+            const float lipFrom = Clamp01(look.headFireLipFrom);
+            const float share = point.crest ? std::max(look.headFireCrest, 0.0f) * Lerp(0.5f, 1.0f, fire)
+                                            : Smoothstep((fire - lipFrom) / std::max(1.0f - lipFrom, 0.01f));
+            const Vec3 at = SerpentBodyModels::SmokeHeadPoint(*serpent, look, radius,
+                                                              Vec3{point.side, point.up, point.forward});
+            // 口の線の火は、見る向きへ噴き出す（火が強いほど遠くへ。開いた口から火を吐いて見える）。頭の上の
+            // 火は、上へ昇るだけ。
+            // 逆吸いで吸っている間は、口の火も口の奥へ引き込まれる。
+            const float jet = std::max(look.headFireJet, 0.0f) * fire * (1.0f - (1.0f + kInhaleFireBack) * inhaling);
+            const Vec3 velocity = point.crest ? Add(rise, Scale(face, -kCrestBackShare * std::max(look.headFireRise, 0.0f)))
+                                              : Add(Scale(face, jet), Scale(rise, 0.3f * (1.0f - inhaling)));
+            sender.Fuel(id++, at,
+                        fireRadius * point.size * (point.crest ? 1.0f : std::max(look.headFireLipRadius, 0.1f)),
+                        look.headFireFuel * fire * share * point.amount * headWhole *
+                            (1.0f + std::max(look.headWindupFuel, 0.0f) * flare),
+                        velocity, look.headFireHeat,
+                        FluidChannels::kSerpentHead);
+        }
+    }
+    // ブレス：口先から、吐く向きへ火と黒煙を噴く（頭の煙の域の前の端まで届く。その先は、SerpentMistFluid が
+    // プレイヤーのまわりの煙の域へ、地面を這う煙を入れる）。
+    if (smokeHead && headAmount > 0.0f && serpent->mode == SerpentMode::Arena && serpent->breath > 0.0f) {
+        const float power = Clamp01(serpent->breath);
+        const Vec3 axis = Normalize(serpent->breathAxis, face);
+        const Vec3 mouth = SerpentBodyModels::SmokeHeadPoint(*serpent, look, radius, kBreathMouthAt);
+        const float jet = headScale * std::max(look.breathJetRadius, 0.05f);
+        const Vec3 blow = Scale(axis, std::max(look.breathJetSpeed, 0.0f));
+        sender.Fuel(kBreathJetBase, mouth, jet, look.breathJetFuel * power, blow, look.headFireHeat,
+                    FluidChannels::kSerpentHead);
+        sender.Emit(kBreathJetBase + 1u, Add(mouth, Scale(axis, headScale * kBreathSmokeAhead)), jet * 1.4f,
+                    look.breathJetSmoke * power, Scale(blow, 0.85f), 0.3f, FluidChannels::kSerpentHead);
+        sender.Fuel(kBreathJetBase + 2u, Add(mouth, Scale(axis, headScale * kBreathFarAhead)), jet * 1.2f,
+                    look.breathJetFuel * 0.6f * power, blow, look.headFireHeat, FluidChannels::kSerpentHead);
+    }
+    // 頭への命中：隙の間は、当たった所の煙を外へ吹き飛ばし、熱い煙を短く光らせる（煙の頭に穴が開いて、中が光る）。
+    // 隙の外は、小さく押すだけ（煙に吸われた手応え）。押すのは頭の煙の域だけ（体の煙の域へ届けると、首のまわりの
+    // 体の煙が散って、形が崩れる）。
+    if (serpent->hitSerial != fluid.hitSerial) {
+        fluid.hitSerial = serpent->hitSerial;
+        fluid.hitOffset = Difference(serpent->hitAt, serpent->headPosition);
+        fluid.hitStrong = serpent->hitStrong;
+        const float reach = headScale * std::max(look.hitBurstRadius, 0.1f);
+        if (serpent->hitStrong) {
+            // 強い弾（目覚めた砲撃）：隙の外でも、当たった所の煙を大きく吹き飛ばし、炎を噴かせる。
+            fluid.hitSeconds = 0.0f;
+            sender.Burst(kHitBurstId, serpent->hitAt, reach * std::max(look.strongHitRadius, 0.1f),
+                         look.strongHitBurstSpeed, Vec3{}, FluidChannels::kSerpentHead);
+        } else if (serpent->hitExposed) {
+            fluid.hitSeconds = 0.0f;
+            sender.Burst(kHitBurstId, serpent->hitAt, reach, look.hitBurstSpeed, Vec3{}, FluidChannels::kSerpentHead);
+        } else {
+            sender.Burst(kHitBurstId, serpent->hitAt, reach * kGuardPuffShare, look.guardPuffSpeed, Vec3{},
+                         FluidChannels::kSerpentHead);
+        }
+    }
+    if (fluid.hitSeconds >= 0.0f) {
+        const bool strong = fluid.hitStrong;
+        const float length = std::max(strong ? look.strongHitFlashSeconds : look.hitFlashSeconds, 0.02f);
+        const float fade = 1.0f - Clamp01(fluid.hitSeconds / length);
+        const float heat = strong ? look.strongHitFlashHeat : look.hitFlashHeat;
+        if (smokeHead && heat > 0.0f)
+            sender.Fuel(kHitFlashId, Add(serpent->headPosition, fluid.hitOffset),
+                        headScale * std::max(look.hitBurstRadius, 0.1f) * kHitFlashShare *
+                            (strong ? std::max(look.strongHitRadius, 0.1f) : 1.0f),
+                        look.hitFlashStrength * (strong ? std::max(look.strongHitFlashScale, 0.0f) : 1.0f) * fade,
+                        Scale(Normalize(fluid.hitOffset, Vec3{0.0f, 1.0f, 0.0f}), std::max(look.hitFlashJet, 0.0f)),
+                        heat, FluidChannels::kSerpentHead);
+        fluid.hitGlow = fade;
+        fluid.hitSeconds += dt;
+        if (fluid.hitSeconds >= length)
+            fluid.hitSeconds = -1.0f;
+    } else {
+        fluid.hitGlow = 0.0f;
+    }
+    // 頭が地面に叩きつけられた：地を這って四方へ広がる煙（体の煙の域）と、地の霧・輪の壁の煙を押しのける押し（1 度）。
+    if (serpent->slamSerial != fluid.slamSerial) {
+        fluid.slamSerial = serpent->slamSerial;
+        fluid.slamSeconds = 0.0f;
+        fluid.slamAt = serpent->slamAt;
+        sender.Burst(kSlamFogId, fluid.slamAt, look.fluidSlamFogRadius * std::clamp(serpent->slamScale, 0.2f, 1.0f),
+                     look.fluidSlamFogPush, Vec3{},
+                     FluidChannels::kFog | FluidChannels::kSerpentWall | FluidChannels::kSerpentMist);
+    }
+    const float slamSeconds = std::max(look.fluidSlamSeconds, 0.0f);
+    if (fluid.slamSeconds >= 0.0f && fluid.slamSeconds < slamSeconds) {
+        const float t = fluid.slamSeconds / slamSeconds;
+        const float reach = std::max(look.fluidSlamReach, 1.0f);
+        // 外へ滑る源：はじめ速く、だんだん遅く（EaseOut）。速さはその微分。
+        const float out = reach * EaseOut(t);
+        const float speed = 2.0f * reach * (1.0f - t) / slamSeconds;
+        const float fade = 1.0f - t;
+        const float r = std::max(look.fluidSlamRadius, 0.1f) * Lerp(0.8f, 1.3f, t);
+        const int points = std::clamp(look.fluidSlamPoints, 0, kSlamLimit);
+        const Vec3 at0 = fluid.slamAt;
+        for (int k = 0; k < points; ++k) {
+            const float jitter = SerpentHash::Unit(SerpentHash::Mix(fluid.slamSerial, static_cast<uint32_t>(k) + 7u));
+            const float angle = kTau * (static_cast<float>(k) + 0.6f * jitter) / static_cast<float>(points);
+            const Vec3 side{std::cos(angle), 0.0f, std::sin(angle)};
+            const Vec3 at = Add(at0, Add(Scale(side, out), Vec3{0.0f, kSlamLift, 0.0f}));
+            sender.Emit(kSlamBase + static_cast<uint64_t>(k), at, r,
+                        look.fluidSlamDensity * std::max(speed, kMinPassSpeed) / (2.0f * r * kFalloffMean) * fade *
+                            gate(at),
+                        Add(Scale(side, speed * 0.6f), Vec3{0.0f, 0.8f, 0.0f}), 0.3f);
+        }
+        if (look.fluidSlamSwell > 0.0f) {
+            FluidSubmit::Send(world, owner.GetHandle(), kSlamSwellId,
+                              FluidSubmit::Push(HIKARI::GameProjectFluidInteractionKind::Force,
+                                                Add(at0, Vec3{0.0f, 1.0f, 0.0f}), 2.5f, Vec3{},
+                                                look.fluidSlamSwell * fade, FluidChannels::kSerpentBody),
+                              fluid.accepted);
+            ++sender.sent;
+        }
+        fluid.slamSeconds += dt;
+    } else if (fluid.slamSeconds >= slamSeconds) {
+        fluid.slamSeconds = -1.0f;
+    }
     // 煙のこぶ：頭の道のりを fluidLumpLength で刻む。頭から arc (m) 後ろの点は、頭がそこを通った時のこぶを使う。
     fluid.travel = std::fmod(fluid.travel + serpent->speed * dt, kTravelWrap);
     const float lumpLength = std::max(look.fluidLumpLength, 1.0f);
@@ -771,14 +1384,14 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         // 頭を細かい域の煙で作っている時は、頭のまわりの粗い煙を置かない（頭と首の形に、粗い煙の玉が重なる）。
         if (look.coreManeSmoke > 0.0f && !smokeHead) {
             const Lump lump = lumpAt(0.0f);
-            const Vec3 side = Cross(headUp, forward);
+            const Vec3 side = Cross(headUp, face);
             const float cover = Clamp01(look.coreHeadCover);
             for (int k = 0; k < kWrapPoints; ++k) {
                 const float r =
                     headScale * Lerp(kWrapOpen.radius[k], kWrapFull.radius[k], cover) * (k == 0 ? lump.size : 1.0f);
                 const Vec3 at =
                     Add(serpent->headPosition,
-                        Scale(Add(Add(Scale(forward, Lerp(kWrapOpen.forward[k], kWrapFull.forward[k], cover)),
+                        Scale(Add(Add(Scale(face, Lerp(kWrapOpen.forward[k], kWrapFull.forward[k], cover)),
                                       Scale(headUp, Lerp(kWrapOpen.up[k], kWrapFull.up[k], cover))),
                                   Scale(side, kWrapSide[k] * Lerp(kWrapOpen.side, kWrapFull.side, cover))),
                               headScale));
@@ -792,7 +1405,7 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
             const float roar = SerpentBodyModels::Roar(*serpent, look);
             const float r = headScale * kMouthRadius;
             const Vec3 at = Add(serpent->headPosition,
-                                Add(Scale(forward, headScale * kMouthForward), Scale(headUp, headScale * kMouthUp)));
+                                Add(Scale(face, headScale * kMouthForward), Scale(headUp, headScale * kMouthUp)));
             sender.Emit(kMouthId, at, r,
                         look.fluidHeadDensity * look.coreMouthSmoke * (1.0f + look.coreMouthRoar * roar) * pace /
                             (2.0f * r * kFalloffMean) * gate(at),
@@ -830,13 +1443,20 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
 
     // 胴と尾（体をすべて流体の煙で作る時）：一節ぶんの煙の源を、頭のすぐ後ろから尾の先まで並べる。源は体と一緒に背骨の上を
     // 滑り、通った所に煙を置いて行く（体は頭の通った道をたどるので、置いた煙の中を後ろの節が通り続ける）。
+    // 節ごとに、煙を入れられているか（域の中か）を見て、頭の側から入れられていない節が続く長さ（首の空き）を測る。
+    bool chunkAny = false;
+    float chunkFront = 0.0f;
+    float chunkWalked = 0.0f;
+    Vec3 chunkPrevious = serpent->headPosition;
     if (chunked) {
         const float jump = std::max(serpent->speed * dt * kChunkJumpScale, kChunkJumpMeters);
         for (int index = 0; index < placed; ++index) {
             const HIKARI::GameProjectTransform& transform = pieces[index].transform;
             HIKARI::GameProjectVfxPlaybackHandle& handle = fluid.chunkVfx[index];
-            if (handle.IsValid() && Length(Difference(transform.position, fluid.chunkAt[index])) > jump)
+            if (handle.IsValid() && Length(Difference(transform.position, fluid.chunkAt[index])) > jump) {
                 StopOne(world, handle);
+                ++fluid.traceChunkRestarts;
+            }
             fluid.chunkAt[index] = transform.position;
             HIKARI::GameProjectVfxParameterOverrides parameters{};
             // 吸い込みの間は、口に近い節ほど煙を減らす（太い煙のまま口に届くと、口に入らず、ひょうたんにぶつかって見える）。
@@ -846,13 +1466,29 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
                                               Smoothstep(Length(Difference(transform.position, fluid.absorbMouth)) /
                                                          std::max(look.fluidAbsorbNeckMeters, 1.0f)))
                                    : 1.0f;
-            VfxParameters::SetFloat(parameters, "input.amount",
-                                    std::max(look.fluidChunkAmount, 0.0f) * thin * gate(transform.position));
+            const float along = placed > 1 ? static_cast<float>(index) / static_cast<float>(placed - 1) : 0.0f;
+            const bool hole = along < kHoleFrontShare &&
+                              SerpentHash::Unit(SerpentHash::Mix(kHoleSeed, static_cast<uint32_t>(index))) < holes;
+            const float open = gate(transform.position);
+            chunkWalked += Length(Difference(transform.position, chunkPrevious));
+            chunkPrevious = transform.position;
+            // 首の空きは、域に入っているかだけで測る（速すぎて煙を止めている間は、どの節も同じなので、首の空きに数えない）。
+            if (!chunkAny && bodyOn && InsideBody(look, transform.position) > 0.5f) {
+                chunkAny = true;
+                chunkFront = index == 0 ? 0.0f : chunkWalked;
+            }
+            const float chunkAmount = std::max(look.fluidChunkAmount, 0.0f) * thin * open *
+                                      (hole ? Clamp01(look.fluidHurtHoleAmount) : 1.0f);
+            VfxParameters::SetFloat(parameters, "input.amount", chunkAmount);
+            if (index < kSerpentChunkCapacity)
+                fluid.traceOpen[index] = static_cast<char>('0' + static_cast<int>(Clamp01(open) * 9.0f + 0.5f));
             const bool playing = handle.IsValid();
             if (!VfxPlayback::PlayOrUpdate(world, handle, look.fluidChunkEffect, transform, parameters) && playing)
                 handle = {};
         }
         StopChunks(world, fluid, placed);
+        fluid.tracePlacedMin = std::min(fluid.tracePlacedMin, placed);
+        fluid.tracePlacedMax = std::max(fluid.tracePlacedMax, placed);
     } else {
         StopChunks(world, fluid, 0);
     }
@@ -860,8 +1496,16 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     // 体：頭から尾へ並んだ点（頭の近くほど細かい）。点は頭と同じ速さで背骨の上を滑り、通る所のこぶに合わせて、
     // 煙を寄せる向き・背骨から離す距離・球の大きさ・濃さを変える。
     const int count = chunked ? 0 : std::clamp(look.fluidEmitters, 2, 22);
+    float coverFrom = 0.0f;
     float coverArc = 0.0f;
+    bool coverBegun = false;
     bool coverOpen = true;
+    // 体をすべて流体の煙で作る時は、節ごとに見た分を使う（下の、点を並べる所は通らないので、ここで入れておかないと
+    // 「どこも覆えていない」ことになり、煙の管が体じゅうに出たままになる）。
+    if (chunked) {
+        coverBegun = chunkAny;
+        coverFrom = chunkFront;
+    }
     const float rate = (scripted ? look.fluidShowBodyRate : look.fluidChaseBodyRate) * coat;
     // 並べ始める所（頭の中心から後ろへ）と、煙を入れる球の半径・背骨から離す距離（その所の体の太さに対する倍率）。
     const float lead = solid ? headBack + neck : headRadius * 1.2f;
@@ -915,11 +1559,16 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
                                                   Lerp(0.8f, 1.2f, SerpentHash::Unit(SerpentHash::Mix(knotSeed, 2u)))
                                             : orbitScale * local * lump.off));
         const float open = gate(at);
-        // 頭から続けて煙を入れられている所までを、流体が覆っている長さとする。
-        if (coverOpen && open > 0.5f)
+        // 最初に煙を入れられた所から、続けて入れられている所までを、流体が覆っている区間とする。
+        if (coverOpen && open > 0.5f) {
+            if (!coverBegun) {
+                coverBegun = true;
+                coverFrom = k == 0 ? 0.0f : emitLength * from + lead;
+            }
             coverArc = emitLength * to + lead;
-        else
+        } else if (coverBegun) {
             coverOpen = false;
+        }
         const float burst = knot ? Lerp(0.6f, 1.0f, SerpentHash::Unit(SerpentHash::Mix(gust, 1u)))
                                  : SerpentHash::Unit(SerpentHash::Mix(gust, 1u));
         const Vec3 gustDirection = Normalize(Add(SerpentHash::Direction(gust), Scale(out, knot ? 2.0f : 1.0f)), out);
@@ -945,12 +1594,59 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
                     rate * grown * spacing / (2.0f * r) * taper * lumpAmount * open, velocity,
                     look.fluidHeat * (solid ? kCoatHeat : 1.0f));
     }
-    // 尾まで覆えている時は、覆っている長さを区切らない。
-    fluid.coverArc = coverOpen ? bodyLength + 1000.0f : coverArc;
+    // 尾まで覆えている時は、覆っている長さを区切らない。どこにも入れられなかった時は、体じゅうが覆えていない。
+    fluid.coverArc = coverBegun && coverOpen ? bodyLength + 1000.0f : coverArc;
+    // 島の上の戦い：域の端から出た首（流体が煙を入れられない所）は、煙の管で見せる（頭と体が離れて見えない）。
+    // 見せ始めはすぐ、消すのは、首が域に入った状態が kTubeHoldSeconds 続いてから。その間、見せる長さは縮めない
+    // （境の上で、煙の管が点いたり消えたり・伸び縮みしたりしない。覆えた所に重なった管は、流体の煙に隠れる）。
+    // 体をすべて流体の煙で作る時に、どの節も域に入っていない間（域を出し直した直後など）は、体じゅうの管（fluid.core）に
+    // 任せる（ここで体じゅうを「首の空き」にすると、域に入った後も、管が体じゅうに出たまま残る）。
+    const float uncovered = coverBegun ? coverFrom : chunked ? 0.0f : bodyLength + 1000.0f;
+    if (serpent->mode == SerpentMode::Arena && uncovered > lead + kTubeGapMeters) {
+        // 見せる長さは、すぐ伸ばし、ゆっくり縮める（境の上で伸び縮みしない。伸びたまま残りもしない）。
+        fluid.coverFrom = std::max(uncovered, fluid.coverFrom - kTubeShrinkSpeed * dt);
+        fluid.tubeHold = kTubeHoldSeconds;
+    } else {
+        fluid.tubeHold = std::max(0.0f, fluid.tubeHold - dt);
+        if (fluid.tube <= 0.01f)
+            fluid.coverFrom = 0.0f;
+    }
+    fluid.tube = Approach(fluid.tube, fluid.tubeHold > 0.0f ? 1.0f : 0.0f, kTubeSeconds, dt);
+
+    // 体のかすかな火：熱い煙を、体の面のあちこちに短く入れる。頭に近いほど多く、尾へ向かって消える（燃える頭から黒い煙の
+    // 体へ、なだらかに移る）。頭の火が強まると、首の火も少し強まる。突進で横切る間は、尾まで燃える（触れると当たる体の
+    // 印）。節の煙の源に火の源を並べると、体の域が受け取れる源の数を超えて、後ろの節の煙が入らなくなるので、ここから入れる。
+    if (chunked && look.bodyEmber > 0.0f && look.bodyEmberHeat > 0.0f) {
+        const float surge =
+            serpent->mode == SerpentMode::Arena ? Clamp01(serpent->surge) * std::max(look.bodySurgeEmber, 0.0f) : 0.0f;
+        const float reach = std::max(look.bodyEmberReach, 0.05f);
+        const float range = std::max(std::min(bodyLength, emitLength) - lead, 0.0f);
+        // 強い弾を受けた直後は、尾まで体じゅうの火が燃え上がる。
+        const float struck = Clamp01(serpent->hitFlare);
+        for (int slot = 0; slot < kEmberSlots; ++slot) {
+            const float clock = look.state.seconds * kEmberRate + static_cast<float>(slot) / static_cast<float>(kEmberSlots);
+            const uint32_t seed =
+                SerpentHash::Mix(static_cast<uint32_t>(std::floor(clock)), static_cast<uint32_t>(slot) + 53u);
+            // 半分の枠は首の近く、残りは体じゅう（突進の間だけ燃える）。
+            const float along = SerpentHash::Unit(SerpentHash::Mix(seed, 3u)) * (slot % 2 == 0 ? 1.0f : reach);
+            const float amount = std::max({1.0f - Smoothstep(along / reach), surge, struck}) * Lerp(0.6f, 1.4f, headFire) *
+                                 (1.0f + std::max(look.hitFlareEmber, 0.0f) * struck);
+            if (amount <= 0.01f)
+                continue;
+            const float arc = lead + along * range;
+            const PathSample sample = At(path, arc, back);
+            const float tube = SerpentBodyModels::BodyRadius(look, radius, bodyLength, arc) * skin;
+            const Vec3 at = Add(sample.position, Scale(SerpentHash::Direction(seed), tube * kEmberOff));
+            sender.Emit(kEmberBase + static_cast<uint64_t>(slot), at, tube * kEmberSize,
+                        look.bodyEmber * kEmberStrength * amount * gate(at), Vec3{0.0f, kEmberRise, 0.0f},
+                        look.bodyEmberHeat);
+        }
+    }
 
     // 体の中の稲光：熱い煙を、体のあちこちに短く入れる（雷を溜めるほど増える）。温度の高い所だけが光る。
     if (look.fluidFlashHeat > 0.0f && look.fluidFlashStrength > 0.0f) {
-        const float chance = Lerp(look.lookFlashIdle, look.lookFlashCharged, Clamp01(serpent->charge));
+        const float chance = std::max(Lerp(look.lookFlashIdle, look.lookFlashCharged, Clamp01(serpent->charge)),
+                                      std::clamp(look.hitFlareFlash, 0.0f, 1.0f) * Clamp01(serpent->hitFlare));
         const float range = std::min(bodyLength, emitLength);
         for (int slot = 0; slot < kFlashSlots; ++slot) {
             const float clock = look.state.seconds * std::max(look.lookFlashRate, 1.0f) * 0.5f +
@@ -958,7 +1654,7 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
             const uint32_t seed = SerpentHash::Mix(static_cast<uint32_t>(std::floor(clock)), static_cast<uint32_t>(slot) + 17u);
             if (SerpentHash::Unit(seed) >= chance)
                 continue;
-            const float arc = SerpentHash::Unit(SerpentHash::Mix(seed, 3u)) * range;
+            const float arc = SerpentHash::Unit(SerpentHash::Mix(seed, 3u)) * range * kFlashFrontShare;
             const PathSample sample = At(path, arc, back);
             // 中の実体がある時は、煙の体の面のすぐ内側に小さく置く（奥の光は濃い煙に隠れる。体の外へ出すと、黒い玉が
             // 体から離れて浮く）。
@@ -973,6 +1669,10 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         for (size_t index = 0; index < kSerpentBoltCapacity; ++index) {
             const SerpentBolt& bolt = serpent->bolts[index];
             if (bolt.phase != SerpentBoltPhase::Strike && bolt.phase != SerpentBoltPhase::Fade)
+                continue;
+            // 地を走る雷の節（静かな雷）は、出る所が体ではなく地面なので、煙を光らせない（節ごとに、地面に熱い
+            // 煙の玉が置かれて、光る霞になって広がる）。
+            if (bolt.quiet)
                 continue;
             const float fade = bolt.phase == SerpentBoltPhase::Strike
                                    ? 1.0f
@@ -1038,24 +1738,32 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         }
     }
 
-    // 吠えた時：頭のまわりの煙を外へ押す。
-    if (serpent->roarSeconds >= 0.0f && serpent->roarSeconds < kRoarWindow) {
-        if (!fluid.roarSent) {
-            sender.Burst(kRoarId, serpent->headPosition, look.fluidRoarRadius, look.fluidRoarPush);
-            fluid.roarSent = true;
-        }
-    } else {
-        fluid.roarSent = false;
-    }
-
     fluid.sent = sender.sent;
     if (look.fluidTraceEveryFrames > 0 && ++fluid.traceFrames >= look.fluidTraceEveryFrames) {
         fluid.traceFrames = 0;
-        GameLog::InfoBounded<200>(
-            "Serpent", "Fluid mode=%d stage=%d body=%d inStage=%d sent=%d accepted=%d core=%.2f scale=%.2f speed=%.1f",
+        // 描いた頭・背骨の中ほど・体の域の中心と、このフレームの tick の数・補いの時刻・フレームの秒（フレームと tick が
+        // 揃わない時に、描いた大蛇がなめらかに進むかを、毎フレームの記録で確かめる）。
+        const HIKARI::FrameContext& frame = HIKARI::Extend::CurrentFrame();
+        const Vec3 mid = serpent->spineCount > 0 ? serpent->spine[serpent->spineCount / 2].position : serpent->headPosition;
+        GameLog::InfoBounded<640>(
+            "Serpent",
+            "Fluid mode=%d stage=%d body=%d inStage=%d sent=%d accepted=%d core=%.2f scale=%.2f speed=%.1f "
+            "chunks=%d..%d restarts=%d head=%d draw=(%.3f,%.3f,%.3f) mid=(%.3f,%.3f,%.3f) center=(%.3f,%.3f,%.3f) "
+            "steps=%u alpha=%.3f dt=%.5f open=%s cover=%.1f tube=%.2f bodySpeed=%.1f",
             static_cast<int>(serpent->mode), stageOn ? 1 : 0, fluid.bodyVfx.IsValid() ? 1 : 0, headInStage ? 1 : 0,
             fluid.sent, fluid.accepted ? 1 : 0, static_cast<double>(fluid.core), static_cast<double>(fluid.radiusScale),
-            static_cast<double>(serpent->speed));
+            static_cast<double>(serpent->speed), fluid.tracePlacedMax > 0 ? fluid.tracePlacedMin : 0,
+            fluid.tracePlacedMax, fluid.traceChunkRestarts, fluid.headVfx.IsValid() ? 1 : 0,
+            static_cast<double>(serpent->headPosition.x), static_cast<double>(serpent->headPosition.y),
+            static_cast<double>(serpent->headPosition.z), static_cast<double>(mid.x), static_cast<double>(mid.y),
+            static_cast<double>(mid.z), static_cast<double>(fluid.bodyCenter.x),
+            static_cast<double>(fluid.bodyCenter.y), static_cast<double>(fluid.bodyCenter.z),
+            frame.fixedStepsThisFrame, static_cast<double>(frame.fixedInterpolationAlpha), static_cast<double>(dt),
+            fluid.traceOpen, static_cast<double>(fluid.coverFrom), static_cast<double>(fluid.tube),
+            static_cast<double>(serpent->bodySpeed));
+        fluid.traceChunkRestarts = 0;
+        fluid.tracePlacedMin = 1 << 20;
+        fluid.tracePlacedMax = 0;
     }
 }
 

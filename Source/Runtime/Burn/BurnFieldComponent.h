@@ -16,6 +16,12 @@ enum class BurnBlastKind : uint8_t {
     Hit,
     // 煙の刃が当たった所（暗い煙の塊に、少しだけ炎）。
     Smoke,
+    // 大きな火球（blastFuel をそのまま入れる。大蛇の煙火弾の着弾・叩きつけ）。
+    Burst,
+    // 場の霧へ足す煙だけ（火を入れない・押さない。同じ所へ続けて出して、霧を濃くする）。
+    Haze,
+    // 燃料だけ（押さない。残した火の上へ始めに撒いて、火をすぐ立たせる）。
+    Kindle,
 };
 // 見た目のための 1 塊（位置と半径 m）。
 struct BurnBlast {
@@ -78,107 +84,92 @@ inline constexpr int kBurnTilesPerSideMax = 64;
 struct BurnField : HIKARI::Component {
     HIKARI_COMPONENT(BurnField, "燃える地面")
     FIELD(bool, enabled, true, "有効", HIKARI::Group("燃える範囲"))
-    FIELD(float, fieldSize, 88.0f, "格子の一辺 (m。物体の位置が中心)", HIKARI::Range(1.0f, 200.0f))
-    FIELD(float, cellSize, 0.5f, "セルの一辺 (m)", HIKARI::Range(0.1f, 4.0f))
-    FIELD(float, arenaRadius, 40.0f, "闘技場の半径 (m。燃えている割合の分母)", HIKARI::Range(1.0f, 200.0f))
-    NOTE("格子の大きさとセルの細かさは、Play を始めた時の値で作ります（Play 中に変えても次の Play から効きます）。"
-         "物体の高さが床の高さです。")
-    FIELD(float, contactRadius, 0.3f,
-          "火に触れたとみなす体の半径 (m。足元からこの円に燃えているセルが掛かれば触れている)",
-          HIKARI::Range(0.0f, 2.0f), HIKARI::Group("火の手傷"))
-    FIELD(float, fireReachHeight, 4.0f,
-          "火が届く高さ (m。体の中心が床からこれより高いと当たらない。筋斗雲で飛んでいる時など)",
-          HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, damageDelay, 0.2f, "火に触れ続けてから燃え移るまで (秒)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, damagePerSecond, 14.0f, "火の中にいる間に減る HP (/秒。プレイヤーの炎上の減り方の代わりに使う)",
-          HIKARI::Range(0.0f, 1000.0f))
-    NOTE("火に触れ続けるとプレイヤーが炎上します（炎上の長さ・火の外での減り方はプレイヤーの項目）。"
-         "火はのけぞり・吹っ飛び・ヒットストップ・カメラの揺れを起こさず、HP だけを少しずつ減らします。"
-         "無敵の間（ローリングの無敵・吹っ飛び・ダウン）は触れている時間を数えず、0 に戻します"
-         "（ローリングで火を抜ければ燃え移りません）。")
-    FIELD(float, absorbRange, 5.0f, "吸い込みで火を消せる前方の距離 (m)", HIKARI::Range(0.0f, 50.0f),
-          HIKARI::Group("火を吸う"))
-    FIELD(float, absorbFanDegrees, 60.0f, "火を消せる扇の片側の角度 (度)", HIKARI::Range(0.0f, 180.0f))
-    FIELD(float, absorbNear, 1.5f, "向きを問わず消せる足元の半径 (m)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, absorbAreaPerSecond, 12.0f, "吸い込みで火を消す速さ (m²/秒)", HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, smokePerArea, 8.0f, "消した火 1 m² あたりヒョウタンに入る煙", HIKARI::Range(0.0f, 1000.0f))
-    NOTE("扇はプレイヤーの位置から、プレイヤーの向きへ取ります（飛ぶ斬撃を吸う扇と同じ取り方）。"
-         "近い火から消し、消した面積に応じて煙を渡します。")
-    FIELD(float, fuelRate, 20.0f, "火の強さ：燃料の点 1 つが中心に毎秒入れる燃料", HIKARI::Range(0.0f, 2000.0f),
-          HIKARI::Group("火の見た目（流体）", false))
-    FIELD(float, fuelTemperature, 5.0f, "燃料の温度（場の火の域の着火温度より高くする）", HIKARI::Range(0.0f, 16.0f))
-    FIELD(float, fuelRise, 0.0f, "燃料を上へ押す速さ (m/s。炎の背の高さ)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, fuelHeight, 0.0f, "燃料を入れる高さ（床から m。床より下にすると、球の上側だけが床の上に出る）",
-          HIKARI::Range(-2.0f, 3.0f))
-    FIELD(float, fuelSweep, 45.0f, "燃料の点を、火の長い方へ行き来させる速さ (m/s。0 で動かさない＝球のまま。60 未満)",
-          HIKARI::Range(0.0f, 55.0f))
-    FIELD(float, fuelWave, 0.3f, "炎の背のうねり（0 で一様。点ごとに燃料をゆっくり増減させる割合）",
-          HIKARI::Range(0.0f, 0.9f))
-    FIELD(float, fuelWaveHz, 0.8f, "うねりの速さ (Hz)", HIKARI::Range(0.05f, 5.0f))
-    FIELD(float, fuelCrowdPower, 0.5f,
-          "火が広い時（升目へ順番に入れる時）に、待った分の燃料をまとめて入れる割合（1 で全部、小さいほど広い火が"
-          "白く飛ばない）",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, fuelRadiusScale, 1.15f, "炎の幅 (燃えている所の幅に対する倍。1 で踏むと痛い範囲とほぼ同じ幅)",
-          HIKARI::Range(0.5f, 4.0f))
-    FIELD(float, fadeSeconds, 2.0f, "消える前に火が細くなり始める残り秒数", HIKARI::Range(0.01f, 30.0f))
-    FIELD(int, emitterCount, 16,
-          "1 フレームに燃料を入れる所の数（これより燃えている升目が多い時は、数フレームに 1 回ずつ順番に入れる）",
-          HIKARI::Range(1, static_cast<int>(kBurnEmitterCapacity)))
-    FIELD(float, emitterTile, 2.0f,
-          "燃料を入れる升目の一辺 (m。升目ごとに 1 か所。小さいほど火の形が細かいが、順番待ちが増える)",
-          HIKARI::Range(0.5f, 8.0f))
-    FIELD(float, fogBurnAbsorption, 5.0f, "火の下の霧を焼く率 (/s。0 は焼かない)", HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, fogBurnRadiusScale, 1.8f, "霧を焼く半径 (燃料の点が受け持つ火の長さの半分に対する倍)",
-          HIKARI::Range(0.0f, 6.0f))
+    static constexpr float fieldSize = 88.0f;   // 格子の一辺 (m。物体の位置が中心)
+    static constexpr float cellSize = 0.5f;     // セルの一辺 (m)
+    static constexpr float arenaRadius = 40.0f; // 闘技場の半径 (m。燃えている割合の分母)
+    // 格子の大きさとセルの細かさ（fieldSize・cellSize）は、Play を始めた時に格子を作る時だけ読む。
+    NOTE("物体の高さが床の高さです。")
+    // 火に触れたとみなす体の半径 (m。足元からこの円に燃えているセルが掛かれば触れている)
+    static constexpr float contactRadius = 0.3f;
+    // 火が届く高さ (m。体の中心が床からこれより高いと当たらない。筋斗雲で飛んでいる時など)
+    static constexpr float fireReachHeight = 4.0f;
+    static constexpr float damageDelay = 0.2f; // 火に触れ続けてから燃え移るまで (秒)
+    // 火の中にいる間に減る HP (/秒。プレイヤーの炎上の減り方の代わりに使う)
+    static constexpr float damagePerSecond = 14.0f;
+    // 火に触れ続けるとプレイヤーが炎上します（炎上の長さ・火の外での減り方はプレイヤーの項目）。
+    // 火はのけぞり・吹っ飛び・ヒットストップ・カメラの揺れを起こさず、HP だけを少しずつ減らします。
+    // 無敵の間（ローリングの無敵・吹っ飛び・ダウン）は触れている時間を数えず、0
+    // に戻します（ローリングで火を抜ければ燃え移りません）。
+    static constexpr float absorbRange = 5.0f;          // 吸い込みで火を消せる前方の距離 (m)
+    static constexpr float absorbFanDegrees = 60.0f;    // 火を消せる扇の片側の角度 (度)
+    static constexpr float absorbNear = 1.5f;           // 向きを問わず消せる足元の半径 (m)
+    static constexpr float absorbAreaPerSecond = 12.0f; // 吸い込みで火を消す速さ (m²/秒)
+    static constexpr float smokePerArea = 8.0f;         // 消した火 1 m² あたりヒョウタンに入る煙
+    // 扇はプレイヤーの位置から、プレイヤーの向きへ取ります（飛ぶ斬撃を吸う扇と同じ取り方）。近い火から消し、
+    // 消した面積に応じて煙を渡します。
+    static constexpr float fuelRate = 20.0f;       // 火の強さ：燃料の点 1 つが中心に毎秒入れる燃料
+    static constexpr float fuelTemperature = 5.0f; // 燃料の温度（場の火の域の着火温度より高くする）
+    static constexpr float fuelRise = 0.0f;        // 燃料を上へ押す速さ (m/s。炎の背の高さ)
+    // 燃料を入れる高さ（床から m。床より下にすると、球の上側だけが床の上に出る）
+    static constexpr float fuelHeight = 0.0f;
+    // 燃料の点を、火の長い方へ行き来させる速さ (m/s。0 で動かさない＝球のまま。60 未満)
+    static constexpr float fuelSweep = 45.0f;
+    static constexpr float fuelWave = 0.3f;   // 炎の背のうねり（0 で一様。点ごとに燃料をゆっくり増減させる割合）
+    static constexpr float fuelWaveHz = 0.8f; // うねりの速さ (Hz)
+    // 火が広い時（升目へ順番に入れる時）に、待った分の燃料をまとめて入れる割合（1 で全部、
+    // 小さいほど広い火が白く飛ばない）
+    static constexpr float fuelCrowdPower = 0.5f;
+    // 炎の幅 (燃えている所の幅に対する倍。1 で踏むと痛い範囲とほぼ同じ幅)
+    static constexpr float fuelRadiusScale = 1.15f;
+    static constexpr float fadeSeconds = 2.0f; // 消える前に火が細くなり始める残り秒数
+    // 1 フレームに燃料を入れる所の数（これより燃えている升目が多い時は、数フレームに 1 回ずつ順番に入れる）
+    static constexpr int emitterCount = 16;
+    // 燃料を入れる升目の一辺 (m。升目ごとに 1 か所。小さいほど火の形が細かいが、順番待ちが増える)
+    static constexpr float emitterTile = 2.0f;
+    static constexpr float fogBurnAbsorption = 5.0f;  // 火の下の霧を焼く率 (/s。0 は焼かない)
+    static constexpr float fogBurnRadiusScale = 1.8f; // 霧を焼く半径 (燃料の点が受け持つ火の長さの半分に対する倍)
     FIELD(float, fogUpdraft, 10.0f, "火のそばの霧を上へ持ち上げる加速度 (m/s²。0 は持ち上げない)",
-          HIKARI::Range(0.0f, 60.0f))
+          HIKARI::Range(0.0f, 60.0f), HIKARI::Group("火の見た目（流体）", false))
     FIELD(HIKARI::VfxAsset, tileEffect, {},
           "升目ごとに重ねる炎の層のエフェクト（炎の舌・熾火・立ちのぼる煙・地面の光。空なら流体の火だけ）")
-    FIELD(float, tileEffectAmount, 1.0f, "…炎の層の量（倍）", HIKARI::Range(0.0f, 4.0f))
-    FIELD(float, tileEffectRise, 0.2f, "…燃え始めに出そろうまで (秒)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, tileEffectFade, 0.45f, "…消える時に薄れるまで (秒)", HIKARI::Range(0.0f, 5.0f))
+    static constexpr float tileEffectAmount = 1.0f; // …炎の層の量（倍）
+    static constexpr float tileEffectRise = 0.2f;   // …燃え始めに出そろうまで (秒)
+    static constexpr float tileEffectFade = 0.45f;  // …消える時に薄れるまで (秒)
     FIELD(HIKARI::VfxAsset, tileEffectLite, {},
           "…軽い版（全部のせが上限に達した後に燃え始めた升目に出す。空なら上限なしで全部のせ）")
-    FIELD(int, tileEffectFullMax, 32,
-          "…全部のせで出す升目の数の上限（升目 1 つで発射器 3 つ。広く燃えた時の重さはここで決まる）",
-          HIKARI::Range(0, 400))
+    // …全部のせで出す升目の数の上限（升目 1 つで発射器 3 つ。広く燃えた時の重さはここで決まる）
+    static constexpr int tileEffectFullMax = 32;
     NOTE("炎そのものの色・明るさ・揺れ・煙の量は、エフェクト資産 ArenaFireField の流体域の層で決めます。"
          "燃えているセルを固定の升目でまとめ、升目ごとに燃料を入れます。"
          "燃えている升目の数が 1 フレームの上限を超えた時は、複数のフレームに分けて順番に入れます。")
-    FIELD(float, blastFuel, 550.0f, "火球へ 1 フレームに入れる燃料の強さ", HIKARI::Range(0.0f, 10000.0f),
+    static constexpr float blastFuel = 550.0f;       // 火球へ 1 フレームに入れる燃料の強さ
+    static constexpr float blastTemperature = 10.0f; // 火球の燃料の温度
+    static constexpr float blastRise = 2.0f;         // 火球を上へ押す速さ (m/s。煙の柱の高さ)
+    static constexpr float blastPush = 8.0f;         // 爆発が火と霧を外へ押す速さ (m/s)
+    static constexpr float hitFuelScale = 0.3f;      // 炎の刃が当たった所・刀の点火の火球の燃料 (blastFuel に対する倍)
+    static constexpr float smokeBlastStrength = 150.0f; // 煙の塊へ 1 フレームに入れる煙の強さ
+    static constexpr float smokeBlastFuelShare = 0.0f;  // 煙の塊に混ぜる燃料の割合（煙の中の炎のひらめき）
+    static constexpr float smokeBlastPush = 4.0f;       // 煙の塊が外へ押す速さ (m/s)
+    // 火の刃がプレイヤーに当たった所：体を突き抜ける炎へ 1 フレームに入れる燃料の強さ
+    static constexpr float jetFuel = 800.0f;
+    static constexpr float jetSpeed = 13.0f;      // …炎を攻撃の向きへ飛ばす速さ (m/s。大きいほど炎の舌が長い)
+    static constexpr float jetRadius = 0.55f;     // …燃料の球の半径 (m。炎の舌の太さ)
+    static constexpr float jetTemperature = 7.5f; // …燃料の温度
+    static constexpr float jetSeconds = 0.18f;    // …燃料を入れ続ける長さ (秒)
+    static constexpr float jetTravel = 9.0f;      // …燃料を入れる点が、体の手前から向こうへ進む速さ (m/s。60 未満)
+    FIELD(float, jetPush, 8.0f, "…同じ向きへ、火と場の霧を押す速さ (m/s。0 は押さない)", HIKARI::Range(0.0f, 100.0f),
           HIKARI::Group("当たった所と体の炎の見た目", false))
-    FIELD(float, blastTemperature, 10.0f, "火球の燃料の温度", HIKARI::Range(0.0f, 64.0f))
-    FIELD(float, blastRise, 2.0f, "火球を上へ押す速さ (m/s。煙の柱の高さ)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, blastPush, 8.0f, "爆発が火と霧を外へ押す速さ (m/s)", HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, hitFuelScale, 0.3f, "炎の刃が当たった所・刀の点火の火球の燃料 (blastFuel に対する倍)",
-          HIKARI::Range(0.0f, 4.0f))
-    FIELD(float, smokeBlastStrength, 150.0f, "煙の塊へ 1 フレームに入れる煙の強さ", HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, smokeBlastFuelShare, 0.0f, "煙の塊に混ぜる燃料の割合（煙の中の炎のひらめき）",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, smokeBlastPush, 4.0f, "煙の塊が外へ押す速さ (m/s)", HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, jetFuel, 800.0f, "火の刃がプレイヤーに当たった所：体を突き抜ける炎へ 1 フレームに入れる燃料の強さ",
-          HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, jetSpeed, 13.0f, "…炎を攻撃の向きへ飛ばす速さ (m/s。大きいほど炎の舌が長い)",
-          HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, jetRadius, 0.55f, "…燃料の球の半径 (m。炎の舌の太さ)", HIKARI::Range(0.1f, 4.0f))
-    FIELD(float, jetTemperature, 7.5f, "…燃料の温度", HIKARI::Range(0.0f, 64.0f))
-    FIELD(float, jetSeconds, 0.18f, "…燃料を入れ続ける長さ (秒)", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, jetTravel, 9.0f, "…燃料を入れる点が、体の手前から向こうへ進む速さ (m/s。60 未満)",
-          HIKARI::Range(0.0f, 55.0f))
-    FIELD(float, jetPush, 8.0f, "…同じ向きへ、火と場の霧を押す速さ (m/s。0 は押さない)", HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, bodyFireFuel, 260.0f, "炎上の間の体の炎：1 フレームに入れる燃料の強さ（0 は出さない）",
-          HIKARI::Range(0.0f, 10000.0f))
-    FIELD(float, bodyFireRadius, 0.32f, "…燃料の球の半径 (m)", HIKARI::Range(0.1f, 4.0f))
-    FIELD(float, bodyFireOrbit, 0.42f, "…燃料を入れる 2 つの点が体の周りを回る半径 (m。体の外側になる大きさにする)",
-          HIKARI::Range(0.0f, 3.0f))
-    FIELD(float, bodyFireTurns, 1.6f, "…回る速さ (回/秒)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, bodyFireSpread, 0.3f, "…2 つの点の高さの差の半分 (m。体の中心から上と下へ)", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, bodyFireTemperature, 7.0f, "…燃料の温度", HIKARI::Range(0.0f, 64.0f))
-    FIELD(float, bodyFireRise, 3.0f, "…燃料を上へ押す速さ (m/s。炎が体から立ちのぼる高さ)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, bodyFireFadeSeconds, 0.8f, "…消える前に細らせる長さ (秒)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, bodyFireScatter, 5.0f, "…ローリング・吸い込みで消えた瞬間に、炎を外へ散らす速さ (m/s。0 は散らさない)",
-          HIKARI::Range(0.0f, 100.0f))
+    static constexpr float bodyFireFuel = 260.0f;  // 炎上の間の体の炎：1 フレームに入れる燃料の強さ（0 は出さない）
+    static constexpr float bodyFireRadius = 0.32f; // …燃料の球の半径 (m)
+    // …燃料を入れる 2 つの点が体の周りを回る半径 (m。体の外側になる大きさにする)
+    static constexpr float bodyFireOrbit = 0.42f;
+    static constexpr float bodyFireTurns = 1.6f;       // …回る速さ (回/秒)
+    static constexpr float bodyFireSpread = 0.3f;      // …2 つの点の高さの差の半分 (m。体の中心から上と下へ)
+    static constexpr float bodyFireTemperature = 7.0f; // …燃料の温度
+    static constexpr float bodyFireRise = 3.0f;        // …燃料を上へ押す速さ (m/s。炎が体から立ちのぼる高さ)
+    static constexpr float bodyFireFadeSeconds = 0.8f; // …消える前に細らせる長さ (秒)
+    // …ローリング・吸い込みで消えた瞬間に、炎を外へ散らす速さ (m/s。0 は散らさない)
+    static constexpr float bodyFireScatter = 5.0f;
     FIELD(int, traceEveryFrames, 0, "状態ログ間隔（0 は無効）", HIKARI::Range(0, 7200), HIKARI::Group("検証", false))
 
     // 実行時の状態は保存しない。

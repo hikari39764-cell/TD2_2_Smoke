@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../Boss/BossShowPlayback.h"
+#include "../BossBody/BossCinematicFx.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
@@ -85,6 +86,18 @@ float JumpSeconds(const FinalPhase& final, const Serpent& serpent) {
     return SerpentPath::EndSeconds(serpent);
 }
 
+// 島の上の戦いへ入る時に、大蛇の決まった道筋を一度に進める秒：飛ばした時だけ、資産の Final.Erupt から Final.Fight
+// まで（資産を読む前に飛ばした時は表の終わりまで）。最後まで流した時は −1（今の姿のまま続ける）。
+float FightJumpSeconds(const FinalPhase& final, const Serpent& serpent) {
+    if (!final.state.skipped)
+        return -1.0f;
+    const FinalCueTime& erupt = FinalPhaseRules::Cue(final, FinalCue::Erupt);
+    const FinalCueTime& fight = FinalPhaseRules::Cue(final, FinalCue::Fight);
+    if (erupt.start >= 0.0f && fight.start >= erupt.start)
+        return fight.start - erupt.start;
+    return SerpentPath::EndSeconds(serpent);
+}
+
 // 雲が飛んで来る道（足元から見た位置）：前＝舞台の外向き（崖の先。大蛇の飛び去った方）の高い空から、足元の手前で
 // 回り込んで滑り込む。
 CloudScriptPath CloudPath(const FinalPhase& final) {
@@ -139,6 +152,25 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
         WithSerpent([&](Serpent& serpent) { SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick); });
         break;
     case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
+    case FinalCue::Glare:
+        // 飛ばした時は、にらまない（すぐ戦いになる）。
+        if (!final.state.skipped)
+            WithSerpent([&](Serpent& serpent) { SerpentRules::Glare(serpent, frame.boss.tick); });
+        break;
+    case FinalCue::Bolt:
+        // 飛ばした時は、残りの拍をまとめて済ませるので落とさない。
+        if (!final.state.skipped) {
+            WithSerpent([&](Serpent& serpent) { SerpentRules::ShowBolt(serpent, frame.boss.tick); });
+            // 落ちた瞬間に画面を揺らす（1 度目＝吠えた時の雷は、カメラのキーに揺れが入っている）。
+            if (final.finalBoltShake > 0.0f)
+                BossCinematicFx::Shake(frame.boss, final.finalBoltShake);
+        }
+        break;
+    case FinalCue::Fight:
+        WithSerpent([&](Serpent& serpent) {
+            SerpentRules::BeginArena(frame.world, serpent, frame.boss.tick, FightJumpSeconds(final, serpent));
+        });
+        break;
     case FinalCue::Summon: {
         const CloudScriptPath path = CloudPath(final);
         state.cloudSummoned =

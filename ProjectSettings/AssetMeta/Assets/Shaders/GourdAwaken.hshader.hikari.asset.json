@@ -1,0 +1,10 @@
+{
+  "displayName": "GourdAwaken",
+  "guid": "a3fac88dda04daf2830b13130d822aac",
+  "importSettings": {},
+  "importerId": "ShaderImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Shaders/GourdAwaken.hshader",
+  "type": "Shader"
+}

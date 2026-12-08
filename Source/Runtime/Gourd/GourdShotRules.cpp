@@ -19,8 +19,10 @@ float GourdShotRules::GetDamageAtDistance(const GourdShot& shot, float distance)
 }
 
 float GourdShotRules::GetProjectileDamage(const GourdShot& shot, const GourdProjectile& projectile) {
-    return GetDamageAtDistance(shot, projectile.distance) *
-           (projectile.fire ? std::max(0.0f, shot.fireShotDamageScale) : 1.0f);
+    // 目覚めた弾は、距離で減らない。
+    const float base = projectile.awakened ? shot.damage * std::max(0.0f, shot.awakenDamageScale)
+                                           : GetDamageAtDistance(shot, projectile.distance);
+    return base * (projectile.fire ? std::max(0.0f, shot.fireShotDamageScale) : 1.0f);
 }
 
 float GourdShotRules::GetSpeedAtDistance(const GourdShot& shot, float distance) {
@@ -67,5 +69,17 @@ HIKARI::GameProjectFloat3 GourdShotRules::GetAimOrigin(const GourdShot& shot) { 
 HIKARI::GameProjectFloat3 GourdShotRules::GetAimDirection(const GourdShot& shot) { return shot.aimDirection; }
 
 void GourdShotRules::ReserveFluidDomains(GourdShot& shot, size_t count) { shot.reservedDomains = count; }
+
+void GourdShotRules::SetAwakened(GourdShot& shot, bool awakened) { shot.awakened = awakened; }
+
+bool GourdShotRules::IsAwakened(const GourdShot& shot) { return shot.awakened && shot.awakenEnabled; }
+
+int GourdShotRules::GetWindupFrames(const GourdShot& shot) {
+    return IsAwakened(shot) ? std::max(0, shot.awakenWindupFrames) : shot.windupFrames;
+}
+
+float GourdShotRules::GetSmokeCost(const GourdShot& shot) {
+    return IsAwakened(shot) ? shot.awakenSmokeCost : shot.smokeCost;
+}
 
 } // namespace Project_TD2_2

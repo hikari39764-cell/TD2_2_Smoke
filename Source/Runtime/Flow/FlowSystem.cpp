@@ -14,13 +14,16 @@
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
 #include "../Gourd/GourdShotComponent.h"
+#include "../Hud/CombatHud.h"
+#include "../Hud/FightEndScreen.h"
 #include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "FlowComponent.h"
-#include "FlowHud.h"
 #include "FlowRules.h"
+#include "RetryMenu.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -44,10 +47,8 @@ struct Actors {
     HIKARI::GameProjectObjectHandle player{};
     HIKARI::GameProjectObjectHandle boss{};
     HIKARI::GameProjectObjectHandle gourd{};
-    // 火弾の長さ（HUD の残り時間の条の分母）。ゲーム全体の値は残り秒だけなので、長さは部品の項目から読む。
+    // 火弾の長さ（HUD の火の長さの分母）。ゲーム全体の値は残り秒だけなので、長さは部品の項目から読む。
     float fireShotDuration = 0.0f;
-    // 1 発の煙（HUD の煙の条の目盛りの間隔。砲撃の部品の項目から読む）。
-    float shotSmokeCost = 0.0f;
     // 空撃ち（押したのに撃てなかった）の数（砲撃の部品が数える）。
     uint64_t shotDryFires = 0;
 };
@@ -64,11 +65,8 @@ Actors FindActors() {
         actors.gourd = object.GetHandle();
         actors.fireShotDuration = GourdRules::GetFireShotDuration(gourd);
     });
-    ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView, GourdShot& shot) {
-        if (!(actors.shotSmokeCost > 0.0f))
-            actors.shotSmokeCost = shot.smokeCost;
-        actors.shotDryFires += shot.dryFires;
-    });
+    ComponentLookup::ForEachGame<GourdShot>(
+        [&](HIKARI::ObjectView, GourdShot& shot) { actors.shotDryFires += shot.dryFires; });
     ComponentLookup::ForEachGame<Boss>([&](HIKARI::ObjectView object, Boss&) {
         if (actors.boss.value == 0)
             actors.boss = object.GetHandle();
@@ -111,6 +109,7 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
             observation.bossPresent = true;
             observation.bossHealth = BossRules::GetShownHealth(boss);
             observation.bossMaxHealth = BossRules::GetShownMaxHealth(boss);
+            observation.bossStage = BossRules::GetPhaseNumber(boss);
         });
         if (observation.playerPresent)
             observation.distanceToBoss =
@@ -156,12 +155,17 @@ void LogChange(const Flow& flow, FlowPhase from, const char* reason, const FlowO
         static_cast<double>(observation.bossHealth));
 }
 
-// いまのシーンを読み直す（シーンの切り替えの正式の手段）。受け付けられるまで毎 tick 頼む。
-void RequestRestart(HIKARI::WorldView& world, Flow& flow) {
+// いまのシーンを読み直す（scene が空の時）か、scene へ移る（シーンの切り替えの正式の手段）。受け付けられるまで
+// 毎 tick 頼む。
+void RequestRestart(HIKARI::WorldView& world, Flow& flow, std::string_view scene = {}) {
     char guid[64]{};
     uint32_t length = 0;
     const HIKARI::SceneFlowView sceneFlow = world.GetSceneFlow();
-    if (sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length) &&
+    if (!scene.empty()) {
+        length = static_cast<uint32_t>(std::min(scene.size(), sizeof(guid) - 1));
+        std::copy_n(scene.data(), length, guid);
+    }
+    if ((length > 0 || sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length)) &&
         sceneFlow.RequestScene({guid, length}, {}, {}, 0, 0)) {
         flow.restartRequested = true;
         StopBossShows(world);
@@ -175,26 +179,99 @@ void RequestRestart(HIKARI::WorldView& world, Flow& flow) {
     Log(HIKARI::GameProjectLogLevel::Warning, "シーンの読み直しが受け付けられません。受け付けられるまで頼み直します");
 }
 
-FlowHudValues ReadHudValues(const Actors& actors) {
-    FlowHudValues values;
-    // プレイヤー・ヒョウタン・ボスの値は、それぞれの部品がゲーム全体の値（Params）へ書く。
-    values.playerHealth = HIKARI::Params::GetFloat(kPlayerHealthVariable, values.playerHealth);
-    values.playerMaxHealth = HIKARI::Params::GetFloat(kPlayerMaxHealthVariable, values.playerMaxHealth);
-    values.playerStamina = HIKARI::Params::GetFloat(kPlayerStaminaVariable, values.playerStamina);
-    values.playerMaxStamina = HIKARI::Params::GetFloat(kPlayerMaxStaminaVariable, values.playerMaxStamina);
-    values.healCharges = HIKARI::Params::GetInt(kPlayerHealChargesVariable, values.healCharges);
-    values.playerBurn = HIKARI::Params::GetFloat(kPlayerBurnVariable, values.playerBurn);
-    values.gourdSmoke = HIKARI::Params::GetFloat(kGourdSmokeVariable, values.gourdSmoke);
-    values.gourdCapacity = HIKARI::Params::GetFloat(kGourdCapacityVariable, values.gourdCapacity);
-    values.fireShotSeconds = HIKARI::Params::GetFloat(kGourdFireShotVariable, values.fireShotSeconds);
-    values.gourdBlocked = HIKARI::Params::GetFloat(kGourdBlockedVariable, values.gourdBlocked);
-    values.fireShotDuration = actors.fireShotDuration;
-    values.shotSmokeCost = actors.shotSmokeCost;
-    values.bossHealth = HIKARI::Params::GetFloat(kBossHealthVariable, values.bossHealth);
-    values.bossMaxHealth = HIKARI::Params::GetFloat(kBossMaxHealthVariable, values.bossMaxHealth);
-    values.bossPhase = HIKARI::Params::GetInt(kBossPhaseVariable, values.bossPhase);
-    values.bossPhaseSeconds = HIKARI::Params::GetFloat(kBossPhaseSecondsVariable, values.bossPhaseSeconds);
-    return values;
+// HUD に渡す値。プレイヤー・ヒョウタン・ボスの値は、それぞれの部品がゲーム全体の値（Params）へ書く。
+HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const Actors& actors) {
+    HudInput input;
+    input.playerHealth = HIKARI::Params::GetFloat(kPlayerHealthVariable, input.playerHealth);
+    input.playerMaxHealth = HIKARI::Params::GetFloat(kPlayerMaxHealthVariable, input.playerMaxHealth);
+    input.playerStamina = HIKARI::Params::GetFloat(kPlayerStaminaVariable, input.playerStamina);
+    input.playerMaxStamina = HIKARI::Params::GetFloat(kPlayerMaxStaminaVariable, input.playerMaxStamina);
+    input.healCharges = HIKARI::Params::GetInt(kPlayerHealChargesVariable, input.healCharges);
+    input.playerBurn = HIKARI::Params::GetFloat(kPlayerBurnVariable, input.playerBurn);
+    input.gourdSmoke = HIKARI::Params::GetFloat(kGourdSmokeVariable, input.gourdSmoke);
+    input.gourdCapacity = HIKARI::Params::GetFloat(kGourdCapacityVariable, input.gourdCapacity);
+    input.fireShotSeconds = HIKARI::Params::GetFloat(kGourdFireShotVariable, input.fireShotSeconds);
+    input.gourdBlocked = HIKARI::Params::GetFloat(kGourdBlockedVariable, input.gourdBlocked);
+    input.fireShotDuration = actors.fireShotDuration;
+    input.shotDryFires = actors.shotDryFires;
+    input.bossHealth = HIKARI::Params::GetFloat(kBossHealthVariable, input.bossHealth);
+    input.bossMaxHealth = HIKARI::Params::GetFloat(kBossMaxHealthVariable, input.bossMaxHealth);
+    input.bossPhase = HIKARI::Params::GetInt(kBossPhaseVariable, input.bossPhase);
+    input.bossPhaseSeconds = HIKARI::Params::GetFloat(kBossPhaseSecondsVariable, input.bossPhaseSeconds);
+    // 演出の間（ボスが Boss.Cinematic に 1 を書いている間）と開幕の演出の間は、プレイヤーの HUD を引っ込める。ボスの
+    // 条は戦いの間、ボスが「出さない」と書いている間（登場の演出の見得まで・第 3 段階）を除いて出す。決着の後は両方
+    // 引っ込めて、決着の画面だけにする。
+    float cinematic = 0.0f;
+    cinematic = HIKARI::Params::GetFloat(kBossCinematicVariable, cinematic);
+    float bossBar = 1.0f;
+    bossBar = HIKARI::Params::GetFloat(kBossBarShownVariable, bossBar);
+    const bool over = flow.phase == FlowPhase::Lost || flow.phase == FlowPhase::Won;
+    input.playerShown = !over && cinematic < 0.5f && !OpeningRules::Blocking();
+    input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
+    input.phase = flow.phase;
+    input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
+    // 負けた後にやり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う。
+    input.retryMenu = flow.phase == FlowPhase::Lost && RetryMenuRules::Present();
+    input.retryChosen = flow.retryChoice != 0;
+    input.retryToTitle = flow.retryChoice == static_cast<int>(RetryChoice::Title);
+    input.dt = std::max(0.0f, frame.unscaledDt);
+    return input;
+}
+
+// やり直しの選びを出すまでの秒（負けてから）。決着の画面があれば、その項目から読む（字が出きってから選びへ替わる）。
+float RetryMenuSeconds() {
+    // 決着の画面が無い場面では、前の負けの色（画面が暗くなりきるまで 2 秒）と同じ時刻に出す。
+    constexpr float kFallbackSeconds = 2.0f;
+    float seconds = kFallbackSeconds;
+    bool found = false;
+    ComponentLookup::ForEachGame<FightEndScreen>([&](HIKARI::ObjectView, FightEndScreen& screen) {
+        if (found)
+            return;
+        found = true;
+        seconds = screen.retryMenuSeconds;
+    });
+    return seconds;
+}
+
+// 負けた後（やり直しの選びがある場面）：決着の画面の字が出きったら（RetryMenuSeconds）選びを出し、選ばれたやり直し方を
+// Play の覚え書きに書いてから（1 度だけ）、場面を読み直すかタイトルへ移る。
+void StepRetry(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
+    if (flow.restartRequested)
+        return;
+    if (flow.retryChoice == 0) {
+        if (flow.phaseTicks < static_cast<uint64_t>(FlowRules::SecondsToTicks(RetryMenuSeconds(), frame.fixedDt)))
+            return;
+        RetryMenuRules::Offer(!flow.engaged, flow.publishedStage);
+        const RetryChoice choice = RetryMenuRules::Take();
+        if (choice == RetryChoice::None)
+            return;
+        flow.retryChoice = static_cast<int>(choice);
+        if (SessionMemory* memory = CurrentSessionMemory()) {
+            memory->restartStage = 0;
+            if (choice == RetryChoice::Boss) {
+                // ボスの島の入口から（チュートリアルを終えたことにして、渡りの戻り場所へ移す）。
+                memory->tutorialDone = true;
+                memory->bossStartPending = true;
+            } else if (choice == RetryChoice::StageTwo) {
+                memory->restartStage = 2;
+            } else if (choice == RetryChoice::StageThree) {
+                memory->restartStage = 3;
+            }
+        }
+    }
+    if (static_cast<RetryChoice>(flow.retryChoice) != RetryChoice::Title) {
+        RequestRestart(world, flow);
+        return;
+    }
+    const HIKARI::SceneAsset* title = RetryMenuRules::TitleScene();
+    if (title == nullptr) {
+        if (!flow.restartRejectedLogged) {
+            flow.restartRejectedLogged = true;
+            Log(HIKARI::GameProjectLogLevel::Warning, "やり直しの選びの「タイトルに戻るで移る場面」が空です");
+        }
+        return;
+    }
+    RequestRestart(world, flow, std::string_view(title->guid));
 }
 
 void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
@@ -211,44 +288,19 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);
     HoldBoss(!flow.engaged);
+    if (flow.phase == FlowPhase::Lost && RetryMenuRules::Present()) {
+        StepRetry(world, frame, flow);
+        return;
+    }
     if (!flow.restartRequested && FlowRules::IsRestartDue(flow, frame.fixedDt))
         RequestRestart(world, flow);
 }
 
-void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
+void DrawFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, const Flow& flow) {
     const Actors actors = FindActors();
     if (actors.player.value == 0 || actors.boss.value == 0)
         return;
-    FlowHudValues values = ReadHudValues(actors);
-    // 空撃ち：数が増えたフレームから秒を数え直す。足りないのは、砲撃の見方と同じ順（スタミナが先）で決める。
-    if (!flow.dryFirePrimed || actors.shotDryFires < flow.seenDryFires) {
-        flow.dryFirePrimed = true;
-        flow.seenDryFires = actors.shotDryFires;
-    } else if (actors.shotDryFires != flow.seenDryFires) {
-        flow.seenDryFires = actors.shotDryFires;
-        flow.dryFireSeconds = 0.0f;
-        flow.dryFireStamina = !(values.playerStamina > 0.0f);
-    } else {
-        flow.dryFireSeconds = std::min(1000.0f, flow.dryFireSeconds + std::max(0.0f, frame.unscaledDt));
-    }
-    values.dryFireSeconds = flow.dryFireSeconds;
-    values.dryFireStamina = flow.dryFireStamina;
-    const HIKARI::UiView ui = world.GetUi();
-    // 登場の演出の間（ボスが Boss.Cinematic に 1 を書いている間）と開幕の演出の間は、プレイヤーの条を出さない（画面を
-    // 演出だけにする）。
-    float cinematic = 0.0f;
-    cinematic = HIKARI::Params::GetFloat(kBossCinematicVariable, cinematic);
-    bool accepted = cinematic >= 0.5f || OpeningRules::Blocking() || FlowHud::DrawPlayer(ui, flow, values);
-    // ボスの HP の条：戦いの間。ボスが「出さない」と書いている間（登場の演出の見得まで）は出さない。
-    float bossBar = 1.0f;
-    bossBar = HIKARI::Params::GetFloat(kBossBarShownVariable, bossBar);
-    if (flow.phase != FlowPhase::Waiting && bossBar >= 0.5f)
-        accepted = FlowHud::DrawBoss(ui, flow, values) && accepted;
-    accepted = FlowHud::DrawFade(ui, flow, FlowRules::GetFade(flow, frame.fixedDt)) && accepted;
-    if (accepted || flow.hudRejectedLogged)
-        return;
-    flow.hudRejectedLogged = true;
-    Log(HIKARI::GameProjectLogLevel::Warning, "HUD の矩形が受け付けられませんでした（描画の準備ができていない）");
+    CombatHud::Draw(world, ReadHudInput(flow, frame, actors));
 }
 
 } // namespace

@@ -24,6 +24,10 @@ bool IsBossDown(const FlowObservation& observation) {
 bool IsEngaged(const Flow& flow, const FlowObservation& observation) {
     if (!observation.bossPresent || observation.bossMaxHealth <= 0.0f)
         return false;
+    // 第三形態から始め直した時は、プレイヤーは雲の上（足が着かない）で、ボスは当たらない（HP が減らない）ので、
+    // 段だけで始まったとみる。
+    if (observation.bossStage >= 3)
+        return true;
     const bool isNear = observation.playerGrounded && observation.distanceToBoss >= 0.0f &&
                         observation.distanceToBoss <= flow.engageDistance;
     return isNear || observation.bossHealth < observation.bossMaxHealth;
@@ -54,7 +58,9 @@ const char* FlowRules::Step(Flow& flow, const FlowObservation& observation) {
         }
         if (IsEngaged(flow, observation)) {
             Enter(flow, FlowPhase::Fighting);
-            return observation.bossHealth < observation.bossMaxHealth ? "FirstHit" : "PlayerNear";
+            return observation.bossStage >= 3                           ? "StageThree"
+                   : observation.bossHealth < observation.bossMaxHealth ? "FirstHit"
+                                                                        : "PlayerNear";
         }
         return nullptr;
     case FlowPhase::Fighting:
@@ -85,18 +91,6 @@ bool FlowRules::IsRestartDue(const Flow& flow, float fixedDt) {
     if (flow.phase == FlowPhase::Won)
         return flow.phaseTicks >= static_cast<uint64_t>(SecondsToTicks(flow.winRestartSeconds, fixedDt));
     return false;
-}
-
-float FlowRules::GetFade(const Flow& flow, float fixedDt) {
-    const float seconds = flow.phase == FlowPhase::Lost  ? flow.loseFadeSeconds
-                          : flow.phase == FlowPhase::Won ? flow.winFadeSeconds
-                                                         : -1.0f;
-    if (seconds < 0.0f)
-        return 0.0f;
-    const int ticks = SecondsToTicks(seconds, fixedDt);
-    if (ticks <= 0)
-        return 1.0f;
-    return std::clamp(static_cast<float>(flow.phaseTicks) / static_cast<float>(ticks), 0.0f, 1.0f);
 }
 
 } // namespace Project_TD2_2

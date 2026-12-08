@@ -90,22 +90,21 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.01f))
     FIELD(int, stunLimit, 0, "気絶する回数の上限（0＝上限なし）", HIKARI::Range(0, 99))
     FIELD(int, stunFrames, 180, "気絶している長さ (F)", HIKARI::Range(1, 3600))
-    FIELD(int, breakHitStopFrames, 6, "崩し・気絶の止め (F、0 は無効)", HIKARI::Range(0, 30))
-    FIELD(float, breakHitStopScale, 0.05f, "崩し・気絶の止め中の時間倍率", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, breakCameraAmplitude, 0.08f, "崩し・気絶のカメラ揺れ幅 (m、0 は無効)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, breakCameraFrames, 10, "崩し・気絶のカメラ揺れ時間 (F)", HIKARI::Range(0, 120))
-    FIELD(float, breakCameraFrequency, 24.0f, "崩し・気絶のカメラ揺れ周波数 (Hz)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, breakRumbleLow, 0.9f, "崩し・気絶の振動：重いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, breakRumbleHigh, 0.7f, "崩し・気絶の振動：軽いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, breakRumbleFrames, 12, "崩し・気絶の振動時間 (F、0 は無効)", HIKARI::Range(0, 120))
-    FIELD(float, breakBlurShutter, 280.0f, "崩し・気絶の動きのぼかしの一瞬：シャッター角 (度、0 は無効)",
-          HIKARI::Range(0.0f, 360.0f))
-    FIELD(float, breakBlurPixels, 32.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
-    FIELD(int, breakBlurFrames, 12, "…ぼかしが戻るまで (F)", HIKARI::Range(0, 120))
-    FIELD(int, breakFlashFrames, 12, "崩し・気絶の本体の光り (F、0 は無効)", HIKARI::Range(0, 120))
+    static constexpr int breakHitStopFrames = 6;         // 崩し・気絶の止め (F、0 は無効)
+    static constexpr float breakHitStopScale = 0.05f;    // 崩し・気絶の止め中の時間倍率
+    static constexpr float breakCameraAmplitude = 0.08f; // 崩し・気絶のカメラ揺れ幅 (m、0 は無効)
+    static constexpr int breakCameraFrames = 10;         // 崩し・気絶のカメラ揺れ時間 (F)
+    static constexpr float breakCameraFrequency = 24.0f; // 崩し・気絶のカメラ揺れ周波数 (Hz)
+    static constexpr float breakRumbleLow = 0.9f;        // 崩し・気絶の振動：重いモーター (0〜1)
+    static constexpr float breakRumbleHigh = 0.7f;       // 崩し・気絶の振動：軽いモーター (0〜1)
+    static constexpr int breakRumbleFrames = 12;         // 崩し・気絶の振動時間 (F、0 は無効)
+    static constexpr float breakBlurShutter = 280.0f;    // 崩し・気絶の動きのぼかしの一瞬：シャッター角 (度、0 は無効)
+    static constexpr float breakBlurPixels = 32.0f;      // …ぼかしの長さの上限 (1080p の画素)
+    static constexpr int breakBlurFrames = 12;           // …ぼかしが戻るまで (F)
+    static constexpr int breakFlashFrames = 12;          // 崩し・気絶の本体の光り (F、0 は無効)
     // フェーズ 1 は霞の塊と青白い光、フェーズ 2 は火球と炎の光。
-    FIELD(float, breakBlastScale, 1.8f,
-          "崩し・気絶の瞬間に体から弾ける塊の大きさ（当たった所の爆発に対する倍。0 で無効）", HIKARI::Range(0.0f, 6.0f))
+    // 崩し・気絶の瞬間に体から弾ける塊の大きさ（当たった所の爆発に対する倍。0 で無効）
+    static constexpr float breakBlastScale = 1.8f;
     NOTE("本体の発光には Damageable の被弾時と同じ材質が必要です。崩した合図は「体から弾ける塊」でも見せます。")
     FIELD(float, stunDamageScale, 1.5f, "気絶中に受けるダメージ (倍)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, stunDecayDelaySeconds, 4.0f, "気絶値が減り始めるまで (秒)", HIKARI::Range(0.0f, 120.0f))
@@ -121,6 +120,11 @@ struct Boss : BossRuntime {
     FIELD(float, selectPower, 2.0f, "得意な距離へのかたより（重みの指数。大きいほど距離に合う技ばかり出る）",
           HIKARI::Range(0.0f, 8.0f))
     FIELD(float, selectRepeatScale, 0.5f, "直前に始動した技の重み (倍)", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    // 行動ツリーの「選び方」が rotate の節に効く（同じ技を続けない・偏らせない）。
+    FIELD(float, rotateBlockSeconds, 8.0f, "偏り防止：直前の技を、始めてからこの秒数は続けて出さない（0 で切）",
+          HIKARI::Range(0.0f, 60.0f), HIKARI::Step(0.5f))
+    FIELD(float, rotateSkipPercent, 60.0f, "偏り防止：2 つ前・3 つ前の技を見送る確率 (%)", HIKARI::Range(0.0f, 100.0f),
+          HIKARI::Step(1.0f))
     FIELD(float, moveHitBoost, 1.0f, "待機・移動中の被弾 1 回ごとの突進系の重み (+倍)", HIKARI::Range(0.0f, 10.0f))
     FIELD(int, moveHitMax, 5, "…数える被弾の上限 (回)", HIKARI::Range(0, 40))
     FIELD(float, interruptPower, 3.0f, "割り込みの技の、得意な距離へのかたより（重みの指数）",
@@ -281,64 +285,55 @@ struct Boss : BossRuntime {
     FIELD(int, knifePullFrames, 10, "引き込み：捕まえたナイフが口へ入りきるまで (F)", HIKARI::Range(1, 240))
     FIELD(float, absorbPullEasePower, 2.0f, "引き込み：初めゆっくり・終わり速くの強さ（1 は一定の速さ）",
           HIKARI::Range(0.1f, 8.0f))
-    FIELD(float, absorbPullSwirlDegrees, 30.0f, "引き込み：巻き込む弧（出だしを口への線から横へ振る角度、度）",
-          HIKARI::Range(0.0f, 85.0f))
-    FIELD(float, absorbPullEndScale, 0.12f, "引き込み：入りきる時の大きさ（元の大きさに対する割合）",
-          HIKARI::Range(0.01f, 1.0f))
+    // 引き込み：巻き込む弧（出だしを口への線から横へ振る角度、度）
+    static constexpr float absorbPullSwirlDegrees = 30.0f;
+    static constexpr float absorbPullEndScale = 0.12f; // 引き込み：入りきる時の大きさ（元の大きさに対する割合）
     FIELD(int, absorbPullStaggerFrames, 3, "引き込み：同時に捕まえた分を、順に入れる間隔 (F)", HIKARI::Range(0, 60))
     FIELD(float, absorbPullTurn, 0.0f, "引き込み：三日月の端を口へ向ける割合（0 は向きを変えない）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, absorbPullFly, 0.6f, "引き込み：刃の霧の量（飛んでいる時を 1 として。0 は霧を出さない）",
-          HIKARI::Range(0.0f, 4.0f))
-    FIELD(float, absorbPullPinch, 0.45f, "引き込み：入りきる時の刃の細さ（厚み・前後の倍率。1 はそのまま）",
-          HIKARI::Range(0.05f, 1.0f))
+    static constexpr float absorbPullFly = 0.6f;    // 引き込み：刃の霧の量（飛んでいる時を 1 として。0 は霧を出さない）
+    static constexpr float absorbPullPinch = 0.45f; // 引き込み：入りきる時の刃の細さ（厚み・前後の倍率。1 はそのまま）
     // 入りきった後、エフェクトを止めるまで。域に残った霧は、斬撃のエフェクトの資産の層が消す：引き込みの間は「Wing Eat
     // Upper・Lower」（捕まっている間だけ働く、吸収だけの箱）が、刃が細るのに合わせて翼を端から消し、入りきった後は
     // 「Swallow Clear」が域の全体を消す。消す速さは層の吸収、翼を消し始める所（刃の端からの余裕）は層の位置で決める。
-    FIELD(float, absorbPullFadeSeconds, 0.3f, "引き込み：入りきった後、残った霧と光が消えるまで (秒)",
-          HIKARI::Range(0.0f, 2.0f),
-          HIKARI::Tip("域に残った霧は、斬撃のエフェクト（BossSlashSmoke・BossSlashWave）の層が消します：引き込みの間は"
-                      "「Wing Eat Upper・Lower」が両翼を端から、入りきった後は「Swallow Clear」が全体を消します。消す"
-                      "速さは層の吸収、翼を消し始める位置は Wing Eat の層の位置で調整します。この秒は、Swallow Clear が"
-                      "消し切るより長くします（短いと、残った霧がエフェクトと一緒に急に消えます）。"))
+    // 引き込み：入りきった後、残った霧と光が消えるまで (秒)
+    // 域に残った霧は、斬撃のエフェクト（BossSlashSmoke・BossSlashWave）の層が消します：引き込みの間は「Wing Eat
+    // Upper・Lower」が両翼を端から、入りきった後は「Swallow Clear」が全体を消します。消す速さは層の吸収、
+    // 翼を消し始める位置は Wing Eat の層の位置で調整します。この秒は、Swallow Clear が消し切るより長くします（短いと、
+    // 残った霧がエフェクトと一緒に急に消えます）。
+    static constexpr float absorbPullFadeSeconds = 0.3f;
     // 噛む：吸い込みに捕まった瞬間、刃の光の層を膨らませる量（光の層の大きさに足す）と、引くまで（秒）。
-    FIELD(float, absorbBiteGlow, 0.9f, "噛む：捕まった瞬間に、刃の光の層を膨らませる量（0 は膨らませない）",
-          HIKARI::Range(0.0f, 4.0f))
-    FIELD(float, absorbBiteGlowSeconds, 0.14f, "…膨らみが引くまで (秒)", HIKARI::Range(0.01f, 2.0f))
+    static constexpr float absorbBiteGlow = 0.9f; // 噛む：捕まった瞬間に、刃の光の層を膨らませる量（0 は膨らませない）
+    static constexpr float absorbBiteGlowSeconds = 0.14f; // …膨らみが引くまで (秒)
     FIELD(HIKARI::VfxAsset, absorbTrailEffect, (HIKARI::VfxAsset{"957767dbeb0c51292669eeaf55bab604"}),
           "引き込み：刃が通った所に残す光の尾のエフェクト（空なら出さない）")
     FIELD(HIKARI::Vec3, absorbTrailMistColor, (HIKARI::Vec3{1.10f, 1.55f, 2.10f}), "…霞の刃・ナイフの尾の色と明るさ")
     FIELD(HIKARI::Vec3, absorbTrailFireColor, (HIKARI::Vec3{2.40f, 1.05f, 0.30f}), "…火の刃の尾の色と明るさ")
-    FIELD(float, introDrawSlowScale, 0.35f, "効果：スローの間の時間の倍率（変わり目の閃光も使う）",
-          HIKARI::Range(0.05f, 1.0f),
-          HIKARI::Group("演出の効果（登場・フェーズの変わり目の演出が共通で使う閃光・白黒の閃き・揺れ・停止）", false))
-    FIELD(float, introEyesFlare, 2.0f, "効果：目の閃きの強さ（0 で出さない）", HIKARI::Range(0.0f, 8.0f))
+    static constexpr float introDrawSlowScale = 0.35f; // 効果：スローの間の時間の倍率（変わり目の閃光も使う）
+    static constexpr float introEyesFlare = 2.0f;      // 効果：目の閃きの強さ（0 で出さない）
     FIELD(HIKARI::VfxAsset, introSlashFlashEffect, (HIKARI::VfxAsset{"c7a41d6be2f0483a9d15b0e36f7a2c18"}),
-          "効果：刀身の上で弾ける閃光のエフェクト（空なら出さない）")
-    FIELD(float, introSlashFlashScale, 2.0f, "効果：閃光の大きさ（0 で出さない）", HIKARI::Range(0.0f, 10.0f))
+          "効果：刀身の上で弾ける閃光のエフェクト（空なら出さない）",
+          HIKARI::Group("演出の効果（登場・フェーズの変わり目の演出が共通で使う閃光・白黒の閃き・揺れ・停止）", false))
+    static constexpr float introSlashFlashScale = 2.0f; // 効果：閃光の大きさ（0 で出さない）
     // 白黒の閃き（全画面の効果。Assets/Post/BossImpactMono）：白と黒の境・硬さ・明るさは、効果の資産の項目で変える。
     FIELD(HIKARI::PostProfile, introSlashMonoProfile, (HIKARI::PostProfile{"9e45ffde0ff4c6ee90345798c55b262f"}),
           "効果：白黒の閃きの効果のプロファイル（BossImpactMono。空なら出さない）")
-    FIELD(float, introSlashMonoInvertSeconds, 0.035f, "白黒の閃き：反転した白黒を出す長さ（実時間の秒）",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, introSlashMonoHoldSeconds, 0.05f, "白黒の閃き：反転しない白黒を出す長さ（実時間の秒）",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, introSlashMonoFadeSeconds, 0.12f, "白黒の閃き：色へ戻る長さ（実時間の秒）", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, introSlashMonoStrength, 1.0f, "白黒の閃き：強さ（0 で出さない）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, introAccentShake, 0.14f, "手応え：強い拍のカメラの揺れ幅 (m。0 で揺らさない)",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, introAccentShakeFrames, 16, "手応え：揺れの長さ (F)", HIKARI::Range(0, 120))
-    FIELD(float, introAccentShakeFrequency, 20.0f, "手応え：揺れの速さ", HIKARI::Range(1.0f, 60.0f))
-    FIELD(float, introAccentFovDegrees, 2.5f, "手応え：強い拍で画角を一瞬広げる量（度。0 で動かさない）",
-          HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, introHitStopScale, 0.1f, "手応え：時間を止めている間の時間の速さ", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, introAccentRumble, 0.6f, "手応え：振動の強さ（0 で出さない）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, introAccentRumbleFrames, 12, "手応え：振動の長さ (F)", HIKARI::Range(0, 120))
-    FIELD(float, introRumbleFrequency, 6.0f, "続けて出す画面の揺れ（前触れ・刀を握る間）の速さ（1 秒の回数）",
-          HIKARI::Range(0.5f, 30.0f))
+    static constexpr float introSlashMonoInvertSeconds = 0.035f; // 白黒の閃き：反転した白黒を出す長さ（実時間の秒）
+    static constexpr float introSlashMonoHoldSeconds = 0.05f;    // 白黒の閃き：反転しない白黒を出す長さ（実時間の秒）
+    static constexpr float introSlashMonoFadeSeconds = 0.12f;    // 白黒の閃き：色へ戻る長さ（実時間の秒）
+    static constexpr float introSlashMonoStrength = 1.0f;        // 白黒の閃き：強さ（0 で出さない）
+    static constexpr float introAccentShake = 0.14f;             // 手応え：強い拍のカメラの揺れ幅 (m。0 で揺らさない)
+    static constexpr int introAccentShakeFrames = 16;            // 手応え：揺れの長さ (F)
+    static constexpr float introAccentShakeFrequency = 20.0f;    // 手応え：揺れの速さ
+    static constexpr float introAccentFovDegrees = 2.5f; // 手応え：強い拍で画角を一瞬広げる量（度。0 で動かさない）
+    static constexpr float introHitStopScale = 0.1f;     // 手応え：時間を止めている間の時間の速さ
+    static constexpr float introAccentRumble = 0.6f;     // 手応え：振動の強さ（0 で出さない）
+    static constexpr int introAccentRumbleFrames = 12;   // 手応え：振動の長さ (F)
+    // 続けて出す画面の揺れ（前触れ・刀を握る間）の速さ（1 秒の回数）
+    static constexpr float introRumbleFrequency = 6.0f;
     // 刀身の光（BladeEdge）は登場と変わり目の演出の間だけ。戦いの間の刀の光は BossBlade のまま。
-    FIELD(float, introBladeEdgeGlow, 6.0f, "刀身の光：刃口の細い線の明るさ（画面基準。登場・変わり目の演出）",
-          HIKARI::Range(0.0f, 64.0f))
+    // 刀身の光：刃口の細い線の明るさ（画面基準。登場・変わり目の演出）
+    static constexpr float introBladeEdgeGlow = 6.0f;
     FIELD(HIKARI::Entity, animBodyObject, {}, "骨格の体の物体（模型と動画の部品を持つ。無ければ使わない）",
           HIKARI::Group("骨格の体（技をモーションで見せる体。登場の役者と同じ骨格）", false))
     NOTE(
@@ -346,38 +341,34 @@ struct Boss : BossRuntime {
         "技のクリップは技の表の「アニメーション」の列、長さはクリップの長さの表と区間の表で決まります。流せるクリップが"
         "無い間は隠します。「クリップの刀で当てる」を入れると、"
         "刀の当たり・斬撃の面・刀の煙・刀光がクリップの刀の骨に付いて行きます（当たりの窓は区間の表どおり）。")
-    FIELD(float, animBodyScale, 1.0f, "骨格の体の大きさの倍率", HIKARI::Range(0.1f, 10.0f))
+    static constexpr float animBodyScale = 1.0f; // 骨格の体の大きさの倍率
     FIELD(std::string, animBodyIdleClip, {}, "技を出していない間に繰り返すクリップ（空なら技のクリップの間だけ出す）")
-    FIELD(float, animBodyBlendSeconds, 0.15f, "クリップを替える時に混ぜる長さ (秒)", HIKARI::Range(0.0f, 2.0f))
+    static constexpr float animBodyBlendSeconds = 0.15f; // クリップを替える時に混ぜる長さ (秒)
     // 技のクリップの終わりの姿と待機の姿は、腕で 70〜110 度ほど違う。0.15 秒では一気に戻って見えるので、
     // 演出から戻す長さ（0.35 秒）にそろえる。
-    FIELD(float, animBodyReturnSeconds, 0.35f,
-          "技のクリップから待機の姿へ戻す長さ (秒。収めのクリップが無い技・途中で打ち切られた技。なめらかな曲線)",
-          HIKARI::Range(0.0f, 2.0f))
+    // 技のクリップから待機の姿へ戻す長さ (秒。収めのクリップが無い技・途中で打ち切られた技。なめらかな曲線)
+    static constexpr float animBodyReturnSeconds = 0.35f;
     FIELD(std::string, animBodyRecoverSuffix, "_Rec",
           "収めのクリップの名前の後ろ（技のクリップ名＋これ。模型にあれば、技を流し切った後に流してから待機へ。"
           "空なら使わない）")
     // 収めの終わりの姿と待機の始めの姿は、まだ 20〜40 度ほど違う。0.3 秒で混ぜると剣先が速く動いて残光が明るく出たので、
     // 長めにする。
-    FIELD(float, animBodyRecoverIdleSeconds, 0.6f, "収めのクリップの終わりから待機の姿へ混ぜる長さ (秒)",
-          HIKARI::Range(0.0f, 2.0f))
+    static constexpr float animBodyRecoverIdleSeconds = 0.6f; // 収めのクリップの終わりから待機の姿へ混ぜる長さ (秒)
     FIELD(bool, animBodyClipSword, true,
           "クリップの刀で当てる（当たり・斬撃・刀の煙・刀光をクリップの刀の骨に合わせる）")
     FIELD(std::string, animBodySwordNode, "Sword", "刀の骨の名前（模型の節点）")
     FIELD(std::string, animBodyLeftHandNode, "LeftHand", "左手の骨の名前（模型の節点。左手の技の弾を出す所）")
     // 左手が柄に近い間は、霧をまとう刀の見た目に合わせて当たりも伸ばす。
-    FIELD(float, animBodyTwoHandNear, 0.9f, "両手の霧の刀：左手が柄からこの距離 (m) 以下で両手で握った",
-          HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, animBodyTwoHandFar, 1.4f, "…この距離 (m) 以上で片手（間はなめらかに）", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, animBodyTwoHandReach, 2.5f, "…両手で握った刀の当たりを剣先の先へ伸ばす長さ (m)",
-          HIKARI::Range(0.0f, 20.0f))
+    static constexpr float animBodyTwoHandNear = 0.9f;  // 両手の霧の刀：左手が柄からこの距離 (m) 以下で両手で握った
+    static constexpr float animBodyTwoHandFar = 1.4f;   // …この距離 (m) 以上で片手（間はなめらかに）
+    static constexpr float animBodyTwoHandReach = 2.5f; // …両手で握った刀の当たりを剣先の先へ伸ばす長さ (m)
     FIELD(float, animBodyTwoHandMist, 0.0f, "…刀身に沿って場の霧へ入れる霧（毎秒。剣の煙と同じ単位。0 は出さない）",
           HIKARI::Range(0.0f, 500.0f))
-    FIELD(float, animBodyTwoHandMistRadius, 1.2f, "…霧を入れる半径 (m)", HIKARI::Range(0.1f, 10.0f))
+    static constexpr float animBodyTwoHandMistRadius = 1.2f; // …霧を入れる半径 (m)
     FIELD(float, animBodyLeftHandMist, 0.0f, "左手にまとう霧（毎秒。剣の煙と同じ単位。0 は出さない）",
           HIKARI::Range(0.0f, 500.0f))
-    FIELD(float, animBodyLeftHandMistRadius, 0.9f, "…霧を入れる半径 (m)", HIKARI::Range(0.1f, 10.0f))
-    FIELD(float, animBodyLeftHandMistSwirl, 3.0f, "…霧が左手の周りを回る速さ (m/秒)", HIKARI::Range(0.0f, 50.0f))
+    static constexpr float animBodyLeftHandMistRadius = 0.9f; // …霧を入れる半径 (m)
+    static constexpr float animBodyLeftHandMistSwirl = 3.0f;  // …霧が左手の周りを回る速さ (m/秒)
     FIELD(float, kasumiStepDistance, 4.5f, "跳ぶ距離 (m。技の表の「跳ぶ距離 m」が空欄の行)", HIKARI::Range(0.5f, 20.0f),
           HIKARI::Group("霞歩（横っ飛び）とかわし", false))
     FIELD(float, kasumiStepHeight, 0.6f, "跳ぶ弧の高さ (m。表の「跳ぶ高さ m」が空欄の行)", HIKARI::Range(0.0f, 5.0f))
@@ -488,10 +479,10 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 5.0f))
     FIELD(HIKARI::VfxAsset, detonateEffectLite, (HIKARI::VfxAsset{"b7c9aa6af4bf2f3681c0b59e998c8817"}),
           "…軽い版（炎・爆炎・黒い煙・火花だけ。detonateEffectFullMax 番目より後の爆発。空なら全部ふつうの版）")
-    FIELD(int, detonateEffectFullMax, 8, "ふつうの版で出す爆発の数（刺した所から近い順。残りは軽い版）",
-          HIKARI::Range(0, static_cast<int>(kBossDetonationCapacity)),
-          HIKARI::Tip("引爆は 1 秒足らずで 20 を超える爆発が重なります。全部ふつうの版にすると、板と粒の描画が"
-                      "1 フレームあたり数 ms 重くなります。"))
+    // ふつうの版で出す爆発の数（刺した所から近い順。残りは軽い版）
+    // 引爆は 1 秒足らずで 20 を超える爆発が重なります。全部ふつうの版にすると、板と粒の描画が1 フレームあたり数 ms
+    // 重くなります。
+    static constexpr int detonateEffectFullMax = 8;
     FIELD(HIKARI::VfxAsset, detonateFuseEffect, (HIKARI::VfxAsset{"71589fcd318a4ead0e2047c7349e4eb5"}),
           "引爆で、刺した所から遠い団へ地面を走る導火の光のエフェクト（引爆の広がる速さで走り、爆ぜる時に着く。"
           "流体なし。空なら出さない）")
@@ -504,7 +495,7 @@ struct Boss : BossRuntime {
     FIELD(HIKARI::VfxAsset, spinPillarEffect, (HIKARI::VfxAsset{"9e2e57ac3c3cebfc44b044b5d3f4253c"}),
           "最後の刀を突き立てた瞬間の火柱のエフェクト（地面の閃光・上へ噴く炎の柱・根元の爆炎・黒い煙・火の粉。"
           "流体なし。空なら出さない）")
-    FIELD(float, spinPillarScale, 1.0f, "…の大きさ（倍。1 で柱の高さ約 7 m）", HIKARI::Range(0.0f, 5.0f))
+    static constexpr float spinPillarScale = 1.0f; // …の大きさ（倍。1 で柱の高さ約 7 m）
     FIELD(
         float, spinVortexForce, 160.0f,
         "回転連撃の間、刀先がボスの周りを回る向きに合わせて、足元の場の霧と場の火を周りへ回す強さ (m/秒²。0 で回さない)",
@@ -568,14 +559,13 @@ struct Boss : BossRuntime {
         HIKARI::Tip("輪の大きさと広がる速さは技の表の判定サイズ・斬撃速度（大きさは下の倍を掛ける）。広がりきった所の火"
                     "（表の「輪」）と放射の火（表の「放射」）も残します。輪の当たりは、小さい火球の威力の倍と吹っ飛びに"
                     "従います。切ると、小さい火球は池の火だけ残します。"))
-    FIELD(float, fireRainRingScale, 0.333f, "…小さい火球の輪の最大半径（火の玉そのものの輪に対する倍）",
-          HIKARI::Range(0.0f, 2.0f), HIKARI::Step(0.01f),
-          HIKARI::Tip("放射の火もこの半径まで伸びます。既定の 1/3 で、表の判定サイズ 12 m なら 4 m。"))
-    FIELD(float, fireRainBlastScale, 0.5f,
-          "小さい火球の着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）", HIKARI::Range(0.0f, 10.0f),
-          HIKARI::Tip("場の火の域に流体で出る芯です。大きくすると、形の無い黄色い塊が着弾の炎と煙を覆います。"))
-    FIELD(float, fireRainShake, 0.35f, "小さい火球の着弾の揺れ（叩きつけの揺れに掛ける倍。0 で揺らさない）",
-          HIKARI::Range(0.0f, 1.0f))
+    // …小さい火球の輪の最大半径（火の玉そのものの輪に対する倍）
+    // 放射の火もこの半径まで伸びます。既定の 1/3 で、表の判定サイズ 12 m なら 4 m。
+    static constexpr float fireRainRingScale = 0.333f;
+    // 小さい火球の着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）
+    // 場の火の域に流体で出る芯です。大きくすると、形の無い黄色い塊が着弾の炎と煙を覆います。
+    static constexpr float fireRainBlastScale = 0.5f;
+    static constexpr float fireRainShake = 0.35f; // 小さい火球の着弾の揺れ（叩きつけの揺れに掛ける倍。0 で揺らさない）
     FIELD(float, fireOrbMinDistance, 4.0f,
           "火の玉そのものが着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, fireOrbMaxDistance, 16.0f, "…遠さの上限 (m。プレイヤーが遠ければここに落ちる)",
@@ -586,40 +576,39 @@ struct Boss : BossRuntime {
           HIKARI::Tip("遅らせた分だけ、プレイヤーへ向き直る間と、空へ放ってから落ちて来るまでの間も延びます。"
                       "落ちる速さ（上の F）は変わりません。"))
     FIELD(float, fireOrbBlastRadius, 3.5f, "火の玉そのものの着弾が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, fireOrbBlastScale, 1.0f, "…着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）",
-          HIKARI::Range(0.0f, 10.0f))
+    // …着弾の芯の火球の大きさ（当たった所の爆発に対する倍。0 で出さない）
+    static constexpr float fireOrbBlastScale = 1.0f;
     FIELD(HIKARI::VfxAsset, fireOrbEffect, (HIKARI::VfxAsset{"41f27eac0e97abe25fae936760df3082"}),
           "火の玉そのもののエフェクト（掲げている間と、空へ上る間。空なら出さない）",
           HIKARI::Tip("流体を持たない板と粒だけの資産です（流体の域を増やすと、画面全体の流体の描画が重くなります）。"
                       "根を火の玉の中心に置き、大きさ 1 で半径 1 m として作ってあります。"))
-    FIELD(float, fireOrbEffectScale, 1.0f, "火の玉のエフェクトの大きさ（いまの火の玉の半径に掛ける倍）",
-          HIKARI::Range(0.0f, 5.0f))
+    static constexpr float fireOrbEffectScale = 1.0f; // 火の玉のエフェクトの大きさ（いまの火の玉の半径に掛ける倍）
     FIELD(
         HIKARI::VfxAsset, fireRainBallEffect, (HIKARI::VfxAsset{"3d45b86a82b3be0c308a73fa838b8dd5"}),
         "小さい火球の落ちるエフェクト（空なら出さない）",
         HIKARI::Tip("流体を持たない資産（芯・炎の頭・後ろへ伸びる炎の筋・黒煙の尾・火の粉）。大きさ 1 で半径 1 m として"
                     "作ってあり、それぞれの半径に合わせて出します。根の X を進む向きに向けて置きます。"))
-    FIELD(float, fireRainBallEffectScale, 1.0f, "小さい火球のエフェクトの大きさ（半径に掛ける倍）",
-          HIKARI::Range(0.0f, 5.0f))
+    static constexpr float fireRainBallEffectScale = 1.0f; // 小さい火球のエフェクトの大きさ（半径に掛ける倍）
     FIELD(HIKARI::VfxAsset, fireOrbFallEffect, (HIKARI::VfxAsset{"2acc63cc7b414b6f96840c67c83e4265"}),
           "落ちて来る火の玉そのもののエフェクト（空なら出さない）",
           HIKARI::Tip("小さい火球の資産の写しです。後ろへ伸びる炎の筋を半分の大きさで玉のすぐ後ろに置き、炎の尾を玉に"
                       "付いて行かせています（大きくしても筋や炎が玉から離れて二つに見えない）。大きさ 1 で半径 1 m、"
                       "根の X を進む向きに向けて置きます。"))
-    FIELD(float, fireOrbFallEffectScale, 1.3f, "落ちて来る火の玉そのもののエフェクトの大きさ（火の玉の半径に掛ける倍）",
-          HIKARI::Range(0.0f, 5.0f), HIKARI::Tip("見た目だけです。当たる範囲は fireOrbBlastRadius。"))
+    // 落ちて来る火の玉そのもののエフェクトの大きさ（火の玉の半径に掛ける倍）
+    // 見た目だけです。当たる範囲は fireOrbBlastRadius。
+    static constexpr float fireOrbFallEffectScale = 1.3f;
     FIELD(HIKARI::VfxAsset, fireRainImpactEffect, (HIKARI::VfxAsset{"3fa65d446b471876969568b4509a1610"}),
           "着弾の爆発のエフェクト（小さい火球と火の玉そのもので同じ資産。空なら出さない）",
           HIKARI::Tip(
               "流体を持たない資産（閃光・炎の冠・噴き上がる火・黒煙）。大きさ 1 で当たる半径 2 m として作ってあり、"
               "それぞれの当たる半径に合わせて出します。芯の火球は場の火の域に流体で出ます。"))
-    FIELD(float, fireRainImpactScale, 1.0f, "着弾の爆発のエフェクトの大きさ（当たる半径に合わせた大きさに掛ける倍）",
-          HIKARI::Range(0.0f, 5.0f))
+    // 着弾の爆発のエフェクトの大きさ（当たる半径に合わせた大きさに掛ける倍）
+    static constexpr float fireRainImpactScale = 1.0f;
     FIELD(HIKARI::VfxAsset, fireRainLaunchEffect, (HIKARI::VfxAsset{"20d48b4072bf7f11fe8ff4269fed064b"}),
           "空へ放つ時と、小さい火球が空に現れる時の光のエフェクト（空なら出さない）")
-    FIELD(float, fireRainLaunchScale, 1.0f, "…放つ時の大きさ（火の玉の半径に掛ける倍）", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, fireRainPopScale, 0.6f, "…小さい火球が空に現れる時の大きさ（火の玉の半径に掛ける倍。0 で出さない）",
-          HIKARI::Range(0.0f, 5.0f))
+    static constexpr float fireRainLaunchScale = 1.0f; // …放つ時の大きさ（火の玉の半径に掛ける倍）
+    // …小さい火球が空に現れる時の大きさ（火の玉の半径に掛ける倍。0 で出さない）
+    static constexpr float fireRainPopScale = 0.6f;
     FIELD(HIKARI::VfxAsset, fireOrbRingEffect, (HIKARI::VfxAsset{"c45f37e8955d45dc73999f90546f0a86"}),
           "火の玉そのものの着弾の輪のエフェクト（空なら輪の ringFireEffect）",
           HIKARI::Tip(
@@ -652,7 +641,7 @@ struct Boss : BossRuntime {
     // 剣の長さと剣先の霞（当たりの線は握りから swordLength＋swordHazeLength）。見える刀
     // （BossBody.bodySwordVisibleLength）に合わせる。
     FIELD(float, swordLength, 4.59f, "剣の長さ (m)", HIKARI::Range(0.1f, 20.0f))
-    FIELD(float, swordHazeLength, 0.6075f, "剣先の霞の長さ (m)", HIKARI::Range(0.0f, 10.0f))
+    static constexpr float swordHazeLength = 0.6075f; // 剣先の霞の長さ (m)
     FIELD(float, waveForward, 1.324f, "斬撃を放つ位置：体の前 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, waveMinHeight, 0.941f, "斬撃を放つ高さ 最低 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, waveMaxHeight, 2.788f, "斬撃を放つ高さ 最高 (m、跳んだ高さを足す)", HIKARI::Range(0.0f, 10.0f))
@@ -679,47 +668,45 @@ struct Boss : BossRuntime {
     FIELD(float, playerHitHigh, 1.06f, "プレイヤーの当たり：上端（原点から m）", HIKARI::Range(-5.0f, 5.0f))
     FIELD(float, playerHitRadius, 0.49f, "プレイヤーの当たり：半径 (m)", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, playerAimHeight, 0.15f, "狙う高さ（プレイヤーの原点から m）", HIKARI::Range(-5.0f, 5.0f))
-    FIELD(float, residuePerTwoMeters, 10.0f, "斬撃が 2 m 進むごとに残す煙", HIKARI::Range(0.0f, 1000.0f),
-          HIKARI::Group("残る煙（場の霧へ入れる）", false))
-    FIELD(float, knifeEndResidueScale, 0.5f, "ナイフが消えた所に残す煙（斬撃の何倍）", HIKARI::Range(0.0f, 10.0f))
+    static constexpr float residuePerTwoMeters = 10.0f; // 斬撃が 2 m 進むごとに残す煙
+    static constexpr float knifeEndResidueScale = 0.5f; // ナイフが消えた所に残す煙（斬撃の何倍）
     // ナイフ・霧の弾が飛んだ跡に残す煙（2 m 進むごと）と、その 1 点の半径 (m)。弾の高さではなく、
     // 弾の真下の地面近くへ入れる（弾の高さへ残すと、ボスとプレイヤーの間に霧の腕が残って視界を塞ぐ）。
     // knifeTrailJitter は、入れる所を左右へ振る幅 (m)。量も進むにつれて強弱させる（まっすぐで一様な白い帯にしない）。
-    FIELD(float, knifeTrailResidue, 2.0f, "ナイフ・霧の弾が 2 m 進むごとに、真下の地面近くへ残す煙（1 発ぶん）",
-          HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, knifeTrailRadius, 1.6f, "…その 1 点の半径 (m。0 は残さない)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, knifeTrailJitter, 0.9f, "…入れる所を左右へ振る幅 (m。0 はまっすぐな帯)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, bossResidue, 3.0f, "ボスが動いた跡に残す煙（1 回ぶん）", HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, bossResidueStep, 1.2f, "…この距離動くごと (m)", HIKARI::Range(0.1f, 100.0f))
-    FIELD(float, swingSmoke, 6.0f, "剣の一振りが描く煙（仮）", HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, kamaeSmoke, 2.0f, "構えで剣先に集まる煙（仮）", HIKARI::Range(0.0f, 1000.0f))
-    FIELD(int, kamaeSmokeFrames, 15, "構えの煙を出す長さ (F)", HIKARI::Range(1, 120))
-    NOTE("斬撃の残り煙は、刃が通り過ぎた後ろの地面近くへ、進む向きに直交する横線で入れます（吸える霧）。"
-         "斬撃そのものの見た目はエフェクトです。")
-    FIELD(float, waveSmokeRadius, 1.2f, "斬撃の残り煙の 1 点の半径 (m)", HIKARI::Range(0.05f, 10.0f))
-    FIELD(float, waveResidueLag, 5.0f, "残り煙を入れる位置（刃の何 m 後ろか。斬撃のエフェクトの域より後ろにする）",
-          HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, waveResidueHeight, 0.7f, "残り煙を入れる高さの上限（地面から m）", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, waveResidueStep, 2.5f, "残り煙の横線を置く間隔（斬撃が進む m ごとに 1 本）", HIKARI::Range(0.5f, 20.0f))
-    FIELD(float, waveResidueBarShare, 0.8f, "…横線の長さ（斬撃の幅に対する割合。横線ごとに 0.8〜1.1 倍ばらつく）",
-          HIKARI::Range(0.05f, 2.0f))
-    FIELD(float, waveResidueShift, 0.8f, "…横線の中心を左右へずらす幅 (m)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, waveSmokeSink, 1.5f, "残り煙が下へ落ちる速さ (m/秒)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, swordSmokeRadius, 0.7155f, "剣が煙を入れる半径 (m)", HIKARI::Range(0.05f, 10.0f))
-    FIELD(float, depositRadius, 1.5f, "斬撃が消えた所の煙の半径 (m)", HIKARI::Range(0.05f, 10.0f))
-    FIELD(float, depositHeight, 0.6f, "残す煙の高さ（地面から m）", HIKARI::Range(0.0f, 5.0f))
-    FIELD(int, depositFrames, 24, "消えた所の煙を出し切る長さ (F)", HIKARI::Range(1, 600))
+    // ナイフ・霧の弾が 2 m 進むごとに、真下の地面近くへ残す煙（1 発ぶん）
+    static constexpr float knifeTrailResidue = 2.0f;
+    static constexpr float knifeTrailRadius = 1.6f; // …その 1 点の半径 (m。0 は残さない)
+    static constexpr float knifeTrailJitter = 0.9f; // …入れる所を左右へ振る幅 (m。0 はまっすぐな帯)
+    static constexpr float bossResidue = 3.0f;      // ボスが動いた跡に残す煙（1 回ぶん）
+    static constexpr float bossResidueStep = 1.2f;  // …この距離動くごと (m)
+    static constexpr float swingSmoke = 6.0f;       // 剣の一振りが描く煙（仮）
+    static constexpr float kamaeSmoke = 2.0f;       // 構えで剣先に集まる煙（仮）
+    static constexpr int kamaeSmokeFrames = 15;     // 構えの煙を出す長さ (F)
+    static constexpr float waveSmokeRadius = 1.2f;  // 斬撃の残り煙の 1 点の半径 (m)
+    // 残り煙を入れる位置（刃の何 m 後ろか。斬撃のエフェクトの域より後ろにする）
+    static constexpr float waveResidueLag = 5.0f;
+    static constexpr float waveResidueHeight = 0.7f; // 残り煙を入れる高さの上限（地面から m）
+    static constexpr float waveResidueStep = 2.5f;   // 残り煙の横線を置く間隔（斬撃が進む m ごとに 1 本）
+    // …横線の長さ（斬撃の幅に対する割合。横線ごとに 0.8〜1.1 倍ばらつく）
+    static constexpr float waveResidueBarShare = 0.8f;
+    static constexpr float waveResidueShift = 0.8f;    // …横線の中心を左右へずらす幅 (m)
+    static constexpr float waveSmokeSink = 1.5f;       // 残り煙が下へ落ちる速さ (m/秒)
+    static constexpr float swordSmokeRadius = 0.7155f; // 剣が煙を入れる半径 (m)
+    static constexpr float depositRadius = 1.5f;       // 斬撃が消えた所の煙の半径 (m)
+    static constexpr float depositHeight = 0.6f;       // 残す煙の高さ（地面から m）
+    static constexpr int depositFrames = 24;           // 消えた所の煙を出し切る長さ (F)
     // 爆発の跡に残す吸える煙（爆発の大きさ 1 の時の量と半径。量は大きさに、半径は大きさの平方根に比例する。
     // 爆発の炎と光が消えるまで待ってから、少しずつ出す）。
-    FIELD(float, blastFogSmoke, 12.0f, "爆発の跡に残す煙（爆発の大きさ 1 あたり。0 は残さない）",
-          HIKARI::Range(0.0f, 1000.0f))
-    FIELD(float, blastFogRadius, 1.2f, "…その半径 (m。爆発の大きさ 1 の時)", HIKARI::Range(0.05f, 10.0f))
-    FIELD(int, blastFogDelayFrames, 30, "…爆発から出し始めるまで (F。爆発の炎と光が消えてから出す)",
-          HIKARI::Range(0, 600))
-    FIELD(int, blastFogFrames, 40, "…出し切る長さ (F)", HIKARI::Range(1, 600))
-    FIELD(float, bodySmokeRadius, 1.3f, "ボスの通った跡の煙の半径 (m)", HIKARI::Range(0.05f, 10.0f))
+    static constexpr float blastFogSmoke = 12.0f;  // 爆発の跡に残す煙（爆発の大きさ 1 あたり。0 は残さない）
+    static constexpr float blastFogRadius = 1.2f;  // …その半径 (m。爆発の大きさ 1 の時)
+    static constexpr int blastFogDelayFrames = 30; // …爆発から出し始めるまで (F。爆発の炎と光が消えてから出す)
+    static constexpr int blastFogFrames = 40;      // …出し切る長さ (F)
+    static constexpr float bodySmokeRadius = 1.3f; // ボスの通った跡の煙の半径 (m)
     // 場の火が体をよける大きさ（火の域にだけ効く障害物。半径 0 でよけない）。
-    FIELD(float, fireObstacleRadius, 1.38375f, "場の火が体をよける半径 (m。0 でよけない)", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, fireObstacleRadius, 1.38375f, "場の火が体をよける半径 (m。0 でよけない)", HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Group("残る煙（場の霧へ入れる）", false))
+    NOTE("斬撃の残り煙は、刃が通り過ぎた後ろの地面近くへ、進む向きに直交する横線で入れます（吸える霧）。"
+         "斬撃そのものの見た目はエフェクトです。")
     FIELD(float, fireObstacleHeight, 6.75f, "場の火が体をよける高さ (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, waveAbsorbSmoke, 25.0f, "吸い込み：斬撃 1 つを吸った時にヒョウタンへ入る煙",
           HIKARI::Range(0.0f, 1000.0f))
@@ -730,36 +717,32 @@ struct Boss : BossRuntime {
     // 手応え：斬撃・霧の弾を放った瞬間。カメラを小さく打ち込む：視野角を一瞬狭め（負で狭まる）、小さく
     // 揺らし、パッドを短く振るわせる。放った所がプレイヤーから releaseCameraNear (m) より遠いと弱まり、
     // releaseCameraRange (m) で 0 になる。霧の弾（ナイフ）は releaseKnifeScale 倍。時間は止めない。
-    FIELD(float, releaseCameraAmplitude, 0.016f, "カメラの揺れ幅 (m、0 は揺らさない)", HIKARI::Range(0.0f, 0.5f),
-          HIKARI::Group("手応え：斬撃・霧の弾を放った瞬間のカメラ", false))
-    FIELD(float, releaseCameraFov, -1.4f, "視野角の打ち込み (度。負で狭まり、0 は無効)", HIKARI::Range(-10.0f, 10.0f))
-    FIELD(int, releaseCameraFrames, 9, "カメラが戻るまで (F、0 は無効)", HIKARI::Range(0, 120))
-    FIELD(float, releaseCameraFrequency, 26.0f, "揺れの周波数 (Hz)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, releaseCameraNear, 6.0f, "この距離 (m) より近くで放った時は、そのままの強さ",
-          HIKARI::Range(0.0f, 100.0f))
-    FIELD(float, releaseCameraRange, 30.0f, "この距離 (m) で 0 になるように弱める", HIKARI::Range(0.1f, 200.0f))
-    FIELD(float, releaseKnifeScale, 0.5f, "霧の弾（ナイフ）の時の強さ（倍）", HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, releaseRumble, 0.4f, "パッドの振動 (0〜1、0 は無効)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, releaseRumbleFrames, 5, "振動の長さ (F、0 は無効)", HIKARI::Range(0, 120))
+    static constexpr float releaseCameraAmplitude = 0.016f; // カメラの揺れ幅 (m、0 は揺らさない)
+    static constexpr float releaseCameraFov = -1.4f;        // 視野角の打ち込み (度。負で狭まり、0 は無効)
+    static constexpr int releaseCameraFrames = 9;           // カメラが戻るまで (F、0 は無効)
+    static constexpr float releaseCameraFrequency = 26.0f;  // 揺れの周波数 (Hz)
+    static constexpr float releaseCameraNear = 6.0f;        // この距離 (m) より近くで放った時は、そのままの強さ
+    static constexpr float releaseCameraRange = 30.0f;      // この距離 (m) で 0 になるように弱める
+    static constexpr float releaseKnifeScale = 0.5f;        // 霧の弾（ナイフ）の時の強さ（倍）
+    static constexpr float releaseRumble = 0.4f;            // パッドの振動 (0〜1、0 は無効)
+    static constexpr int releaseRumbleFrames = 5;           // 振動の長さ (F、0 は無効)
     // 見た目：飛ぶ斬撃（自前の流体域を持つ三日月の霧。局所 +X が飛ぶ向き、刃は局所 XY 面）
     FIELD(HIKARI::VfxAsset, slashEffect, (HIKARI::VfxAsset{"6e539e255514847188410bf7c2d81a0c"}),
           "飛ぶ斬撃のエフェクト（三日月の霧。自前の流体域を持つ）",
           HIKARI::Group("見た目（霞の色とエフェクト）", false))
-    FIELD(float, slashEffectWidth, 11.0f, "斬撃のエフェクトが作られている幅 (m。判定サイズ ÷ これ が大きさの倍率)",
-          HIKARI::Range(0.5f, 50.0f))
-    FIELD(float, slashFadeSeconds, 0.25f, "斬撃が消えた後、霧が消えるまで飛ばし続ける時間 (秒)",
-          HIKARI::Range(0.0f, 3.0f))
-    FIELD(float, slashImpactSeconds, 0.2f, "当たった瞬間に刃が砕けて散る時間 (秒)", HIKARI::Range(0.0f, 2.0f))
+    // 斬撃のエフェクトが作られている幅 (m。判定サイズ ÷ これ が大きさの倍率)
+    static constexpr float slashEffectWidth = 11.0f;
+    static constexpr float slashFadeSeconds = 0.25f;  // 斬撃が消えた後、霧が消えるまで飛ばし続ける時間 (秒)
+    static constexpr float slashImpactSeconds = 0.2f; // 当たった瞬間に刃が砕けて散る時間 (秒)
     FIELD(float, slashHitSpeedScale, 0.15f, "当たった後の霧が進む速さ（元の速さに対する割合。小さいほどその場で散る）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, slashGlowFadeSeconds, 0.1f, "刃が消える・当たる時に、光る刃口や炎の層が縮んで消えるまでの時間 (秒)",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, slashEdgeOnHideDegrees, 10.0f,
-          "飛んで来る刃を正面から見る時、刃の芯の線と面に貼った層を消す角度 (度。視線と飛ぶ向きの間がこれ以下で 0。"
-          "正面では芯の線が 1 本に潰れ、加算で白い筋になって画面を貫くため)",
-          HIKARI::Range(0.0f, 45.0f))
-    FIELD(float, slashEdgeOnFullDegrees, 30.0f, "…この角度 (度) 以上はそのままの明るさ（間はなめらかに薄くする）",
-          HIKARI::Range(0.0f, 90.0f))
+    // 刃が消える・当たる時に、光る刃口や炎の層が縮んで消えるまでの時間 (秒)
+    static constexpr float slashGlowFadeSeconds = 0.1f;
+    // 飛んで来る刃を正面から見る時、刃の芯の線と面に貼った層を消す角度 (度。視線と飛ぶ向きの間がこれ以下で 0。
+    // 正面では芯の線が 1 本に潰れ、加算で白い筋になって画面を貫くため)
+    static constexpr float slashEdgeOnHideDegrees = 10.0f;
+    // …この角度 (度) 以上はそのままの明るさ（間はなめらかに薄くする）
+    static constexpr float slashEdgeOnFullDegrees = 30.0f;
     NOTE("斬撃の霧の濃さ・色・光り方・尾の長さは、エフェクト BossSlashWave の Blade Domain と各層で調整します。"
          "同時に見せる斬撃は 2 つまで（流体域の枠）で、その間は砲撃の炎の枠が同じ数だけ減ります。")
     FIELD(HIKARI::VfxAsset, mistBlastEffect, (HIKARI::VfxAsset{"c7a41d6be2f0483a9d15b0e36f7a2c18"}),
@@ -770,13 +753,13 @@ struct Boss : BossRuntime {
     FIELD(HIKARI::VfxAsset, slashSmokeEffect, (HIKARI::VfxAsset{"a86e3e830ef54289e4dd42a4ef0a6100"}),
           "火を残さない斬撃のエフェクト（煙の刃。空なら炎の刃で出す）")
     // 見た目：火を残す技の間、剣が燃える（出す前の構えから、火を残す技だと見分けられる）
-    FIELD(float, bladeLitEmber, 2.5f, "火を残す技の間の、剣先の熾火の強さ (倍)", HIKARI::Range(0.0f, 20.0f))
+    static constexpr float bladeLitEmber = 2.5f; // 火を残す技の間の、剣先の熾火の強さ (倍)
     FIELD(HIKARI::Color3, bladeLitColor, (HIKARI::Color3{1.0f, 0.45f, 0.14f}), "…剣先の霞の色")
     FIELD(int, allFireFromPhase, 2,
           "このフェーズから、全部の攻撃（剣・剣気・ナイフ・輪）を火にする（見た目と、当たるとプレイヤーが燃える）。"
           "地面に残す火は表の「残す火」のまま (0 で切る)",
           HIKARI::Range(0, 9))
-    FIELD(float, igniteFlashRadius, 0.7f, "剣に火が付く瞬間の火球の半径 (m。0 は出さない)", HIKARI::Range(0.0f, 5.0f))
+    static constexpr float igniteFlashRadius = 0.7f; // 剣に火が付く瞬間の火球の半径 (m。0 は出さない)
     FIELD(float, hitBlastRadius, 1.1f, "当たった所の火球・煙の塊の半径 (m)", HIKARI::Range(0.1f, 10.0f))
     NOTE("火を残す技（技の表の「残す火」）は、出す前から剣が燃え、斬撃は炎の刃になります。"
          "残さない技は、剣は霞のまま、斬撃は暗い煙の刃です（allFireFromPhase 以上のフェーズでは、残さない技も炎の刃）。"
@@ -786,27 +769,25 @@ struct Boss : BossRuntime {
     FIELD(HIKARI::VfxAsset, fireHitEffect, (HIKARI::VfxAsset{"b0e523d7675b2f4320b92d7f1b0cda12"}),
           "火の刃がプレイヤーに当たった所の火花（攻撃の向きへ飛ぶ。体を突き抜ける炎は BurnField の jet の項目）")
     // 当たった刃を長く残すと、薄い域の炎が板のように広がって画面を塞ぐ。
-    FIELD(float, slashHitFadeSeconds, 0.07f, "当たった斬撃の炎を消すまでの時間 (秒。爆発の光に隠してすぐ消す)",
-          HIKARI::Range(0.0f, 1.0f))
+    // 当たった斬撃の炎を消すまでの時間 (秒。爆発の光に隠してすぐ消す)
+    static constexpr float slashHitFadeSeconds = 0.07f;
     FIELD(float, blastPush, 9.0f, "爆発が足元の霧を外へ押す速さ (m/秒、0 は無効)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, blastPushRadius, 3.0f, "爆発が霧を押す半径 (m)", HIKARI::Range(0.1f, 50.0f))
-    FIELD(float, knifeBlastScale, 0.4f, "ナイフが当たった時の爆発の大きさ（斬撃に対する倍率）",
-          HIKARI::Range(0.0f, 2.0f))
+    static constexpr float knifeBlastScale = 0.4f; // ナイフが当たった時の爆発の大きさ（斬撃に対する倍率）
     NOTE(
         "斬撃・ナイフ・剣が当たると、足元の霧を地面に沿って押し出します。光・火花・爆炎の形は BossSlashBurst で調整します。")
     FIELD(HIKARI::VfxAsset, swordEffect, (HIKARI::VfxAsset{"353886750fe7c2c7f8939f18e5df6b31"}),
           "剣先の霞・ナイフの尾のエフェクト（流体注入）")
     FIELD(HIKARI::Color3, hazeColor, (HIKARI::Color3{0.62f, 0.82f, 1.0f}),
           "剣先の霞・ナイフの尾の色（霞の刃と同じ青白。火を残す技の間は bladeLitColor）")
-    FIELD(float, swordEffectAmount, 0.3f, "振っている剣の霞の濃さ（倍）", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, kamaeEffectAmount, 0.15f, "構えで剣先に集まる霞の濃さ（倍）", HIKARI::Range(0.0f, 20.0f))
+    static constexpr float swordEffectAmount = 0.3f;  // 振っている剣の霞の濃さ（倍）
+    static constexpr float kamaeEffectAmount = 0.15f; // 構えで剣先に集まる霞の濃さ（倍）
     // 剣先の火の粉の光の大きさ（倍）。構えの合図。煙と違って場に残らない。
-    FIELD(float, swordEmberScale, 1.0f, "振っている剣先の火の粉の光の大きさ（倍、0 は出さない）",
-          HIKARI::Range(0.0f, 10.0f))
-    FIELD(float, kamaeEmberScale, 0.6f, "構えで剣先に灯る火の粉の光の大きさ（倍）", HIKARI::Range(0.0f, 10.0f))
+    static constexpr float swordEmberScale = 1.0f; // 振っている剣先の火の粉の光の大きさ（倍、0 は出さない）
+    static constexpr float kamaeEmberScale = 0.6f; // 構えで剣先に灯る火の粉の光の大きさ（倍）
     NOTE("剣先の霞（煙）は場の霧に入って残ります。濃くすると技のたびにボスの頭上へ溜まり、長く戦うと視界を塞ぎます。"
          "構えを目立たせたい時は、煙ではなく火の粉の光を大きくします。")
-    FIELD(float, knifeEffectAmount, 0.8f, "ナイフの尾の霞の濃さ（倍）", HIKARI::Range(0.0f, 20.0f))
+    static constexpr float knifeEffectAmount = 0.8f; // ナイフの尾の霞の濃さ（倍）
     // 見た目：投げナイフそのもの（刃と光点。局所 +X が飛ぶ向き。流体域は使わない）
     FIELD(HIKARI::VfxAsset, knifeEffect, (HIKARI::VfxAsset{"26fa37413fbcc48cc52d0605225433bb"}),
           "投げナイフのエフェクト（刃と光点）")
@@ -814,9 +795,9 @@ struct Boss : BossRuntime {
     // 資産の局所 +X が飛ぶ向き。入力は input.fly と input.glow。
     FIELD(HIKARI::VfxAsset, mistShotEffect, (HIKARI::VfxAsset{"575bd3cb4f236a63437967fe0946b5a3"}),
           "霧の弾の本体のエフェクト（弾に付いて動く細かい流体域：尾の煙・頭の光・軌跡の帯・熱の揺らぎ）")
-    FIELD(float, mistShotScale, 1.0f, "…弾の大きさ（倍）", HIKARI::Range(0.1f, 10.0f))
-    FIELD(float, mistShotFadeSeconds, 0.45f, "…弾が消えた後に、尾の煙が残る時間 (秒)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, mistShotGlowFadeSeconds, 0.1f, "…弾が消えた後に、芯の光が消えるまで (秒)", HIKARI::Range(0.01f, 5.0f))
+    static constexpr float mistShotScale = 1.0f;           // …弾の大きさ（倍）
+    static constexpr float mistShotFadeSeconds = 0.45f;    // …弾が消えた後に、尾の煙が残る時間 (秒)
+    static constexpr float mistShotGlowFadeSeconds = 0.1f; // …弾が消えた後に、芯の光が消えるまで (秒)
     FIELD(float, swingPushForce, 0.0f,
           "振りで場の霧を揺らす力（m/s²。当たりの窓の間、刃が進む向きへ押す。0 は押さない）",
           HIKARI::Range(0.0f, 400.0f))
@@ -825,39 +806,33 @@ struct Boss : BossRuntime {
           "回し蹴りの霞の輪のエフェクト（広がる炎の輪。自前の流体域を持つ）")
     // …火を残す技の輪（フェーズ 2）のエフェクト。空なら ringEffect。入力の契約は ringEffect と同じ。
     FIELD(HIKARI::VfxAsset, ringFireEffect, {}, "…火を残す技（フェーズ 2）の輪のエフェクト（空なら上と同じ）")
-    FIELD(float, ringEffectRadius, 9.0f, "…エフェクトが作られている半径 (m。輪の半径 ÷ これ が大きさの倍率)",
-          HIKARI::Range(0.5f, 50.0f))
-    FIELD(float, ringFadeSeconds, 0.35f, "…輪が消えた後、輪の線と光が消えるまでの時間 (秒)", HIKARI::Range(0.0f, 3.0f))
-    FIELD(float, ringSmokeSeconds, 0.7f,
-          "…輪が消えた後、霞・炎が薄れ切るまでエフェクトを残す時間 (秒。短いと残った霞が急に消える)",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, ringHeight, 0.6f, "…輪の高さ（地面から m）", HIKARI::Range(0.0f, 10.0f))
+    static constexpr float ringEffectRadius = 9.0f; // …エフェクトが作られている半径 (m。輪の半径 ÷ これ が大きさの倍率)
+    static constexpr float ringFadeSeconds = 0.35f; // …輪が消えた後、輪の線と光が消えるまでの時間 (秒)
+    // …輪が消えた後、霞・炎が薄れ切るまでエフェクトを残す時間 (秒。短いと残った霞が急に消える)
+    static constexpr float ringSmokeSeconds = 0.7f;
+    static constexpr float ringHeight = 0.6f; // …輪の高さ（地面から m）
     NOTE("炎の輪は流体域を 1 つ使います。回し蹴りの間は、砲撃の炎の枠がその分だけ減ります。"
          "炎・煙の濃さや色は、エフェクト BossKickRing の Fire Domain と各層で調整します。")
-    FIELD(float, ringBurstScale, 0.6f, "回し蹴りの足元の爆ぜの大きさ（当たった所の爆発の倍率）",
-          HIKARI::Range(0.0f, 5.0f))
+    static constexpr float ringBurstScale = 0.6f; // 回し蹴りの足元の爆ぜの大きさ（当たった所の爆発の倍率）
     FIELD(float, ringPush, 6.0f, "霞の輪が足元の霧を外へ押す速さ (m/秒、0 は押さない)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, ringPushRadius, 1.2f, "…押す 1 点の半径 (m)", HIKARI::Range(0.1f, 20.0f))
     FIELD(HIKARI::VfxAsset, burstEffect, {},
           "範囲爆発：叩きつけの爆発のエフェクト（火。剣が燃えている技で出す。自前の流体域を持つ）")
     FIELD(HIKARI::VfxAsset, burstMistEffect, {}, "…霞の爆発（剣が燃えていない技で出す。空なら火と同じ）")
-    FIELD(float, burstScale, 1.0f, "…爆発の大きさ（倍）", HIKARI::Range(0.1f, 5.0f))
-    FIELD(float, crossBurstScale, 0.6f,
-          "…火の剣気が狙った所で爆ぜる時の爆発の大きさ（叩きつけの爆発に対する倍率。0 は小さな爆発）",
-          HIKARI::Range(0.0f, 2.0f))
+    static constexpr float burstScale = 1.0f; // …爆発の大きさ（倍）
+    // …火の剣気が狙った所で爆ぜる時の爆発の大きさ（叩きつけの爆発に対する倍率。0 は小さな爆発）
+    static constexpr float crossBurstScale = 0.6f;
     FIELD(float, burstPush, 14.0f, "…爆発が足元の霧を外へ押す速さ (m/秒、0 は押さない)", HIKARI::Range(0.0f, 100.0f))
     FIELD(float, burstPushRadius, 6.0f, "…押しが届く半径 (m)", HIKARI::Range(0.1f, 50.0f))
-    FIELD(float, burstCameraAmplitude, 0.12f, "…爆発の瞬間のカメラの揺れ幅 (m、0 は揺らさない)",
-          HIKARI::Range(0.0f, 2.0f))
-    FIELD(int, burstCameraFrames, 18, "…揺れの長さ (F)", HIKARI::Range(0, 120))
-    FIELD(float, burstCameraFrequency, 20.0f, "…揺れの周波数 (Hz)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, burstRumbleLow, 0.8f, "…パッドの振動：重いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, burstRumbleHigh, 0.5f, "…パッドの振動：軽いモーター (0〜1)", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, burstRumbleFrames, 14, "…振動の長さ (F、0 は無効)", HIKARI::Range(0, 120))
-    FIELD(float, burstBlurShutter, 330.0f, "…爆発の瞬間の動きのぼかし：シャッター角 (度、0 は無効)",
-          HIKARI::Range(0.0f, 360.0f))
-    FIELD(float, burstBlurPixels, 44.0f, "…ぼかしの長さの上限 (1080p の画素)", HIKARI::Range(0.0f, 64.0f))
-    FIELD(int, burstBlurFrames, 16, "…ぼかしが戻るまで (F)", HIKARI::Range(0, 120))
+    static constexpr float burstCameraAmplitude = 0.12f; // …爆発の瞬間のカメラの揺れ幅 (m、0 は揺らさない)
+    static constexpr int burstCameraFrames = 18;         // …揺れの長さ (F)
+    static constexpr float burstCameraFrequency = 20.0f; // …揺れの周波数 (Hz)
+    static constexpr float burstRumbleLow = 0.8f;        // …パッドの振動：重いモーター (0〜1)
+    static constexpr float burstRumbleHigh = 0.5f;       // …パッドの振動：軽いモーター (0〜1)
+    static constexpr int burstRumbleFrames = 14;         // …振動の長さ (F、0 は無効)
+    static constexpr float burstBlurShutter = 330.0f;    // …爆発の瞬間の動きのぼかし：シャッター角 (度、0 は無効)
+    static constexpr float burstBlurPixels = 44.0f;      // …ぼかしの長さの上限 (1080p の画素)
+    static constexpr int burstBlurFrames = 16;           // …ぼかしが戻るまで (F)
     NOTE("叩きつけの爆発は、見えている左手の真下の地面から出ます。2 つとも空のシーンでは、小さな爆ぜです。"
          "炎・煙・光・火花の形は、エフェクト BossBurstFire／BossBurstMist の層で調整します。")
     NOTE("飛ぶ斬撃が通った跡の残り煙は、エフェクトではなく場の霧の域へ直接入れます（Emit。域は増やしません）。")

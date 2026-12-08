@@ -81,7 +81,7 @@ void Enter(Boss& boss, BossPhaseShift& shift, BossShiftBeat beat) {
     Log(boss, shift, "Beat", "");
 }
 
-// 一閃：フェーズ 2 の見た目へ切り替え、HP の条を満たし始める（Flow.bossRefillSeconds で満ちる）。
+// 一閃：フェーズ 2 の見た目へ切り替え、HP の条を満たし始める（HUD の BossHud.refillSeconds で満ちる）。
 void Slash(Boss& boss, BossPhaseShift& shift) {
     BossPhaseShiftState& state = shift.state;
     if (state.slashed)

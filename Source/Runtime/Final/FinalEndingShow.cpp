@@ -13,6 +13,7 @@
 #include "../Mount/CloudMountComponent.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerLook.h"
+#include "FinalChaseBlur.h"
 #include "FinalEndingStage.h"
 #include "FinalPhaseLens.h"
 #include "FinalPhaseRules.h"
@@ -159,6 +160,8 @@ void Late(HIKARI::WorldView& world, FinalEnding& ending, float seconds) {
     BossCinematicShared::KeepFilmPose(world, state, showing);
     // レンズの効果（黒帯・ピント・動きのぼかし）：演技の間だけ。渡しの段から引っ込める。
     FinalPhaseLens::Submit(world, SettingsOf(ending), state.lens, state.showSeconds, showing, dt);
+    // 追い撮りのぶれ（区間 Chase の強さ。演技の外では 0 へ寄り、模型の分類の印を外す）。
+    FinalChaseBlur::Submit(world, ending, state.lens.chase, dt);
     if (state.beat == FinalEndingBeat::Show || state.beat == FinalEndingBeat::Settle)
         state.focus = Focus(ending);
     // 飛ばした時は渡さない（すぐゲームのカメラ）。
@@ -197,6 +200,7 @@ void PlaceStage(const FinalEnding& ending, float seconds) {
 void Stop(HIKARI::WorldView& world, FinalEnding& ending) {
     (void)world;
     FinalEndingState& state = ending.state;
+    FinalChaseBlur::Stop(ending);
     if (state.playerClipShown) {
         ComponentLookup::ForEachGame<PlayerLook>(
             [&](HIKARI::ObjectView, PlayerLook& look) { look.cinematicClip.clear(); });

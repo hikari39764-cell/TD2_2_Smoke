@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentSlamShock",
+  "guid": "afc35b427698914262eddc1311815e3e",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentSlamShock.hvfx",
+  "type": "VfxEffect"
+}

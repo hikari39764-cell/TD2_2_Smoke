@@ -40,12 +40,15 @@
 #include "../BossBody/BossPhaseShiftCamera.h"
 #include "../BossBody/BossPhaseTwoField.h"
 #include "../Combat/Damageable.h"
+#include "../Final/FinalCoilShow.h"
 #include "../Final/FinalEndingComponent.h"
 #include "../Final/FinalEndingRules.h"
 #include "../Final/FinalEndingShow.h"
+#include "../Final/FinalGloom.h"
 #include "../Final/FinalPhaseComponent.h"
 #include "../Final/FinalPhaseRules.h"
 #include "../Final/FinalPhaseShow.h"
+#include "../Final/SerpentComponent.h"
 #include "../Final/FinalShowCamera.h"
 #include "../Player/PlayerRules.h"
 
@@ -209,8 +212,21 @@ void PlacePlayerForShift(BossFrame& frame) {
 void PublishFlags(const BossFrame& frame) {
     Boss& boss = frame.boss;
     const BossIntro* intro = frame.intro;
-    // 第 3 段階（体は崖から落ちて大蛇になる）では、ボスの条を出さない。
+    // 第 3 段階（体は崖から落ちて大蛇になる）では、ボスの条を出さない。ただし島の上の戦いの間は、条に大蛇の HP を出す。
     boss.shownBar = BossIntroRules::BarShown(intro) && boss.lastPhaseNumber < 3 ? 1.0f : 0.0f;
+    boss.barMaxHealth = 0.0f;
+    if (boss.lastPhaseNumber >= 3) {
+        // 演出のカットの間（入りの最後の吹き飛ばし・巻き付きの見せ方）は、条を画面に重ねない。
+        const bool cut = FinalPhaseRules::Cinematic(frame.final);
+        ComponentLookup::ForEachGame<Serpent>([&boss, cut](HIKARI::ObjectView, Serpent& serpent) {
+            if (serpent.state.mode != SerpentMode::Arena || serpent.arena.maxHealth <= 0.0f)
+                return;
+            boss.barHealth = std::max(serpent.arena.health, 0.0f);
+            boss.barMaxHealth = serpent.arena.maxHealth;
+            boss.barSeconds = serpent.modeSeconds;
+            boss.shownBar = cut ? 0.0f : 1.0f;
+        });
+    }
     boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
                                   FinalPhaseRules::Cinematic(frame.final) || FinalEndingRules::Cinematic(frame.ending)
                               ? 1.0f
@@ -397,9 +413,9 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (BossPhaseShiftRules::Cinematic(shift) && shift->shiftSkippable && !shift->shiftSkipAction.empty() &&
             GameSession::ReadAction(world.GetInput(), shift->shiftSkipAction).pressed)
             shift->state.skipRequested = true;
-        // 第 3 段階の入りの演出（プレイヤーを止めている間だけ。項目で飛ばせなくできる）。
+        // 第 3 段階の入りの演出（演技の間だけ。項目で飛ばせなくできる）。
         FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
-        if (FinalPhaseRules::HoldsPlayer(final) && final->finalSkippable && !final->finalSkipAction.empty() &&
+        if (FinalPhaseRules::Skippable(final) && final->finalSkippable && !final->finalSkipAction.empty() &&
             GameSession::ReadAction(world.GetInput(), final->finalSkipAction).pressed)
             final->state.skipRequested = true;
         // 第 3 段階の締めの演出：飛ばす入力を覚え、見た目の時計とこのフレームの舞台・プレイヤー・雲・ひょうたんを置く
@@ -425,8 +441,11 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
             BossVisuals::Update(world, boss, parts.body, parts.shift, frame.gameDt, frame.fixedInterpolationAlpha);
             // 第 3 段階の入りの演出の時計・最後のカメラの姿勢・プレイヤーのクリップ（体の見た目より先に進める：
             // 骨格の体のクリップと落下は、体の見た目がこの時計で決める）。
-            if (parts.final != nullptr)
+            if (parts.final != nullptr) {
                 FinalPhaseShow::Update(world, *parts.final, frame.gameDt);
+                // 島の上の戦いの暗さ（場の色）。
+                FinalGloom::Update(world, *parts.final, frame.gameDt);
+            }
             BossBodyVisuals::Update(world, object, boss, parts.body, parts.intro, parts.shift, frame.gameDt,
                                     frame.fixedInterpolationAlpha);
             // フェーズ 2 の場の色・火の粉・焦げた輪（体を出さないフレームも進める）。
@@ -448,7 +467,10 @@ void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
                     [&](HIKARI::ObjectView, Player& player) { BossPhaseShiftCamera::Update(*parts.shift, player); });
             if (parts.final != nullptr)
                 ComponentLookup::ForEachGame<Player>(
-                    [&](HIKARI::ObjectView, Player& player) { FinalShowCamera::Update(*parts.final, player); });
+                    [&](HIKARI::ObjectView, Player& player) {
+                        FinalShowCamera::Update(*parts.final, player);
+                        FinalCoilShow::Update(*parts.final, player, frame.gameDt, frame.fixedInterpolationAlpha);
+                    });
             if (parts.ending != nullptr)
                 FinalEndingShow::Late(world, *parts.ending, frame.gameDt);
             demand += BossVisuals::GetFluidDomainDemand(boss, parts.body);
@@ -471,6 +493,9 @@ void PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
             if (parts.intro != nullptr)
                 BossIntroEffects::Render(world, object, boss, BossBodySettingsOf(parts.body), *parts.intro,
                                          frame.gameDt);
+            // 島の上の戦いの暗さ（地を這う黒い煙と、島を包む霞の箱）。
+            if (parts.final != nullptr)
+                FinalGloom::Render(world, object, *parts.final);
         });
     });
 }
@@ -482,8 +507,10 @@ void OnWorldDetached(HIKARI::WorldView& world) {
             BossBodyVisuals::Stop(world, boss, parts.body, parts.shift);
             if (parts.body != nullptr)
                 BossPhaseTwoField::Stop(world, *parts.body);
-            if (parts.final != nullptr)
+            if (parts.final != nullptr) {
                 FinalPhaseShow::Stop(world, *parts.final);
+                FinalGloom::Stop(world, object, *parts.final);
+            }
             if (parts.ending != nullptr)
                 FinalEndingShow::Stop(world, *parts.ending);
         });

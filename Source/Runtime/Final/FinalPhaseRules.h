@@ -19,23 +19,64 @@ public:
     static void Begin(Boss& boss, FinalPhase& final);
     // 固定 tick（BossPhaseShiftRules::Step の後）：段を進め、拍の規則を済ませ、演出の間はプレイヤーを止める。
     static void Step(BossFrame& frame, HIKARI::ObjectView bossObject);
-    // 演出の間（始めの頼みから、カメラを渡し終えるまで）。HUD はプレイヤーの条を引っ込める。
+    // 演出の間（始めの頼みから、カメラを渡し終えるまで。島の上の戦いの間は、巻き付きの見せ方のカットの間だけ）。HUD は
+    // プレイヤーの条を引っ込める。
     static bool Cinematic(const FinalPhase* final) {
         if (final == nullptr)
             return false;
         const FinalBeat beat = final->state.beat;
+        if (beat == FinalBeat::Fight) {
+            const FinalCoilShot shot = final->coilShow.shot;
+            return shot == FinalCoilShot::Rise || shot == FinalCoilShot::Wrap || shot == FinalCoilShot::Slam;
+        }
         return beat != FinalBeat::None && beat != FinalBeat::Done;
     }
-    // プレイヤーの入力を止めて無敵にしておく間（渡しの段に入ったら返す）。
+    // プレイヤーの入力を止めて無敵にしておく間（渡しの段に入ったら返す。大蛇が逃げる間も止める）。
     static bool HoldsPlayer(const FinalPhase* final) {
+        if (final == nullptr)
+            return false;
+        const FinalBeat beat = final->state.beat;
+        return beat == FinalBeat::Begin || beat == FinalBeat::Show || beat == FinalBeat::Flee;
+    }
+    // 演出を飛ばせる間（演技の間）。
+    static bool Skippable(const FinalPhase* final) {
         return final != nullptr && (final->state.beat == FinalBeat::Begin || final->state.beat == FinalBeat::Show);
+    }
+    // 島の上の戦いの間（プレイヤーは自由に動け、大蛇の頭をロックオンできる）。
+    static bool Fighting(const FinalPhase* final) { return final != nullptr && final->state.beat == FinalBeat::Fight; }
+    // 吹き飛ばす時の渡しの段の中で、ひょうたんの目覚めのカットが始まる秒（にらむカット＋吹き飛んだ先のカット）と、
+    // その長さ（見せない時は 0）。
+    static float AwakenStart(const FinalPhase& final) {
+        return (final.finalBlastCutSeconds > 0.0f ? final.finalBlastCutSeconds : 0.0f) +
+               (final.finalBlastShotSeconds > 0.0f ? final.finalBlastShotSeconds : 0.0f);
+    }
+    static float AwakenLength(const FinalPhase& final) {
+        return final.state.blast && final.finalAwakenShot && final.finalAwakenShotSeconds > 0.0f
+                   ? final.finalAwakenShotSeconds
+                   : 0.0f;
+    }
+    // 吹き飛ばした後、最後のカットからゲームのカメラへ混ぜる秒（目覚めのカットがある時は、その後の秒）。
+    static float BlastBlend(const FinalPhase& final) {
+        const float blend = AwakenLength(final) > 0.0f ? final.finalAwakenBlendSeconds : final.finalBlastBlendSeconds;
+        return blend > 0.0f ? blend : 0.0f;
+    }
+    // 渡し（演出のカメラからゲームのカメラへ混ぜる）の秒：島の上の戦いの入りは finalFightSettleSeconds、ほかは
+    // finalSettleSeconds。
+    static float SettleSeconds(const FinalPhase& final) {
+        // 入りの最後の咆哮で吹き飛ばす時：にらむカットのまま → 吹き飛んだ先のカット → ゲームのカメラへ混ぜる、の合計。
+        if (final.state.blast)
+            return AwakenStart(final) + AwakenLength(final) + BlastBlend(final);
+        return final.finalGroundFight && !final.state.fightMissing && !final.state.outro
+                   ? final.finalFightSettleSeconds
+                   : final.finalSettleSeconds;
     }
     // ボスの体の物体を舞台に止めておく間（舞台を決めた後ずっと。体は落ちて消えた後も戻らない）。
     static bool Pinned(const FinalPhase* final) {
         if (final == nullptr)
             return false;
         const FinalBeat beat = final->state.beat;
-        return beat == FinalBeat::Show || beat == FinalBeat::Settle || beat == FinalBeat::Done;
+        return beat == FinalBeat::Show || beat == FinalBeat::Settle || beat == FinalBeat::Fight ||
+               beat == FinalBeat::Flee || beat == FinalBeat::Done;
     }
     // 第 3 段階の勝ち：当たらないボスの HP をここで空にする（次の tick にボスが撃破になり、戦いの流れが勝ちにする）。
     // extra は記録の行に足す文字（追跡戦で追い付いた時と、締めの演出の終わりが使う）。

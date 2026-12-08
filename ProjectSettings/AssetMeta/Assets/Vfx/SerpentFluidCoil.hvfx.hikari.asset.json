@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentFluidCoil",
+  "guid": "5b206a565598b4835c52ce247c012167",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentFluidCoil.hvfx",
+  "type": "VfxEffect"
+}

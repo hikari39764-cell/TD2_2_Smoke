@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentFluidWall",
+  "guid": "d54329e0f6bf3e93e88a8de2ea748353",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentFluidWall.hvfx",
+  "type": "VfxEffect"
+}

@@ -201,11 +201,15 @@ bool Settled(float now, float target) { return std::abs(now - target) <= kShapeS
 // そのまま（ならさない。エディタで Player の値を変えるとすぐ効く）。
 void StepShape(Player& player, const CameraLimits& limits, float dt) {
     PlayerCameraShape target = limits.shape;
+    // 大きい相手と戦う間は、相手の側が決めた画角（要求が無い時だけ）。
+    const bool giantFov = !limits.requested && player.giantLock.active && player.giantLock.fov > 0.0f;
+    if (giantFov)
+        target.fovRadians = player.giantLock.fov * kRadiansPerDegree;
     if (target.fovRadians <= 0.0f)
         target.fovRadians = player.cameraFovRadians;
     PlayerCameraShape& now = player.cameraShape;
     PlayerCameraShape& velocity = player.cameraShapeVelocity;
-    if (!limits.requested && !player.cameraShaped) {
+    if (!limits.requested && !giantFov && !player.cameraShaped) {
         now = target;
         velocity = {};
         return;
@@ -221,7 +225,7 @@ void StepShape(Player& player, const CameraLimits& limits, float dt) {
     const bool settled = Settled(now.distance, target.distance) && Settled(now.eyeFloor, target.eyeFloor) &&
                          Settled(now.lookDownRadians, target.lookDownRadians) &&
                          Settled(now.fovRadians, target.fovRadians) && Settled(now.rollRadians, target.rollRadians);
-    player.cameraShaped = limits.requested || !settled;
+    player.cameraShaped = limits.requested || giantFov || !settled;
     if (!player.cameraShaped) {
         now = target;
         velocity = {};
@@ -247,6 +251,23 @@ void NoteLockTarget(Player& player, bool locked, Vec3 targetPoint) {
     player.lockTargetLast = {};
 }
 
+// 大きい相手が画面の外で技をためた時：自由視点の入力が無い間だけ、カメラをそちらへ少し振り向ける（向ける角は
+// glanceDegrees まで。強さ glance は相手の側が上げ下げする）。
+void Glance(Player& player, float dt) {
+    const PlayerGiantLock& giant = player.giantLock;
+    if (!giant.active || giant.glance <= 0.0f || giant.glanceSeconds <= 0.0f)
+        return;
+    const Vec3& pivot = player.cameraPivot;
+    const float offsetX = giant.glancePoint.x - pivot.x;
+    const float offsetZ = giant.glancePoint.z - pivot.z;
+    if (std::hypot(offsetX, offsetZ) <= 1.0f)
+        return;
+    const float error = std::remainder(std::atan2(offsetX, offsetZ) - player.cameraYaw, VectorMath::kTau);
+    const float limit = std::max(giant.glanceDegrees, 0.0f) * kRadiansPerDegree;
+    const float step = std::clamp(error, -limit, limit) * std::clamp(giant.glance, 0.0f, 1.0f);
+    player.cameraYaw += step * (1.0f - std::exp(-std::max(dt, 0.0f) / giant.glanceSeconds));
+}
+
 // ロック中は対象へ、演出中は演出の注視点へ向ける。自由視点の入力を受けた時だけ true を返す。
 bool TurnCamera(HIKARI::WorldView& world, Player& player, const CameraLimits& limits, const Aim& aim, bool composing,
                 float dt) {
@@ -266,7 +287,10 @@ bool TurnCamera(HIKARI::WorldView& world, Player& player, const CameraLimits& li
         TrackTarget(player, limits, player.cinematic.focus, dt, nullptr);
         return false;
     }
-    return FreeLook(world, player, limits, dt);
+    const bool looked = FreeLook(world, player, limits, dt);
+    if (!looked)
+        Glance(player, dt);
+    return looked;
 }
 
 // 向きの決定：軸を追い、ロックの見せ方と二人の構図、自由視点の自動の動き、見せ方のならしまでを進める。
@@ -391,7 +415,7 @@ void SubmitPose(HIKARI::WorldView& world, HIKARI::ObjectView camera, Player& pla
         player.cinematicPending = false;
     }
     player.cameraAccepted = world.GetCamera().SubmitPose(request);
-    DrawLockMarker(world, player, request.pose, aim.locked && !cinematic, aim.targetPoint);
+    DrawLockMarker(world, player, request.pose, aim.locked && !cinematic, aim.targetPoint, dt);
     if (player.cameraTrace)
         Trace(world, player, body, aim.locked, built.eye, built.distance, request.pose.verticalFovRadians,
               limits.followSeconds, dt);

@@ -19,6 +19,8 @@ struct FlowObservation {
     bool bossPresent = false;
     float bossHealth = 0.0f;
     float bossMaxHealth = 0.0f;
+    // ボスの段（1・2・3。読めなければ 0）。
+    int bossStage = 0;
 };
 
 // 流れの規則。参照は呼び出し中だけ使う。
@@ -28,8 +30,6 @@ public:
     static const char* Step(Flow& flow, const FlowObservation& observation);
     // 負け・勝ちの段階で、やり直す時間になったか。
     static bool IsRestartDue(const Flow& flow, float fixedDt);
-    // 負け・勝ちの段階の画面の色の濃さ（0〜1。段階に入ってからの時間で決まる）。それ以外の段階は 0。
-    static float GetFade(const Flow& flow, float fixedDt);
     static int SecondsToTicks(float seconds, float fixedDt);
 };
 

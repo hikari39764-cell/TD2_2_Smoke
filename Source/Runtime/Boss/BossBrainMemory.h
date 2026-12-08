@@ -26,6 +26,18 @@ struct BossReactionMemory {
 struct BossBrainMemory {
     // 直前に始動した技の行（中立の技選びで重みを減らす）。無ければ -1。
     int lastStarted = -1;
+    // lastStarted を始めた時刻（秒）と、その前に始動した 2 つの行（偏りを抑える技選びで使う）。
+    float lastStartedSeconds = 0.0f;
+    std::array<int, 2> earlierStarted{-1, -1};
+    // 大技：いま切っている HP の区切りの数と、大技を出し終えた区切りの数。
+    int bigCrossed = 0;
+    int bigServed = 0;
+    // 大技として頼んだ行（始まるまでの間だけ）と、直前に出した大技の行。無ければ -1。
+    int bigPending = -1;
+    int lastBig = -1;
+    // 前の大技から始動した攻撃の数（かわし返しも数え、歩きは数えない）と、次の大技までの手数（0 はまだ決めていない）。
+    int movesSinceBig = 0;
+    int bigTargetMoves = 0;
     // 待機中・移動中に撃たれた回数。突進系を出すと 0 に戻る。
     int moveHits = 0;
     // ボスに当たった時刻（秒）。新しいものから kBossHitMemory 個まで（輪にして使う）。

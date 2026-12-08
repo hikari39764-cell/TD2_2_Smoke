@@ -24,58 +24,63 @@ struct FinalEnding : HIKARI::Component {
     FIELD(HIKARI::Sequence, endingSequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をせず、ふだんの勝ち方）")
     FIELD(HIKARI::Entity, endingStageObject, {},
           "舞台の物体（コードが描画のフレームごとに置く。資産のカメラはこれに付く。空なら演出をしない）")
-    FIELD(float, endingTriggerDistance, 45.0f, "始める距離：プレイヤーの体の中心から大蛇の頭まで (m)",
-          HIKARI::Range(5.0f, 200.0f))
-    FIELD(float, endingHeroSunAngle, 115.0f,
-          "舞台が回って行く向き：太陽の方位からの角度（度。太陽が取れない時は回らない）",
-          HIKARI::Range(-180.0f, 180.0f))
+    FIELD(bool, endingStartWithChase, true,
+          "雲に乗って追跡戦が始まった所から、すぐ演出を流す（操作する追跡戦は無い。切ると、頭に近づいた所から流す）",
+          HIKARI::Tip("入れている時は、資産の始めの「追い上げ」のカットから流れます（始めのカメラへ切って入る）。表の始めの"
+                      "大蛇の頭の所は、続きの演出が終わった時の実際の頭の所に合わせてあります（ずれは、"
+                      "endingBlendSerpentSeconds で混ぜます）。"))
+    // 始める距離：プレイヤーの体の中心から大蛇の頭まで (m。endingStartWithChase を切っている時だけ)
+    static constexpr float endingTriggerDistance = 45.0f;
+    // 舞台が回って行く向き：太陽の方位からの角度（度。太陽が取れない時は回らない）
+    static constexpr float endingHeroSunAngle = 115.0f;
     FIELD(std::string, endingTracksFile, "Final/ending_tracks.csv",
           "動きの表（Data/ からの場所。60 Hz、舞台・プレイヤー・大蛇の頭・ひょうたん）")
     FIELD(std::string, endingBoltsFile, "Final/ending_bolts.csv", "雷の表（Data/ からの場所。見た目だけ）")
-    FIELD(float, endingBlendPlayerSeconds, 0.8f, "引き継ぎ：プレイヤーを、始めた時の動きの続きから表の位置へ混ぜる秒",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingBlendSerpentSeconds, 1.5f, "引き継ぎ：大蛇の頭を、始めた時の動きの続きから表の位置へ混ぜる秒",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingBlendSpeedSeconds, 1.2f,
-          "引き継ぎ：舞台の速さを、始めた時のプレイヤーの速さから表の速さへなじませる秒（0 で初めから表の速さ）",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingCameraTakeoverSeconds, 0.9f,
-          "引き継ぎ：始まってからこの秒の間は、ゲームのカメラをそのまま走らせる（資産の最初の区間がゲームのカメラから"
-          "混ぜる。資産の混ぜの長さより長くする）",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingCameraTakeoverMaxAngle, 70.0f,
-          "引き継ぎ：ゲームのカメラの向きが、舞台の前（大蛇の頭の方）からこの角度より離れている時は、混ぜずに切り替える"
-          "（度。横や後ろを見ている所から混ぜると、カメラがプレイヤーを突き抜けて回る）",
-          HIKARI::Range(0.0f, 180.0f))
-    FIELD(float, endingPlaybackRate, 1.0f, "資産を流す速さ（1 で等速）", HIKARI::Range(0.1f, 4.0f))
-    FIELD(float, endingSettleSeconds, 1.4f, "渡し：最後のカメラからゲームのカメラへ混ぜる長さ (秒)",
-          HIKARI::Range(0.0f, 5.0f))
+    // 引き継ぎ：プレイヤーを、始めた時の動きの続きから表の位置へ混ぜる秒
+    static constexpr float endingBlendPlayerSeconds = 0.8f;
+    // 引き継ぎ：大蛇の頭を、始めた時の動きの続きから表の位置へ混ぜる秒
+    static constexpr float endingBlendSerpentSeconds = 1.5f;
+    // 引き継ぎ：舞台の速さを、始めた時のプレイヤーの速さから表の速さへなじませる秒（0 で初めから表の速さ）
+    static constexpr float endingBlendSpeedSeconds = 1.2f;
+    // 引き継ぎ：始まってからこの秒の間は、ゲームのカメラをそのまま走らせる（資産の最初の区間がゲームのカメラから混ぜ
+    // る。資産の混ぜの長さより長くする）
+    static constexpr float endingCameraTakeoverSeconds = 0.9f;
+    // 引き継ぎ：ゲームのカメラの向きが、舞台の前（大蛇の頭の方）からこの角度より離れている時は、
+    // 混ぜずに切り替える（度。横や後ろを見ている所から混ぜると、カメラがプレイヤーを突き抜けて回る）
+    static constexpr float endingCameraTakeoverMaxAngle = 70.0f;
+    static constexpr float endingPlaybackRate = 1.0f;  // 資産を流す速さ（1 で等速）
+    static constexpr float endingSettleSeconds = 1.4f; // 渡し：最後のカメラからゲームのカメラへ混ぜる長さ (秒)
     FIELD(bool, endingSkippable, true, "飛ばせる")
     FIELD(std::string, endingSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
-    FIELD(
-        float, endingBarsAspect, 2.39f, "レンズ：演技の間の上下の黒帯の横縦比（0 で出さない。2.39 が映画の横長）",
-        HIKARI::Range(0.0f, 4.0f), HIKARI::Group("締めのレンズ", false),
-        HIKARI::Tip("ピントの距離・ぼかしの強さ・動きのぼかしの強い所は、演出の資産のイベント区間（Focus:…・Blur:…）で"
-                    "カットごとに決めています。ここは、全体に掛かる倍率と、既定の値です。"))
-    FIELD(float, endingBarsFadeSeconds, 0.6f, "レンズ：黒帯が出る・引っ込む長さ (秒)", HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingFocusNearBlurPixels, 9.0f, "レンズ：手前のぼけの大きさ（1080p の画素。資産の強さ 1 の時）",
-          HIKARI::Range(0.0f, 64.0f))
-    FIELD(float, endingFocusFarBlurPixels, 12.0f, "レンズ：奥のぼけの大きさ（1080p の画素。資産の強さ 1 の時）",
-          HIKARI::Range(0.0f, 64.0f))
-    FIELD(float, endingFocusRangeShare, 0.18f, "レンズ：はっきり写る奥行き（ピントの距離に対する割合）",
-          HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, endingFocusNearShare, 0.45f, "レンズ：手前がぼけ切るまでの奥行き（ピントの距離に対する割合）",
-          HIKARI::Range(0.01f, 2.0f))
-    FIELD(float, endingFocusFarShare, 1.2f, "レンズ：奥がぼけ切るまでの奥行き（ピントの距離に対する割合）",
-          HIKARI::Range(0.01f, 8.0f))
-    FIELD(float, endingFocusFadeSeconds, 0.25f, "レンズ：ピントの効果が出る・引っ込む長さ (秒)",
-          HIKARI::Range(0.0f, 5.0f))
-    FIELD(float, endingMotionBlurShutter, 200.0f, "レンズ：演技の間の動きのぼかし（シャッター角 度。0 で無し）",
-          HIKARI::Range(0.0f, 720.0f))
-    FIELD(float, endingMotionBlurMaxPixels, 28.0f, "レンズ：動きのぼかしの長さの上限（1080p の画素）",
-          HIKARI::Range(0.0f, 128.0f))
-    FIELD(float, endingMotionBlurBlendSeconds, 0.12f, "レンズ：動きのぼかしの強さを変える長さ (秒)",
-          HIKARI::Range(0.0f, 2.0f))
+    // レンズ：演技の間の上下の黒帯の横縦比（0 で出さない。2.39 が映画の横長）
+    // ピントの距離・ぼかしの強さ・動きのぼかしの強い所は、演出の資産のイベント区間（Focus:…・Blur:…）
+    // でカットごとに決めています。ここは、全体に掛かる倍率と、既定の値です。
+    static constexpr float endingBarsAspect = 2.39f;
+    static constexpr float endingBarsFadeSeconds = 0.6f; // レンズ：黒帯が出る・引っ込む長さ (秒)
+    // レンズ：手前のぼけの大きさ（1080p の画素。資産の強さ 1 の時）
+    static constexpr float endingFocusNearBlurPixels = 9.0f;
+    // レンズ：奥のぼけの大きさ（1080p の画素。資産の強さ 1 の時）
+    static constexpr float endingFocusFarBlurPixels = 12.0f;
+    static constexpr float endingFocusRangeShare = 0.18f; // レンズ：はっきり写る奥行き（ピントの距離に対する割合）
+    // レンズ：手前がぼけ切るまでの奥行き（ピントの距離に対する割合）
+    static constexpr float endingFocusNearShare = 0.45f;
+    static constexpr float endingFocusFarShare = 1.2f; // レンズ：奥がぼけ切るまでの奥行き（ピントの距離に対する割合）
+    static constexpr float endingFocusFadeSeconds = 0.25f; // レンズ：ピントの効果が出る・引っ込む長さ (秒)
+    // レンズ：演技の間の動きのぼかし（シャッター角 度。0 で無し）
+    static constexpr float endingMotionBlurShutter = 200.0f;
+    static constexpr float endingMotionBlurMaxPixels = 28.0f;    // レンズ：動きのぼかしの長さの上限（1080p の画素）
+    static constexpr float endingMotionBlurBlendSeconds = 0.12f; // レンズ：動きのぼかしの強さを変える長さ (秒)
+    // 追い撮りのぶれ：飛ぶ区間（資産のイベント区間 Chase:<強さ>）で、背景だけをカメラの動きから流す（プレイヤーと
+    // ひょうたんは流さない）。エンジンの動きのぼかしは骨のある模型を止まった物として流すので、区間の中は Blur:0:0 で切る。
+    FIELD(HIKARI::PostProfile, endingChaseProfile, {}, "追い撮りのぶれの効果（ChaseBlur。空なら使わない）",
+          HIKARI::Group("追い撮りのぶれ", false))
+    FIELD(float, endingChaseShutter, 360.0f, "…シャッター角（度。360 で 1 フレームの動きの分だけ流す）",
+          HIKARI::Range(0.0f, 720.0f), HIKARI::Step(5.0f))
+    FIELD(float, endingChaseMaxPixels, 40.0f, "…流れの長さの上限（1080p の画素）", HIKARI::Range(0.0f, 200.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, endingChaseGuardRadius, 2.2f,
+          "…プレイヤーと雲のまわりで流れを弱める球の半径 (m。0 で弱めない。体のすぐ外の雲の煙が流れすぎないように)",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
     FIELD(float, testEndingAtSeconds, 0.0f,
           "確かめ用：追跡戦に入ってからこの秒で、距離に関係なく締めの演出を始める（0 は使わない）",
           HIKARI::Range(0.0f, 300.0f), HIKARI::Group("確かめ用", false))

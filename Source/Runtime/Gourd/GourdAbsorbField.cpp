@@ -198,8 +198,9 @@ void GourdAbsorbField::SubmitPushBack(HIKARI::WorldView& world, HIKARI::ObjectVi
         return;
     // 場の霧を、口の前へ押し戻す（口のエフェクトの域は場の注入と力を受けないので、押すのは場の霧だけ）。
     const Vec3 position = Add(gourd.drawMouthPosition, Scale(gourd.drawAimDirection, gourd.blockedPuffReach));
-    const auto push = FluidSubmit::Push(Kind::Force, position, gourd.blockedPuffRadius, gourd.drawAimDirection,
-                                        strength, FluidChannels::kFog);
+    const auto push =
+        FluidSubmit::Push(Kind::Force, position, gourd.blockedPuffRadius, gourd.drawAimDirection, strength,
+                          FluidChannels::kFog | (gourd.serpentMistTicks > 0 ? FluidChannels::kSerpentMist : 0u));
     FluidSubmit::Send(world, object.GetHandle(), kPushBackInstance, push, gourd.fluidAccepted);
     ++gourd.fluidSubmissions;
 }
@@ -209,6 +210,9 @@ void GourdAbsorbField::Submit(HIKARI::WorldView& world, HIKARI::ObjectView objec
     const float flow = blocked ? kFullFlowScale : 1.0f;
     const float absorption = blocked ? 0.0f : gourd.gatherAbsorption;
     Field field{world, object, gourd};
+    // 大蛇の技の煙（別の通り道の域）も、場の霧と同じに吸う。
+    if (gourd.serpentMistTicks > 0)
+        field.channels |= FluidChannels::kSerpentMist;
     field.fire = blocked ? 0u : FluidChannels::kFire;
     if (gourd.gatherStrength > 0.0f) {
         GatherFan(field, seconds, flow, absorption);
