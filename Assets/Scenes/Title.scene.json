@@ -371,6 +371,44 @@
           1.0
         ]
       }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "assetId": "48b83ac8e6ff5a29a3ce2f22198dccaf",
+            "castShadow": true,
+            "receiveShadow": true,
+            "visible": false
+          },
+          "type": "ModelComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 7,
+      "name": "BossGreatsword",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          -0.1285887360572815,
+          2.1754541397094727,
+          -5.209283828735352
+        ],
+        "rotationEulerDeg": [
+          2.9731884296779754e-06,
+          -21.050830841064453,
+          -12.419529914855957
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
     }
   ],
   "sceneName": "Title",

@@ -126,7 +126,7 @@
     {
       "action": "Gameplay.Sprint",
       "component": 0,
-      "control": "LeftStick",
+      "control": "RightShoulder",
       "scale": 1.0,
       "source": "GamepadButton"
     },
@@ -164,13 +164,6 @@
       "control": "Left",
       "scale": 1.0,
       "source": "MouseButton"
-    },
-    {
-      "action": "Gameplay.Attack",
-      "component": 0,
-      "control": "RightShoulder",
-      "scale": 1.0,
-      "source": "GamepadButton"
     },
     {
       "action": "Gameplay.Attack",
