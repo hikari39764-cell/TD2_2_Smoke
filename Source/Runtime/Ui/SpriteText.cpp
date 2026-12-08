@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 
 #include "HIKARI/Game/Ui.h"
 
@@ -55,8 +56,39 @@ const std::unordered_map<uint32_t, int>& Lookup(SpriteFont& font) {
 
 bool IsNarrow(uint32_t code) { return code < 0x0100u || (code >= 0xFF61u && code <= 0xFF9Fu); }
 
-float Advance(const SpriteFont& font, uint32_t code, float size) {
-    return (IsNarrow(code) ? font.narrowAdvance : font.wideAdvance) * size;
+// 半角の字の幅の表を、narrowWidths（空白で区切った 95 個の数）から作る。
+void BuildWidths(SpriteFont& font) {
+    if (font.widthsBuilt && font.widthsSource == font.narrowWidths)
+        return;
+    font.widthsBuilt = true;
+    font.widthsSource = font.narrowWidths;
+    font.hasWidths = false;
+    const char* text = font.narrowWidths.c_str();
+    int count = 0;
+    while (count < 95) {
+        char* end = nullptr;
+        const float value = std::strtof(text, &end);
+        if (end == text)
+            break;
+        font.widths[count++] = value;
+        text = end;
+    }
+    font.hasWidths = count == 95;
+}
+
+// 半角の英字・記号は、幅の表があればその幅に字の間を足して送る（大文字の O・N・W などが詰まらないよう）。数字と空白は
+// いつも narrowAdvance（タイムの数字が変わっても位置が揺れないよう）。
+float Advance(SpriteFont& font, uint32_t code, float size) {
+    if (!IsNarrow(code))
+        return font.wideAdvance * size;
+    BuildWidths(font);
+    const bool digit = code >= '0' && code <= '9';
+    if (font.hasWidths && !digit && code > 0x20u && code <= 0x7Eu) {
+        const float width = font.widths[code - 0x20u];
+        if (width > 0.0f)
+            return (width + font.narrowGap) * size;
+    }
+    return font.narrowAdvance * size;
 }
 
 // マスの番号 cell を、(x, y) から width × height に描く。inset はマスの縁から内へ寄せる割合（白いマスの端のにじみ除け）。

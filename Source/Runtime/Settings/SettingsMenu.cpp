@@ -9,6 +9,8 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/DisplaySettingsView.h"
 #include "../Common/GameLog.h"
+#include "../Flow/BattleClock.h"
+#include "../Flow/FlowComponent.h"
 #include "../Flow/FlowCutscene.h"
 #include "../Flow/RetryMenu.h"
 #include "../Title/TitleScreen.h"
@@ -27,8 +29,9 @@ constexpr float kNavigateRelease = 0.3f;
 constexpr int kScreenRow = 0;
 constexpr int kGraphicsRow = 1;
 constexpr int kVolumeRow = 2;
-constexpr int kBackRow = 3;
-constexpr int kRowCount = 4;
+constexpr int kClockRow = 3;
+constexpr int kBackRow = 4;
+constexpr int kRowCount = 5;
 constexpr int kVolumeSteps = 10;
 
 void ApplyVolume(const SettingsData& data) {
@@ -106,9 +109,9 @@ void Close(SettingsMenu& menu) {
         HIKARI::Time::Pause(false);
     }
     const bool saved = HIKARI::Save::Write(kSlot, menu.data);
-    GameLog::InfoBounded<160>("Settings", "Close fullscreen=%d performance=%d volume=%d saved=%d",
+    GameLog::InfoBounded<160>("Settings", "Close fullscreen=%d performance=%d volume=%d clock=%d saved=%d",
                               menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume,
-                              saved ? 1 : 0);
+                              menu.data.showClock ? 1 : 0, saved ? 1 : 0);
 }
 
 void Change(SettingsMenu& menu, int row, int step) {
@@ -118,6 +121,8 @@ void Change(SettingsMenu& menu, int row, int step) {
     } else if (row == kGraphicsRow) {
         menu.data.performance = !menu.data.performance;
         ApplyDisplay(menu.data);
+    } else if (row == kClockRow) {
+        menu.data.showClock = !menu.data.showClock;
     } else if (row == kVolumeRow) {
         const int next = std::clamp(menu.data.volume + step, 0, kVolumeSteps);
         if (next == menu.data.volume)
@@ -125,8 +130,9 @@ void Change(SettingsMenu& menu, int row, int step) {
         menu.data.volume = next;
         ApplyVolume(menu.data);
     }
-    GameLog::InfoBounded<128>("Settings", "Change fullscreen=%d performance=%d volume=%d",
-                              menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume);
+    GameLog::InfoBounded<128>("Settings", "Change fullscreen=%d performance=%d volume=%d clock=%d",
+                              menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume,
+                              menu.data.showClock ? 1 : 0);
 }
 
 float RowY(const SettingsMenu& menu, int row) { return menu.rowTopY + menu.rowGap * static_cast<float>(row); }
@@ -193,18 +199,33 @@ void Draw(const SettingsMenu& menu, SpriteFont& font) {
         const std::string& label = row == kScreenRow     ? menu.screenText
                                    : row == kGraphicsRow ? menu.graphicsText
                                    : row == kVolumeRow   ? menu.volumeText
+                                   : row == kClockRow    ? menu.clockText
                                                          : menu.backText;
         SpriteText::Draw(font, label, menu.labelX, middle - menu.textSize * 0.5f, menu.textSize, color);
         if (row == kBackRow)
             continue;
-        const std::string& value =
-            row == kVolumeRow     ? volume
-            : row == kGraphicsRow ? (menu.data.performance ? menu.performanceText : menu.qualityText)
-                                  : (menu.data.fullscreen ? menu.fullscreenText : menu.windowText);
+        const std::string& value = row == kVolumeRow  ? volume
+                                   : row == kClockRow ? (menu.data.showClock ? menu.clockOnText : menu.clockOffText)
+                                   : row == kGraphicsRow
+                                       ? (menu.data.performance ? menu.performanceText : menu.qualityText)
+                                       : (menu.data.fullscreen ? menu.fullscreenText : menu.windowText);
         Centered(font, value, menu.valueX, middle, menu.textSize, color);
         Centered(font, "<", menu.valueX - menu.arrowGap, middle, menu.textSize, color);
         Centered(font, ">", menu.valueX + menu.arrowGap, middle, menu.textSize, color);
     }
+}
+
+// 右上の戦いの時計：戦場で「する」の時、ボス戦が始まってから（Fight.State が開始待ちでない間）、演出の間を除いて出す。
+// 半角の字はどれも同じ送り幅なので、数字が変わっても字の位置は揺れない。
+void DrawClock(const SettingsMenu& menu, SpriteFont& font) {
+    if (menu.onTitle || !menu.data.showClock || FlowCutscene::Playing())
+        return;
+    const auto state = static_cast<FlowPhase>(HIKARI::Params::GetInt(kFightStateVariable, 0));
+    if (state == FlowPhase::Waiting)
+        return;
+    const std::string text = BattleClock::Format(HIKARI::Params::GetFloat(kFightSecondsVariable, 0.0f));
+    SpriteText::Draw(font, text, menu.clockRight - SpriteText::Measure(font, text, menu.clockSize), menu.clockTop,
+                     menu.clockSize, menu.clockColor);
 }
 
 } // namespace
@@ -226,6 +247,8 @@ void SettingsMenuSystem::LateUpdate() {
         SpriteFont* font = entity.Get<SpriteFont>();
         if (font == nullptr)
             return;
+        // 時計は設定画面より先に描く（開いている間は、設定画面の暗さの下になる）。
+        DrawClock(menu, *font);
         if (!menu.open) {
             // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
             // 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。負けた後のやり直しの選びが出ている間も
