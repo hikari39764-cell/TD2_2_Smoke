@@ -8,6 +8,7 @@
 #include "HIKARI/Game/Ui.h"
 #include "HIKARI/Project/ActionViews.h"
 #include "../Common/GameLog.h"
+#include "BattleClock.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 
@@ -47,7 +48,12 @@ const std::string& ChoiceText(const RetryMenu& menu, RetryChoice choice) {
     return menu.titleText;
 }
 
-float RowY(const RetryMenu& menu, int row) { return menu.rowTopY + menu.rowGap * static_cast<float>(row); }
+// 勝った時は見出しとタイムの下から、負けた時は項目の並び全体を rowCenterY の真ん中に。
+float RowY(const RetryMenu& menu, int row) {
+    const float top = menu.won ? menu.winRowTopY
+                               : menu.rowCenterY - menu.rowGap * 0.5f * static_cast<float>(std::max(menu.count - 1, 0));
+    return top + menu.rowGap * static_cast<float>(row);
+}
 
 HIKARI::Color Faded(HIKARI::Color color, float alpha) {
     color.a *= alpha;
@@ -56,6 +62,26 @@ HIKARI::Color Faded(HIKARI::Color color, float alpha) {
 
 void Centered(SpriteFont& font, std::string_view text, float x, float middle, float size, HIKARI::Color color) {
     SpriteText::Draw(font, text, x - SpriteText::Measure(font, text, size) * 0.5f, middle - size * 0.5f, size, color);
+}
+
+// 名前とタイムを 1 行に、全体が真ん中に来るよう並べる（名前は項目の字の色、タイムは color）。
+void TimeRow(SpriteFont& font, std::string_view label, float seconds, float gap, float x, float middle, float size,
+             HIKARI::Color labelColor, HIKARI::Color color) {
+    const std::string time = BattleClock::Format(seconds);
+    const float labelWidth = SpriteText::Measure(font, label, size);
+    const float left = x - (labelWidth + gap + SpriteText::Measure(font, time, size)) * 0.5f;
+    const float top = middle - size * 0.5f;
+    SpriteText::Draw(font, label, left, top, size, labelColor);
+    SpriteText::Draw(font, time, left + labelWidth + gap, top, size, color);
+}
+
+void Show(RetryMenu& menu) {
+    // 初めに選んでおくのは、いちばん近い所からのやり直し（一番下の項目）。
+    menu.selected = menu.count - 1;
+    menu.shown = true;
+    menu.shownSeconds = 0.0f;
+    menu.navigateHeld = true; // 出た時に倒していた向きは数えない。
+    HIKARI::Input::SetContext(kUiContext, true);
 }
 
 void Hide(RetryMenu& menu) {
@@ -97,10 +123,18 @@ int Control(RetryMenu& menu) {
 void Draw(const RetryMenu& menu, SpriteFont& font) {
     const float alpha = menu.appearSeconds > 0.0f ? std::clamp(menu.shownSeconds / menu.appearSeconds, 0.0f, 1.0f)
                                                   : 1.0f;
-    // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る。
+    // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る。負け・勝ちの画面の色も、出ている間は
+    // ここで（選びの字と同じ立即式の並びの中で）塗る。Flow の重ね順の決まった矩形は、立即式の画像の一部より上に
+    // 来て、選びの字を覆ってしまうため。
+    SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f, menu.backdrop);
     SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f,
-                    Faded(menu.shadeColor, alpha));
-    Centered(font, menu.headingText, menu.centerX, menu.headingY, menu.headingSize, Faded(menu.headingColor, alpha));
+                    Faded(menu.won ? menu.winShadeColor : menu.shadeColor, alpha));
+    if (menu.won) {
+        Centered(font, menu.winHeadingText, menu.centerX, menu.winHeadingY, menu.headingSize,
+                 Faded(menu.winHeadingColor, alpha));
+        TimeRow(font, menu.timeLabelText, menu.clearSeconds, menu.labelGap, menu.centerX, menu.winTimeY,
+                menu.winTimeSize, Faded(menu.textColor, alpha), Faded(menu.timeColor, alpha));
+    }
     for (int row = 0; row < menu.count; ++row) {
         const float middle = RowY(menu, row);
         const bool selected = row == menu.selected;
@@ -125,6 +159,8 @@ void ForEachMenu(Visit&& visit) {
 
 void RetryMenu::OnStart() {
     shown = false;
+    won = false;
+    clearSeconds = 0.0f;
     count = 0;
     selected = 0;
     navigateHeld = false;
@@ -142,10 +178,12 @@ bool Present() {
     return present;
 }
 
-void Offer(bool beforeBoss, int stage) {
+void Offer(bool beforeBoss, int stage, HIKARI::Color backdrop) {
     ForEachMenu([&](RetryMenu& menu) {
         if (menu.shown || menu.chosen != RetryChoice::None)
             return;
+        menu.won = false;
+        menu.backdrop = backdrop;
         menu.count = 0;
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Title;
         if (beforeBoss)
@@ -155,14 +193,24 @@ void Offer(bool beforeBoss, int stage) {
             menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::StageTwo;
         if (!beforeBoss && stage >= 3)
             menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::StageThree;
-        // 初めに選んでおくのは、いちばん近い所からのやり直し（一番下の項目）。
-        menu.selected = menu.count - 1;
-        menu.shown = true;
-        menu.shownSeconds = 0.0f;
-        menu.navigateHeld = true; // 出た時に倒していた向きは数えない。
-        HIKARI::Input::SetContext(kUiContext, true);
+        Show(menu);
         GameLog::InfoBounded<96>("Flow", "RetryOffer beforeBoss=%d stage=%d options=%d", beforeBoss ? 1 : 0, stage,
                                  menu.count);
+    });
+}
+
+void OfferWin(float seconds, HIKARI::Color backdrop) {
+    ForEachMenu([&](RetryMenu& menu) {
+        if (menu.shown || menu.chosen != RetryChoice::None)
+            return;
+        menu.won = true;
+        menu.backdrop = backdrop;
+        menu.clearSeconds = seconds;
+        menu.count = 0;
+        menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Title;
+        menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Boss;
+        Show(menu);
+        GameLog::InfoBounded<96>("Flow", "RetryOfferWin seconds=%.3f", static_cast<double>(seconds));
     });
 }
 

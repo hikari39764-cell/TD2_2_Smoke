@@ -80,6 +80,10 @@ void DrawCell(const SpriteFont& font, int cell, float x, float y, float width, f
     (void)HIKARI::Ui::Image(font.atlas, x, y, width, height, style);
 }
 
+// 字のマスを縁から内へ寄せて切り出す割合（64 px のマスで約 4 px。字はマスの真ん中の 78% なので欠けない）。寄せないと、
+// 縮めて描く時に隣のマスの縁がにじんで線になる（最後の字の隣は白い四角のマスなので、その字の右に縦の線が出た）。
+constexpr float kGlyphInset = 0.06f;
+
 // 字を並べる。draw が false なら量るだけ。
 float Run(SpriteFont& font, std::string_view text, float x, float y, float size, HIKARI::Color color, bool draw) {
     const auto& lookup = Lookup(font);
@@ -95,7 +99,9 @@ float Run(SpriteFont& font, std::string_view text, float x, float y, float size,
             const auto found = lookup.find(code);
             if (found != lookup.end()) {
                 const float centerX = x + pen + 0.5f * advance;
-                DrawCell(font, found->second, centerX - 0.5f * cell, centerY - 0.5f * cell, cell, cell, color, 0.0f);
+                const float inner = cell * (1.0f - 2.0f * kGlyphInset);
+                DrawCell(font, found->second, centerX - 0.5f * inner, centerY - 0.5f * inner, inner, inner, color,
+                         kGlyphInset);
             }
         }
         pen += advance;

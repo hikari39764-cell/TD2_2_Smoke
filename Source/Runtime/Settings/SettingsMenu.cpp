@@ -8,13 +8,9 @@
 #include "HIKARI/Game/Ui.h"
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/DisplaySettingsView.h"
-#include "../Boss/BossIntro.h"
-#include "../Boss/BossPhaseShift.h"
 #include "../Common/GameLog.h"
-#include "../Final/FinalEndingRules.h"
-#include "../Final/FinalPhaseRules.h"
+#include "../Flow/FlowCutscene.h"
 #include "../Flow/RetryMenu.h"
-#include "../Opening/OpeningRules.h"
 #include "../Title/TitleScreen.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
@@ -89,22 +85,6 @@ void Load(SettingsMenu& menu) {
     if (HIKARI::Extend::CurrentWorld().GetDisplaySettings().GetSettings(settings))
         menu.data.fullscreen = settings.windowMode != HIKARI::GameProjectWindowMode::Windowed;
     ApplyDisplay(menu.data);
-}
-
-// 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。
-bool CutscenePlaying() {
-    bool playing = false;
-    HIKARI::ForEach<BossIntro>(
-        [&](HIKARI::Entity, BossIntro& intro) { playing = playing || BossIntroRules::Cinematic(&intro); });
-    HIKARI::ForEach<BossPhaseShift>(
-        [&](HIKARI::Entity, BossPhaseShift& shift) { playing = playing || BossPhaseShiftRules::Cinematic(&shift); });
-    HIKARI::ForEach<FinalPhase>(
-        [&](HIKARI::Entity, FinalPhase& final) { playing = playing || FinalPhaseRules::HoldsPlayer(&final); });
-    HIKARI::ForEach<FinalEnding>(
-        [&](HIKARI::Entity, FinalEnding& ending) { playing = playing || FinalEndingRules::HoldsPlayer(&ending); });
-    HIKARI::ForEach<Opening>(
-        [&](HIKARI::Entity, Opening& opening) { playing = playing || OpeningRules::HoldsPlayer(opening); });
-    return playing;
 }
 
 void Open(SettingsMenu& menu) {
@@ -248,9 +228,10 @@ void SettingsMenuSystem::LateUpdate() {
             return;
         if (!menu.open) {
             // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
-            // 負けた後のやり直しの選びが出ている間も開かない。
+            // 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。負けた後のやり直しの選びが出ている間も
+            // 開かない。
             const bool pressed = !menu.onTitle && HIKARI::Input::Pressed("Gameplay.Menu") &&
-                                 !HIKARI::Input::Down("Gameplay.Sprint") && !CutscenePlaying() &&
+                                 !HIKARI::Input::Down("Gameplay.Sprint") && !FlowCutscene::Playing() &&
                                  !RetryMenuRules::Shown();
             if (!menu.openRequested && !pressed)
                 return;
