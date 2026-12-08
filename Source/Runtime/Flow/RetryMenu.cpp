@@ -9,6 +9,8 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "../Common/GameLog.h"
 #include "BattleClock.h"
+#include "../Ranking/RankingBoard.h"
+#include "../Ranking/RankingStore.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 
@@ -48,11 +50,13 @@ const std::string& ChoiceText(const RetryMenu& menu, RetryChoice choice) {
     return menu.titleText;
 }
 
-// 勝った時は見出しとタイムの下から、負けた時は項目の並び全体を rowCenterY の真ん中に。
+float RowGap(const RetryMenu& menu) { return menu.won ? menu.winRowGap : menu.rowGap; }
+
+// 勝った時は順位表の下から、負けた時は項目の並び全体を rowCenterY の真ん中に。
 float RowY(const RetryMenu& menu, int row) {
     const float top = menu.won ? menu.winRowTopY
                                : menu.rowCenterY - menu.rowGap * 0.5f * static_cast<float>(std::max(menu.count - 1, 0));
-    return top + menu.rowGap * static_cast<float>(row);
+    return top + RowGap(menu) * static_cast<float>(row);
 }
 
 HIKARI::Color Faded(HIKARI::Color color, float alpha) {
@@ -108,11 +112,12 @@ int Control(RetryMenu& menu) {
     const float left = menu.centerX - menu.rowWidth * 0.5f;
     int pressed = -1;
     for (int row = 0; row < menu.count; ++row) {
-        const float top = RowY(menu, row) - menu.rowGap * 0.5f;
+        const float gap = RowGap(menu);
+        const float top = RowY(menu, row) - gap * 0.5f;
         if (hasPointer && pointerX >= left && pointerX <= left + menu.rowWidth && pointerY >= top &&
-            pointerY < top + menu.rowGap)
+            pointerY < top + gap)
             menu.selected = row;
-        if (HIKARI::Ui::Button("", left, top, menu.rowWidth, menu.rowGap))
+        if (HIKARI::Ui::Button("", left, top, menu.rowWidth, gap))
             pressed = row;
     }
     if (pressed < 0 && HIKARI::Input::Pressed("UI.Submit"))
@@ -120,7 +125,7 @@ int Control(RetryMenu& menu) {
     return pressed;
 }
 
-void Draw(const RetryMenu& menu, SpriteFont& font) {
+void Draw(const RetryMenu& menu, SpriteFont& font, const RankingBoard* board) {
     const float alpha = menu.appearSeconds > 0.0f ? std::clamp(menu.shownSeconds / menu.appearSeconds, 0.0f, 1.0f)
                                                   : 1.0f;
     // 窓の縦横比が 16:9 でない時も隙間が出ないよう、論理の画面より外まで塗る（後ろの決着の画面の上に暗さを重ねる）。
@@ -131,6 +136,14 @@ void Draw(const RetryMenu& menu, SpriteFont& font) {
                  Faded(menu.winHeadingColor, alpha));
         TimeRow(font, menu.timeLabelText, menu.clearSeconds, menu.labelGap, menu.centerX, menu.winTimeY,
                 menu.winTimeSize, Faded(menu.textColor, alpha), Faded(menu.timeColor, alpha));
+        // 名前を入れている間は、名前の入力だけ（選びは入れ終わってから）。
+        if (board != nullptr && menu.enteringName) {
+            NameEntry::Draw(*board, font, menu.nameEntry, alpha);
+            return;
+        }
+        if (board != nullptr)
+            RankingBoardDraw::Table(*board, font, menu.ranking, menu.rankingHighlight, board->winHeadingY,
+                                    board->winRowTopY, alpha);
     }
     for (int row = 0; row < menu.count; ++row) {
         const float middle = RowY(menu, row);
@@ -152,6 +165,16 @@ void ForEachMenu(Visit&& visit) {
     HIKARI::ForEach<RetryMenu>([&](HIKARI::Entity, RetryMenu& menu) { visit(menu); });
 }
 
+// 名前を入れ終わった：記録を足して保存し、順位表へ替える。
+void FinishName(RetryMenu& menu) {
+    menu.rankingHighlight = RankingStore::Insert(menu.nameEntry.name, menu.clearSeconds);
+    menu.ranking = RankingStore::Load();
+    menu.enteringName = false;
+    menu.navigateHeld = true;
+    GameLog::InfoBounded<96>("Ranking", "NameDone name=%s rank=%d", menu.nameEntry.name.c_str(),
+                             menu.rankingHighlight + 1);
+}
+
 } // namespace
 
 void RetryMenu::OnStart() {
@@ -163,6 +186,10 @@ void RetryMenu::OnStart() {
     navigateHeld = false;
     shownSeconds = 0.0f;
     chosen = RetryChoice::None;
+    enteringName = false;
+    nameEntry = {};
+    ranking.clear();
+    rankingHighlight = -1;
 }
 
 void RetryMenu::OnDestroy() { Hide(*this); }
@@ -196,16 +223,23 @@ void Offer(bool beforeBoss, int stage) {
 }
 
 void OfferWin(float seconds) {
-    ForEachMenu([&](RetryMenu& menu) {
+    HIKARI::ForEach<RetryMenu>([&](HIKARI::Entity entity, RetryMenu& menu) {
         if (menu.shown || menu.chosen != RetryChoice::None)
             return;
         menu.won = true;
         menu.clearSeconds = seconds;
+        // 順位表があれば、上位に入る時だけ先に名前を入れてもらう。
+        const bool board = entity.Get<RankingBoard>() != nullptr;
+        menu.enteringName = board && RankingStore::Qualifies(seconds);
+        menu.nameEntry = {};
+        menu.ranking = board ? RankingStore::Load() : std::vector<RankingEntry>{};
+        menu.rankingHighlight = -1;
         menu.count = 0;
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Title;
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Boss;
         Show(menu);
-        GameLog::InfoBounded<96>("Flow", "RetryOfferWin seconds=%.3f", static_cast<double>(seconds));
+        GameLog::InfoBounded<96>("Flow", "RetryOfferWin seconds=%.3f board=%d name=%d", static_cast<double>(seconds),
+                                 board ? 1 : 0, menu.enteringName ? 1 : 0);
     });
 }
 
@@ -245,6 +279,15 @@ void LateUpdate(float dt) {
         if (!menu.shown || font == nullptr || menu.count <= 0)
             return;
         menu.shownSeconds += std::max(0.0f, dt);
+        const RankingBoard* board = entity.Get<RankingBoard>();
+        if (menu.enteringName) {
+            if (board == nullptr)
+                menu.enteringName = false;
+            else if (NameEntry::Control(*board, menu.nameEntry))
+                FinishName(menu);
+            Draw(menu, *font, board);
+            return;
+        }
         const int pressed = Control(menu);
         if (pressed >= 0) {
             menu.chosen = menu.options[static_cast<size_t>(pressed)];
@@ -252,7 +295,7 @@ void LateUpdate(float dt) {
             Hide(menu);
             return;
         }
-        Draw(menu, *font);
+        Draw(menu, *font, board);
     });
 }
 

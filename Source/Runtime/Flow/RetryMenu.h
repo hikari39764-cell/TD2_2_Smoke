@@ -4,6 +4,7 @@
 #include <string>
 
 #include "HIKARI/Game.h"
+#include "../Ranking/RankingBoard.h"
 
 namespace Project_TD2_2 {
 
@@ -15,13 +16,16 @@ enum class RetryChoice { None, Title, Retry, Boss, StageTwo, StageThree };
 // 負けた時は見出しを出さず、項目だけを並べる。
 //   ボス戦の前に負けた時：タイトルに戻る・やり直す・ボス戦から
 //   ボス戦で負けた時：タイトルに戻る・ボス戦から（第二形態以降なら第二形態から、第三形態なら第三形態からも）
-//   ボスを倒した時（勝ちの画面の色が濃くなりきった時）：クリアのタイムと、タイトルに戻る・ボス戦から
+//   ボスを倒した時（決着の画面の霧の字が決まった後）：クリアのタイムと、タイトルに戻る・ボス戦から。同じ物体に
+//   「ランキングの表」があれば、タイムが上位 10 件に入った時は先に名前を入れてもらい、その後に順位表を出す
+//   （入らなければすぐ順位表）
 // この部品が場面に無い時は、これまでどおり決まった秒の後にやり直す。
 struct RetryMenu : HIKARI::Component {
     HIKARI_COMPONENT(RetryMenu, "やり直しの選び")
-    NOTE("負けて画面が暗くなりきると（戦いの流れの loseFadeSeconds）出ます。同じ物体の「スプライトフォント」で"
-         "描くので、文を変えて新しい字が要る時は、その字の絵（Tools/SpriteFont/HudFont.chars.txt）を作り直して"
-         "ください。画面は 1920 × 1080 の論理ピクセルで置きます。")
+    NOTE(
+        "負け・勝ちの決着の画面の字が出きると（決着の画面の retryMenuSeconds・winMenuSeconds）出ます。同じ物体の「スプライトフォント」で"
+        "描くので、文を変えて新しい字が要る時は、その字の絵（Tools/SpriteFont/HudFont.chars.txt）を作り直して"
+        "ください。画面は 1920 × 1080 の論理ピクセルで置きます。")
     FIELD(HIKARI::SceneAsset, titleScene, {}, "タイトルに戻るで移る場面", HIKARI::Group("つなぎ"))
     FIELD(std::string, titleText, "タイトルに戻る", "タイトルに戻る項目の名前", HIKARI::Group("文"))
     FIELD(std::string, retryText, "やり直す",
@@ -53,12 +57,13 @@ struct RetryMenu : HIKARI::Component {
     FIELD(std::string, winHeadingText, "霧咲", "勝った時の見出し", HIKARI::Group("勝ち"))
     FIELD(std::string, timeLabelText, "タイム", "タイムの前に付ける名前")
     FIELD(float, labelGap, 40.0f, "名前とタイムの間 (px)", HIKARI::Range(0.0f, 300.0f), HIKARI::Step(1.0f))
-    FIELD(float, winHeadingY, 340.0f, "勝った時の見出しの縦の真ん中 (px)", HIKARI::Range(0.0f, 1080.0f),
+    FIELD(float, winHeadingY, 110.0f, "勝った時の見出しの縦の真ん中 (px)", HIKARI::Range(0.0f, 1080.0f),
           HIKARI::Step(1.0f))
-    FIELD(float, winTimeY, 470.0f, "タイムの縦の真ん中 (px)", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
-    FIELD(float, winTimeSize, 64.0f, "タイムの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
-    FIELD(float, winRowTopY, 620.0f, "勝った時の一つ目の項目の縦の真ん中 (px)", HIKARI::Range(0.0f, 1080.0f),
-          HIKARI::Step(1.0f))
+    FIELD(float, winTimeY, 200.0f, "タイムの縦の真ん中 (px)", HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(float, winTimeSize, 56.0f, "タイムの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
+    FIELD(float, winRowTopY, 930.0f, "勝った時の一つ目の項目の縦の真ん中 (px。順位表の下)",
+          HIKARI::Range(0.0f, 1080.0f), HIKARI::Step(1.0f))
+    FIELD(float, winRowGap, 72.0f, "勝った時の項目と項目の間 (px)", HIKARI::Range(0.0f, 500.0f), HIKARI::Step(1.0f))
     FIELD(HIKARI::Color, winShadeColor, (HIKARI::Color{0.02f, 0.02f, 0.025f, 0.86f}),
           "勝った時に後ろにかける暗さ（勝ちの画面の明るい色の上に重ねる）")
     FIELD(HIKARI::Color, winHeadingColor, (HIKARI::Color{0.886f, 0.741f, 0.427f, 1.0f}), "勝った時の見出しの色")
@@ -77,6 +82,11 @@ struct RetryMenu : HIKARI::Component {
     bool navigateHeld = false;
     float shownSeconds = 0.0f;
     RetryChoice chosen = RetryChoice::None;
+    // 勝った時：名前を入れている間か（入れ終わると順位表と選び）、名前の入力、順位表、明るくする行（-1 で無し）。
+    bool enteringName = false;
+    NameEntry::State nameEntry;
+    std::vector<RankingEntry> ranking;
+    int rankingHighlight = -1;
 };
 
 namespace RetryMenuRules {

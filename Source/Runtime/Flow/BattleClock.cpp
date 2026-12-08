@@ -30,7 +30,10 @@ float BattleClock::Total(const SessionMemory& memory) {
 }
 
 std::string BattleClock::Format(float seconds) {
-    const long long centis = static_cast<long long>(std::floor(std::max(0.0f, seconds) * 100.0f));
+    // 切り捨ての前にごく少し足す（保存した 9.900 が float で 9.8999… になり、09.89 と出ないように）。
+    constexpr double kRoundingSlack = 1e-4;
+    const long long centis =
+        static_cast<long long>(std::floor(std::max(0.0, static_cast<double>(seconds)) * 100.0 + kRoundingSlack));
     const long long hours = centis / 360000;
     const long long minutes = centis / 6000 % 60;
     const long long secs = centis / 100 % 60;
