@@ -171,14 +171,6 @@ Vec3 CarryUp(const Serpent& serpent, Vec3 up, Vec3 from, Vec3 to, float dt) {
     return Perpendicular(VectorMath::TurnToward(carried, world, t), to, carried);
 }
 
-// 単位方向 from を to へ、最大 maxAngle（ラジアン）だけ回す。
-Vec3 RotateToward(Vec3 from, Vec3 to, float maxAngle) {
-    const float angle = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
-    if (angle <= maxAngle || angle <= kTiny)
-        return to;
-    return VectorMath::TurnToward(from, to, maxAngle / angle);
-}
-
 // 演出の資産の時刻：自分の時計で進め、渡された資産の時刻へならして寄せる。
 void AdvanceScriptClock(Serpent& serpent, float dt) {
     serpent.scriptSeconds += dt * serpent.scriptRate;
@@ -462,7 +454,7 @@ void StepChase(Serpent& serpent, Vec3 player, float dt, uint64_t tick) {
     const float speed = state.speed + std::clamp(chase.targetSpeed - state.speed, -step, step);
     const Vec3 wanted = Normalize(Difference(chase.carrot, head), state.headForward);
     const float turn = serpent.chaseTurnDegreesPerSecond * VectorMath::kRadiansPerDegree * dt;
-    const Vec3 forward = RotateToward(state.headForward, wanted, turn);
+    const Vec3 forward = VectorMath::TurnAtMost(state.headForward, wanted, turn, kTiny);
     // 体の長さ：演出の長さから追跡戦の長さへ、なめらかに縮める（尾が追い付く）。
     const float shrink =
         serpent.showShrinkSeconds > 0.0f ? VectorMath::Smoothstep(chase.seconds / serpent.showShrinkSeconds) : 1.0f;
@@ -564,27 +556,6 @@ Vec3 BodyPoint(const SerpentState& state, float arc) {
         walked += length;
     }
     return state.spine[state.spineCount - 1].position;
-}
-
-float BodyNearestArc(const SerpentState& state, Vec3 point) {
-    float best = 0.0f;
-    float bestDistance = -1.0f;
-    float walked = 0.0f;
-    for (size_t i = 1; i < state.spineCount; ++i) {
-        const Vec3 a = state.spine[i - 1].position;
-        const Vec3 ab = Difference(state.spine[i].position, a);
-        const float length2 = Dot(ab, ab);
-        const float t = length2 > kTiny ? VectorMath::Clamp01(Dot(Difference(point, a), ab) / length2) : 0.0f;
-        const Vec3 gap = Difference(point, Add(a, Scale(ab, t)));
-        const float distance2 = Dot(gap, gap);
-        const float length = std::sqrt(length2);
-        if (bestDistance < 0.0f || distance2 < bestDistance) {
-            bestDistance = distance2;
-            best = walked + t * length;
-        }
-        walked += length;
-    }
-    return best;
 }
 
 } // namespace Project_TD2_2::SerpentMotion

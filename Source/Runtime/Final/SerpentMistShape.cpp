@@ -36,11 +36,7 @@ constexpr float kMistHardness = 3.5f;
 // 霧の塊の太さを横切る間に数える回数。
 constexpr float kMistSteps = 10.0f;
 
-void Store(float target[3], Vec3 value) {
-    target[0] = value.x;
-    target[1] = value.y;
-    target[2] = value.z;
-}
+using VectorMath::Store;
 
 } // namespace
 

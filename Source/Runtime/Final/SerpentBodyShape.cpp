@@ -33,11 +33,7 @@ constexpr float kCoarseSpacing = 0.5f;
 constexpr float kRoarRise = 0.12f;
 constexpr float kRoarFall = 1.6f;
 
-void Store(float target[3], Vec3 value) {
-    target[0] = value.x;
-    target[1] = value.y;
-    target[2] = value.z;
-}
+using VectorMath::Store;
 
 // 流体が覆っている所の先で、煙の管を元の太さへ戻す長さ (m)。
 constexpr float kCoverBlendMeters = 12.0f;

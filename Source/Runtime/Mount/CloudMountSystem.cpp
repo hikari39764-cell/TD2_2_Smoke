@@ -552,17 +552,4 @@ CloudScriptResult CloudMountSystem::ScriptMount(HIKARI::WorldView& world, HIKARI
     return CloudScriptResult::Done;
 }
 
-bool CloudMountSystem::ScriptDismount(HIKARI::WorldView& world, HIKARI::GameProjectObjectHandle playerObject,
-                                      const char* why, uint64_t tick) {
-    const HIKARI::ObjectView object = world.FindObject(playerObject);
-    CloudMount* mount = object.IsValid() ? ComponentLookup::GameOnObject<CloudMount>(object) : nullptr;
-    if (mount == nullptr || (mount->state != CloudMountState::Riding && mount->state != CloudMountState::Summoning))
-        return false;
-    CloudMountRules::Enter(*mount, CloudMountState::Dismissing);
-    char extra[96]{};
-    std::snprintf(extra, sizeof(extra), "why=%s", why != nullptr ? why : "");
-    Log(object, *mount, "ScriptDismiss", tick, extra);
-    return true;
-}
-
 } // namespace Project_TD2_2

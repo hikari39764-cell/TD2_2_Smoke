@@ -14,6 +14,7 @@
 #include "HIKARI/Project/VfxView.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
+#include "../Common/SequenceBinding.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
@@ -91,21 +92,8 @@ Player* FindPlayer(HIKARI::ObjectView* object) {
     return found;
 }
 
-HIKARI::GameProjectObjectHandle HandleOf(const HIKARI::Entity& entity) {
-    if (!entity.IsAlive())
-        return {};
-    const HIKARI::ObjectView object = HIKARI::Extend::ObjectOf(entity);
-    return object.IsValid() ? object.GetHandle() : HIKARI::GameProjectObjectHandle{};
-}
-
-void AddBinding(Bindings& out, uint32_t& count, const char* slot, HIKARI::GameProjectObjectHandle object) {
-    if (object.value == 0u || count >= out.size())
-        return;
-    HIKARI::GameProjectSequenceBinding& binding = out[count++];
-    binding = {};
-    std::strncpy(binding.slotName, slot, sizeof(binding.slotName) - 1);
-    binding.object = object;
-}
+using SequenceBinding::AddBinding;
+using SequenceBinding::HandleOf;
 
 uint32_t Bind(const Opening& opening, const Player& player, const PlayerLook* look, Bindings& out) {
     uint32_t count = 0;

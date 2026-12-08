@@ -44,14 +44,6 @@ constexpr float kRecoilHalfWidth = 16.0f;
 constexpr float kRecoilTailShare = 0.5f;
 constexpr float kRecoilAwayShare = 0.6f;
 
-// 単位方向 to を、単位方向 from から最大 maxAngle（rad）の中へ収める。
-Vec3 Limit(Vec3 from, Vec3 to, float maxAngle) {
-    const float angle = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
-    if (angle <= maxAngle || angle <= kTiny)
-        return to;
-    return VectorMath::TurnToward(from, to, maxAngle / angle);
-}
-
 // 単位方向 from を、to の方へ angle（rad）だけ回す（間の角を超えない）。
 Vec3 Tilt(Vec3 from, Vec3 to, float angle) {
     const float between = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
@@ -93,10 +85,10 @@ void Face(Serpent& serpent, Vec3 travel, bool watch, Vec3 lookAt, float fade, fl
     Vec3 target = Normalize(travel, forward);
     if (watch)
         target = Normalize(Difference(lookAt, state.headPosition), target);
-    target = Limit(forward, target, maxAngle);
+    target = VectorMath::TurnAtMost(forward, target, maxAngle, kTiny);
     sway.face = Normalize(VectorMath::TurnToward(sway.face, target, VectorMath::ExpFollow(dt, serpent.swayFaceSeconds)),
                           forward);
-    sway.face = Limit(forward, sway.face, maxAngle);
+    sway.face = VectorMath::TurnAtMost(forward, sway.face, maxAngle, kTiny);
     // 傾き：ふだん見る向き travel（外周の先。うねりでもプレイヤーを見ても振れない）の曲がりから、横の加速度
     // （曲がる内側へ。水平だけ）を出してならす。
     const Vec3 along = Normalize(travel, forward);

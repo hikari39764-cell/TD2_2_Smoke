@@ -14,6 +14,7 @@
 #include "HIKARI/Project/SequenceView.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
+#include "../Common/SequenceBinding.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
@@ -132,21 +133,8 @@ float TurnToSun(HIKARI::WorldView& world, const FinalEnding& ending, float start
     return BossMath::WrapPi(hero - startYaw);
 }
 
-void AddBinding(Bindings& out, uint32_t& count, const char* slot, HIKARI::GameProjectObjectHandle object) {
-    if (object.value == 0u || count >= out.size())
-        return;
-    HIKARI::GameProjectSequenceBinding& binding = out[count++];
-    binding = {};
-    std::strncpy(binding.slotName, slot, sizeof(binding.slotName) - 1);
-    binding.object = object;
-}
-
-HIKARI::GameProjectObjectHandle HandleOf(const HIKARI::Entity& entity) {
-    if (!entity.IsAlive())
-        return {};
-    const HIKARI::ObjectView object = HIKARI::Extend::ObjectOf(entity);
-    return object.IsValid() ? object.GetHandle() : HIKARI::GameProjectObjectHandle{};
-}
+using SequenceBinding::AddBinding;
+using SequenceBinding::HandleOf;
 
 // ゲームのカメラから混ぜて引き継げるか：今の画の向きが、舞台の前から決めた角度の内にある時だけ。
 bool CanBlendFromGameCamera(HIKARI::WorldView& world, const FinalEnding& ending, float startYaw) {

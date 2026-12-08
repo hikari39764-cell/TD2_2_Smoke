@@ -43,8 +43,6 @@ float LoopNearestArcAround(const SerpentChaseRuntime& chase, HIKARI::GameProject
 HIKARI::GameProjectFloat3 LoopTangent(const SerpentChaseRuntime& chase, float arc);
 // 体の上の、頭から arc m の点（背骨の点の間は直線。体の長さを超えれば尾）。
 HIKARI::GameProjectFloat3 BodyPoint(const SerpentState& state, float arc);
-// 体の上の、point にいちばん近い点の、頭からの長さ (m)。
-float BodyNearestArc(const SerpentState& state, HIKARI::GameProjectFloat3 point);
 
 } // namespace SerpentMotion
 } // namespace Project_TD2_2

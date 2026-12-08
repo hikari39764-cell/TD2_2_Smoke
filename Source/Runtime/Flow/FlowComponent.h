@@ -20,14 +20,13 @@ enum class FlowPhase { Waiting, Fighting, Lost, Won };
 struct Flow : HIKARI::Component {
     HIKARI_COMPONENT(Flow, "戦いの流れと HUD")
     // 流れ
-    FIELD(float, engageDistance, 18.0f, "戦いが始まる、プレイヤーとボスの水平の距離 (m)", HIKARI::Range(0.0f, 500.0f),
+    static constexpr float engageDistance = 18.0f; // 戦いが始まる、プレイヤーとボスの水平の距離 (m)
+    static constexpr float fallDepth = 20.0f;      // 戦いが始まる前のプレイヤーの高さから、これだけ落ちたら負け (m)
+    FIELD(float, loseFadeSeconds, 2.0f, "負け：画面が暗くなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f),
           HIKARI::Group("戦いの流れ"))
-    FIELD(float, fallDepth, 20.0f, "戦いが始まる前のプレイヤーの高さから、これだけ落ちたら負け (m)",
-          HIKARI::Range(1.0f, 10000.0f))
-    FIELD(float, loseFadeSeconds, 2.0f, "負け：画面が暗くなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, loseRestartSeconds, 3.0f, "負け：やり直すまで (秒。負けてから)", HIKARI::Range(0.0f, 60.0f))
+    static constexpr float loseRestartSeconds = 3.0f; // 負け：やり直すまで (秒。負けてから)
     FIELD(float, winFadeSeconds, 2.0f, "勝ち：画面が明るくなりきるまで (秒)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, winRestartSeconds, 3.0f, "勝ち：やり直すまで (秒。勝ってから)", HIKARI::Range(0.0f, 60.0f))
+    static constexpr float winRestartSeconds = 3.0f; // 勝ち：やり直すまで (秒。勝ってから)
     // 負け・勝ちの画面の色（暗い赤・白）と、色が最も濃くなった時の不透明度。
     FIELD(HIKARI::Color3, loseColor, (HIKARI::Color3{0.3f, 0.0f, 0.0f}), "負けの画面の色")
     FIELD(float, loseOpacity, 0.9f, "負けの色が最も濃くなった時の不透明度", HIKARI::Range(0.0f, 1.0f),

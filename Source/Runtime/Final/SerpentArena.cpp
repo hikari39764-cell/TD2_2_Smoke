@@ -59,19 +59,12 @@ float RingOffset(const Serpent& serpent, Vec3 head) {
     return std::hypot(flat - serpent.arenaRadius, head.y - serpent.arenaHeight);
 }
 
-// 単位方向 from を to へ、最大 maxAngle（ラジアン）だけ回す。
-Vec3 TurnTo(Vec3 from, Vec3 to, float maxAngle) {
-    const float angle = std::acos(std::clamp(Dot(from, to), -1.0f, 1.0f));
-    if (angle <= maxAngle || angle <= kTiny)
-        return to;
-    return VectorMath::TurnToward(from, to, maxAngle / angle);
-}
-
 // 頭を desired（長さ 1）へ回しながら、速さ speed（swayMaxSpeed まで）で 1 tick 進める。
 void SteerAt(Serpent& serpent, Vec3 desired, float speed, float turnScale, float dt) {
     SerpentState& state = serpent.state;
     const float maxTurn = serpent.arenaTurnDegreesPerSecond * VectorMath::kRadiansPerDegree * turnScale * dt;
-    const Vec3 forward = TurnTo(Normalize(state.headForward, {0.0f, 0.0f, 1.0f}), desired, maxTurn);
+    const Vec3 forward =
+        VectorMath::TurnAtMost(Normalize(state.headForward, {0.0f, 0.0f, 1.0f}), desired, maxTurn, kTiny);
     const Vec3 velocity = Scale(forward, std::clamp(speed, 0.0f, std::max(serpent.swayMaxSpeed, 0.0f)));
     SerpentMotion::SetHead(serpent, Add(state.headPosition, Scale(velocity, dt)), velocity, dt);
 }

@@ -21,25 +21,20 @@ struct TutorialFlow : HIKARI::Component {
         "終えた後に負けたら、この島の渡りを渡り終えたことにしてやり直す（その渡りの戻り場所から始める。空なら初めの所から）")
     FIELD(HIKARI::VfxAsset, fieldFog, {}, "土の場の煙のエフェクト（流体。空なら出さない）", HIKARI::Group("土の場の煙"))
     FIELD(HIKARI::Entity, fieldFogAt, {}, "煙の真ん中に置く物体（空なら練習の的の所）")
-    FIELD(float, fieldFogAmount, 0.25f, "煙の濃さ（エフェクトの入力 amount。地面の霧の既定は 0.1）",
-          HIKARI::Range(0.0f, 2.0f), HIKARI::Step(0.01f))
-    FIELD(float, fieldFogStopDistance, 50.0f,
-          "全部終わった後、プレイヤーがこの水平距離より離れたら煙を止める (m。流体域の枠を空ける)",
-          HIKARI::Range(1.0f, 1000.0f), HIKARI::Step(1.0f))
-    FIELD(float, walkMeters, 8.0f, "歩く課題：歩く距離 (m)", HIKARI::Range(0.0f, 200.0f), HIKARI::Step(0.5f),
+    static constexpr float fieldFogAmount = 0.25f; // 煙の濃さ（エフェクトの入力 amount。地面の霧の既定は 0.1）
+    // 全部終わった後、プレイヤーがこの水平距離より離れたら煙を止める (m。流体域の枠を空ける)
+    static constexpr float fieldFogStopDistance = 50.0f;
+    static constexpr float walkMeters = 8.0f;    // 歩く課題：歩く距離 (m)
+    static constexpr float lookDegrees = 180.0f; // 見回す課題：カメラを回す角度の合計 (度)
+    static constexpr int shotHits = 1;           // 撃つ課題：的に当てる数
+    static constexpr float absorbSmoke = 20.0f;  // 土の煙を吸う課題：ひょうたんに溜める煙の量（容量は 100）
+    static constexpr int dodgeCount = 1;         // 斬撃を回避する課題：回避の無敵で斬撃を抜ける数
+    static constexpr int swallowCount = 1;       // 斬撃を吸う課題：吸い込みで斬撃を吸う数
+    FIELD(bool, restoreAfterHeal, true, "回復の課題の後で、HP と回復の回数を満たす（ボス戦へ持ち越さない）",
           HIKARI::Group("課題の量"))
-    FIELD(float, lookDegrees, 180.0f, "見回す課題：カメラを回す角度の合計 (度)", HIKARI::Range(0.0f, 3600.0f),
-          HIKARI::Step(5.0f))
-    FIELD(int, shotHits, 1, "撃つ課題：的に当てる数", HIKARI::Range(0, 100))
-    FIELD(float, absorbSmoke, 20.0f, "土の煙を吸う課題：ひょうたんに溜める煙の量（容量は 100）",
-          HIKARI::Range(0.0f, 100.0f), HIKARI::Step(1.0f))
-    FIELD(int, dodgeCount, 1, "斬撃を回避する課題：回避の無敵で斬撃を抜ける数", HIKARI::Range(0, 20))
-    FIELD(int, swallowCount, 1, "斬撃を吸う課題：吸い込みで斬撃を吸う数", HIKARI::Range(0, 20))
-    FIELD(bool, restoreAfterHeal, true, "回復の課題の後で、HP と回復の回数を満たす（ボス戦へ持ち越さない）")
-    FIELD(float, clearSeconds, 1.2f, "課題ができてから次の課題へ移るまで (秒。この間に文が薄れて消える)",
-          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f), HIKARI::Group("間"))
-    FIELD(float, moveTeleportMeters, 3.0f, "1 tick でこれより大きく動いたら歩いた距離に数えない (m。置き直し除け)",
-          HIKARI::Range(0.1f, 100.0f), HIKARI::Step(0.1f))
+    static constexpr float clearSeconds = 1.2f; // 課題ができてから次の課題へ移るまで (秒。この間に文が薄れて消える)
+    // 1 tick でこれより大きく動いたら歩いた距離に数えない (m。置き直し除け)
+    static constexpr float moveTeleportMeters = 3.0f;
     FIELD(bool, debugSkip, true, "デバッグ：押さえる入力を押しながら飛ばす入力を押すと、課題を全部終えたことにする",
           HIKARI::Group("デバッグ"),
           HIKARI::Tip("既定は Shift（Gameplay.Sprint）を押しながら P（Gameplay.Menu）。壁が開き、HP と回復の回数が"
