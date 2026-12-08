@@ -29,6 +29,7 @@ const char* ChoiceName(RetryChoice choice) {
     case RetryChoice::Retry: return "Retry";
     case RetryChoice::Boss: return "Boss";
     case RetryChoice::StageTwo: return "StageTwo";
+    case RetryChoice::StageThree: return "StageThree";
     case RetryChoice::None: break;
     }
     return "None";
@@ -39,6 +40,7 @@ const std::string& ChoiceText(const RetryMenu& menu, RetryChoice choice) {
     case RetryChoice::Retry: return menu.retryText;
     case RetryChoice::Boss: return menu.bossText;
     case RetryChoice::StageTwo: return menu.stageTwoText;
+    case RetryChoice::StageThree: return menu.stageThreeText;
     case RetryChoice::Title:
     case RetryChoice::None: break;
     }
@@ -151,6 +153,8 @@ void Offer(bool beforeBoss, int stage) {
         menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::Boss;
         if (!beforeBoss && stage >= 2)
             menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::StageTwo;
+        if (!beforeBoss && stage >= 3)
+            menu.options[static_cast<size_t>(menu.count++)] = RetryChoice::StageThree;
         // 初めに選んでおくのは、いちばん近い所からのやり直し（一番下の項目）。
         menu.selected = menu.count - 1;
         menu.shown = true;

@@ -51,6 +51,16 @@ void BossHealthBars::StartAtPhaseTwo(Boss& boss, Damageable& health) {
                               static_cast<double>(health.maxHealth));
 }
 
+void BossHealthBars::StartAtPhaseThree(Boss& boss, Damageable& health) {
+    boss.lastPhaseNumber = 3;
+    boss.phaseShiftLeft = 0;
+    boss.phaseTwoLookPending = false;
+    boss.phaseStartSeconds = boss.clockSeconds;
+    health.Refill(kMinBarHealth);
+    GameLog::InfoBounded<160>("Boss", "StartAtPhaseThree tick=%llu health=%.3f",
+                              static_cast<unsigned long long>(boss.tick), static_cast<double>(health.Health()));
+}
+
 void BossHealthBars::Step(Boss& boss) {
     if (boss.phaseShiftLeft <= 0 || --boss.phaseShiftLeft > 0)
         return;

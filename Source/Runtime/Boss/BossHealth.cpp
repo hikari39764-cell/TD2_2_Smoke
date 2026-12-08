@@ -132,11 +132,22 @@ void ApplyTestDamage(Boss& boss, Damageable& health) {
 
 uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageable& health) {
     Boss& boss = frame.boss;
+    const bool firstSync = !boss.healthBarsReady;
     BossHealthBars::Prepare(boss, frame.shift, health);
-    // 負けた後に「第二形態から」を選んだやり直し（Play の覚え書きの頼みを 1 度だけ読んで消す）。
-    if (SessionMemory* memory = CurrentSessionMemory(); memory != nullptr && memory->restartStage >= 2) {
+    // 負けた後に「第二形態から」「第三形態から」を選んだやり直し（Play の覚え書きの頼みを 1 度だけ読んで消す）。
+    // 読むのは場面の始めの 1 度だけ：選んだ tick は、読み直す前の場面のボスもまだ動いているので、そちらに読ませない。
+    if (SessionMemory* memory = CurrentSessionMemory(); firstSync && memory != nullptr && memory->restartStage >= 2) {
+        const int stage = memory->restartStage;
         memory->restartStage = 0;
-        BossHealthBars::StartAtPhaseTwo(boss, health);
+        if (stage >= 3 && FinalPhaseRules::Enabled(frame.final)) {
+            BossHealthBars::StartAtPhaseThree(boss, health);
+            FinalPhaseRules::Begin(boss, *frame.final);
+            // 入りの演出は 1 度見ているので、飛ばす入力を押した時と同じ道で済ませる（次の tick に、ボスの体は消え、
+            // 大蛇は追跡戦、プレイヤーは雲の上になる）。
+            frame.final->state.skipRequested = true;
+        } else {
+            BossHealthBars::StartAtPhaseTwo(boss, health);
+        }
     }
     ApplyTestDamage(boss, health);
     // 当てられた回数は技の選び方が覚える（連続攻撃への割り込み、突進系の出やすさ）。前隙の間なら大技が崩れる。

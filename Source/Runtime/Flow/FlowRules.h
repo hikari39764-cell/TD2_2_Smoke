@@ -19,6 +19,8 @@ struct FlowObservation {
     bool bossPresent = false;
     float bossHealth = 0.0f;
     float bossMaxHealth = 0.0f;
+    // ボスの段（1・2・3。読めなければ 0）。
+    int bossStage = 0;
 };
 
 // 流れの規則。参照は呼び出し中だけ使う。

@@ -8,12 +8,12 @@
 namespace Project_TD2_2 {
 
 // 負けた後に選べるやり直し方。
-enum class RetryChoice { None, Title, Retry, Boss, StageTwo };
+enum class RetryChoice { None, Title, Retry, Boss, StageTwo, StageThree };
 
 // 負けた後の、やり直す所の選び。戦いの流れ（Flow）が負けて画面が暗くなりきった時に出し、選ばれた所から始める
 // （場面の読み直しと Play の覚え書きは FlowSystem が行う）。同じ物体の「スプライトフォント」で描く。
 //   ボス戦の前に負けた時：タイトルに戻る・やり直す・ボス戦から
-//   ボス戦で負けた時：タイトルに戻る・ボス戦から（第二形態以降なら、第二形態からも）
+//   ボス戦で負けた時：タイトルに戻る・ボス戦から（第二形態以降なら第二形態から、第三形態なら第三形態からも）
 // この部品が場面に無い時は、これまでどおり決まった秒の後にやり直す。
 struct RetryMenu : HIKARI::Component {
     HIKARI_COMPONENT(RetryMenu, "やり直しの選び")
@@ -27,6 +27,8 @@ struct RetryMenu : HIKARI::Component {
           "やり直す項目の名前（ボス戦の前に負けた時だけ出す。いまの場面を読み直す）")
     FIELD(std::string, bossText, "ボス戦から", "ボス戦から項目の名前（ボスの島の入口から）")
     FIELD(std::string, stageTwoText, "第二形態から", "第二形態から項目の名前（第二形態以降で負けた時だけ出す）")
+    FIELD(std::string, stageThreeText, "第三形態から",
+          "第三形態から項目の名前（第三形態で負けた時だけ出す。雲に乗って大蛇を追う所から）")
 
     FIELD(float, headingSize, 64.0f, "見出しの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f),
           HIKARI::Group("配置"))

@@ -113,6 +113,7 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
             observation.bossPresent = true;
             observation.bossHealth = BossRules::GetShownHealth(boss);
             observation.bossMaxHealth = BossRules::GetShownMaxHealth(boss);
+            observation.bossStage = BossRules::GetPhaseNumber(boss);
         });
         if (observation.playerPresent)
             observation.distanceToBoss =
@@ -225,6 +226,8 @@ void StepRetry(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow
                 memory->bossStartPending = true;
             } else if (choice == RetryChoice::StageTwo) {
                 memory->restartStage = 2;
+            } else if (choice == RetryChoice::StageThree) {
+                memory->restartStage = 3;
             }
         }
     }
