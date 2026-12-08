@@ -17,6 +17,9 @@ struct SessionMemory {
     bool openingPending = false;
     // 開幕の演出を、この Play でもう流したか（やり直しでは流さない）。
     bool openingSeen = false;
+    // 決着の画面がやり直す前に沈んだ覆いの色（0 なし、1 負け、2 勝ち）。やり直した後の場面の決着の画面が、同じ色から
+    // 明けて 0 へ戻す。
+    int fightEndCover = 0;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。

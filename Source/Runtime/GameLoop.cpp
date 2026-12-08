@@ -14,6 +14,10 @@
 #include "Gourd/GourdFeedbackSystem.h"
 #include "Gourd/GourdShotSystem.h"
 #include "Gourd/GourdSystem.h"
+#include "Hud/BossHud.h"
+#include "Hud/FightEndScreen.h"
+#include "Hud/HudPreview.h"
+#include "Hud/PlayerHud.h"
 #include "Mount/CloudMountSystem.h"
 #include "Gourd/GourdComponent.h"
 #include "Gourd/GourdShotComponent.h"
@@ -68,7 +72,7 @@ struct GameTick : HIKARI::System {
 struct FlowLoop : HIKARI::System {
     HIKARI_SYSTEM(FlowLoop)
     HIKARI_LATE_ORDER(80)
-    HIKARI_USES(Boss, Flow)
+    HIKARI_USES(Boss, Flow, PlayerHud, BossHud, FightEndScreen, HudPreview)
     HIKARI_AFTER(GameTick)
 
     void FixedUpdate(float) override {

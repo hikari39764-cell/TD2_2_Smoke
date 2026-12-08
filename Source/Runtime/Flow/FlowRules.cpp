@@ -87,16 +87,4 @@ bool FlowRules::IsRestartDue(const Flow& flow, float fixedDt) {
     return false;
 }
 
-float FlowRules::GetFade(const Flow& flow, float fixedDt) {
-    const float seconds = flow.phase == FlowPhase::Lost  ? flow.loseFadeSeconds
-                          : flow.phase == FlowPhase::Won ? flow.winFadeSeconds
-                                                         : -1.0f;
-    if (seconds < 0.0f)
-        return 0.0f;
-    const int ticks = SecondsToTicks(seconds, fixedDt);
-    if (ticks <= 0)
-        return 1.0f;
-    return std::clamp(static_cast<float>(flow.phaseTicks) / static_cast<float>(ticks), 0.0f, 1.0f);
-}
-
 } // namespace Project_TD2_2
