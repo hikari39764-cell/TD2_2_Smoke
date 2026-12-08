@@ -17,6 +17,8 @@ struct SessionMemory {
     bool openingPending = false;
     // 開幕の演出を、この Play でもう流したか（やり直しでは流さない）。
     bool openingSeen = false;
+    // タイトルで「ボス戦から」を選んだ（次の場面のチュートリアルが 1 度だけ読んで消し、ボスの島の戻り場所へ移す）。
+    bool bossStartPending = false;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。

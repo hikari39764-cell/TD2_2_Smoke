@@ -10,6 +10,7 @@ namespace Project_TD2_2 {
 // 吊るす。その左に英字の題字（KIRISAKI）を縦向きに置き、左下にボタン（はじめる・設定・やめる）を縦に並べる。
 // 霧と咲は一枚の題字の絵を左右に分けて描く。ボタンはエンジンの Ui::Button を押せる範囲に使い、字は同じ物体の
 // SpriteFont で描く。マウスで押すほか、ゲームパッド・キーボード（UI の入力：上下で選び、決定で押す）でも選べる。
+// はじめるを押すと、ボタンが「チュートリアルから・ボス戦から・戻る」に替わる。
 // 地は 3D の場面（Title の場面のカメラ・黒い空の環境・流れ落ちる煙の特殊効果）で、この部品はその上に描く。
 struct TitleScreen : HIKARI::Component {
     HIKARI_COMPONENT(TitleScreen, "タイトル画面")
@@ -48,6 +49,12 @@ struct TitleScreen : HIKARI::Component {
     FIELD(std::string, startText, "はじめる", "はじめるボタンの文", HIKARI::Group("ボタン"))
     FIELD(std::string, settingsText, "設定", "設定ボタンの文（同じ物体の「設定画面」を開く）")
     FIELD(std::string, quitText, "やめる", "やめるボタンの文")
+    FIELD(std::string, tutorialStartText, "チュートリアルから",
+          "はじめるの後のボタンの文：チュートリアル（開幕の演出）から始める",
+          HIKARI::Tip("はじめるを押すと、ボタンがこの 3 つ（チュートリアルから・ボス戦から・戻る）に替わります。"))
+    FIELD(std::string, bossStartText, "ボス戦から",
+          "…ボス戦から始める（開幕の演出とチュートリアルを飛ばし、ボスの島の入口から）")
+    FIELD(std::string, backText, "戻る", "…はじめるを押す前のボタンへ戻る（UI の取り消しの入力でも戻る）")
     FIELD(HIKARI::SceneAsset, startScene, {}, "はじめるで移る場面")
     FIELD(float, buttonLeftX, 160.0f, "ボタンの左端（選んでいる印の棒の位置、px）", HIKARI::Range(0.0f, 1920.0f),
           HIKARI::Step(1.0f))
@@ -58,7 +65,7 @@ struct TitleScreen : HIKARI::Component {
     FIELD(float, textSize, 38.0f, "ボタンの字の大きさ (px)", HIKARI::Range(8.0f, 200.0f), HIKARI::Step(1.0f))
     FIELD(float, letterSpacing, 0.32f, "字の間に足す空き（字の大きさに対する割合）", HIKARI::Range(0.0f, 2.0f),
           HIKARI::Step(0.01f))
-    FIELD(float, buttonWidth, 360.0f, "ボタンの押せる幅（左端から、px）", HIKARI::Range(10.0f, 1920.0f),
+    FIELD(float, buttonWidth, 520.0f, "ボタンの押せる幅（左端から、px。一番長い文「チュートリアルから」が入る幅）", HIKARI::Range(10.0f, 1920.0f),
           HIKARI::Step(1.0f))
     FIELD(float, buttonHeight, 88.0f, "ボタンの押せる高さ (px)", HIKARI::Range(10.0f, 500.0f), HIKARI::Step(1.0f))
     FIELD(HIKARI::Color, textColor, (HIKARI::Color{0.62f, 0.604f, 0.561f, 1.0f}), "選んでいないボタンの字の色")
@@ -115,7 +122,9 @@ struct TitleScreen : HIKARI::Component {
 
     // 動いている間の状態（保存しない）。
     int selected = 0;
-    int chosen = -1;        // 押したボタン（-1 はまだ）
+    int chosen = -1;        // 押して場面を離れるボタン（-1 はまだ。はじめるは 0、やめるは 2）
+    bool startMenu = false; // はじめるの後の選び（チュートリアルから・ボス戦から・戻る）を出している
+    bool fromBoss = false;  // ボス戦から始める
     float time = 0.0f;      // 始まってから（1 フレームに数える時間には上限がある）
     float leaveTime = 0.0f; // 押してから
     bool navigateHeld = false;
