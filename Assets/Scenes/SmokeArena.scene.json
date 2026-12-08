@@ -2134,6 +2134,49 @@
           1.0
         ]
       }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "stageOneMusic": {
+              "$hikari.assetGuid": "20fc9dca261747529ee8cc4ca358b323"
+            },
+            "stageThreeMusic": {
+              "$hikari.assetGuid": "771ad141fe6c40f9bb65857e2cd2c556"
+            },
+            "stageTwoMusic": {
+              "$hikari.assetGuid": "9b71b983863547c89ea38892849cf3de"
+            }
+          },
+          "type": "TD2_2.BattleMusic"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 999,
+      "name": "Battle Music",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
     }
   ],
   "sceneName": "SmokeArena",
