@@ -9,11 +9,13 @@ namespace Project_TD2_2 {
 // 決着の画面。負けた時は、画面の色が抜けて暗くなり、真ん中に淡い墨の横帯が開いて「無惨」が浮かぶ。勝った時は、
 // カメラが止まり、黒い霧が画面の周りから渦を巻いて集まって「霧咲」の形になり、叩きつけの一撃（光・白黒の閃き・
 // 衝撃の輪・揺れ・止め・振動）で字が決まる（霧の資産が無ければ、中ほどが明るみ、淡い金白の横帯が開いて字が浮かぶ）。やり直す少し前に
-// 覆いの色へ沈め、やり直した後の場面は、同じ色から明けて始まる。字は絵で描く（エンジンの文字は使わない）。
+// 覆いの色へ沈め、やり直した後の場面は、同じ色から明けて始まる。字は絵で描く（エンジンの文字は使わない）。負けた後に
+// やり直しの選び（RetryMenu）がある場面では、字が出きった後に選びへ替わり（横帯と字が消える）、選ばれた時に覆う。
 struct FightEndScreen : HIKARI::Component {
     HIKARI_COMPONENT(FightEndScreen, "決着の画面（負け・勝ち）")
     NOTE("画面は 1920 × 1080 の論理ピクセルで置きます（絵は 2 倍の大きさ）。いつやり直すかは戦いの流れ"
-         "（Flow の loseRestartSeconds・winRestartSeconds）が決め、この画面はそれに合わせて覆いへ沈みます。")
+         "（Flow の loseRestartSeconds・winRestartSeconds）が決め、この画面はそれに合わせて覆いへ沈みます。"
+         "負けた後にやり直しの選び（RetryMenu）がある場面では、retryMenuSeconds で選びが出て、選ばれた時に覆います。")
 
     FIELD(HIKARI::Texture, deathVignette, {}, "負け：画面の四隅を暗くする絵（画面いっぱい）", HIKARI::Group("負けの絵"))
     FIELD(HIKARI::Texture, deathBand, {}, "負け：淡い墨の横帯")
@@ -56,6 +58,9 @@ struct FightEndScreen : HIKARI::Component {
     FIELD(float, deathWordDrift, 0.012f, "負け：浮かんだ後も字がゆっくり大きくなる速さ（1 秒あたりの割合）",
           HIKARI::Range(0.0f, 0.2f), HIKARI::Step(0.001f))
     FIELD(HIKARI::Color3, deathCoverColor, (HIKARI::Color3{0.0f, 0.0f, 0.0f}), "負け：やり直す前に沈む覆いの色")
+    FIELD(float, retryMenuSeconds, 3.0f,
+          "負け：やり直しの選びがある場面で、選びを出すまで (秒。負けてから。出ると横帯と字が消えていく)",
+          HIKARI::Range(0.0f, 30.0f), HIKARI::Step(0.05f))
 
     FIELD(float, winLightSeconds, 1.2f, "勝ち：中ほどが明るみきるまで (秒)", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Step(0.05f), HIKARI::Group("勝ちの画面"))

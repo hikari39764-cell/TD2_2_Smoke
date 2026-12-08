@@ -117,6 +117,54 @@ Status TickSituation(INodeContext& context, void*, void* user) noexcept {
                : Status::Failure;
 }
 
+// ---- 大技の番：HP の区切りを切った後の次の手か、決めた手数ごと。 ----
+// 区切りは「HP（2 本の合計）がこの割合以下」。まとめて 2 つ切った時の大技は 1 回。
+
+enum : uint32_t { kBigFirst, kBigSecond, kBigThird, kBigMovesMin, kBigMovesMax, kBigMovesPhase };
+constexpr ParamDesc kBigParams[] = {
+    {"health1", ValueType::Float, "HP の区切り 1", 75.0, nullptr, false, nullptr,
+     "HP がこの割合以下になった次の手で大技（0 で使わない）。", 0.0, 100.0, "%"},
+    {"health2", ValueType::Float, "HP の区切り 2", 50.0, nullptr, false, nullptr,
+     "2 つ目の区切り（0 で使わない）。", 0.0, 100.0, "%"},
+    {"health3", ValueType::Float, "HP の区切り 3", 25.0, nullptr, false, nullptr,
+     "3 つ目の区切り（0 で使わない）。", 0.0, 100.0, "%"},
+    {"movesMin", ValueType::Int, "手数 最小", 5.0, nullptr, false, nullptr,
+     "前の大技からこの数〜最大の数だけ攻撃したら、次は大技。かわし返しも数える。歩きとコンボの続きは数えない。"},
+    {"movesMax", ValueType::Int, "手数 最大", 6.0, nullptr, false, nullptr, "0 にすると手数では出さない。"},
+    {"movesPhase", ValueType::Int, "手数で出すフェーズ（以上）", 2.0, nullptr, false, nullptr,
+     "手数による大技は、このフェーズから。"},
+};
+
+Status TickBigDue(INodeContext& context, void*, void* user) noexcept {
+    BossThought* thought = ThoughtOf(user);
+    // 後隙は切り上げない（大技のために、咎められる隙を削らない）。
+    if (thought == nullptr ||
+        (thought->moment != BossBrainMoment::Idle && thought->moment != BossBrainMoment::Walking))
+        return Status::Failure;
+    BossBrainMemory& memory = thought->boss.brain;
+    const double health = thought->situation.healthPercent;
+    int crossed = 0;
+    for (const uint32_t index : {kBigFirst, kBigSecond, kBigThird}) {
+        const double border = static_cast<double>(context.ParamFloat(index));
+        crossed += border > 0.0 && health <= border ? 1 : 0;
+    }
+    // 満タンに戻ったら（やり直し）、区切りを数え直す。
+    if (health >= 99.9)
+        memory.bigServed = 0;
+    memory.bigCrossed = crossed;
+    const int most = static_cast<int>(context.ParamInt(kBigMovesMax));
+    bool byMoves = false;
+    if (most > 0 && thought->situation.phase >= context.ParamInt(kBigMovesPhase)) {
+        if (memory.bigTargetMoves <= 0) {
+            const int least = std::clamp(static_cast<int>(context.ParamInt(kBigMovesMin)), 1, most);
+            memory.bigTargetMoves =
+                std::min(most, least + static_cast<int>(context.Random() * static_cast<float>(most - least + 1)));
+        }
+        byMoves = memory.movesSinceBig >= memory.bigTargetMoves;
+    }
+    return crossed > memory.bigServed || byMoves ? Status::Success : Status::Failure;
+}
+
 // ---- 技を実行：表の 1 行を出し、終わるまで走る。コンボは表（コンボ先・コンボ確率）のとおりにこの節がつなぐ。 ----
 // 親の Selector の order が random のとき、score（重み）に比例した確率で選ばれる。
 
@@ -124,19 +172,29 @@ enum : uint32_t { kMoveName, kMovePick };
 constexpr ParamDesc kMoveParams[] = {
     {"move", ValueType::Text, "技（表の行の名前）", 0.0, "", false, nullptr,
      "技の表（Data/Boss の CSV）の「ボス行動」の名前をそのまま書く。"},
-    {"pick", ValueType::Text, "選び方", 0.0, "neutral", false, "neutral|interrupt|always",
+    {"pick", ValueType::Text, "選び方", 0.0, "neutral", false, "neutral|interrupt|always|rotate|big",
      "neutral：中立の技選び（距離重みで重みを付ける）。interrupt：連続攻撃への割り込み。"
-     "always：重みを付けず、発生条件を満たせば出す。"},
+     "always：重みを付けず、発生条件を満たせば出す。"
+     "rotate：always と同じだが、直前の技を続けず、最近の技はときどき見送る（ボスの項目「偏り防止」）。"
+     "big：大技。距離重みで選び、始まると「大技の番」を済ませる。"},
 };
 
-enum class PickMode { Neutral, Interrupt, Always };
+enum class PickMode { Neutral, Interrupt, Always, Rotate, Big };
 
 PickMode ModeOf(std::string_view text) {
-    return text == "interrupt" ? PickMode::Interrupt : text == "always" ? PickMode::Always : PickMode::Neutral;
+    return text == "interrupt" ? PickMode::Interrupt
+           : text == "always"  ? PickMode::Always
+           : text == "rotate"  ? PickMode::Rotate
+           : text == "big"     ? PickMode::Big
+                               : PickMode::Neutral;
 }
 
 const char* ModeName(PickMode mode) {
-    return mode == PickMode::Interrupt ? "interrupt" : mode == PickMode::Always ? "always" : "neutral";
+    return mode == PickMode::Interrupt ? "interrupt"
+           : mode == PickMode::Always  ? "always"
+           : mode == PickMode::Rotate  ? "rotate"
+           : mode == PickMode::Big     ? "big"
+                                       : "neutral";
 }
 
 float WeightOf(PickMode mode, const BossThought& thought, int row) {
@@ -145,6 +203,12 @@ float WeightOf(PickMode mode, const BossThought& thought, int row) {
     case PickMode::Interrupt:
         return BossSelection::InterruptWeight(thought.boss, row, thought.situation,
                                               thought.moment == BossBrainMoment::Recovery);
+    case PickMode::Big: return BossSelection::BigWeight(thought.boss, row, thought.situation);
+    case PickMode::Rotate:
+        return BossSelection::CanPerform(thought.boss, row, thought.situation) &&
+                       !BossSelection::SkipsForVariety(thought.boss, row)
+                   ? 1.0f
+                   : 0.0f;
     default: return BossSelection::CanPerform(thought.boss, row, thought.situation) ? 1.0f : 0.0f;
     }
 }
@@ -214,8 +278,11 @@ Status RequestFirst(INodeContext& context, MoveState& run, BossThought& thought)
     const PickMode mode = ModeOf(context.ParamText(kMovePick));
     bool continues = false;
     float weight = 0.0f;
-    if (!RequestRow(thought, mode, RowOf(boss, name), continues, weight))
+    const int row = RowOf(boss, name);
+    if (!RequestRow(thought, mode, row, continues, weight))
         return Status::Failure;
+    if (mode == PickMode::Big)
+        boss.brain.bigPending = row;
     run.requested = true;
     if (mode == PickMode::Neutral)
         WarnUncovered(thought);
@@ -378,7 +445,19 @@ bool BossBehaviorNodes::Register() {
     situation.tick = &TickSituation;
     situation.user = this;
 
-    return registration_.Register(wait) && registration_.Register(move) && registration_.Register(pressured) &&
+    NodeTypeDesc big{};
+    big.kind = NodeKind::Condition;
+    big.typeName = "Project_TD2_2.BossBigDue";
+    big.displayName = "大技の番";
+    big.category = kCategory;
+    big.description = "HP が区切りを切った後の次の手か、決めた手数だけ攻撃した後に成功する（待機中と歩きの間だけ）。"
+                      "後ろの「技を実行（選び方 big）」が始まると、その番は済む。";
+    big.params = kBigParams;
+    big.paramCount = static_cast<uint32_t>(std::size(kBigParams));
+    big.tick = &TickBigDue;
+    big.user = this;
+
+    return registration_.Register(big) && registration_.Register(wait) && registration_.Register(move) && registration_.Register(pressured) &&
            registration_.Register(situation) && BossReactionNodes::Register(registration_, this);
 }
 

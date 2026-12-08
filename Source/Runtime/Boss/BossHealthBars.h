@@ -16,6 +16,12 @@ public:
     // 最初の同期：Damageable の最大 HP と HP を 1 本目の値にする（シーンを読み直すと部品から作り直すので、
     // やり直しの後も 1 本目から）。
     static void Prepare(Boss& boss, const BossPhaseShift* shift, Damageable& health);
+    // 負けた後に「第二形態から」を選んでやり直した時（Prepare の直後に 1 度）：フェーズを 2 にして 2 本目を満たし、
+    // フェーズ 2 の見た目ですぐ戦える状態にする（変わり目の演出は流さない。条は満ちて戻る見せ方で満ちる）。
+    static void StartAtPhaseTwo(Boss& boss, Damageable& health);
+    // 負けた後に「第三形態から」を選んでやり直した時（Prepare の直後に 1 度）：2 本目が空になって第三段階へ入った
+    // 時と同じ状態（フェーズ 3、HP は条の値の下限で残す）にする。入りの演出を飛ばすのは呼ぶ側（FinalPhaseRules）。
+    static void StartAtPhaseThree(Boss& boss, Damageable& health);
     // 固定 tick の始め：変わり目の残りを 1 F 進める（0 になった tick から待機の行動を許す）。
     static void Step(Boss& boss);
     // 1 本目が空なら変わり目に入って true：いまの技を打ち切って待機へ（剣気の扱いは .cpp）、気絶値を 0 に戻し、

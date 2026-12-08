@@ -11,6 +11,7 @@
 #include "Final/SerpentRules.h"
 #include "Flow/FlowComponent.h"
 #include "Flow/FlowSystem.h"
+#include "Flow/RetryMenu.h"
 #include "Gourd/GourdFeedbackSystem.h"
 #include "Gourd/GourdShotSystem.h"
 #include "Gourd/GourdSystem.h"
@@ -30,6 +31,7 @@
 #include "Player/PlayerDebugSystem.h"
 #include "Player/PlayerLook.h"
 #include "Player/PlayerSystem.h"
+#include "Settings/SettingsMenu.h"
 #include "Stage/StageBarrier.h"
 #include "Stage/StageCrossing.h"
 #include "Stage/StageSystem.h"
@@ -278,6 +280,24 @@ struct BurnFieldLate : HIKARI::System {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
         BurnFieldSystem::PreRender(world, HIKARI::Extend::CurrentFrame());
     }
+};
+
+// 設定画面。ほかの画面の字を全部描いた後（LateUpdate の最後の方）に、上へ重ねる。
+struct SettingsLoop : HIKARI::System {
+    HIKARI_SYSTEM(SettingsLoop)
+    HIKARI_LATE_ORDER(210)
+    HIKARI_USES(SettingsMenu)
+
+    void LateUpdate(float) override { SettingsMenuSystem::LateUpdate(); }
+};
+
+// 負けた後のやり直しの選び。戦いの HUD（負けの画面の色）の後、設定画面の前に重ねる。
+struct RetryLoop : HIKARI::System {
+    HIKARI_SYSTEM(RetryLoop)
+    HIKARI_LATE_ORDER(205)
+    HIKARI_USES(RetryMenu)
+
+    void LateUpdate(float dt) override { RetryMenuSystem::LateUpdate(dt); }
 };
 
 // 行動ツリーと演出のプレビューは編集時にも使う。

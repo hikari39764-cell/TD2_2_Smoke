@@ -15,12 +15,15 @@
 #include "../Gourd/GourdRules.h"
 #include "../Gourd/GourdShotComponent.h"
 #include "../Hud/CombatHud.h"
+#include "../Hud/FightEndScreen.h"
 #include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
 #include "FlowComponent.h"
 #include "FlowRules.h"
+#include "RetryMenu.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -106,6 +109,7 @@ FlowObservation Observe(HIKARI::WorldView& world, const Actors& actors) {
             observation.bossPresent = true;
             observation.bossHealth = BossRules::GetShownHealth(boss);
             observation.bossMaxHealth = BossRules::GetShownMaxHealth(boss);
+            observation.bossStage = BossRules::GetPhaseNumber(boss);
         });
         if (observation.playerPresent)
             observation.distanceToBoss =
@@ -151,12 +155,17 @@ void LogChange(const Flow& flow, FlowPhase from, const char* reason, const FlowO
         static_cast<double>(observation.bossHealth));
 }
 
-// いまのシーンを読み直す（シーンの切り替えの正式の手段）。受け付けられるまで毎 tick 頼む。
-void RequestRestart(HIKARI::WorldView& world, Flow& flow) {
+// いまのシーンを読み直す（scene が空の時）か、scene へ移る（シーンの切り替えの正式の手段）。受け付けられるまで
+// 毎 tick 頼む。
+void RequestRestart(HIKARI::WorldView& world, Flow& flow, std::string_view scene = {}) {
     char guid[64]{};
     uint32_t length = 0;
     const HIKARI::SceneFlowView sceneFlow = world.GetSceneFlow();
-    if (sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length) &&
+    if (!scene.empty()) {
+        length = static_cast<uint32_t>(std::min(scene.size(), sizeof(guid) - 1));
+        std::copy_n(scene.data(), length, guid);
+    }
+    if ((length > 0 || sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length)) &&
         sceneFlow.RequestScene({guid, length}, {}, {}, 0, 0)) {
         flow.restartRequested = true;
         StopBossShows(world);
@@ -201,8 +210,68 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
     input.phase = flow.phase;
     input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
+    // 負けた後にやり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う。
+    input.retryMenu = flow.phase == FlowPhase::Lost && RetryMenuRules::Present();
+    input.retryChosen = flow.retryChoice != 0;
+    input.retryToTitle = flow.retryChoice == static_cast<int>(RetryChoice::Title);
     input.dt = std::max(0.0f, frame.unscaledDt);
     return input;
+}
+
+// やり直しの選びを出すまでの秒（負けてから）。決着の画面があれば、その項目から読む（字が出きってから選びへ替わる）。
+float RetryMenuSeconds() {
+    // 決着の画面が無い場面では、前の負けの色（画面が暗くなりきるまで 2 秒）と同じ時刻に出す。
+    constexpr float kFallbackSeconds = 2.0f;
+    float seconds = kFallbackSeconds;
+    bool found = false;
+    ComponentLookup::ForEachGame<FightEndScreen>([&](HIKARI::ObjectView, FightEndScreen& screen) {
+        if (found)
+            return;
+        found = true;
+        seconds = screen.retryMenuSeconds;
+    });
+    return seconds;
+}
+
+// 負けた後（やり直しの選びがある場面）：決着の画面の字が出きったら（RetryMenuSeconds）選びを出し、選ばれたやり直し方を
+// Play の覚え書きに書いてから（1 度だけ）、場面を読み直すかタイトルへ移る。
+void StepRetry(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
+    if (flow.restartRequested)
+        return;
+    if (flow.retryChoice == 0) {
+        if (flow.phaseTicks < static_cast<uint64_t>(FlowRules::SecondsToTicks(RetryMenuSeconds(), frame.fixedDt)))
+            return;
+        RetryMenuRules::Offer(!flow.engaged, flow.publishedStage);
+        const RetryChoice choice = RetryMenuRules::Take();
+        if (choice == RetryChoice::None)
+            return;
+        flow.retryChoice = static_cast<int>(choice);
+        if (SessionMemory* memory = CurrentSessionMemory()) {
+            memory->restartStage = 0;
+            if (choice == RetryChoice::Boss) {
+                // ボスの島の入口から（チュートリアルを終えたことにして、渡りの戻り場所へ移す）。
+                memory->tutorialDone = true;
+                memory->bossStartPending = true;
+            } else if (choice == RetryChoice::StageTwo) {
+                memory->restartStage = 2;
+            } else if (choice == RetryChoice::StageThree) {
+                memory->restartStage = 3;
+            }
+        }
+    }
+    if (static_cast<RetryChoice>(flow.retryChoice) != RetryChoice::Title) {
+        RequestRestart(world, flow);
+        return;
+    }
+    const HIKARI::SceneAsset* title = RetryMenuRules::TitleScene();
+    if (title == nullptr) {
+        if (!flow.restartRejectedLogged) {
+            flow.restartRejectedLogged = true;
+            Log(HIKARI::GameProjectLogLevel::Warning, "やり直しの選びの「タイトルに戻るで移る場面」が空です");
+        }
+        return;
+    }
+    RequestRestart(world, flow, std::string_view(title->guid));
 }
 
 void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
@@ -219,6 +288,10 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);
     HoldBoss(!flow.engaged);
+    if (flow.phase == FlowPhase::Lost && RetryMenuRules::Present()) {
+        StepRetry(world, frame, flow);
+        return;
+    }
     if (!flow.restartRequested && FlowRules::IsRestartDue(flow, frame.fixedDt))
         RequestRestart(world, flow);
 }

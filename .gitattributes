@@ -3,3 +3,4 @@
 Assets/**/*.bin filter=lfs diff=lfs merge=lfs -text
 Assets/**/*.dds filter=lfs diff=lfs merge=lfs -text
 Assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+Assets/**/*.mp3 filter=lfs diff=lfs merge=lfs -text

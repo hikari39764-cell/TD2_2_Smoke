@@ -36,6 +36,11 @@ struct HudInput {
     // 戦いの流れの段階と、やり直すまでの秒（負け・勝ちの段階の時）。
     FlowPhase phase = FlowPhase::Waiting;
     float restartSeconds = 0.0f;
+    // 負けた後にやり直しの選び（RetryMenu）がある場面か、もう選ばれたか、選ばれたのがタイトルに戻るか。選びがある時は、
+    // 決着の画面は時刻で覆いへ沈まず、選びが出たら横帯と字を消し、選ばれたら覆う。
+    bool retryMenu = false;
+    bool retryChosen = false;
+    bool retryToTitle = false;
     // 前のフレームからの実時間の秒（ヒットストップ・遅回しに引っ張られない）。
     float dt = 0.0f;
 };

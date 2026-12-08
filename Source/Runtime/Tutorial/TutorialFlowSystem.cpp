@@ -228,6 +228,25 @@ void WarpToRestart(const TutorialFlow& flow, uint64_t tick) {
     LogStep("DebugWarp", flow, tick);
 }
 
+// タイトルで「ボス戦から」を選んだ時（覚え書きの頼みを 1 度だけ読んで消す）：やり直しの渡りを渡り終えたことにして、
+// その戻り場所（ボスの島の入口）へ移す。デバッグの飛ばしと同じく、次の固定 tick の StageSystem が後ろの壁を閉じ、
+// プレイヤーを戻り場所に置く。チュートリアルを終えたことは、タイトルが覚え書きに入れてある。
+void TakeBossStart(const TutorialFlow& flow, uint64_t tick) {
+    SessionMemory* memory = CurrentSessionMemory();
+    if (memory == nullptr || !memory->bossStartPending)
+        return;
+    memory->bossStartPending = false;
+    StageCrossing* crossing = flow.restartCrossing.Get<StageCrossing>();
+    if (crossing == nullptr) {
+        GameLog::Warn("Tutorial", "[TutorialFlow] ボス戦から始める渡り（restartCrossing）が空です。初めの所から始めます");
+        return;
+    }
+    const std::string_view name = HIKARI::Extend::ObjectOf(flow.restartCrossing).GetName();
+    memory->crossedStage.assign(name.data(), name.size());
+    crossing->restoreChecked = false;
+    LogStep("BossStart", flow, tick);
+}
+
 void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& frame) {
     Player& player = *ref.player;
     const float dt = frame.fixedDt;
@@ -235,6 +254,7 @@ void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& 
     flow.debugSkipRequested = false;
     if (!flow.started) {
         flow.started = true;
+        TakeBossStart(flow, frame.fixedTickIndex);
         Remember(flow, ref);
         if (AlreadyDone()) {
             // やり直し：終わった所から（終わりの文も出さない）。

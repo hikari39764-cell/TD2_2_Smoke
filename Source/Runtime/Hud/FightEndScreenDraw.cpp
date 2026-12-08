@@ -25,6 +25,9 @@ constexpr int kCoverLose = 1;
 constexpr int kCoverWin = 2;
 // やり直した後の初めのフレームは読み込みで長くなるので、明けの秒に数える長さに上限を置く（明けを飛ばさない）。
 constexpr float kUncoverMaxStep = 1.0f / 30.0f;
+// やり直しの選びが出る時に、負けの横帯と字が消えきるまで (秒。選びが見えきるまで（RetryMenu の appearSeconds の既定）と
+// 同じ長さ)。
+constexpr float kRetrySwapSeconds = 0.4f;
 // 確かめ用の勝ちの霧は、1 フレームを 1/60 秒として進める（無頭の実行では実時間の速さが揃わない）。
 constexpr float kTestStep = 1.0f / 60.0f;
 const Box kScreen{0.0f, 0.0f, UiLayout::kReferenceWidth, UiLayout::kReferenceHeight};
@@ -44,29 +47,32 @@ void Cover(const HIKARI::UiView& ui, HIKARI::Color3 color, float alpha) {
     (void)ui.SubmitSprite(UiLayout::kSolidTexture, request);
 }
 
-// 横帯：真ん中の高さから上下へ開く。
-void DrawBand(const FightEndScreen& screen, const HIKARI::Texture& image, float k) {
-    if (!(k > 0.0f))
+// 横帯：真ん中の高さから上下へ開く。fade は全体の濃さ（やり直しの選びへ替わる時に下げる）。
+void DrawBand(const FightEndScreen& screen, const HIKARI::Texture& image, float k, float fade = 1.0f) {
+    if (!(k > 0.0f) || !(fade > 0.0f))
         return;
     const Box band{screen.bandX, screen.bandY, screen.bandWidth, screen.bandHeight};
     const float height = screen.bandStartHeight + (1.0f - screen.bandStartHeight) * HudDraw::EaseOut(k);
-    HudDraw::Whole(image, HudDraw::ScaledY(band, height, band.y + band.height * 0.5f), HudDraw::Ease(k));
+    HudDraw::Whole(image, HudDraw::ScaledY(band, height, band.y + band.height * 0.5f), HudDraw::Ease(k) * fade);
 }
 
 // 字：浮かび始めの大きさから 1 へ落ち着き、その後もゆっくり大きくなる。
 void DrawWord(const HIKARI::Texture& image, const Box& word, float time, float delay, float seconds, float startScale,
-              float drift) {
+              float drift, float fade = 1.0f) {
     const float k = HudDraw::Progress(time, delay, seconds);
-    if (!(k > 0.0f))
+    if (!(k > 0.0f) || !(fade > 0.0f))
         return;
     const float settle = startScale + (1.0f - startScale) * HudDraw::EaseOut(k);
     const float scale = settle * (1.0f + drift * std::max(0.0f, time - delay));
     const Box box = HudDraw::Scaled(word, scale, word.x + word.width * 0.5f, word.y + word.height * 0.5f);
-    HudDraw::Whole(image, box, HudDraw::Ease(k));
+    HudDraw::Whole(image, box, HudDraw::Ease(k) * fade);
 }
 
-void DrawLose(const HIKARI::UiView& ui, const FightEndScreen& screen) {
+void DrawLose(const HIKARI::UiView& ui, const FightEndScreen& screen, const HudInput& input) {
     const float t = screen.endSeconds;
+    // やり直しの選びがある時は、選びが出る時刻から横帯と字を消していく（色の抜けと四隅の暗さは残す）。
+    const float fade =
+        input.retryMenu ? 1.0f - HudDraw::Ease(HudDraw::Progress(t, screen.retryMenuSeconds, kRetrySwapSeconds)) : 1.0f;
     const float gray = HudDraw::Progress(t, 0.0f, screen.deathGraySeconds);
     HIKARI::GameProjectUiBackdropRequest backdrop{};
     backdrop.sourceId = kBackdropSource;
@@ -79,10 +85,10 @@ void DrawLose(const HIKARI::UiView& ui, const FightEndScreen& screen) {
     backdrop.tint = {screen.deathDimColor.r, screen.deathDimColor.g, screen.deathDimColor.b, 1.0f};
     (void)ui.SubmitBackdrop(backdrop);
     HudDraw::Whole(screen.deathVignette, kScreen, HudDraw::Ease(gray));
-    DrawBand(screen, screen.deathBand, HudDraw::Progress(t, screen.deathBandDelay, screen.deathBandSeconds));
+    DrawBand(screen, screen.deathBand, HudDraw::Progress(t, screen.deathBandDelay, screen.deathBandSeconds), fade);
     const Box word{screen.deathWordX, screen.deathWordY, screen.deathWordWidth, screen.deathWordHeight};
     DrawWord(screen.deathWord, word, t, screen.deathWordDelay, screen.deathWordSeconds, screen.deathWordStartScale,
-             screen.deathWordDrift);
+             screen.deathWordDrift, fade);
 }
 
 // 字の絵が、叩きつけの瞬間に大きい所から 1 へ一気に縮んで決まり、その後ゆっくり大きくなる。
@@ -131,14 +137,19 @@ void DrawUncover(const HIKARI::UiView& ui, FightEndScreen& screen, float dt) {
         screen.uncover = kCoverNone;
 }
 
-// やり直す時刻に沈みきる覆い。沈み始めたら、次の場面が同じ色から明けるよう覚えておく。
+// やり直す時刻に沈みきる覆い。沈み始めたら、次の場面が同じ色から明けるよう覚えておく。やり直しの選びがある時は、
+// 選ばれた時に一度に覆う（選んだ後は、すぐ場面を読み直す）。タイトルに戻る時は、次の戦いの場面が明けから始まらない
+// よう覚えない。
 void DrawCover(const HIKARI::UiView& ui, const FightEndScreen& screen, const HudInput& input) {
     const bool lost = input.phase == FlowPhase::Lost;
     const float start = input.restartSeconds - screen.coverSeconds;
-    const float k = HudDraw::Progress(screen.endSeconds, start, screen.coverSeconds);
+    const float k = input.retryMenu ? (input.retryChosen ? 1.0f : 0.0f)
+                                    : HudDraw::Progress(screen.endSeconds, start, screen.coverSeconds);
     if (!(k > 0.0f))
         return;
     Cover(ui, lost ? screen.deathCoverColor : screen.winCoverColor, HudDraw::Ease(k));
+    if (input.retryToTitle)
+        return;
     if (SessionMemory* memory = CurrentSessionMemory())
         memory->fightEndCover = lost ? kCoverLose : kCoverWin;
 }
@@ -161,7 +172,7 @@ void Draw(HIKARI::WorldView& world, HIKARI::ObjectView object, FightEndScreen& s
     }
     const HIKARI::UiView ui = world.GetUi();
     if (input.phase == FlowPhase::Lost) {
-        DrawLose(ui, screen);
+        DrawLose(ui, screen, input);
         FightEndSmoke::Watch(world, screen, input.dt);
     } else if (input.phase == FlowPhase::Won) {
         const bool covering = screen.endSeconds >= input.restartSeconds - screen.coverSeconds;

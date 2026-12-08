@@ -161,7 +161,8 @@
             "rollActionCancelFrame": 42,
             "rollFrames": 42,
             "sprintSpeed": 7.6,
-            "sprintStaminaPerSecond": 12.0
+            "sprintStaminaPerSecond": 12.0,
+            "staminaDelayFrames": 32
           },
           "type": "TD2_2.Player"
         },
@@ -294,9 +295,13 @@
               "$hikari.assetGuid": "e125c8dff410f1dd43a0d549ce2dd442"
             },
             "kamaeFrames": 20,
+            "kasumiStepDodgeLockSeconds": 3.0,
+            "kasumiStepDodgeMax": 3,
             "knifeMistBullet": true,
             "movesPath": "Boss/kasumi_bushi_moves_kujata.csv",
             "pierceDashRate": 3.0,
+            "poiseFlinchCooldownSeconds": 5.0,
+            "poiseFlinchShare": 0.4,
             "raiseFrames": 12,
             "ringEffect": {
               "$hikari.assetGuid": "d23ce9fd5ed7a272c1b504aeee2a3231"
@@ -687,7 +692,7 @@
             "trailEffect": {
               "$hikari.assetGuid": "281dcd4c8fd928f86c5454b9d5f63a0b"
             },
-            "windupFrames": 16
+            "windupFrames": 36
           },
           "type": "TD2_2.GourdShot"
         }
@@ -2347,6 +2352,101 @@
       "enabled": true,
       "id": 1000,
       "name": "Combat HUD",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "atlas": {
+              "$hikari.assetGuid": "2731a4a6826e73f0f4577aef1c74494a"
+            },
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る描質優先速度力尽きたタイトルにやり直すボス戦から第二三形態"
+          },
+          "type": "TD2_2.SpriteFont"
+        },
+        {
+          "id": 3,
+          "properties": {},
+          "type": "TD2_2.SettingsMenu"
+        },
+        {
+          "id": 4,
+          "properties": {
+            "titleScene": {
+              "$hikari.assetGuid": "aaed3b66bc23bb45d2f1cbb9f0b52d96"
+            }
+          },
+          "type": "TD2_2.RetryMenu"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 998,
+      "name": "Settings Screen",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "stageOneMusic": {
+              "$hikari.assetGuid": "20fc9dca261747529ee8cc4ca358b323"
+            },
+            "stageThreeMusic": {
+              "$hikari.assetGuid": "771ad141fe6c40f9bb65857e2cd2c556"
+            },
+            "stageTwoMusic": {
+              "$hikari.assetGuid": "9b71b983863547c89ea38892849cf3de"
+            }
+          },
+          "type": "TD2_2.BattleMusic"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 999,
+      "name": "Battle Music",
       "parent": null,
       "sourcePrefabId": "",
       "transform": {

@@ -1,0 +1,10 @@
+{
+  "displayName": "bgm_boss_second",
+  "guid": "9b71b983863547c89ea38892849cf3de",
+  "importSettings": {},
+  "importerId": "AudioAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Audio/bgm_boss_second.mp3",
+  "type": "Audio"
+}

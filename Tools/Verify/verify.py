@@ -318,7 +318,7 @@ SCENARIOS = {
     # 長い場面（only= に名前を書いた時だけ）。表の技を全部出す
     "moves": ("main", 7200, SEQUENCE, STURDY, False, "exact"),
     # フェーズの変わり目（確かめのダメージで 1 本目を空にする。技は出さない）
-    "shift": ("main", 900, dict(testDamageAtFrame=240, testDamageAmount=100000.0, testHoldStill=True, testMove="斜め切り下ろし",
+    "shift": ("main", 900, dict(testDamageAtFrame=240, testDamageAmount=100000.0, testHoldStill=True, testMove="横二連撃",
                                 testStartFrames=5000), STURDY, False, "exact"),
     # ふだんの戦い（行動ツリー。鎖で狙って一定の間隔で撃つ）
     "fight_main": ("main", 3600, None, STURDY, True, "loose"),
@@ -799,7 +799,7 @@ AIM_HEADER = "技,斬り,距離 m,狙いのずれ °,当たりの始め F,当た
 def probe(opts, folder, defaults):
     """ボスの reachProbe で測り、斬りごとの記録を返す：({(技, 斬り): {window, low, high, center, clip, clipFrames,
     fingerprint, hitStart, hitEnd, rows}}, 斬りの順)。rows は (距離, 当たる角度の区間, 高さを無視した区間, 文字, 文字)。"""
-    patch = dict(reachProbe=True, testMove="斜め切り下ろし", testHoldStill=True, testStartFrames=100000)
+    patch = dict(reachProbe=True, testMove="横二連撃", testHoldStill=True, testStartFrames=100000)
     patch.update(defaults)
     for key in ("reachProbeDistanceMin", "reachProbeDistanceMax", "reachProbeDistanceStep"):
         if key in opts:
@@ -901,7 +901,7 @@ def aim(opts):
 
 
 # aimcheck で流す技（滑って・突進して寄る剣の技。止まる距離の項目で、プレイヤーとの距離を決められるもの）。
-AIMCHECK_MOVES = ("斜め切り下ろし", "横二連撃", "突進横", "溜め横", "三連撃")
+AIMCHECK_MOVES = ("横二連撃", "突進横", "溜め横", "三連撃")
 AIMCHECK_DISTANCES = (2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0)
 
 

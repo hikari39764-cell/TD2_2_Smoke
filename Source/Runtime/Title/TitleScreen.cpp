@@ -11,6 +11,7 @@
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 #include "../Common/VfxPlayback.h"
+#include "../Settings/SettingsMenu.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
 
@@ -19,13 +20,19 @@ namespace {
 
 constexpr float kScreenWidth = 1920.0f;
 constexpr float kScreenHeight = 1080.0f;
-constexpr int kButtonCount = 2;
+constexpr int kButtonCount = 3;
 constexpr int kStartButton = 0;
-constexpr int kQuitButton = 1;
+constexpr int kSettingsButton = 1;
+constexpr int kQuitButton = 2;
+// はじめるの後の選びのボタン。
+constexpr int kTutorialButton = 0;
+constexpr int kBossButton = 1;
+constexpr int kBackButton = 2;
 // UI の入力（ProjectSettings/Input/ui.inputmap.json）。始めは切れているので、この画面の間だけ入れる。
 constexpr std::string_view kUiContext = "UI";
 constexpr std::string_view kNavigateAction = "UI.Navigate";
 constexpr std::string_view kSubmitAction = "UI.Submit";
+constexpr std::string_view kCancelAction = "UI.Cancel";
 // 上下の倒しを 1 回と数える深さ（倒しきりを 1）と、戻ったと見る深さ。
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
@@ -88,7 +95,13 @@ void DrawImage(const HIKARI::Texture& texture, float centerX, float centerY, flo
 float ButtonTextX(const TitleScreen& title) { return title.buttonLeftX + title.markWidth + title.markGap; }
 
 const std::string& ButtonText(const TitleScreen& title, int button) {
-    return button == kStartButton ? title.startText : title.quitText;
+    if (title.startMenu)
+        return button == kTutorialButton ? title.tutorialStartText
+               : button == kBossButton   ? title.bossStartText
+                                         : title.backText;
+    return button == kStartButton      ? title.startText
+           : button == kSettingsButton ? title.settingsText
+                                       : title.quitText;
 }
 
 float ButtonCenterY(const TitleScreen& title, int button) {
@@ -124,10 +137,16 @@ float FloodAlpha(const TitleScreen& title, float x) {
     return 1.0f - gone * gone * (3.0f - 2.0f * gone);
 }
 
-// はじめるを押した：次の場面に開幕の演出を頼み、煙を広げる効果を 1 度出す。
+// 始め方を選んだ：Play の覚え書きを初めからにして、次の場面に始め方を頼み、煙を広げる効果を 1 度出す。
+// チュートリアルからは開幕の演出を頼む。ボス戦からは、チュートリアルを終えたことにして（開幕の演出も流れない）、
+// ボスの島の戻り場所へ移すことを頼む（TutorialFlowSystem が読む）。
 void BeginStart(const TitleScreen& title) {
-    if (SessionMemory* memory = CurrentSessionMemory())
-        memory->openingPending = true;
+    if (SessionMemory* memory = CurrentSessionMemory()) {
+        *memory = SessionMemory{};
+        memory->openingPending = !title.fromBoss;
+        memory->tutorialDone = title.fromBoss;
+        memory->bossStartPending = title.fromBoss;
+    }
     if (!title.floodEffect.IsSet())
         return;
     const HIKARI::Entity at = title.floodAt.IsAlive() ? title.floodAt : title.Self();
@@ -144,11 +163,15 @@ void BeginStart(const TitleScreen& title) {
 void TitleScreen::OnStart() {
     selected = kStartButton;
     chosen = -1;
+    startMenu = false;
+    fromBoss = false;
     time = 0.0f;
     leaveTime = 0.0f;
     navigateHeld = false;
     left = false;
     SetUiInput(true);
+    if (music.IsSet() && !HIKARI::Audio::PlayMusic(music, musicFadeSeconds).IsPlaying())
+        GameLog::Warn("Title", "[TitleScreen] 曲を流せません");
     GameLog::Info("Title", "Start");
 }
 
@@ -162,7 +185,10 @@ void TitleScreen::Update(float dt) {
 
     // 選ぶ・押す（押した後と、始めに黒のまま待っている間は受けない）。
     const bool waiting = time < blackHoldSeconds;
-    if (chosen < 0 && !waiting) {
+    SettingsMenu* settings = Get<SettingsMenu>();
+    // 設定画面が開いている間は、後ろのボタンは受けない。
+    const bool covered = settings != nullptr && (settings->open || settings->openRequested);
+    if (chosen < 0 && !waiting && !covered) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
         if (!navigateHeld && std::abs(vertical) >= kNavigatePress) {
             navigateHeld = true;
@@ -173,6 +199,7 @@ void TitleScreen::Update(float dt) {
         }
         float pointerX = 0.0f, pointerY = 0.0f;
         const bool hasPointer = PointerAt(pointerX, pointerY);
+        int pressed = -1;
         for (int button = 0; button < kButtonCount; ++button) {
             const float boxLeft = buttonLeftX;
             const float boxTop = ButtonCenterY(*this, button) - buttonHeight * 0.5f;
@@ -181,15 +208,45 @@ void TitleScreen::Update(float dt) {
                 selected = button;
             // エンジンのボタンは押せる範囲にだけ使う（字は ttf ではなく、下で SpriteFont で描く）。
             if (HIKARI::Ui::Button("", boxLeft, boxTop, buttonWidth, buttonHeight))
-                chosen = button;
+                pressed = button;
         }
-        if (chosen < 0 && HIKARI::Input::Pressed(kSubmitAction))
-            chosen = selected;
-        if (chosen >= 0) {
-            selected = chosen;
-            GameLog::InfoBounded<96>("Title", "Choose button=%s", chosen == kStartButton ? "Start" : "Quit");
-            if (chosen == kStartButton)
+        if (pressed < 0 && HIKARI::Input::Pressed(kSubmitAction))
+            pressed = selected;
+        // はじめるの後の選びでは、取り消しの入力でも戻る。
+        if (pressed < 0 && startMenu && HIKARI::Input::Pressed(kCancelAction))
+            pressed = kBackButton;
+        if (pressed >= 0 && startMenu) {
+            GameLog::InfoBounded<96>("Title", "Choose button=%s",
+                                     pressed == kTutorialButton ? "FromTutorial"
+                                     : pressed == kBossButton   ? "FromBoss"
+                                                                : "Back");
+            if (pressed == kBackButton) {
+                startMenu = false;
+                selected = kStartButton;
+            } else {
+                selected = pressed;
+                chosen = kStartButton;
+                fromBoss = pressed == kBossButton;
+                // 画面を覆っていく間に曲も消す。
+                HIKARI::Audio::StopMusic(startLeaveSeconds);
                 BeginStart(*this);
+            }
+        } else if (pressed >= 0) {
+            selected = pressed;
+            GameLog::InfoBounded<96>("Title", "Choose button=%s",
+                                     pressed == kStartButton      ? "Start"
+                                     : pressed == kSettingsButton ? "Settings"
+                                                                  : "Quit");
+            if (pressed == kStartButton) {
+                startMenu = true;
+                selected = kTutorialButton;
+            } else if (pressed == kSettingsButton) {
+                if (settings != nullptr)
+                    settings->openRequested = true;
+            } else {
+                chosen = kQuitButton;
+                HIKARI::Audio::StopMusic(fadeOutSeconds);
+            }
         }
     } else if (chosen >= 0) {
         leaveTime += dt;
@@ -277,7 +334,7 @@ void TitleScreen::Update(float dt) {
         GameLog::Warn("Title", "[TitleScreen] はじめるで移る場面が空です");
         return;
     }
-    GameLog::InfoBounded<96>("Title", "Load scene=%s", startScene.guid);
+    GameLog::InfoBounded<96>("Title", "Load scene=%s fromBoss=%d", startScene.guid, static_cast<int>(fromBoss));
     HIKARI::Scene::Load(std::string_view(startScene.guid));
 }
 

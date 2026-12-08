@@ -1,6 +1,8 @@
 #include "BossTreeBrain.h"
 
 #include "BossFrame.h"
+#include "BossRules.h"
+#include "BossSelection.h"
 #include "../Common/GameLog.h"
 
 namespace Project_TD2_2 {
@@ -16,7 +18,20 @@ void BossTreeBrain::Attach() {
 
 void BossTreeBrain::OnIdle(BossBrainContext& context) { Think(context, BossBrainMoment::Idle); }
 
-void BossTreeBrain::OnActFinished(BossBrainContext& context) { Think(context, BossBrainMoment::ActFinished); }
+void BossTreeBrain::OnActFinished(BossBrainContext& context) {
+    Think(context, BossBrainMoment::ActFinished);
+    // 怯み跳びは体勢の判定（BossHealth）が始めるので、表のコンボをつなぐ木の節が走っていない。ここで引く。
+    Boss& boss = context.boss;
+    const BossMove* current = BossRules::GetMove(boss, BossRules::GetCurrentMove(boss));
+    if (boss.requestedMove >= 0 || current == nullptr || current->name != boss.poiseFlinchMove)
+        return;
+    const float roll = static_cast<float>(((boss.tick * 2654435761ull) >> 7) % 1000ull) / 1000.0f;
+    const BossSituation situation{context.phaseNumber, context.healthPercent, context.playerDistance};
+    const int next = BossSelection::PickCombo(boss, situation, roll, 0.0f);
+    if (next >= 0 && BossRules::RequestMove(boss, next, true))
+        GameLog::InfoBounded<128>("Boss", "FlinchCombo tick=%llu to=%s", static_cast<unsigned long long>(boss.tick),
+                                  BossRules::GetMove(boss, next)->name.c_str());
+}
 
 void BossTreeBrain::OnRecovery(BossBrainContext& context) { Think(context, BossBrainMoment::Recovery); }
 

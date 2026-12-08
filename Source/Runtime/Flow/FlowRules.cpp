@@ -24,6 +24,10 @@ bool IsBossDown(const FlowObservation& observation) {
 bool IsEngaged(const Flow& flow, const FlowObservation& observation) {
     if (!observation.bossPresent || observation.bossMaxHealth <= 0.0f)
         return false;
+    // 第三形態から始め直した時は、プレイヤーは雲の上（足が着かない）で、ボスは当たらない（HP が減らない）ので、
+    // 段だけで始まったとみる。
+    if (observation.bossStage >= 3)
+        return true;
     const bool isNear = observation.playerGrounded && observation.distanceToBoss >= 0.0f &&
                         observation.distanceToBoss <= flow.engageDistance;
     return isNear || observation.bossHealth < observation.bossMaxHealth;
@@ -54,7 +58,9 @@ const char* FlowRules::Step(Flow& flow, const FlowObservation& observation) {
         }
         if (IsEngaged(flow, observation)) {
             Enter(flow, FlowPhase::Fighting);
-            return observation.bossHealth < observation.bossMaxHealth ? "FirstHit" : "PlayerNear";
+            return observation.bossStage >= 3                           ? "StageThree"
+                   : observation.bossHealth < observation.bossMaxHealth ? "FirstHit"
+                                                                        : "PlayerNear";
         }
         return nullptr;
     case FlowPhase::Fighting:
