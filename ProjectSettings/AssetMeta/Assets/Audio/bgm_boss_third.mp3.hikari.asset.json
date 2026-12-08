@@ -1,0 +1,10 @@
+{
+  "displayName": "bgm_boss_third",
+  "guid": "771ad141fe6c40f9bb65857e2cd2c556",
+  "importSettings": {},
+  "importerId": "AudioAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Audio/bgm_boss_third.mp3",
+  "type": "Audio"
+}
