@@ -112,6 +112,8 @@ float Rate(const FinalEnding& ending) { return BossShowPlayback::ClampRate(endin
 bool WantsStart(const BossFrame& frame, const FinalEnding& ending, const Serpent& serpent) {
     if (frame.player == nullptr || !PlayerRules::IsRiding(*frame.player) || serpent.state.mode != SerpentMode::Chase)
         return false;
+    if (ending.endingStartWithChase)
+        return true;
     if (ending.testEndingAtSeconds > 0.0f && serpent.chase.seconds >= ending.testEndingAtSeconds)
         return true;
     return VectorMath::Length(VectorMath::Difference(serpent.state.headPosition, frame.playerCenter)) <=
@@ -394,7 +396,9 @@ void Start(BossFrame& frame, FinalEnding& ending, Serpent& serpent, HIKARI::Obje
 
     HIKARI::GameProjectSequencePlayOptions options = BossShowPlayback::PlayOptions(ending.endingPlaybackRate);
     Bindings bindings{};
-    const uint32_t bound = Bind(ending, serpentObject, CanBlendFromGameCamera(world, ending, startYaw), bindings);
+    // 追跡戦の始めから流す時は、続きの演出の最後のカットから、始めのカメラへ切って入る（ゲームのカメラからは混ぜない）。
+    const bool blendIn = !ending.endingStartWithChase && CanBlendFromGameCamera(world, ending, startYaw);
+    const uint32_t bound = Bind(ending, serpentObject, blendIn, bindings);
     options.bindings = bound > 0u ? bindings.data() : nullptr;
     options.bindingCount = bound;
     state.sequence = world.GetSequence().Play(std::string_view(ending.endingSequence.guid), options);

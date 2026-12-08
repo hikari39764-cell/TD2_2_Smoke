@@ -170,7 +170,7 @@ struct CloudMount : HIKARI::Component {
     // 騎乗中に地面に触れたら下向きの速さを捨てて少し上へ出し、起伏を滑るように越えます。
     static constexpr float groundSkimHoldSeconds = 0.2f;
     FIELD(float, boostSpeed, 32.0f, "ブーストの速さ (m/s)", HIKARI::Range(0.0f, 100.0f), HIKARI::Group("ブースト"),
-          HIKARI::Tip("Gameplay.Sprint（Shift／L3）を押している間、"
+          HIKARI::Tip("Gameplay.Sprint（Shift／RB）を押している間、"
                       "前後左右の入力があればブーストします。押した瞬間に弾き出し、その後はブーストの速さで安定します。"
                       "精力が尽きたら、入力を離すまでブーストしません。"))
     static constexpr float boostKickSpeed = 28.0f;   // 弾き出しの速さ (m/s。押した瞬間にここまで一気に上げる)
@@ -545,6 +545,9 @@ struct CloudMount : HIKARI::Component {
     float pourVfxIdle = 0.0f;
     // 外からの飛行の制限（第 3 段階の追跡戦の霧切れ・被弾の遅れ。毎 tick 入れ直される）。
     CloudMountExternal external{};
+    // 外から雲の流体の域を休ませる残り tick（第 3 段階の島の上の戦い：乗らない間は域を止め、域の数と GPU を空ける）。
+    // 入れた側が入れ直さなければ切れ、cloudKeepAlive どおりに出し直す。乗っている間・消えかけの間は止めない。
+    int parkTicks = 0;
     // 演出が描画のフレームごとに決める雲の根（第 3 段階の締めの演出。CloudMountVisuals が読む）：showRootFrame が
     // 今の描画のフレームの番号の間は、体の中心が showRootCenter にあるものとして雲を置き、向き（度。+Z が 0、+X が 90）
     // と旋回の傾き（度。右が下がる向きが正）もこれにする。固定 tick の体は少し遅れて付いて来るので、速く動く舞台の上で

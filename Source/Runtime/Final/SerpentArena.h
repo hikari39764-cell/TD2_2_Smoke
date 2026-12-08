@@ -23,8 +23,16 @@ void Leave(HIKARI::ObjectView object);
 bool Defeated(const Serpent& serpent);
 // HP を空にする（確かめ用）。
 void Empty(Serpent& serpent, uint64_t tick);
+// 頭を desired（長さ 1）へ回しながら、速さを targetSpeed へ寄せて 1 tick 進める（arenaTurnDegreesPerSecond に
+// turnScale を掛けた速さで回り、arenaAcceleration で速さを変える。swayMaxSpeed まで）。
+void Steer(Serpent& serpent, HIKARI::GameProjectFloat3 desired, float targetSpeed, float turnScale, float dt);
+// 見えている頭（煙の頭）の真ん中と口先：頭の位置（首の付け根）から、見る向きへ arenaFaceMeters・arenaSnoutMeters。
+HIKARI::GameProjectFloat3 FaceCenter(const Serpent& serpent);
+HIKARI::GameProjectFloat3 Snout(const Serpent& serpent);
 // HP の残り（0〜1。戦いの前は 1）。
 float HealthFraction(const Serpent& serpent);
+// 巻き付きの動き（天へ伸びる・螺旋・叩きつけ）の間か。
+bool Coiling(SerpentArenaMove move);
 const char* MoveName(SerpentArenaMove move);
 
 } // namespace SerpentArena

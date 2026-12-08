@@ -1,0 +1,14 @@
+{
+  "displayName": "GourdAwakenComet",
+  "guid": "058203129718af79c9a973ac33c8b29c",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/GourdAwakenComet.hvfx",
+  "type": "VfxEffect"
+}

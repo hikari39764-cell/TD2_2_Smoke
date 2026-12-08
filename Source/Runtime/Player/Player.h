@@ -78,6 +78,39 @@ struct PlayerCinematicRequest {
     // 演出の間、ゲームのカメラが向いておく点（ロックオンしていない時。戻った時にそちらを見ている）。
     HIKARI::GameProjectFloat3 focus{};
 };
+// 大きい相手（第 3 段階の大蛇）と戦う間の、ゲームのカメラの見せ方。相手の側が毎 tick 入れ直し、戦いが終われば
+// active を偽にする（PlayerRules::SetGiantLock）。ロック中は、ロックの見る点・距離・見上げ・画面の遊び・回る速さを
+// ここの値に替える（照準は対象の物体の位置のまま）。ロックしていない時は、画面の外で相手が技をためた時に、
+// カメラを少しそちらへ振り向ける（glance）。角度は度。
+struct PlayerGiantLock {
+    bool active = false;
+    // カメラが向く点（ロックの見る点の代わり）。
+    HIKARI::GameProjectFloat3 aimPoint{};
+    // 軸から視点までの距離 (m)、軸を上げる高さ (m)、見る向きだけの見上げ、見下ろしの基準、見上げの限度（負）、
+    // 対象が高い時に見上げる割合、縦の画角（0 は変えない）。
+    float distance = 7.0f;
+    float rise = 0.8f;
+    float lookUp = 4.0f;
+    float pitch = 10.0f;
+    float minPitch = -15.0f;
+    float pitchFollow = 0.6f;
+    float fov = 0.0f;
+    // 画面の遊び（外側・プレイヤーへ寄る側・遊びなしで追う境。画面の幅の割合）と、遊びで残してよい最大の角。
+    float deadZone = 0.08f;
+    float deadZoneInner = 0.0f;
+    float softZone = 0.2f;
+    float deadZoneMaxAngle = 10.0f;
+    // 対象の向きへ回るならし（秒）と速さの上限（度/秒）。holdYaw の間は向きを変えない（真上を通る・縁の下に隠れた）。
+    float yawSeconds = 0.3f;
+    float yawMaxSpeed = 160.0f;
+    bool holdYaw = false;
+    // ロックしていない時の振り向け：向ける点、強さ（0〜1。0 は振り向けない）、向ける角の上限、ならし（秒）。
+    HIKARI::GameProjectFloat3 glancePoint{};
+    float glance = 0.0f;
+    float glanceDegrees = 25.0f;
+    float glanceSeconds = 0.5f;
+};
+
 // 照準補助の候補（ボスの側が渡す）を置いておける数。
 inline constexpr size_t kPlayerLockCandidateCapacity = 8;
 
@@ -102,7 +135,7 @@ struct Player : HIKARI::Component {
 
     FIELD(float, maxHealth, 100.0f, "最大 HP", HIKARI::Range(1.0f, 10000.0f), HIKARI::Group("移動と体力"))
     FIELD(float, moveSpeed, 3.8f, "歩く速さ (m/s)", HIKARI::Range(0.0f, 50.0f))
-    FIELD(float, sprintSpeed, 5.2f, "走る速さ (m/s、Shift／L3 を押している間)", HIKARI::Range(0.0f, 50.0f))
+    FIELD(float, sprintSpeed, 5.2f, "走る速さ (m/s、Shift／RB を押している間)", HIKARI::Range(0.0f, 50.0f))
     // 走っている間に使う精力（/秒）。走っている間は回復せず、止めてから staminaDelayFrames 待って回復する。
     FIELD(float, sprintStaminaPerSecond, 12.0f, "走っている間のスタミナ消費 (/s)", HIKARI::Range(0.0f, 1000.0f),
           HIKARI::Tip("走っている間はスタミナが回復しません。尽きたら、走る入力を離して押し直すまで歩きます。"
@@ -348,6 +381,11 @@ struct Player : HIKARI::Component {
     static constexpr float lockMarkerOpacity = 0.75f; // 不透明度 (0 で出さない)
     FIELD(HIKARI::Color, lockMarkerColor, (HIKARI::Color{1.0f, 0.93f, 0.82f, 1.0f}), "色",
           HIKARI::Group("ロックオン：印"))
+    FIELD(HIKARI::Texture, lockMarkerImage, {}, "印の絵（空ならひし形を描く）",
+          HIKARI::Tip("絵がある時は色を掛けず、絵の色のまま出します。大きさは lockMarkerImageSize。"))
+    FIELD(float, lockMarkerImageSize, 64.0f, "絵の大きさ (画素、1920×1080 の画面で)", HIKARI::Range(0.0f, 256.0f))
+    FIELD(float, lockMarkerBreathRate, 0.5f, "不透明度から 1 までをゆっくり行き来する回数 (1 秒に。0 で一定)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
     // カメラ。姿勢は PlayerCamera が作る（Gameplay Camera の CameraFollow の値は使わない。画角だけカメラの値）。
     // 軸＝体の中心から cameraPivotHeight 上の点。視点は軸から cameraDistance 後ろ、cameraPitch だけ見下ろす。
     FIELD(float, cameraDistance, 6.0f, "軸から視点までの距離 (m)", HIKARI::Range(0.5f, 30.0f), HIKARI::Group("カメラ"),
@@ -602,6 +640,8 @@ struct Player : HIKARI::Component {
     // 出したロックの印の位置（1920×1080 の画面の画素。出していない時は負）。確かめの記録（cameraTrace）用。
     float lockMarkerX = -1.0f;
     float lockMarkerY = -1.0f;
+    // ロックの印の呼吸の時計（秒。出している間だけ進む）。
+    float lockMarkerClock = 0.0f;
     // カメラの見ている向き（見上げ・見下ろしを含む単位ベクトル。揺れ・肩越しのずらしは含まない）。
     // 筋斗雲が進む向きに使う。
     HIKARI::GameProjectFloat3 cameraLook{0.0f, 0.0f, 1.0f};
@@ -624,6 +664,8 @@ struct Player : HIKARI::Component {
     PlayerCameraShape cameraShapeVelocity{};
     bool cameraShaped = false;
     float cameraReleaseSeconds = 0.4f;
+    // 大きい相手と戦う間の見せ方（相手の側が毎 tick 入れる）。
+    PlayerGiantLock giantLock{};
     // 確かめ用（cameraTrace）：前のフレームに出した視点。GetControlPose は前のフレームに解決した姿勢を返すので、
     // その差が揺れなどの補正の大きさ。
     HIKARI::GameProjectFloat3 cameraTraceEye{};

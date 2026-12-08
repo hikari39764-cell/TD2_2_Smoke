@@ -16,8 +16,8 @@ namespace Project_TD2_2 {
 // 煙の管の輪の数の上限：体（頭の先から尾の先まで）と、霧の塊 1 つ。
 inline constexpr size_t kSerpentRingCapacity = 160;
 inline constexpr size_t kSerpentPuffRingCapacity = 24;
-// 同時に描く管の数の上限（体 1 つ + 霧の塊）。
-inline constexpr size_t kSerpentPuffCapacity = 6;
+// 同時に描く管の数の上限（体 1 つ + 霧の塊と、目の光だけの短い管）。
+inline constexpr size_t kSerpentPuffCapacity = 7;
 inline constexpr size_t kSerpentTubeCapacity = 1 + kSerpentPuffCapacity;
 inline constexpr size_t kSerpentRingPool = kSerpentRingCapacity + kSerpentPuffCapacity * kSerpentPuffRingCapacity;
 // 雷の折れ線の点の数の上限（全部の雷を合わせて）。

@@ -13,6 +13,7 @@
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdShotComponent.h"
+#include "../Gourd/GourdShotRules.h"
 #include "../Gourd/GourdSystem.h"
 #include "Player.h"
 #include "PlayerLookCinematic.h"
@@ -48,6 +49,11 @@ constexpr float kSlideEndSlackSeconds = 0.1f;
 // 上半身の重ねが同じクリップのまま、1 フレームでこれより進みが跳んだら（連射をやめた・振り直しの初めへ戻るなど）、
 // 前の姿から寄せる（ふつうの進みは前隙の速い所でも 1 フレーム 0.08 ほど）。
 constexpr float kLayerJumpTime = 0.12f;
+// 地上で吸う間の手応え：吸えている速さ・斬撃を引き込む度合いをならす長さ（秒）、噛んだ・呑み込んだ時に弾くばねの
+// 収まり（1 未満。少し揺れ返す）、弾きを胸（leanUpperNode）が受け持つ割合（残りは腰の上）。
+constexpr float kAbsorbPullSeconds = 0.15f;
+constexpr float kAbsorbKickDamping = 0.45f;
+constexpr float kAbsorbKickUpperShare = 0.65f;
 
 constexpr Quat kIdentity{0.0f, 0.0f, 0.0f, 1.0f};
 
@@ -186,17 +192,104 @@ void TrackMotion(PlayerLook& look, Vec3 position, float dt) {
     look.lastVelocity = look.velocity;
 }
 
+// 地上で吸う間の脚（c-50970a）：脚の向きを世界に残し（腰のひねり look.twist ＝ 脚の向き − 模型の向き。上半身は
+// ApplySway が背骨 3 本で模型の向きへ戻す）、差が absorbStepStartDegrees を超えるか歩いたら踏み替え（look.stepping。
+// StepClips が足踏みのクリップにする）、absorbStepTurnSpeed で模型の向きへ追う。modelYaw は描いている模型の向き
+// （体の向きと、向きの跳びで模型を残している角度。度。左が正）。
+void StepAbsorbLegs(PlayerLook& look, float modelYaw, float speed, bool pushing, float dt) {
+    if (!look.stanceLegs) {
+        look.stanceLegs = true;
+        look.legYaw = WrapDegrees(modelYaw + look.twist);
+        look.stepping = false;
+        look.stepTime = 0.0f;
+    }
+    look.backward = false;
+    float twist = WrapDegrees(look.legYaw - modelYaw);
+    const bool moving = pushing && speed > look.absorbStepMoveSpeed;
+    if (!look.stepping && (moving || std::fabs(twist) > look.absorbStepStartDegrees)) {
+        look.stepping = true;
+        look.stepTime = 0.0f;
+    }
+    if (look.stepping) {
+        look.stepTime += dt;
+        const float turn = look.absorbStepTurnSpeed * dt;
+        twist = twist > 0.0f ? std::max(0.0f, twist - turn) : std::min(0.0f, twist + turn);
+        if (!moving && std::fabs(twist) <= look.absorbStepEndDegrees && look.stepTime >= look.absorbStepMinSeconds)
+            look.stepping = false;
+    }
+    twist = std::clamp(twist, -look.absorbTwistMax, look.absorbTwistMax);
+    look.legYaw = WrapDegrees(modelYaw + twist);
+    look.twist = twist;
+}
+
+// 減衰のあるばねを、止まった所から速さ v で弾いた時の、いちばん振れた角度が peak になる v（度/秒）。
+float KickVelocity(float peak, float hz) {
+    const float w = kTau * hz;
+    const float z = kAbsorbKickDamping;
+    const float d = std::sqrt(1.0f - z * z);
+    return peak * w / std::exp(-z / d * std::atan2(d, z));
+}
+
+// 吸う力の手応え（c-50970a）：吸えている速さで胸を前へ引かれ、腰の上で後ろへ堪え、細かく震える。斬撃を引き込む間は
+// 強く。噛んだ時は胸を前へ、呑み込んだ時は後ろへ弾く（ばね。吸うのをやめても収まるまで残る）。ApplySway が
+// このフレームの傾きに足す。
+void StepAbsorbReaction(PlayerLook& look, const Gourd* gourd, bool absorbing, float dt) {
+    float intake = 0.0f;
+    float slash = 0.0f;
+    if (gourd != nullptr) {
+        if (absorbing) {
+            intake = VectorMath::Clamp01(gourd->intakeRate / std::max(0.1f, gourd->absorbFullIntake));
+            slash = VectorMath::Clamp01(gourd->pullBlend);
+        }
+        if (!look.absorbSeen) {
+            look.absorbSeen = true;
+            look.biteSeen = gourd->biteCount;
+            look.gulpSeen = gourd->catchCount;
+        }
+        if (gourd->biteCount > look.biteSeen)
+            look.absorbKick.velocity += KickVelocity(look.absorbBiteKick, look.absorbKickHz);
+        if (gourd->catchCount > look.gulpSeen)
+            look.absorbKick.velocity -= KickVelocity(look.absorbGulpKick, look.absorbKickHz);
+        look.biteSeen = gourd->biteCount;
+        look.gulpSeen = gourd->catchCount;
+    }
+    look.absorbPull = VectorMath::Approach(look.absorbPull, intake, kAbsorbPullSeconds, dt);
+    look.absorbSlash = VectorMath::Approach(look.absorbSlash, slash, kAbsorbPullSeconds, dt);
+    StepSpring(look.absorbKick, 0.0f, look.absorbKickHz, kAbsorbKickDamping, dt);
+    // 震えの時計は吸う間だけ進める（大きくなりすぎないよう、震えの周期の倍で回す）。
+    const float period = 100.0f / std::max(1.0f, look.absorbShakeHz);
+    look.shakeClock = absorbing ? std::fmod(look.shakeClock + dt, period) : 0.0f;
+    const float shake = look.absorbShakeDegrees * look.absorbPull + look.absorbSlashShake * look.absorbSlash;
+    const float w = kTau * look.absorbShakeHz * look.shakeClock;
+    const float kick = look.absorbKick.angle;
+    look.absorbUpperPitch = look.absorbPullForward * look.absorbPull + look.absorbSlashPull * look.absorbSlash +
+                            kick * kAbsorbKickUpperShare +
+                            shake * (0.6f * std::sin(w) + 0.4f * std::sin(1.73f * w + 1.3f));
+    look.absorbLowerPitch =
+        -look.absorbStrainBack * (look.absorbPull + look.absorbSlash) + kick * (1.0f - kAbsorbKickUpperShare);
+    look.absorbUpperRoll = shake * 0.7f * (0.6f * std::sin(1.19f * w + 2.1f) + 0.4f * std::sin(2.31f * w + 0.4f));
+}
+
 // ロックオン中の足運び：走る入力なしでロックオンし、歩き・走りの帯で進んでいる間は、体の向き（bodyRotation）から
 // 移動の入力の向きへの角度で、腰のひねり（twist）と後ろ歩きにするか（backward）を決める（測った速さの向きは、
 // のけぞりの押し戻しなどが混ざって動き出しに揺れるので使わない。入力を離して止まりかけの間は前のまま）。
 // 回復の間（ゆっくり歩ける）も後ろ歩きにするかは決めるが、腰はひねらない（回復の重ねは上半身の向きをクリップのまま
 // 保つ入れ方なので、背骨で戻すと上半身がずれるおそれがある）。ほかの時はひねりを戻す（回避・食らった動きの間はすぐ 0）。
-void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool riding, float speed, float dt) {
+// 地上で吸う間（stance）は StepAbsorbLegs が脚を決める。
+void StepStride(PlayerLook& look, const Player& player, Quat bodyRotation, bool riding, float speed, bool stance,
+                float modelYaw, float dt) {
+    const bool pushingNow = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
+    if (stance) {
+        StepAbsorbLegs(look, modelYaw, speed, pushingNow, dt);
+        return;
+    }
+    look.stanceLegs = false;
+    look.stepping = false;
     const PlayerState state = PlayerRules::GetState(player);
     const bool healing = state == PlayerState::Heal;
     const bool active = player.lockedOn && !player.sprinting && !riding && (state == PlayerState::Normal || healing) &&
                         look.pose == kPoseNone && speed > std::max(0.0f, look.moveStartSpeed - look.switchMargin);
-    const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
+    const bool pushing = pushingNow;
     float target = look.twist;
     if (active && pushing) {
         const Vec3 local = Rotate(Conjugate(bodyRotation), player.moveInput);
@@ -371,14 +464,31 @@ void StepPose(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLoo
 // クリップは挟まない（挟むと、混ぜの途中で次の混ぜが始まって姿が跳ぶ）：動き出す時は、入力が目指す速さ（wanted）が
 // 走りなら待機から直に走りへ。走りから歩きへ落とすのは、入力が歩きの速さを目指している時だけ（入力を離して止まる
 // 途中は走りのまま待機へ）。
+// 地上で吸う間（stance）は、帯のクリップの代わりに踏ん張る構え・足踏み（look.stepping の間）を流す。抜けたら帯の
+// クリップへ混ぜて戻す。
 void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const Player& player,
-               bool grounded, bool riding, float speed, float dt) {
+               bool grounded, bool riding, float speed, bool stance, float dt) {
     if (!look.started) {
         look.started = PlayClip(animation, handle, look, look.idleClip, 0.0f, true);
         look.band = 0;
     }
     const bool pushing = std::hypot(player.moveInput.x, player.moveInput.z) > PlayerMotion::kMoveInputDeadZone;
     StepPose(animation, handle, look, player, grounded, !pushing && !riding);
+    if (look.pose == kPoseNone && stance) {
+        look.dodgeLeft = 0.0f;
+        look.stopLeft = 0.0f;
+        look.stopFromSlide = false;
+        look.runHeld = 0.0f;
+        const bool stepOk = !look.absorbStepClip.empty() && look.failedClip != look.absorbStepClip;
+        const std::string& clip = look.stepping && stepOk ? look.absorbStepClip : look.absorbBraceClip;
+        if (clip != look.playing && PlayClip(animation, handle, look, clip, look.absorbStanceBlendSeconds, true))
+            look.band = 0;
+        look.stanceOn = true;
+    } else if (look.stanceOn) {
+        look.stanceOn = false;
+        if (look.pose == kPoseNone)
+            look.playing.clear(); // 帯のクリップへ混ぜて戻す
+    }
     if (look.pose == kPoseNone && look.dodgeLeft > 0.0f) {
         // 回避の立ち上がり：動き出す・乗る・ほかの状態になったらやめて帯のクリップへ。流し終わりの手前で待機へ混ぜる。
         if (pushing || riding || player.state != PlayerState::Normal) {
@@ -393,7 +503,7 @@ void StepClips(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
             }
         }
     }
-    if (look.pose == kPoseNone && look.dodgeLeft <= 0.0f) {
+    if (look.pose == kPoseNone && look.dodgeLeft <= 0.0f && !look.stanceOn) {
         const float moveStop = std::max(0.0f, look.moveStartSpeed - look.switchMargin);
         const float runStop = std::max(moveStop, look.runStartSpeed - look.switchMargin);
         const float wanted =
@@ -481,12 +591,14 @@ void ApplySway(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLo
         look.swaySpine = ApplyModelRotation(animation, handle, look.upperBodyNode, back);
         look.twistApplied = look.twist != 0.0f;
     }
-    look.swayLower =
-        ApplyModelRotation(animation, handle, look.leanLowerNode,
-                           Multiply(back, PitchRoll(look.lean.angle * lowerShare, look.bank.angle * lowerShare)));
+    // 吸う力の手応え（StepAbsorbReaction が決めた角度）も足す。
+    look.swayLower = ApplyModelRotation(animation, handle, look.leanLowerNode,
+                                        Multiply(back, PitchRoll(look.lean.angle * lowerShare + look.absorbLowerPitch,
+                                                                 look.bank.angle * lowerShare)));
     look.swayUpper = ApplyModelRotation(
         animation, handle, look.leanUpperNode,
-        Multiply(back, PitchRoll(look.lean.angle * look.chestShare, look.bank.angle * look.chestShare)));
+        Multiply(back, PitchRoll(look.lean.angle * look.chestShare + look.absorbUpperPitch,
+                                 look.bank.angle * look.chestShare + look.absorbUpperRoll)));
 }
 
 // 攻撃のクリップの前隙の進み u（0〜1）を、クリップの進みへ：初めの attackCockShare で start から捻って引き（なめらかに）、
@@ -511,7 +623,7 @@ float FollowShape(const PlayerLook& look, float x) {
 // （撃つ瞬間に手が止まって見えないように）。
 float SwingEndSlope(const PlayerLook& look, const GourdShot& shot) {
     const float share = std::clamp(look.attackCockShare, 0.05f, 0.95f);
-    const float swingFrames = static_cast<float>(std::max(1, shot.windupFrames)) * (1.0f - share);
+    const float swingFrames = static_cast<float>(std::max(1, GourdShotRules::GetWindupFrames(shot))) * (1.0f - share);
     const float span = std::max(0.001f, look.attackReleaseTime - look.attackCockTime);
     const float follow = (1.0f - look.attackReleaseTime) * std::clamp(look.attackFollowPower, 1.0f, 10.0f) /
                          static_cast<float>(std::max(1, shot.recoveryFrames));
@@ -524,13 +636,14 @@ float AttackTime(const PlayerLook& look, const GourdShot& shot, float now) {
     const float start = std::clamp(look.attackStartTime, 0.0f, look.attackCockTime);
     const float slope = SwingEndSlope(look, shot);
     if (shot.phase == GourdShotPhase::Windup) {
-        const float u = (now - static_cast<float>(shot.beginTick)) / static_cast<float>(std::max(1, shot.windupFrames));
+        const float u = (now - static_cast<float>(shot.beginTick)) /
+                        static_cast<float>(std::max(1, GourdShotRules::GetWindupFrames(shot)));
         return WindupTime(look, VectorMath::Clamp01(u), start, slope);
     }
     // 前隙から撃った tick の、1 つ前の tick からの補間の間は、まだ前隙の終わり（撃つ所の手前。飛ばすと 1 フレームで
     // 振り出す）。連射の 2 発目からは、振り直しの終わりが撃つ所なので要らない。
     const float early = now - static_cast<float>(shot.lastShotTick);
-    const int windupFrames = std::max(1, shot.windupFrames);
+    const int windupFrames = std::max(1, GourdShotRules::GetWindupFrames(shot));
     if (early < 0.0f && shot.lastShotTick <= shot.beginTick + static_cast<uint64_t>(windupFrames))
         return WindupTime(look, VectorMath::Clamp01(1.0f + early / static_cast<float>(windupFrames)), start, slope);
     const float since = std::max(0.0f, early);
@@ -543,7 +656,8 @@ float AttackTime(const PlayerLook& look, const GourdShot& shot, float now) {
     const float phase = VectorMath::Clamp01(since / interval);
     if (interval < static_cast<float>(look.chainSwingMinFrames))
         return std::max(0.0f, release - look.chainPumpDepth * std::sin(phase * kTau * 0.5f));
-    const float swing = std::min(static_cast<float>(std::max(1, shot.windupFrames)), 0.6f * interval);
+    const float swing =
+        std::min(static_cast<float>(std::max(1, GourdShotRules::GetWindupFrames(shot))), 0.6f * interval);
     const float back = interval - swing;
     if (since < back)
         return Lerp(release, 1.0f, since / back);
@@ -805,6 +919,10 @@ float LayerClipSeconds(const PlayerLook& look, const std::string* clip) {
         return look.attackClipSeconds;
     if (clip == &look.absorbClip)
         return look.absorbClipSeconds;
+    if (clip == &look.absorbBraceClip)
+        return look.absorbBraceClipSeconds;
+    if (clip == &look.absorbDrawClip)
+        return look.absorbDrawClipSeconds;
     if (clip == &look.healClip)
         return look.healClipSeconds;
     return look.sheatheClipSeconds;
@@ -978,14 +1096,26 @@ float StepHealClock(PlayerLook& look, const Player& player, bool canTail, float 
 // ひょうたんの持ち方も決める：撃つ・吸う・抱えている間は両手の間（持ち替えは時間で）、回復と収める間はクリップの手の
 // 動きに合わせて、背中と手の持ち替え（look.carryTarget）と右手だけに置く度合い（look.rightHand）を進みで決める。
 // 手に持つかを返す。撃つ・吸う間か（ひょうたんの口を狙いへ向けるか）は look.aiming に残す。
+// 地上で吸う間（stance）は、ひょうたんが背中にあれば取り出すクリップを absorbDrawSeconds で流し（持ち替えはその進みで
+// 決める）、その後は踏ん張る構えのクリップを繰り返す。どちらも上半身の向きをクリップのまま保つ入れ方（下の体の脚は
+// 向きを追って残るので、腰に乗せると上半身が脚と一緒に回る）。
 bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, PlayerLook& look, const HeldGourd& held,
-                   bool free, bool shooting, bool absorbing, float healTime, float alpha, float dt) {
+                   bool free, bool shooting, bool absorbing, bool stance, float healTime, float alpha, float dt) {
     if (!free) {
         look.holdLeft = 0.0f;
     } else if (shooting || absorbing) {
         look.holdLeft = look.holdLingerSeconds;
     } else {
         look.holdLeft = std::max(0.0f, look.holdLeft - dt);
+    }
+    // 地上で吸い始めた時、ひょうたんが背中にあれば取り出す動きから（もう手に持っていれば構えから）。
+    const bool drawOk = !look.absorbDrawClip.empty() && look.failedClip != look.absorbDrawClip;
+    if (!absorbing || !stance) {
+        look.drawClock = -1.0f;
+        look.braceStart = 0.0f;
+    } else if (look.absorbClock <= 0.0f) {
+        look.drawClock = drawOk && look.carry < 0.5f ? 0.0f : -1.0f;
+        look.braceStart = 0.0f;
     }
     look.absorbClock = absorbing ? look.absorbClock + dt : 0.0f;
     const bool healing = healTime >= 0.0f;
@@ -1042,11 +1172,34 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
         // 描画は 1 つ前の tick の終わりから、いまの tick の終わりへ補間している。
         const float now = static_cast<float>(held.shot->processedTick) - 1.0f + VectorMath::Clamp01(alpha);
         time = AttackTime(look, *held.shot, now);
+    } else if (absorbing && stance) {
+        if (look.drawClock >= 0.0f) {
+            look.drawClock += dt * look.motionSpeed;
+            const float drawTime = look.drawClock / std::max(0.05f, look.absorbDrawSeconds);
+            if (drawTime < 1.0f) {
+                clip = &look.absorbDrawClip;
+                time = drawTime;
+                const float grab = look.absorbDrawGrabTime;
+                look.carryDriven = true;
+                look.carryTarget = Ramp(time, grab - std::max(0.0f, look.absorbDrawCarryWidth), grab);
+                rightTarget = 1.0f - Ramp(time, look.absorbDrawBothHandsTime, look.absorbDrawBothHandsTime + hands);
+            } else {
+                look.drawClock = -1.0f;
+                look.braceStart = look.absorbClock; // 取り出しの終わりは構えの初めの姿
+            }
+        }
+        if (look.drawClock < 0.0f) {
+            clip = &look.absorbBraceClip;
+            const float loop = std::max(0.1f, look.absorbBraceClipSeconds);
+            time = std::fmod(std::max(0.0f, look.absorbClock - look.braceStart) * look.motionSpeed, loop) / loop;
+        }
     } else if (absorbing) {
         clip = &look.absorbClip;
         const float loop = std::max(0.1f, look.absorbLoopSeconds);
         time = std::fmod(look.absorbClock, loop) / loop;
     }
+    // 上半身の向きをクリップのまま保つ入れ方：回復と、地上で吸う間の取り出し・構え。
+    const bool preserve = healing || clip == &look.absorbDrawClip || clip == &look.absorbBraceClip;
     StepRightHand(look, rightTarget, dt, look.gourdCarrySeconds);
     const float previousTime = look.layerTime;
     look.layerTime = VectorMath::Clamp01(time);
@@ -1054,24 +1207,34 @@ bool StepUpperBody(const HIKARI::AnimationView& animation, uint64_t handle, Play
     // 前の重ねからは混ぜられず下の体の姿から混ぜ直すので、手が一度下がって戻る）。撃った後に抱えている姿から収める
     // 動きへも混ぜない（収めるクリップの初めは、書き出しで攻撃の最初の姿へ寄せてある）。
     // 同じクリップのまま進みが大きく跳んだ時も同じく寄せる。
-    const bool switching = !look.layerClip.empty() && look.layerClip != *clip;
-    const bool jumped =
-        !look.layerClip.empty() && look.layerClip == *clip && std::fabs(look.layerTime - previousTime) > kLayerJumpTime;
+    // 取り出しの終わりから構えの初めへは、同じ姿なのでそのまま替える。構えの繰り返しの継ぎ目も跳びと見ない。
+    const bool seamless = clip == &look.absorbBraceClip && look.layerClip == look.absorbDrawClip;
+    const bool wrapped = clip == &look.absorbBraceClip && previousTime - look.layerTime > 0.5f;
+    const bool switching = !look.layerClip.empty() && look.layerClip != *clip && !seamless;
+    const bool jumped = !look.layerClip.empty() && look.layerClip == *clip && !wrapped &&
+                        std::fabs(look.layerTime - previousTime) > kLayerJumpTime;
     const bool caught =
         (switching || jumped) && look.layerCatchSeconds > 0.0f &&
-        BeginLayerCatch(animation, handle, look, *clip, LayerClipSeconds(look, clip), look.layerTime, healing);
-    const float blend =
-        caught || (clip == &look.sheatheClip && look.layerClip == look.attackClip) ? 0.0f : look.layerBlendSeconds;
+        BeginLayerCatch(animation, handle, look, *clip, LayerClipSeconds(look, clip), look.layerTime, preserve);
+    const float blend = caught || seamless || (clip == &look.sheatheClip && look.layerClip == look.attackClip)
+                            ? 0.0f
+                            : look.layerBlendSeconds;
     // 回復は、上半身の向きをクリップのまま保つ（待機の腰は斜めを向くので、腰に乗せると両手とひょうたんが横へずれる）。
     const bool placed =
-        healing ? animation.SetMaskedPoseLayerWithRootAlignment(
-                      handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, blend,
-                      HIKARI::GameProjectAnimationLayerRootAlignment::PreserveModelRotation)
-                : animation.SetMaskedPoseLayer(handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, blend);
-    if (placed)
+        preserve ? animation.SetMaskedPoseLayerWithRootAlignment(
+                       handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, blend,
+                       HIKARI::GameProjectAnimationLayerRootAlignment::PreserveModelRotation)
+                 : animation.SetMaskedPoseLayer(handle, *clip, look.upperBodyNode, look.layerTime, 1.0f, blend);
+    if (placed) {
         look.layerClip = *clip;
-    else if (clip == &look.sheatheClip)
+    } else if (clip == &look.sheatheClip) {
         look.failedClip = look.sheatheClip; // 模型に収めるクリップが無い：時間で背中へ戻す
+    } else if (clip == &look.absorbDrawClip) {
+        // 模型に取り出すクリップが無い：取り出さずに構え、時間で持ち替える。
+        look.failedClip = look.absorbDrawClip;
+        look.drawClock = -1.0f;
+        look.carryDriven = false;
+    }
     return look.carryDriven ? look.carryTarget > 0.0f : true;
 }
 
@@ -1237,8 +1400,17 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     HIKARI::GameProjectKinematicState kinematic{};
     const bool grounded = world.GetMotion().GetKinematicState(object.GetHandle().value, kinematic) &&
                           kinematic.groundState == HIKARI::GameProjectGroundState::OnGround;
-    StepStride(look, player, transform.rotation, riding, speed, dt);
-    StepClips(animation, handle, look, player, grounded, riding, speed, dt);
+    const HeldGourd held = FindGourd(object);
+    const bool shooting = held.shot != nullptr && held.shot->phase != GourdShotPhase::Idle;
+    const bool absorbing = held.gourd != nullptr && held.gourd->absorbPhase != GourdAbsorbPhase::Idle;
+    // 地上で吸う間の踏ん張り（通常の状態で、状態に合わせた動きを流していない間。模型に構えのクリップが無ければ使わない）。
+    const bool stanceOk = !look.absorbBraceClip.empty() && look.failedClip != look.absorbBraceClip;
+    const bool stance =
+        absorbing && stanceOk && !riding && state == PlayerState::Normal && look.pose == kPoseNone;
+    const float modelYaw = YawOf(transform.rotation) + look.turnApplied;
+    StepStride(look, player, transform.rotation, riding, speed, stance, modelYaw, dt);
+    StepClips(animation, handle, look, player, grounded, riding, speed, stance, dt);
+    StepAbsorbReaction(look, held.gourd, absorbing, dt);
 
     // 食らった時の動きの間は、加速で傾けない（吹っ飛びの急な止まりで体が倒れ込まないように）。
     const bool hit = look.pose != kPoseNone && look.pose != kPoseDodge;
@@ -1247,9 +1419,6 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     ApplySway(animation, handle, look, forward, left, riding, speed, dt);
 
     // ---- ひょうたんを持つ（上半身の重ねと、ひょうたんの置き場所）
-    const HeldGourd held = FindGourd(object);
-    const bool shooting = held.shot != nullptr && held.shot->phase != GourdShotPhase::Idle;
-    const bool absorbing = held.gourd != nullptr && held.gourd->absorbPhase != GourdAbsorbPhase::Idle;
     // 上半身の重ねを使える間：通常の状態と、筋斗雲に乗ったまま吸っている間（第 3 段階の追跡戦。吸うのをやめた後の、
     // 抱えたままの間と収める動きも含む）。
     const bool rideHolding = riding && (absorbing || look.holdLeft > 0.0f || look.sheatheClock >= 0.0f);
@@ -1264,7 +1433,8 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
     const float rightHandBefore = look.rightHand;
     bool holding = acting
                        ? PlayerLookCinematic::StepCarry(look, dt)
-                       : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, healTime, alpha, dt);
+                       : StepUpperBody(animation, handle, look, held, free, shooting, absorbing, look.stanceOn, healTime,
+                                       alpha, dt);
     if (showHolding) {
         look.rightHand = rightHandBefore;
         holding = HoldForShow(look, dt);
@@ -1332,14 +1502,15 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
             SocketWorld(animation, handle, bodyTransform, "Hips", extraWorld) ? rel(extraWorld) : Vec3{};
         HIKARI::GameProjectAnimationState clipState{};
         const float clipTime = animation.GetState(handle, clipState) ? clipState.normalizedTime : -1.0f;
-        GameLog::InfoBounded<1400>(
+        GameLog::InfoBounded<1700>(
             "PlayerLook",
             "[PlayerLook] clip=%s rate=%.2f speed=%.2f lean=%.1f bank=%.1f twist=%.1f back=%d hipYaw=%.0f chestYaw=%.0f pose=%d layer=%s layerTime=%.3f hold=%.2f "
             "carry=%.2f carryValid=%d sockets=%d handL=(%.2f,%.2f,%.2f) handR=(%.2f,%.2f,%.2f) back=(%.2f,%.2f,%.2f) "
             "gourd=(%.2f,%.2f,%.2f) gourdAxis=(%.2f,%.2f,%.2f) drink=%d head=(%.2f,%.2f,%.2f) foot=(%.3f,%.3f,%.3f) "
             "draw=(%.3f,%.3f,%.3f) torso=(%.3f,%.3f,%.3f) rh=%.2f cd=%d heal=%.1f sheathe=%.2f stop=%.2f/%d slide=%d "
             "pos=(%.3f,%.3f,%.3f) face=(%.3f,%.3f) footR=(%.3f,%.3f,%.3f) lag=%.1f catch=%.2f gdepth=%.3f gpush=%.3f "
-            "toeL=(%.3f,%.3f,%.3f) toeR=(%.3f,%.3f,%.3f) hips=(%.3f,%.3f,%.3f) clipT=%.3f",
+            "toeL=(%.3f,%.3f,%.3f) toeR=(%.3f,%.3f,%.3f) hips=(%.3f,%.3f,%.3f) clipT=%.3f stance=%d stepping=%d "
+            "legYaw=%.1f pull=%.2f slash=%.2f kick=%.1f upP=%.1f loP=%.1f drawC=%.3f",
             look.playing.c_str(), look.playRate, speed, look.lean.angle, look.bank.angle, look.twist,
             look.backward ? 1 : 0, hipYaw, chestYaw, look.pose, look.layerClip.empty() ? "-" : look.layerClip.c_str(),
             look.layerTime, look.holdLeft, look.carry, held.gourd != nullptr && held.gourd->carryValid ? 1 : 0,
@@ -1349,7 +1520,8 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, PlayerLook& look,
             look.stopFromSlide ? 1 : 0, player.stopSlideFrame, transform.position.x, transform.position.y,
             transform.position.z, facing.x, facing.z, footR.x, footR.y, footR.z, look.turnLag, look.catchLeft,
             look.gourdDepth, look.gourdPushed, toeL.x, toeL.y, toeL.z, toeR.x, toeR.y, toeR.z, hipsAt.x, hipsAt.y,
-            hipsAt.z, clipTime);
+            hipsAt.z, clipTime, look.stanceOn ? 1 : 0, look.stepping ? 1 : 0, look.legYaw, look.absorbPull,
+            look.absorbSlash, look.absorbKick.angle, look.absorbUpperPitch, look.absorbLowerPitch, look.drawClock);
     }
 }
 

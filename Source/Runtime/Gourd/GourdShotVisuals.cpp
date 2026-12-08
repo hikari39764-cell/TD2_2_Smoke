@@ -3,13 +3,17 @@
 #include <algorithm>
 #include <cmath>
 
+#include "HIKARI/Extend/World.h"
 #include "HIKARI/Project/VfxView.h"
 #include "../Common/FluidSubmit.h"
 #include "../Common/GameLog.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Common/VfxParameters.h"
+#include "../Common/ComponentLookup.h"
 #include "../Common/VfxPlayback.h"
+#include "GourdComponent.h"
+#include "GourdRules.h"
 #include "GourdShotRules.h"
 
 namespace Project_TD2_2 {
@@ -26,6 +30,15 @@ using VectorMath::kTau;
 // 弾が足元の霧を割る力の提出 ID（弾 1 つにつき左右 2 個）と、外向きに対する前向きの割合。
 constexpr uint64_t kWakeInstanceBase = 700;
 constexpr float kWakeForwardShare = 0.6f;
+// 溜めの間、足元の霧をひょうたんの口へ引き寄せる力の提出 ID と数、輪を置く高さ（口から下へ。m）、力の球の半径（輪の
+// 半径に対する倍率）、上向きの割合。
+constexpr uint64_t kChargePullBase = 900;
+constexpr int kChargePullCount = 6;
+constexpr float kChargePullDrop = 0.8f;
+constexpr float kChargePullSize = 0.9f;
+constexpr float kChargePullLift = 0.35f;
+// 最終段階（目覚めた砲撃）の間、砲撃の域の枠から引く数（大蛇の煙・場の霧と火の域が多く、描ける域は 1 フレーム 8 つまで）。
+constexpr size_t kAwakenReservedDomains = 1;
 
 void StopHandle(HIKARI::WorldView& world, GourdShot& shot, HIKARI::GameProjectVfxPlaybackHandle& handle) {
     if (handle.IsValid()) {
@@ -90,7 +103,8 @@ bool StopOldest(HIKARI::WorldView& world, GourdShot& shot) {
 }
 
 void MakeRoom(HIKARI::WorldView& world, GourdShot& shot, size_t incoming) {
-    const size_t budget = kGourdShotDomainBudget - std::min(shot.reservedDomains, kGourdShotDomainBudget - 1);
+    const size_t reserved = shot.reservedDomains + (GourdShotRules::IsAwakened(shot) ? kAwakenReservedDomains : 0u);
+    const size_t budget = kGourdShotDomainBudget - std::min(reserved, kGourdShotDomainBudget - 1);
     while (CountLiveDomains(world, shot) + incoming > budget) {
         if (!StopOldest(world, shot))
             return;
@@ -112,14 +126,53 @@ EffectChoice Choose(bool fire, const HIKARI::VfxAsset& normal, float normalScale
 }
 
 EffectChoice ChooseBurst(const GourdShot& shot, const GourdShotBurst& burst) {
+    // 目覚めた砲撃は、目覚めた砲撃の資産で出す（空なら、火弾の資産と倍率）。
     switch (burst.kind) {
     case GourdBurstKind::Muzzle:
-        return Choose(burst.fire, shot.muzzleEffect, shot.muzzleScale, shot.fireMuzzleEffect, shot.fireMuzzleScale);
+        // 火を吸った後の目覚めた砲撃は、炎の色の資産（空なら、ふだんの目覚めた砲撃の資産）。
+        if (burst.awakened && burst.fire && shot.awakenFireMuzzleEffect.IsSet())
+            return {&shot.awakenFireMuzzleEffect, shot.awakenMuzzleScale};
+        if (burst.awakened && shot.awakenMuzzleEffect.IsSet())
+            return {&shot.awakenMuzzleEffect, shot.awakenMuzzleScale};
+        return Choose(burst.fire || burst.awakened, shot.muzzleEffect, shot.muzzleScale, shot.fireMuzzleEffect,
+                      shot.fireMuzzleScale);
     case GourdBurstKind::Impact:
-        return Choose(burst.fire, shot.impactEffect, shot.impactScale, shot.fireImpactEffect, shot.fireImpactScale);
+        if (burst.awakened && burst.fire && shot.awakenFireImpactEffect.IsSet())
+            return {&shot.awakenFireImpactEffect, shot.awakenImpactScale};
+        if (burst.awakened && shot.awakenImpactEffect.IsSet())
+            return {&shot.awakenImpactEffect, shot.awakenImpactScale};
+        return Choose(burst.fire || burst.awakened, shot.impactEffect, shot.impactScale, shot.fireImpactEffect,
+                      shot.fireImpactScale);
     case GourdBurstKind::FireStart: break;
     }
     return {&shot.fireStartEffect, shot.fireStartScale};
+}
+
+// 目覚めた砲撃の粒子の爆風（砲口・命中）を 1 度鳴らす。流体の域を持たない資産なので、砲撃の域の枠は使わない。
+void PlayBlast(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, const GourdShotBurst& burst) {
+    const bool impact = burst.kind == GourdBurstKind::Impact;
+    // 火を吸った弾の命中は、炎の色の資産と倍率で出す（空なら、ふだんの資産）。
+    const bool flame = impact && burst.fire && shot.awakenFireImpactBlastEffect.IsSet();
+    const HIKARI::VfxAsset& asset = flame    ? shot.awakenFireImpactBlastEffect
+                                    : impact ? shot.awakenImpactBlastEffect
+                                             : shot.awakenMuzzleBlastEffect;
+    const float scale = (flame    ? shot.awakenFireImpactBlastScale
+                         : impact ? shot.awakenImpactBlastScale
+                                  : shot.awakenMuzzleBlastScale) *
+                        burst.scale;
+    if (burst.kind == GourdBurstKind::FireStart || !asset.IsSet() || scale <= 0.0f)
+        return;
+    HIKARI::GameProjectVfxPlayRequest play{};
+    play.asset = VfxPlayback::Reference(asset);
+    play.ownerObjectHandle = object.GetHandle().value;
+    play.transform.position = burst.position;
+    play.transform.scale = {scale, scale, scale};
+    play.randomSeed = static_cast<uint32_t>(shot.burstsPlayed) + 977u;
+    play.loopMode = HIKARI::GameProjectVfxLoopMode::OneShot;
+    auto& slot = shot.blastLive[shot.blastCursor++ % shot.blastLive.size()];
+    StopHandle(world, shot, slot);
+    slot = world.GetVfx().Play(play);
+    shot.vfxAccepted = slot.IsValid() && shot.vfxAccepted;
 }
 
 void UpdateEffect(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot,
@@ -156,14 +209,21 @@ void UpdateShell(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot&
     StopHandle(world, shot, projectile.staleShell);
     const bool lingering = !projectile.active && projectile.fadeFramesLeft > 0;
     // 火弾は、同じ入力（input.fly・input.flash）を持つ火弾用の資産で出す。弾 1 発に域 1 つなのは変わらない。
+    // 目覚めた弾は、同じ入力を持つ粒子の火の玉の資産で出す（速い弾に流体の域は付いて来られない）。
+    const bool comet = projectile.awakened && shot.awakenCometEffect.IsSet() && shot.awakenCometScale > 0.0f;
+    // 火を吸った目覚めた弾は、炎の色の資産で出す（空なら、ふだんの目覚めた弾の資産）。
+    const HIKARI::VfxAsset& cometAsset =
+        projectile.fire && shot.awakenFireCometEffect.IsSet() ? shot.awakenFireCometEffect : shot.awakenCometEffect;
     const EffectChoice effect =
-        Choose(projectile.fire, shot.shellEffect, shot.shellScale, shot.fireShellEffect, shot.fireShellScale);
+        comet ? EffectChoice{&cometAsset, shot.awakenCometScale}
+              : Choose(projectile.fire || projectile.awakened, shot.shellEffect, shot.shellScale,
+                       shot.fireShellEffect, shot.fireShellScale);
     if ((!projectile.active && !lingering) || !effect.asset->IsSet() || effect.scale <= 0.0f) {
         StopHandle(world, shot, projectile.shell);
         return;
     }
-    // 弾と炎が同じ速さで大きく薄くなるよう、弾の半径と濃さを炎に渡す。
-    const float scale = effect.scale * projectile.radius / std::max(shot.projectileRadius, 0.01f);
+    // 弾と炎が同じ速さで大きく薄くなるよう、弾の半径と濃さを炎に渡す（目覚めた弾は、大きさを変えない）。
+    const float scale = comet ? effect.scale : effect.scale * projectile.radius / std::max(shot.projectileRadius, 0.01f);
     HIKARI::GameProjectTransform transform{};
     transform.position = projectile.position;
     transform.rotation = VectorMath::RotationFromXAxis(projectile.direction);
@@ -178,9 +238,23 @@ void UpdateShell(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot&
 }
 
 void PlayBurst(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, const GourdShotBurst& burst) {
+    // 粒子の爆風は、流体の資産を出さない時（大蛇への命中）にも出す。
+    if (burst.awakened)
+        PlayBlast(world, object, shot, burst);
+    // 目覚めた弾の命中は、全画面の効果（当たった所から広がる屈折の輪）へも知らせる。
+    if (burst.awakened && burst.kind == GourdBurstKind::Impact) {
+        shot.awakenImpactAt = burst.position;
+        shot.awakenImpactHead = burst.head;
+        ++shot.awakenImpactSerial;
+    }
+    // 目覚めた砲撃の砲口の炎を出す時は、溜めの炎の域をすぐ止める（砲口・弾の域と重ねると、描ける域の数を超える）。
+    if (burst.awakened && burst.kind == GourdBurstKind::Muzzle) {
+        StopHandle(world, shot, shot.chargeVfx);
+        shot.chargeLinger = -1.0f;
+    }
     const EffectChoice effect = ChooseBurst(shot, burst);
     const float scale = effect.scale * burst.scale;
-    if (!effect.asset->IsSet() || scale <= 0.0f)
+    if (!burst.domain || !effect.asset->IsSet() || scale <= 0.0f)
         return;
     const bool impact = burst.kind == GourdBurstKind::Impact;
     HIKARI::GameProjectVfxPlayRequest play{};
@@ -204,6 +278,64 @@ void PlayBurst(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& s
     ++shot.burstsPlayed;
 }
 
+// 溜めの間、ひょうたんの口へ、光る霧の筋が流れ込む（進みに合わせて強まる）。演出（目覚めのカット）が頼んだフレームは、
+// その強さで流す。終わった後は、筋を止めて awakenChargeLingerSeconds だけ域を残す（残りが口へ吸われる）。域は使う間だけ
+// 出す（同時に描ける流体の域には上限がある）。
+void UpdateCharge(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, float dt) {
+    if (shot.igniteBurstPending) {
+        // 目覚めた瞬間：口から、目覚めた砲撃の砲口の炎を噴く（次のフレームに出る）。
+        shot.igniteBurstPending = false;
+        ComponentLookup::ForEachOnObject<Gourd>(object, [&](HIKARI::ObjectView, Gourd& gourd) {
+            GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, false, gourd.drawMouthPosition,
+                                         gourd.drawAimDirection, 1.0f, true, true);
+        });
+    }
+    const float gather = shot.showGather;
+    shot.showGather = 0.0f;
+    const bool charging = GourdShotRules::IsAwakened(shot) && GourdShotRules::IsWindingUp(shot);
+    const bool flowing = charging || gather > 0.0f;
+    if (flowing)
+        shot.chargeLinger = 0.0f;
+    else if (shot.chargeLinger >= 0.0f)
+        shot.chargeLinger += dt;
+    if (shot.chargeLinger < 0.0f || shot.chargeLinger > shot.awakenChargeLingerSeconds ||
+        !shot.awakenChargeEffect.IsSet() || shot.awakenChargeScale <= 0.0f) {
+        shot.chargeLinger = -1.0f;
+        StopHandle(world, shot, shot.chargeVfx);
+        return;
+    }
+    Vec3 mouth{};
+    Vec3 aim{0.0f, 0.0f, 1.0f};
+    bool found = false;
+    bool fire = false;
+    ComponentLookup::ForEachOnObject<Gourd>(object, [&](HIKARI::ObjectView, Gourd& gourd) {
+        mouth = gourd.drawMouthPosition;
+        aim = gourd.drawAimDirection;
+        fire = GourdRules::IsFireShot(gourd);
+        found = true;
+    });
+    if (!found)
+        return;
+    // 火を吸った後は、炎の色の資産で出す。出している途中で替わったら、出し直す。
+    const bool flame = fire && shot.awakenFireChargeEffect.IsSet();
+    if (flame != shot.chargeFire) {
+        StopHandle(world, shot, shot.chargeVfx);
+        shot.chargeFire = flame;
+    }
+    const float frames = static_cast<float>(std::max(1, GourdShotRules::GetWindupFrames(shot)));
+    const float progress =
+        VectorMath::Clamp01(static_cast<float>(shot.processedTick - shot.beginTick) / frames);
+    HIKARI::GameProjectTransform transform{};
+    transform.position = mouth;
+    transform.rotation = VectorMath::RotationFromXAxis(aim);
+    transform.scale = {shot.awakenChargeScale, shot.awakenChargeScale, shot.awakenChargeScale};
+    HIKARI::GameProjectVfxParameterOverrides parameters{};
+    VfxParameters::SetFloat(parameters, "input.on",
+                            VectorMath::Clamp01(std::max(charging ? 0.55f + 0.45f * progress : 0.0f, gather)));
+    UpdateEffect(world, object, shot, shot.chargeVfx, flame ? shot.awakenFireChargeEffect : shot.awakenChargeEffect,
+                 transform, parameters);
+}
+
 void SubmitFluid(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, uint32_t& total, uint64_t id,
                  HIKARI::GameProjectFluidInteractionKind kind, Vec3 position, float radius, float strength,
                  Vec3 direction = {}) {
@@ -222,7 +354,7 @@ void SubmitFluid(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot&
 } // namespace
 
 void GourdShotVisuals::QueueBurst(GourdShot& shot, GourdBurstKind kind, bool fire, Vec3 position, Vec3 direction,
-                                  float scale) {
+                                  float scale, bool awakened, bool domain, bool head) {
     // 予約は輪で持つ。あふれたら一番古い予約を捨てる（同時 8 弾の命中まで収まる）。
     auto& burst = shot.bursts[shot.burstCursor % kGourdBurstCapacity];
     ++shot.burstCursor;
@@ -234,6 +366,9 @@ void GourdShotVisuals::QueueBurst(GourdShot& shot, GourdBurstKind kind, bool fir
     burst.position = position;
     burst.direction = VectorMath::Normalize(direction, {0.0f, 1.0f, 0.0f});
     burst.scale = scale;
+    burst.awakened = awakened;
+    burst.domain = domain;
+    burst.head = head;
 }
 
 void GourdShotVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot) {
@@ -250,6 +385,7 @@ void GourdShotVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView objec
         PlayBurst(world, object, shot, burst);
         burst.pending = false;
     }
+    UpdateCharge(world, object, shot, std::max(0.0f, HIKARI::Extend::CurrentFrame().gameDt));
     shot.reservedDomains = 0;
     if (TraceInterval::Due(shot.traceEveryFrames, shot.processedTick)) {
         GameLog::InfoBounded<192>("GourdShot", "Effects tick=%llu sourceCount=%u bursts=%llu vfxAccepted=%d",
@@ -263,9 +399,33 @@ void GourdShotVisuals::Render(HIKARI::WorldView& world, HIKARI::ObjectView objec
     using Kind = HIKARI::GameProjectFluidInteractionKind;
     shot.fluidSubmissions = 0;
     if (shot.muzzlePending) {
-        SubmitFluid(world, object, shot, total, kMuzzleImpulseId, Kind::Impulse, shot.muzzlePosition, shot.muzzleRadius,
-                    shot.muzzleStrength, shot.muzzleDirection);
+        // 目覚めた砲撃は、足元の霧を大きく吹き飛ばす。
+        const float blast = shot.lastShotAwakened ? std::max(shot.awakenMuzzleFogScale, 0.0f) : 1.0f;
+        SubmitFluid(world, object, shot, total, kMuzzleImpulseId, Kind::Impulse, shot.muzzlePosition,
+                    shot.muzzleRadius * blast, shot.muzzleStrength * blast, shot.muzzleDirection);
         shot.muzzlePending = false;
+    }
+    // 目覚めた砲撃の溜め：足元の霧を、まわりから口へ引き寄せる（進むほど強く）。
+    if (shot.awakenChargePull > 0.0f && GourdShotRules::IsAwakened(shot) && GourdShotRules::IsWindingUp(shot)) {
+        Vec3 mouth{};
+        bool found = false;
+        ComponentLookup::ForEachOnObject<Gourd>(object, [&](HIKARI::ObjectView, Gourd& gourd) {
+            mouth = gourd.drawMouthPosition;
+            found = true;
+        });
+        const float frames = static_cast<float>(std::max(1, GourdShotRules::GetWindupFrames(shot)));
+        const float progress = VectorMath::Clamp01(static_cast<float>(shot.processedTick - shot.beginTick) / frames);
+        const float ring = std::max(shot.awakenChargePullRadius, 0.5f);
+        for (int k = 0; found && k < kChargePullCount; ++k) {
+            const float angle = kTau * static_cast<float>(k) / static_cast<float>(kChargePullCount);
+            const Vec3 outward{std::cos(angle), 0.0f, std::sin(angle)};
+            const Vec3 at = VectorMath::Add(mouth, VectorMath::Add(VectorMath::Scale(outward, ring),
+                                                                  Vec3{0.0f, -kChargePullDrop, 0.0f}));
+            const Vec3 inward = VectorMath::Normalize(
+                VectorMath::Add(VectorMath::Scale(outward, -1.0f), Vec3{0.0f, kChargePullLift, 0.0f}), outward);
+            SubmitFluid(world, object, shot, total, kChargePullBase + static_cast<uint64_t>(k), Kind::Force, at,
+                        ring * kChargePullSize, shot.awakenChargePull * (0.4f + 0.6f * progress), inward);
+        }
     }
     for (size_t i = 0; i < shot.projectiles.size(); ++i) {
         const auto& projectile = shot.projectiles[i];
@@ -325,6 +485,9 @@ void GourdShotVisuals::Stop(HIKARI::WorldView& world, GourdShot& shot) {
         StopHandle(world, shot, handle);
     for (auto& handle : shot.impactLive)
         StopHandle(world, shot, handle);
+    for (auto& handle : shot.blastLive)
+        StopHandle(world, shot, handle);
+    StopHandle(world, shot, shot.chargeVfx);
 }
 
 } // namespace Project_TD2_2

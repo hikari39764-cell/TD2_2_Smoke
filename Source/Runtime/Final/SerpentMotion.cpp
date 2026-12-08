@@ -1,6 +1,7 @@
 #include "SerpentMotion.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -48,6 +49,36 @@ constexpr float kEvadeDeadMeters = 4.0f;
 // 輪へ戻り始める距離の下限：戻る先に着いたと見なす距離（chaseLookAheadMeters）のこの倍。
 constexpr float kReturnStartOverArrive = 2.0f;
 constexpr float kTiny = 1e-5f;
+// 首の構え：曲線の長さを測る刻みの数と、取っ手の長さを解く回数。取っ手の長さの下限（頭と胸の距離に対する割合）と
+// 上限（首の長さに対する割合）。首が伸び切ったと見なす、頭と胸の距離（首の長さに対する割合）。構え始めの形から
+// 曲線へ移る秒。胸の進む向きを測る、後ろの長さ (m)。首にできる長さの下限 (m)。
+constexpr int kNeckSegments = 48;
+constexpr int kNeckSolveSteps = 14;
+constexpr float kNeckHandleLow = 0.2f;
+constexpr float kNeckHandleHigh = 0.9f;
+constexpr float kNeckTaut = 0.985f;
+constexpr float kNeckBlendSeconds = 0.35f;
+constexpr float kChestBackMeters = 4.0f;
+constexpr float kNeckMinMeters = 8.0f;
+// 首と胴の継ぎ目（胸）を丸める：継ぎ目の前後この長さ (m) の背骨の点を、隣とならす（継ぎ目で強く、端で 0）。ならしの
+// 広がり (m。大きいほど大きな半径で丸まる) と、ならす回数の上限。
+constexpr float kJoinSmoothMeters = 10.0f;
+constexpr float kJoinSmoothSigma = 3.5f;
+constexpr int kJoinSmoothMaxPasses = 24;
+// 首の構えを終えて首の形を跡へ写す時に、胸の所の角を丸める：胸の後ろの跡の点の数、首の胸寄りのならす点の数、
+// ならす回数。
+constexpr int kEndTrailPoints = 7;
+constexpr int kEndNeckPoints = 9;
+constexpr int kEndSmoothPasses = 12;
+// 頭の付け根の角を丸める：頭の真後ろの線へ寄せる首の点の数（頭に近いほど強く寄せる）、寄せた所と元の曲線の継ぎ目を
+// ならすために足す点の数、頭の先へ仮に延ばす点の数、ならす回数。
+constexpr int kHeadRoundPoints = 12;
+constexpr int kHeadRelaxExtra = 3;
+constexpr int kHeadAheadPoints = 3;
+constexpr int kHeadRelaxPasses = 4;
+// 伸び切った首に引きずられる胸が曲がれる、いちばん小さい半径 (m)。胸は進んでいた向きから少しずつ頭の方へ向きを変え、
+// 胴の通る跡に角を作らない。
+constexpr float kChestTurnRadius = 14.0f;
 
 // 頭が通った所を記録する間 (m)：演出と追跡戦の長い方の体が、記録の点の数に収まる間。
 float RecordSpacing(const Serpent& serpent) {
@@ -92,12 +123,41 @@ void Record(Serpent& serpent, Vec3 head) {
     }
 }
 
+// 首と胴の継ぎ目（頭から道のり joinArc の所）の前後の背骨の点を、隣とならして角を丸める。継ぎ目で強く、
+// kJoinSmoothMeters 離れた所で 0（そこから先の首の形と胴の跡は変えない）。回数は、点の間が変わっても同じ広がりになる数。
+void SmoothJoin(SerpentState& state, float joinArc, float spacing) {
+    if (spacing <= kTiny || state.spineCount < 5)
+        return;
+    const float center = joinArc / spacing;
+    const float half = kJoinSmoothMeters / spacing;
+    const int first = std::max(1, static_cast<int>(std::ceil(center - half)));
+    const int last = std::min(static_cast<int>(state.spineCount) - 2, static_cast<int>(std::floor(center + half)));
+    if (last < first)
+        return;
+    const float spread = kJoinSmoothSigma / spacing;
+    const int passes = std::clamp(static_cast<int>(std::lround(2.0f * spread * spread)), 1, kJoinSmoothMaxPasses);
+    for (int pass = 0; pass < passes; ++pass) {
+        Vec3 previous = state.spine[first - 1].position;
+        for (int i = first; i <= last; ++i) {
+            const float weight = VectorMath::Clamp01(1.0f - std::fabs(static_cast<float>(i) - center) / half);
+            const Vec3 here = state.spine[i].position;
+            const Vec3 middle = Lerp(previous, state.spine[i + 1].position, 0.5f);
+            state.spine[i].position = Lerp(here, middle, 0.5f * weight);
+            previous = here;
+        }
+    }
+}
+
 // 背骨：頭 → 記録の新しい順の折れ線を、頭から間ごとに取り直す。長さの上限で切り、尾の端は上限ちょうどに置く。
+// 首の構えの間は、頭と記録の間に首の曲線（頭の次の点 → 胸）が入る（記録の先頭は胸）。
 void BuildSpine(Serpent& serpent) {
     SerpentState& state = serpent.state;
     const SerpentTrail& trail = serpent.trail;
+    const SerpentNeckRuntime& neck = serpent.neck;
     const float cap = std::max(0.0f, serpent.lengthCap);
     const float spacing = SpineSpacing(serpent);
+    const size_t lead = neck.active ? kSerpentNeckPoints - 1 : 0;
+    const float chestAge = lead > 0 && trail.count > 0 ? std::max(0.0f, serpent.clock - Newest(trail, 0).time) : 0.0f;
     state.spine[0] = {state.headPosition, 0.0f};
     size_t count = 1;
     float walked = 0.0f;
@@ -105,27 +165,35 @@ void BuildSpine(Serpent& serpent) {
     Vec3 a = state.headPosition;
     float aAge = 0.0f;
     bool capped = false;
-    for (size_t i = 0; i < trail.count && !capped; ++i) {
-        const SerpentTrailPoint& point = Newest(trail, i);
-        const float bAge = std::max(0.0f, serpent.clock - point.time);
-        const float length = Length(Difference(point.position, a));
+    for (size_t i = 0; i < lead + trail.count && !capped; ++i) {
+        Vec3 b{};
+        float bAge = 0.0f;
+        if (i < lead) {
+            b = neck.points[i + 1];
+            bAge = chestAge * static_cast<float>(i + 1) / static_cast<float>(lead);
+        } else {
+            const SerpentTrailPoint& point = Newest(trail, i - lead);
+            b = point.position;
+            bAge = std::max(0.0f, serpent.clock - point.time);
+        }
+        const float length = Length(Difference(b, a));
         const float end = std::min(walked + length, cap);
         while (count < kSerpentSpineCapacity && nextArc <= end) {
             const float t = length > kTiny ? (nextArc - walked) / length : 1.0f;
-            state.spine[count++] = {Lerp(a, point.position, t), Lerp(aAge, bAge, t)};
+            state.spine[count++] = {Lerp(a, b, t), Lerp(aAge, bAge, t)};
             nextArc += spacing;
         }
         if (walked + length >= cap) {
             // 上限はこの区間の中：尾の端を上限ちょうどに置く。
             const float t = length > kTiny ? (cap - walked) / length : 1.0f;
-            a = Lerp(a, point.position, t);
+            a = Lerp(a, b, t);
             aAge = Lerp(aAge, bAge, t);
             walked = cap;
             capped = true;
             break;
         }
         walked += length;
-        a = point.position;
+        a = b;
         aAge = bAge;
     }
     // 尾の端（上限か、記録の最も古い点）を、最後に取った点から離れていれば足す。
@@ -133,6 +201,214 @@ void BuildSpine(Serpent& serpent) {
         state.spine[count++] = {a, aAge};
     state.spineCount = count;
     state.bodyLength = walked;
+    // 首の構えの間：首の曲線と胴の跡の継ぎ目（胸）の角を丸める。
+    if (neck.active)
+        SmoothJoin(state, neck.solved, spacing);
+}
+
+// ---- 首の構え
+
+// 3 次のベジェ曲線の上の点（t は 0〜1）。
+Vec3 Bezier(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, float t) {
+    const float u = 1.0f - t;
+    return Add(Add(Scale(p0, u * u * u), Scale(p1, 3.0f * u * u * t)),
+               Add(Scale(p2, 3.0f * u * t * t), Scale(p3, t * t * t)));
+}
+
+// 首の曲線の制御点：頭 → 頭の後ろへ出た点 → 胸の前へ出た点 → 胸。
+struct NeckCurve {
+    Vec3 p0{};
+    Vec3 p1{};
+    Vec3 p2{};
+    Vec3 p3{};
+};
+
+// 取っ手の長さ handle (m) の首の曲線。頭の後ろは見る向きの逆へ、胸は進む向きへ出て行く。どちらも lift だけ上へ起こし、
+// side だけ横へ互い違いに逃がす（頭を胸へ引くと、余った首が上と横へたわんで S 字になる）。胸で胴の向きから起き上がる
+// 角は、背骨を作る時に丸める（SmoothJoin。取っ手を寝かせて角を消すと、頭の後ろの山がきつく折れる）。
+NeckCurve CurveOf(const Serpent& serpent, float handle) {
+    const SerpentNeckRuntime& neck = serpent.neck;
+    const Vec3 up{0.0f, 1.0f, 0.0f};
+    const Vec3 head = serpent.state.headPosition;
+    const Vec3 back = Scale(Normalize(serpent.state.headForward, neck.chestForward), -1.0f);
+    const Vec3 across = Normalize(Cross(up, Difference(head, neck.chest)),
+                                  Normalize(Cross(up, neck.chestForward), Vec3{1.0f, 0.0f, 0.0f}));
+    const Vec3 outHead = Normalize(Add(Add(back, Scale(up, neck.lift)), Scale(across, neck.side)), back);
+    const Vec3 outChest =
+        Normalize(Add(Add(neck.chestForward, Scale(up, neck.lift)), Scale(across, -neck.side)), neck.chestForward);
+    return {head, Add(head, Scale(outHead, handle)), Add(neck.chest, Scale(outChest, handle)), neck.chest};
+}
+
+float CurveLength(const NeckCurve& curve) {
+    float length = 0.0f;
+    Vec3 a = curve.p0;
+    for (int k = 1; k <= kNeckSegments; ++k) {
+        const Vec3 b = Bezier(curve.p0, curve.p1, curve.p2, curve.p3,
+                              static_cast<float>(k) / static_cast<float>(kNeckSegments));
+        length += Length(Difference(b, a));
+        a = b;
+    }
+    return length;
+}
+
+// 折れ線 line（道のり arcs、点の数 count）を、道のりで等しく刻んだ kSerpentNeckPoints 個の点へ取り直す。
+void Resample(const Vec3* line, const float* arcs, size_t count, Vec3* out) {
+    const float total = arcs[count - 1];
+    size_t seg = 1;
+    for (size_t i = 0; i < kSerpentNeckPoints; ++i) {
+        const float target = total * static_cast<float>(i) / static_cast<float>(kSerpentNeckPoints - 1);
+        while (seg + 1 < count && arcs[seg] < target)
+            ++seg;
+        const float span = std::max(arcs[seg] - arcs[seg - 1], kTiny);
+        out[i] = Lerp(line[seg - 1], line[seg], VectorMath::Clamp01((target - arcs[seg - 1]) / span));
+    }
+}
+
+// 折れ線 line（count 点）を、隣とならす。weights が 0 の点は動かさない（両端はいつも動かさない）。
+void Relax(Vec3* line, const float* weights, int count, int passes) {
+    for (int pass = 0; pass < passes; ++pass) {
+        Vec3 previous = line[0];
+        for (int i = 1; i + 1 < count; ++i) {
+            const Vec3 here = line[i];
+            line[i] = Lerp(here, Lerp(previous, line[i + 1], 0.5f), 0.5f * weights[i]);
+            previous = here;
+        }
+    }
+}
+
+// 首の点の、頭の付け根の角を丸める。曲線は頭の後ろから lift の分だけ起き上がって出るので、頭の付け根に角ができる
+// （頭だけが首から折れて見える）。頭に近い点ほど強く、頭の真後ろ（見ている向きの逆）の線へ寄せ、寄せた所と元の曲線の
+// 継ぎ目をならす（頭と、頭の先へ仮に延ばした点は動かさない）。
+void RoundNeckHead(Serpent& serpent) {
+    SerpentNeckRuntime& neck = serpent.neck;
+    const int last = static_cast<int>(kSerpentNeckPoints) - 1;
+    const float step = std::max(neck.length / static_cast<float>(last), 0.1f);
+    const Vec3 head = neck.points[0];
+    const Vec3 forward = Normalize(serpent.state.headForward, Difference(neck.points[0], neck.points[1]));
+    const int reach = std::min(kHeadRoundPoints, last - 1);
+    for (int i = 1; i < reach; ++i) {
+        const float share = 1.0f - static_cast<float>(i) / static_cast<float>(reach);
+        const Vec3 behind = Add(head, Scale(forward, -step * static_cast<float>(i)));
+        neck.points[i] = Lerp(neck.points[i], behind, share * std::sqrt(share));
+    }
+    std::array<Vec3, kHeadAheadPoints + kHeadRoundPoints + kHeadRelaxExtra + 1> line{};
+    std::array<float, kHeadAheadPoints + kHeadRoundPoints + kHeadRelaxExtra + 1> weights{};
+    const int along = std::min(reach + kHeadRelaxExtra, last);
+    int count = 0;
+    for (int i = kHeadAheadPoints; i >= 1; --i)
+        line[count++] = Add(head, Scale(forward, step * static_cast<float>(i)));
+    line[count++] = head;
+    for (int i = 1; i <= along; ++i) {
+        weights[count] = VectorMath::Clamp01(static_cast<float>(along - i) / static_cast<float>(kHeadRelaxExtra));
+        line[count++] = neck.points[i];
+    }
+    Relax(line.data(), weights.data(), count, kHeadRelaxPasses);
+    for (int i = 1; i <= along; ++i)
+        neck.points[i] = line[kHeadAheadPoints + i];
+}
+
+// 首の構えを終える時：首の曲線と胴の跡の継ぎ目（胸）の角を丸める。胸の後ろの跡の点と首の点を 1 本につないで、胸の所を
+// いちばん強くならす（跡の点も動かす）。
+void RoundChestJoin(Serpent& serpent) {
+    SerpentTrail& trail = serpent.trail;
+    SerpentNeckRuntime& neck = serpent.neck;
+    const int last = static_cast<int>(kSerpentNeckPoints) - 1;
+    const auto trailIndex = [&trail](int back) {
+        return (trail.next + kSerpentTrailCapacity - 1 - static_cast<size_t>(back)) % kSerpentTrailCapacity;
+    };
+    std::array<Vec3, kEndTrailPoints + kEndNeckPoints + 1> line{};
+    std::array<float, kEndTrailPoints + kEndNeckPoints + 1> weights{};
+    const int behind = std::min(kEndTrailPoints, static_cast<int>(trail.count) - 1);
+    const int ahead = std::min(kEndNeckPoints, last - 1);
+    if (behind < 1 || ahead < 1)
+        return;
+    int count = 0;
+    for (int back = behind; back >= 1; --back)
+        line[count++] = trail.points[trailIndex(back)].position;
+    const int chest = count;
+    line[count++] = neck.points[last];
+    for (int i = 1; i <= ahead; ++i)
+        line[count++] = neck.points[last - i];
+    for (int i = 0; i < count; ++i) {
+        const float reach = static_cast<float>(i < chest ? behind : ahead);
+        weights[i] = VectorMath::Clamp01(1.0f - std::fabs(static_cast<float>(i - chest)) / reach);
+    }
+    Relax(line.data(), weights.data(), count, kEndSmoothPasses);
+    for (int back = behind; back >= 1; --back)
+        trail.points[trailIndex(back)].position = line[behind - back];
+    trail.points[trailIndex(0)].position = line[chest];
+    for (int i = 0; i <= ahead; ++i)
+        neck.points[last - i] = line[chest + i];
+}
+
+// 首の曲線を解く：曲線の長さが首の長さになる取っ手の長さを 2 分法で探し、道のりで等しく刻む。頭と胸が首の長さより
+// 離れていれば（伸び切り）、いちばん短い取っ手のほぼまっすぐな首にする。
+void SolveNeck(Serpent& serpent) {
+    SerpentNeckRuntime& neck = serpent.neck;
+    const float chord = Length(Difference(serpent.state.headPosition, neck.chest));
+    float low = std::max(kNeckHandleLow * chord, 0.5f);
+    float high = std::max(kNeckHandleHigh * neck.length, low);
+    float handle = low;
+    if (CurveLength(CurveOf(serpent, low)) < neck.length) {
+        if (CurveLength(CurveOf(serpent, high)) <= neck.length) {
+            handle = high;
+        } else {
+            for (int step = 0; step < kNeckSolveSteps; ++step) {
+                const float mid = 0.5f * (low + high);
+                if (CurveLength(CurveOf(serpent, mid)) < neck.length)
+                    low = mid;
+                else
+                    high = mid;
+            }
+            handle = 0.5f * (low + high);
+        }
+    }
+    const NeckCurve curve = CurveOf(serpent, handle);
+    std::array<Vec3, kNeckSegments + 1> fine{};
+    std::array<float, kNeckSegments + 1> arcs{};
+    fine[0] = curve.p0;
+    for (int k = 1; k <= kNeckSegments; ++k) {
+        fine[k] = Bezier(curve.p0, curve.p1, curve.p2, curve.p3,
+                         static_cast<float>(k) / static_cast<float>(kNeckSegments));
+        arcs[k] = arcs[k - 1] + Length(Difference(fine[k], fine[k - 1]));
+    }
+    Resample(fine.data(), arcs.data(), fine.size(), neck.points);
+    // 構え始めは、それまでの首の形（頭の通った跡）から移る。跡の頭の側は、今の頭へ寄せて使う。
+    if (neck.blendLeft > 0.0f) {
+        const float blend = VectorMath::Smoothstep(neck.blendLeft / kNeckBlendSeconds);
+        const Vec3 shift = Difference(curve.p0, neck.from[0]);
+        for (size_t i = 0; i < kSerpentNeckPoints; ++i) {
+            const float share = static_cast<float>(i) / static_cast<float>(kSerpentNeckPoints - 1);
+            neck.points[i] = Lerp(neck.points[i], Add(neck.from[i], Scale(shift, 1.0f - share)), blend);
+        }
+    }
+    neck.points[0] = curve.p0;
+    neck.points[kSerpentNeckPoints - 1] = curve.p3;
+    neck.handle = handle;
+    // 頭の付け根の角を丸める。首の長さ（胴との継ぎ目までの道のり）は、丸めた後の折れ線で測る。
+    RoundNeckHead(serpent);
+    float solved = 0.0f;
+    for (size_t i = 1; i < kSerpentNeckPoints; ++i)
+        solved += Length(Difference(neck.points[i], neck.points[i - 1]));
+    neck.solved = solved;
+}
+
+// 記録の先頭の所で、体が進む向き（先頭から kChestBackMeters 後ろの点から先頭へ。長さ 1）。lead は先頭の今の位置。
+Vec3 TrailForward(const SerpentTrail& trail, Vec3 lead, Vec3 fallback) {
+    for (size_t i = 0; i < trail.count; ++i) {
+        const Vec3 behind = Newest(trail, i).position;
+        if (Length(Difference(lead, behind)) >= kChestBackMeters || i + 1 == trail.count)
+            return Normalize(Difference(lead, behind), fallback);
+    }
+    return fallback;
+}
+
+// 胸を chest へ動かす（胴が後からたどる）。
+void MoveChest(Serpent& serpent, Vec3 chest) {
+    SerpentNeckRuntime& neck = serpent.neck;
+    neck.chest = chest;
+    Record(serpent, chest);
+    neck.chestForward = TrailForward(serpent.trail, chest, neck.chestForward);
 }
 
 // v を、単位方向 from を to へ回す最小の回転で回す。
@@ -361,13 +637,135 @@ void StepLoop(Serpent& serpent, Vec3 player, float distance, float dt, uint64_t 
 
 void ResetTrail(Serpent& serpent) {
     serpent.trail = {};
+    serpent.neck = {};
     SerpentState& state = serpent.state;
     state.spineCount = 1;
     state.spine[0] = {state.headPosition, 0.0f};
     state.bodyLength = 0.0f;
 }
 
+void EndNeck(Serpent& serpent) {
+    SerpentNeckRuntime& neck = serpent.neck;
+    if (!neck.active)
+        return;
+    // 首の曲線を、胸の側から頭へ記録へ写す（頭が先頭に戻り、胴は首のあった形をそのままたどる）。写す前に、胸の所の角を
+    // 丸める（丸めないと、角が跡に残り、胴がその角を尾まで順にたどる。頭の付け根は、首を解くたびに丸めてある）。
+    neck.active = false;
+    RoundChestJoin(serpent);
+    for (size_t i = kSerpentNeckPoints - 1; i-- > 0;)
+        Record(serpent, neck.points[i]);
+    neck = {};
+    BuildSpine(serpent);
+}
+
+bool BeginNeck(Serpent& serpent, float length) {
+    EndNeck(serpent);
+    SerpentTrail& trail = serpent.trail;
+    SerpentNeckRuntime& neck = serpent.neck;
+    const Vec3 head = serpent.state.headPosition;
+    if (trail.count < 2)
+        return false;
+    // 頭から length m 後ろの、記録の折れ線の上の点を胸にする。そこまでの折れ線が、構え始めの首の形。
+    std::array<Vec3, kSerpentTrailCapacity + 2> line{};
+    std::array<float, kSerpentTrailCapacity + 2> arcs{};
+    line[0] = head;
+    size_t points = 1;
+    size_t popped = trail.count;
+    Vec3 a = head;
+    float aTime = serpent.clock;
+    float walked = 0.0f;
+    bool found = false;
+    for (size_t i = 0; i < trail.count && !found; ++i) {
+        const SerpentTrailPoint& point = Newest(trail, i);
+        const float step = Length(Difference(point.position, a));
+        if (walked + step >= length) {
+            const float t = step > kTiny ? (length - walked) / step : 1.0f;
+            a = Lerp(a, point.position, t);
+            aTime = Lerp(aTime, point.time, t);
+            walked = length;
+            popped = i;
+            found = true;
+        } else {
+            walked += step;
+            a = point.position;
+            aTime = point.time;
+        }
+        line[points] = a;
+        arcs[points] = walked;
+        ++points;
+    }
+    // 体が首にできる長さより短い（現れたばかり）：構えない。
+    if (walked < kNeckMinMeters)
+        return false;
+    Resample(line.data(), arcs.data(), points, neck.from);
+    // 記録を胸までに切り詰め、胸を先頭にする。
+    trail.next = (trail.next + kSerpentTrailCapacity - popped) % kSerpentTrailCapacity;
+    trail.count -= popped;
+    Push(trail, a, aTime);
+    neck.active = true;
+    neck.length = walked;
+    neck.chest = a;
+    neck.chestForward = TrailForward(trail, a, Normalize(Difference(head, a), serpent.state.headForward));
+    neck.blendLeft = kNeckBlendSeconds;
+    neck.lift = 0.0f;
+    neck.side = 0.0f;
+    SolveNeck(serpent);
+    BuildSpine(serpent);
+    return true;
+}
+
+void PoseHead(Serpent& serpent, Vec3 position, Vec3 forward, float lift, float side, float dt) {
+    SerpentState& state = serpent.state;
+    SerpentNeckRuntime& neck = serpent.neck;
+    if (!neck.active) {
+        // 構えていない（体が短くて構えられなかった）：ふつうに置く。
+        const Vec3 velocity = dt > kTiny ? Scale(Difference(position, state.headPosition), 1.0f / dt) : Vec3{};
+        SetHead(serpent, position, velocity, dt);
+        return;
+    }
+    const Vec3 previous = state.headForward;
+    const Vec3 facing = Normalize(forward, previous);
+    state.speed = dt > kTiny ? Length(Difference(position, state.headPosition)) / dt : 0.0f;
+    state.headUp = CarryUp(serpent, state.headUp, previous, facing, dt);
+    state.headForward = facing;
+    state.headPosition = position;
+    neck.lift = lift;
+    neck.side = side;
+    // 伸び切った首は、胸を頭の方へ引きずる。
+    const Vec3 toHead = Difference(position, neck.chest);
+    const float distance = Length(toHead);
+    const float reach = neck.length * kNeckTaut;
+    const float dragged = std::max(distance - reach, 0.0f);
+    if (dragged > 0.0f) {
+        // 胸は、進んでいた向きから kChestTurnRadius の半径で頭の方へ向きを変えながら進む（まっすぐ頭へ引くと、頭が横へ
+        // 飛び出した時に、胴の通る跡に角ができる）。それで足りない分だけ、まっすぐ頭へ寄せる。
+        const Vec3 toward = Scale(toHead, 1.0f / distance);
+        const Vec3 heading =
+            VectorMath::TurnAtMost(Normalize(neck.chestForward, toward), toward, dragged / kChestTurnRadius, kTiny);
+        Vec3 chest = Add(neck.chest, Scale(heading, dragged));
+        const Vec3 rest = Difference(position, chest);
+        const float restLength = Length(rest);
+        if (restLength > reach && restLength > kTiny)
+            chest = Add(chest, Scale(rest, (restLength - reach) / restLength));
+        MoveChest(serpent, chest);
+    }
+    // 胴が進む速さ：首が伸び切って胸が引きずられた分だけ（頭だけが速く動く間は 0）。
+    state.bodySpeed = dt > kTiny ? dragged / dt : 0.0f;
+    neck.blendLeft = std::max(0.0f, neck.blendLeft - dt);
+    SolveNeck(serpent);
+    BuildSpine(serpent);
+}
+
+void AdvanceChest(Serpent& serpent, float meters) {
+    SerpentNeckRuntime& neck = serpent.neck;
+    if (!neck.active || meters <= 0.0f)
+        return;
+    MoveChest(serpent, Add(neck.chest, Scale(neck.chestForward, meters)));
+}
+
 void SetHead(Serpent& serpent, Vec3 position, Vec3 velocity, float dt) {
+    // 首の構えの途中でふつうの動きへ戻った時は、首の形を跡へ写してから進める。
+    EndNeck(serpent);
     SerpentState& state = serpent.state;
     const float speed = Length(velocity);
     const Vec3 previous = state.headForward;
@@ -376,6 +774,7 @@ void SetHead(Serpent& serpent, Vec3 position, Vec3 velocity, float dt) {
     state.headForward = forward;
     state.headPosition = position;
     state.speed = speed;
+    state.bodySpeed = speed;
     Record(serpent, position);
     BuildSpine(serpent);
 }

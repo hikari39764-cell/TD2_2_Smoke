@@ -18,8 +18,11 @@ void Begin(Serpent& serpent);
 float CircleSpeed(Serpent& serpent, float target, float dt);
 // 外周を回る以外の動きの間：巡航の速さを今の頭の速さにそろえる（戻った時に速さが跳ばない）。
 void Follow(Serpent& serpent);
-// 頭に当たった：のけぞりを始める（from は撃った側の所）。
-void Kick(Serpent& serpent, HIKARI::GameProjectFloat3 from);
+// 当たった：のけぞりを始める（from は撃った側の所。scale は、頭の反りと体を走る波の倍率。ふだんの頭への命中が 1）。
+void Kick(Serpent& serpent, HIKARI::GameProjectFloat3 from, float scale = 1.0f);
+// 体を伝う波だけを出す（頭は反らない）：頭が地面に刺さった勢いが、首の付け根から尾へ伝わる。away は波が体を持ち上げる
+// 向きに足す水平の向き、scale は波の幅の倍率（頭に当たった時の波が 1）。前の波が尾を過ぎるまでは出さない。
+void Ripple(Serpent& serpent, HIKARI::GameProjectFloat3 away, float scale);
 // 動きの後の 1 tick：波の位相を進め、背骨の点に波とのけぞりを重ね、頭の見る向きと傾きを書く。travel は、ふだん
 // 見る向き（うねりで振れない、進む先の向き）。watch の間は lookAt（プレイヤー）を見る。
 void Apply(Serpent& serpent, HIKARI::GameProjectFloat3 travel, bool watch, HIKARI::GameProjectFloat3 lookAt,

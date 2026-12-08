@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../Boss/BossShowPlayback.h"
+#include "../BossBody/BossCinematicFx.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
@@ -151,10 +152,19 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
         WithSerpent([&](Serpent& serpent) { SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick); });
         break;
     case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
+    case FinalCue::Glare:
+        // 飛ばした時は、にらまない（すぐ戦いになる）。
+        if (!final.state.skipped)
+            WithSerpent([&](Serpent& serpent) { SerpentRules::Glare(serpent, frame.boss.tick); });
+        break;
     case FinalCue::Bolt:
         // 飛ばした時は、残りの拍をまとめて済ませるので落とさない。
-        if (!final.state.skipped)
+        if (!final.state.skipped) {
             WithSerpent([&](Serpent& serpent) { SerpentRules::ShowBolt(serpent, frame.boss.tick); });
+            // 落ちた瞬間に画面を揺らす（1 度目＝吠えた時の雷は、カメラのキーに揺れが入っている）。
+            if (final.finalBoltShake > 0.0f)
+                BossCinematicFx::Shake(frame.boss, final.finalBoltShake);
+        }
         break;
     case FinalCue::Fight:
         WithSerpent([&](Serpent& serpent) {

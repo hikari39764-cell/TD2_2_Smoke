@@ -3,20 +3,24 @@
 #include "../Player/PlayerRules.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
+#include "../Final/FinalArenaCamera.h"
 #include "../Final/FinalPhaseRules.h"
 #include "../Final/SerpentArena.h"
 
 namespace Project_TD2_2 {
 namespace {
 
-// 島の上の戦いの大蛇（HP が残っていて、外周を回っている物）。いなければ値 0。
-HIKARI::GameProjectObjectHandle FightingSerpent(HIKARI::ObjectView bossObject) {
+// 島の上の戦いの大蛇（HP が残っていて、外周を回っている物）。いなければ値 0。outSerpent にその部品。
+HIKARI::GameProjectObjectHandle FightingSerpent(HIKARI::ObjectView bossObject, const Serpent** outSerpent) {
     HIKARI::GameProjectObjectHandle found{};
+    *outSerpent = nullptr;
     if (!FinalPhaseRules::Fighting(ComponentLookup::GameOnObject<FinalPhase>(bossObject)))
         return found;
     ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView object, Serpent& serpent) {
-        if (found.value == 0 && serpent.state.mode == SerpentMode::Arena && !SerpentArena::Defeated(serpent))
+        if (found.value == 0 && serpent.state.mode == SerpentMode::Arena && !SerpentArena::Defeated(serpent)) {
             found = object.GetHandle();
+            *outSerpent = &serpent;
+        }
     });
     return found;
 }
@@ -27,8 +31,13 @@ void BossLockTarget::Step(HIKARI::ObjectView bossObject, const Boss& boss, Playe
     const HIKARI::GameProjectObjectHandle self = bossObject.GetHandle();
     // 第 3 段階の島の上の戦い：的は大蛇の頭（大蛇の物体は頭の所に置かれる）。ロックの入れ切りはプレイヤーのロック
     // 対象の設定（ボスの物体）で入るので、ボスに入ったらすぐ大蛇へ向け直す。
+    FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(bossObject);
+    const Serpent* fighting = nullptr;
+    const HIKARI::GameProjectObjectHandle serpent =
+        boss.lastPhaseNumber >= 3 ? FightingSerpent(bossObject, &fighting) : HIKARI::GameProjectObjectHandle{};
+    // 大蛇と戦う間のカメラの見せ方（戦いでなければ外す）。
+    FinalArenaCamera::Step(final, final != nullptr ? &final->arenaCamera : nullptr, fighting, player, boss.tick);
     if (boss.lastPhaseNumber >= 3) {
-        const HIKARI::GameProjectObjectHandle serpent = FightingSerpent(bossObject);
         if (serpent.value != 0) {
             if (PlayerRules::GetLockTarget(player).value == self.value) {
                 PlayerRules::SetLockTarget(player, serpent);

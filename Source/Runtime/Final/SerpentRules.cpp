@@ -21,6 +21,9 @@ namespace {
 
 using Vec3 = HIKARI::GameProjectFloat3;
 
+// ひょうたんの吸い込みを、技の煙の域へも届ける残り tick（毎 tick 入れ直す。入れ直さなくなって、これだけ経つと切れる）。
+constexpr int kSerpentMistTicks = 30;
+
 void LogMode(const Serpent& serpent, SerpentMode from, const char* why, uint64_t tick) {
     const SerpentState& state = serpent.state;
     const Vec3& head = state.headPosition;
@@ -91,6 +94,7 @@ void SerpentRules::BeginScripted(HIKARI::WorldView& world, Serpent& serpent, uin
                                VectorMath::Scale(state.headForward, VectorMath::Dot(inward, state.headForward))),
         {0.0f, 1.0f, 0.0f});
     state.speed = VectorMath::Length(start.velocity);
+    state.bodySpeed = state.speed;
     serpent.modeSeconds = 0.0f;
     serpent.clock = 0.0f;
     serpent.scriptSeconds = 0.0f;
@@ -107,6 +111,12 @@ void SerpentRules::BeginScripted(HIKARI::WorldView& world, Serpent& serpent, uin
 void SerpentRules::Roar(Serpent& serpent, uint64_t tick) {
     serpent.state.roarSeconds = 0.0f;
     GameLog::InfoBounded<128>("Serpent", "Roar tick=%llu mode=%s", static_cast<unsigned long long>(tick),
+                              ModeName(serpent.state.mode));
+}
+
+void SerpentRules::Glare(Serpent& serpent, uint64_t tick) {
+    serpent.state.glareSeconds = 0.0f;
+    GameLog::InfoBounded<128>("Serpent", "Glare tick=%llu mode=%s", static_cast<unsigned long long>(tick),
                               ModeName(serpent.state.mode));
 }
 
@@ -239,6 +249,9 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
     ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView object, Serpent& serpent) {
         ++serpent.tick;
         SerpentState& state = serpent.state;
+        // 見た目の補いの始まり（前の tick の終わりの状態）。
+        serpent.drawnFrom = state;
+        serpent.drawnFromValid = true;
         // 頭の見る向きは、書く動き（島の上の戦い）の tick だけ使う。
         state.faceOwn = false;
         // 島の上の戦いの外では、弾の当たりの球を出さない。
@@ -250,9 +263,14 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
         serpent.clock += dt;
         if (state.roarSeconds >= 0.0f)
             state.roarSeconds += dt;
+        if (state.glareSeconds >= 0.0f)
+            state.glareSeconds += dt;
         if (state.showBoltSeconds >= 0.0f)
             state.showBoltSeconds += dt;
         SerpentPlayerView view = SerpentChaseRules::CollectPlayer(world, serpent, dt);
+        // 島の上の戦いと追跡戦の間：ひょうたんの吸い込みを、技の煙の域（場の霧とは別の通り道）へも届ける。
+        if (view.gourd != nullptr && (state.mode == SerpentMode::Arena || state.mode == SerpentMode::Chase))
+            view.gourd->serpentMistTicks = kSerpentMistTicks;
         if (state.mode == SerpentMode::Scripted) {
             SerpentMotion::StepScripted(serpent, dt);
         } else if (state.mode == SerpentMode::Staged) {

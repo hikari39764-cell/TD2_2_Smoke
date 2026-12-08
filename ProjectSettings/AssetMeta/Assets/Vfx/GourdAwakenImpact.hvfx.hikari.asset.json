@@ -1,0 +1,14 @@
+{
+  "displayName": "GourdAwakenImpact",
+  "guid": "cde1767005b14bf4eb2c5d70e68e89e1",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/GourdAwakenImpact.hvfx",
+  "type": "VfxEffect"
+}

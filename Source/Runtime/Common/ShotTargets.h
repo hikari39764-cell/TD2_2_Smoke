@@ -39,6 +39,9 @@ struct Received {
     // 最後に当たった弾の進む向きと、強い弾（押して最初の 1 発・火弾）が混じっていたか。
     HIKARI::GameProjectFloat3 lastDirection{};
     bool strong = false;
+    // 最後に当たった所（世界）と、火を吸った弾（火弾）が混じっていたか。
+    HIKARI::GameProjectFloat3 lastAt{};
+    bool fire = false;
 };
 
 // 持ち主の球を出し直す（固定 tick ごと。tick はその固定 tick）。
@@ -49,8 +52,9 @@ void Withdraw(uint64_t owner);
 // （2 tick を超えて出し直されていない物）は見ない。
 bool Sweep(HIKARI::GameProjectFloat3 start, HIKARI::GameProjectFloat3 direction, float maxDistance, float radius,
            uint64_t tick, Hit& out);
-// 当たりを持ち主の受け箱へ入れる。
-void Report(const Hit& hit, float damage, HIKARI::GameProjectFloat3 direction, bool strong);
+// 当たりを持ち主の受け箱へ入れる（at は当たった所、fire は火弾か）。
+void Report(const Hit& hit, float damage, HIKARI::GameProjectFloat3 direction, bool strong, HIKARI::GameProjectFloat3 at,
+            bool fire);
 // 受け箱を読んで空にする。
 Received Take(uint64_t owner);
 // 全部消す（世界を離れた時）。

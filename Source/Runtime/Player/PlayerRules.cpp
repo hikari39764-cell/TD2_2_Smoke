@@ -104,6 +104,21 @@ bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectF
     return true;
 }
 
+void PlayerRules::BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance) {
+    Initialize(player);
+    if (!IsAlive(player) || !std::isfinite(direction.x) || !std::isfinite(direction.z) || !std::isfinite(distance) ||
+        distance <= 0.0f)
+        return;
+    player.actionDirection = FlatNormalize(direction, {-player.facing.x, 0.0f, -player.facing.z});
+    player.facing = {-player.actionDirection.x, 0.0f, -player.actionDirection.z};
+    player.rollBuffer = 0;
+    player.healBuffer = 0;
+    player.actionLockFrames = 0;
+    player.recoilFramesLeft = 0;
+    player.knockbackDistanceNow = distance;
+    EnterState(player, PlayerState::Knockback);
+}
+
 bool PlayerRules::ApplyDamageOverTime(Player& player, float amount) {
     Initialize(player);
     if (!IsAlive(player) || !std::isfinite(amount) || amount <= 0.0f)
@@ -303,6 +318,19 @@ void PlayerRules::StepRide(Player& player) {
     player.rollBuffer = 0;
     player.healBuffer = 0;
     player.moveVelocity = {};
+}
+
+void PlayerRules::SetGiantLock(Player& player, const PlayerGiantLock& lock) {
+    const float values[] = {lock.aimPoint.x,    lock.aimPoint.y,    lock.aimPoint.z,  lock.distance,
+                            lock.rise,          lock.lookUp,        lock.pitch,       lock.minPitch,
+                            lock.pitchFollow,   lock.fov,           lock.deadZone,    lock.deadZoneInner,
+                            lock.softZone,      lock.deadZoneMaxAngle, lock.yawSeconds, lock.yawMaxSpeed,
+                            lock.glancePoint.x, lock.glancePoint.y, lock.glancePoint.z, lock.glance,
+                            lock.glanceDegrees, lock.glanceSeconds};
+    for (const float value : values)
+        if (!std::isfinite(value))
+            return;
+    player.giantLock = lock;
 }
 
 void PlayerRules::RequestCamera(Player& player, const PlayerCameraRequest& request) {

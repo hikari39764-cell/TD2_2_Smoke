@@ -185,6 +185,7 @@ void StepState(HIKARI::WorldView& world, HIKARI::ObjectView object, CloudMount& 
         TryCatch(world, object, mount, player, tick);
     // 外からの制限は、入れた側が入れ直さなければ切れる（この tick の飛行までは掛ける）。
     mount.external.ticks = std::max(0, mount.external.ticks - 1);
+    mount.parkTicks = std::max(0, mount.parkTicks - 1);
 }
 
 void Trace(HIKARI::ObjectView object, const CloudMount& mount, const HIKARI::GameProjectKinematicState& state,

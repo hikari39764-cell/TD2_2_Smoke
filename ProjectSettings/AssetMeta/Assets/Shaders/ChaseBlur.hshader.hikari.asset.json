@@ -1,0 +1,10 @@
+{
+  "displayName": "ChaseBlur",
+  "guid": "4f58b7d8d60242e6b4417ea9089e6bb1",
+  "importSettings": {},
+  "importerId": "ShaderImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Shaders/ChaseBlur.hshader",
+  "type": "Shader"
+}

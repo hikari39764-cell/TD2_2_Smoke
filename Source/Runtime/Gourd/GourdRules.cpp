@@ -157,8 +157,10 @@ void GourdRules::StepFireShot(Gourd& gourd, float dt) {
         LogFireShot(gourd, "end", "time", before);
 }
 
-bool GourdRules::IsFireShot(const Gourd& gourd) { return gourd.fireShotSeconds > 0.0f; }
-float GourdRules::GetFireShotSeconds(const Gourd& gourd) { return std::max(0.0f, gourd.fireShotSeconds); }
+bool GourdRules::IsFireShot(const Gourd& gourd) { return gourd.fireShotSeconds > 0.0f || gourd.testFireShot; }
+float GourdRules::GetFireShotSeconds(const Gourd& gourd) {
+    return std::max(gourd.testFireShot ? gourd.fireShotDuration : 0.0f, gourd.fireShotSeconds);
+}
 float GourdRules::GetFireShotDuration(const Gourd& gourd) { return std::max(0.0f, gourd.fireShotDuration); }
 
 bool GourdRules::IsAbsorbing(const Gourd& gourd) { return gourd.absorbing; }

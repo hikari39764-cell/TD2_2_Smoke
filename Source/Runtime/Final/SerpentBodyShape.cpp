@@ -32,17 +32,24 @@ constexpr float kCoarseSpacing = 0.5f;
 // 吠えた時に目と体の中の光が強まる長さ（秒）：立ち上がりと、その後の消え方。
 constexpr float kRoarRise = 0.12f;
 constexpr float kRoarFall = 1.6f;
+// にらんだ時の目の光が灯る秒と、戻る秒。
+constexpr float kGlareRise = 0.25f;
+constexpr float kGlareFall = 0.8f;
 
 using VectorMath::Store;
 
 // 流体が覆っている所の先で、煙の管を元の太さへ戻す長さ (m)。
 constexpr float kCoverBlendMeters = 12.0f;
+// 流体が煙を入れられない首だけを煙の管で見せる時、覆っている所との境をぼかす長さ (m)。
+constexpr float kTubeBlendMeters = 6.0f;
 
 // 中の実体の頭を包む煙：鼻先の丸みの長さと太さ（頭を包む煙の太さに対する割合）。鼻先から頭の中心へ太くなる。
 constexpr float kWrapNoseLength = 0.3f;
 constexpr float kWrapNoseRadius = 0.6f;
 // …先を、頭の中心の線から下へずらす長さ（煙の頭の基準の大きさに対する倍率。あごの下も煙に入れる）。
 constexpr float kWrapTipDrop = 0.3f;
+// 目の光だけの管：目の長い方の半分の長さに足す余白（目の短い方の半径に対する倍率。光のにじみが収まる幅）。
+constexpr float kEyeTubePad = 3.0f;
 // 体のモデルの出っ張りが届く所（SerpentBodyModels::BodyReach）の上に、必ず残す煙の厚さ（煙の管の半径に対する割合）。
 // 煙の谷を、これより内へ削らない（谷の底から実体の面が出ない）。
 constexpr float kCoreCover = 0.15f;
@@ -165,13 +172,19 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     rings[count].arc = total;
     ++count;
 
+    const bool smokeBody = SerpentFluid::SmokeBody(look);
     for (size_t index = 0; index < count; ++index) {
         SerpentBodyRing& ring = rings[index];
         Store(ring.center, path.Smooth(ring.arc));
         // 中の実体がある時は、頭から尾まで殻の太さのまま（流体が覆っているかどうかで変えない）。
+        // 体をすべて流体の煙で作る時：流体が覆っている間（fluid.core が 0 へ寄っている間）は、流体が煙を入れられない首
+        // （coverFrom より手前）だけに太さを残す。覆えていない間（fluid.core が 1）は、体じゅうを煙の管で見せる。
+        const float front = Smoothstep((state.fluid.coverFrom + tipLead - ring.arc) / kTubeBlendMeters);
+        const float show =
+            smokeBody && serpent.mode == SerpentMode::Arena ? Lerp(front, 1.0f, Clamp01(state.fluid.core)) : 1.0f;
         ring.radius =
             std::max(Profile(look, radius, head, core, solid ? total + 1000.0f : state.fluid.coverArc + tipLead, total,
-                             state.seconds, ring.arc),
+                             state.seconds, ring.arc) * show,
                      0.02f);
         // 追跡戦と、その続きの締めの演出（吸い込みの前）の間だけ、カメラのすぐ前の煙を薄くする（シェーダーが輪のこの値を
         // 読む。0 は掛けない）。
@@ -227,6 +240,15 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     SerpentTubeValues& values = tube.values;
     const auto placeEye = [&](float side, float position[3], float facing[3], float axis[3]) {
         Store(position, Add(eyeBase, Scale(right, side * eyeSide)));
+        if (solid && modelEye.shaped) {
+            // 煙の頭：頭の形の面の上の目（向きは SerpentBodyModels が決める。横・上・前 の成分）。
+            const auto world = [&](Vec3 local) {
+                return Add(Add(Scale(right, side * local.x), Scale(up, local.y)), Scale(forward, local.z));
+            };
+            Store(axis, world(modelEye.axis));
+            Store(facing, world(modelEye.facing));
+            return;
+        }
         const Vec3 longAxis = Normalize(
             Add(Add(Scale(right, side * 0.8f), Scale(up, look.lookEyeSlant)), Scale(forward, -0.45f)), right);
         const Vec3 outward = Add(Add(Scale(right, side * 0.75f), Scale(forward, 0.6f)), Scale(up, 0.2f));
@@ -262,9 +284,11 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     constants.albedoDensity[1] = look.lookSmokeColor.g;
     constants.albedoDensity[2] = look.lookSmokeColor.b;
     // 体をすべて流体の煙で作る時：流体が覆っている間は、煙の管の煙を消す（目の光だけを描く）。覆えない間（速すぎて
-    // 流体の域を出せない時）だけ、煙の管を出す。その間も、頭の所には出ない（上の eyeWiden：鼻先から、目の後ろ
+    // 流体の域を出せない時）と、域の端から出た首がある間（fluid.tube。その首だけに太さがある）だけ、煙の管を出す。その間も、頭の所には出ない（上の eyeWiden：鼻先から、目の後ろ
     // coreHeadClear までは、シェーダーが煙を置かない。頭は、いつも頭の煙の域が受け持つ）。
-    constants.albedoDensity[3] = look.lookDensity * (SerpentFluid::SmokeBody(look) ? Clamp01(state.fluid.core) : 1.0f);
+    constants.albedoDensity[3] =
+        look.lookDensity *
+        (SerpentFluid::SmokeBody(look) ? Clamp01(std::max(state.fluid.core, state.fluid.tube)) : 1.0f);
     constants.timeNoise[0] = state.seconds;
     constants.timeNoise[1] = 1.0f / std::max(look.lookBillowSize * radius, 0.05f);
     constants.timeNoise[2] = 1.0f / std::max(look.lookDetailSize * radius, 0.05f);
@@ -288,8 +312,24 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     constants.glow[3] = Clamp01(look.lookFogAmount);
     // 中の実体がある時は、目そのもの（頭の煙の中で光る熱い煙。皮のあるモデルで出す時は、モデルの自分で光る目）の上に、
     // 煙に描く光を重ねる。
-    const float eye =
-        look.lookEyeIntensity * (1.0f + look.lookEyeRoar * roar) * (solid ? std::max(look.coreEyeGlint, 0.0f) : 1.0f);
+    // 島の上の戦いで弱るほど、目が暗くなる。
+    const float health = serpent.mode == SerpentMode::Arena ? Clamp01(serpent.health) : 1.0f;
+    // にらんだ時：すっと灯り、しばらく強いまま、ゆっくり戻る。
+    float glare = 0.0f;
+    if (serpent.glareSeconds >= 0.0f) {
+        const float hold = std::max(look.lookEyeGlareSeconds, 0.0f);
+        glare = serpent.glareSeconds < kGlareRise ? serpent.glareSeconds / kGlareRise
+                : serpent.glareSeconds < kGlareRise + hold
+                    ? 1.0f
+                    : 1.0f - Clamp01((serpent.glareSeconds - kGlareRise - hold) / kGlareFall);
+        glare = glare * glare * (3.0f - 2.0f * glare);
+    }
+    // 隙の間は目が強く光り、隙の間に頭へ当たると閃く。
+    const float eye = look.lookEyeIntensity *
+                      (1.0f + look.lookEyeRoar * roar + look.lookEyeGlare * glare +
+                       look.exposedEyeGain * Clamp01(serpent.exposed) + look.hitEyeGain * look.state.fluid.hitGlow) *
+                      (solid ? std::max(look.coreEyeGlint, 0.0f) : 1.0f) *
+                      Lerp(Clamp01(look.lookEyeHurt), 1.0f, health);
     constants.eye[0] = look.lookEyeColor.r * eye;
     constants.eye[1] = look.lookEyeColor.g * eye;
     constants.eye[2] = look.lookEyeColor.b * eye;
@@ -309,6 +349,43 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     constants.extra[1] = 1.0f / std::max(look.lookGlowSpacing, 1.0f);
     constants.extra[2] = look.lookGlowSpeed;
     constants.extra[3] = look.lookLocalLight * (solid ? std::max(look.coreShellLocal, 0.0f) : 1.0f);
+
+    // 目の光だけの管：頭を流体の煙で作っている時、煙の頭は煙の管の頭より前まで伸び、目は煙の管の外に出る。両目の
+    // まわりだけを包む短い管（節 1 つ。節をまたぐと、光の形に継ぎ目が出る）を別に足して、そこで目の光を描く（煙は
+    // 置かない。体の管は、目の光を描かない）。目の光は流体の煙より先に描かれるので、前を流れる煙は本物の煙のまま目を
+    // 隠す（目の所の煙は、資産 SerpentHeadSmoke の Socket の源が消して、窪みにする）。
+    const bool smokeHead = solid && !look.coreSolidBody && look.coreHeadSmokeEffect.IsSet();
+    if (smokeHead && eye > 0.0f && out.tubeCount < kSerpentTubeCapacity && out.ringCount + 2 <= kSerpentRingPool) {
+        const float reach = eyeRadius * (values.eyeStretch + kEyeTubePad);
+        const float half = eyeSide + reach;
+        SerpentBodyRing* pair = out.rings.data() + out.ringCount;
+        for (int k = 0; k < 2; ++k) {
+            SerpentBodyRing& ring = pair[k];
+            ring = {};
+            Store(ring.center, Add(eyeBase, Scale(right, k == 0 ? -half : half)));
+            ring.arc = k == 0 ? 0.0f : 2.0f * half;
+            Store(ring.tangent, right);
+            ring.radius = reach;
+            Store(ring.normal, up);
+        }
+        SerpentTube& eyes = out.tubes[out.tubeCount++];
+        eyes = {};
+        eyes.firstRing = out.ringCount;
+        eyes.ringCount = 2;
+        out.ringCount += 2;
+        eyes.values = values;
+        eyes.constants = constants;
+        eyes.constants.albedoDensity[3] = 0.0f;
+        eyes.constants.glow[0] = 0.0f;
+        eyes.constants.glow[1] = 0.0f;
+        eyes.constants.glow[2] = 0.0f;
+        eyes.constants.light[3] = 1.0f;
+        eyes.constants.fade[3] = 2.0f * reach;
+        eyes.constants.extra[3] = 0.0f;
+        constants.eye[0] = 0.0f;
+        constants.eye[1] = 0.0f;
+        constants.eye[2] = 0.0f;
+    }
 }
 
 } // namespace Project_TD2_2

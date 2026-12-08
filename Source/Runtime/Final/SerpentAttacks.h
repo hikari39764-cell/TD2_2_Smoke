@@ -25,6 +25,10 @@ void Step(Serpent& serpent, SerpentPlayerView& view, float dt, uint64_t tick);
 // radius は落ちる所で弾ける放電の大きさ (m)。雷の枠が空いていなければ出さずに false。
 bool AddShowBolt(Serpent& serpent, HIKARI::GameProjectFloat3 origin, HIKARI::GameProjectFloat3 target, float radius,
                  float charge, uint64_t tick);
+// 番号 serial の雷を、雲の中で光るだけの雷にする（落ちる所の閃光・揺れを出さない）。
+void MarkQuiet(Serpent& serpent, uint32_t serial);
+// ひょうたんの吸い込みの扇の中か（口からの距離と水平の方角。霧の塊の捕まえ方）。
+bool InCatchFan(const Serpent& serpent, const Gourd& gourd, HIKARI::GameProjectFloat3 position);
 // 演出の間の 1 tick：出ている雷と溜めの光だけを進める（新しい攻撃は出さない）。
 void StepShow(Serpent& serpent, float dt, uint64_t tick);
 

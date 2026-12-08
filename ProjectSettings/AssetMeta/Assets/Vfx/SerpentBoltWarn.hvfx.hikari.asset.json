@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentBoltWarn",
+  "guid": "e6e1225bd01cd93ca73fa75b2cb1b16f",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentBoltWarn.hvfx",
+  "type": "VfxEffect"
+}

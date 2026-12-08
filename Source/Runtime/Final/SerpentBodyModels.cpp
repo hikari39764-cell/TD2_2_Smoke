@@ -44,6 +44,20 @@ constexpr float kRoarClose = 0.7f;
 // 端までの長さ。尾の先の煙の芯の太さ（煙の芯の太さに対する倍率）。
 constexpr float kSmokeHeadBack = 1.1f;
 constexpr float kSmokeTailTip = 0.1f;
+// 頭の煙のエフェクト（SerpentHeadSmoke）は、頭の形を、頭のモデルを置く所からこれだけずらして置く（モデルの 1 単位に
+// 対する割合。上・前）。煙の頭の目も、同じだけずれる。
+constexpr float kSmokeHeadUp = -0.1f;
+constexpr float kSmokeHeadForward = 0.6f;
+// 煙の頭の目（右目。モデルの 1 単位）：位置（横・上・前。頭を包む煙は、頭の形 SerpentHeadShape の面の外へ 1 m ほど
+// 広がるので、形の面の上に置いた目は煙に埋もれて見えない。煙の見た目の面に置く）、長い方の向き（鼻先に近い内・下
+// から、後ろの外・上へつり上がる）、外へ開く向き（外・上・前）。見える目は、資産 SerpentHeadSmoke の燃える目（Eye の
+// 源。斜めの細長い熱い煙。道具 head_eyes_asset.py の inner・outer の真ん中と向き）で、ここの値はそれに合わせる：
+// 煙の管の描画が描く目の光は、流体の煙より先に描かれるので、燃える目の煙が薄い時にだけ奥に見える。
+constexpr float kSmokeEyeSide = 0.95f;
+constexpr float kSmokeEyeUp = 0.6f;
+constexpr float kSmokeEyeForward = 1.4f;
+constexpr Vec3 kSmokeEyeAxis{0.8f, 0.5f, -1.0f};
+constexpr Vec3 kSmokeEyeFacing{0.6f, 0.65f, 0.45f};
 // 胴と尾の煙の源：頭の後ろの端へ重ねる長さ（一節の長さに対する割合）と、尾が細くなる曲がり方。
 constexpr float kSmokeHeadOverlap = 0.3f;
 constexpr float kSmokeTaperPower = 0.65f;
@@ -117,7 +131,30 @@ struct Sender {
 
 SerpentBodyModels::EyePlace SerpentBodyModels::Eye(const SerpentLook& look, float radius) {
     const float unit = HeadUnit(look, radius);
+    // 頭を煙で作っている時は、煙の頭の形の面の上の目（資産が頭の形をずらして置いた分だけ、前・下）。
+    if (!look.coreSolidBody && look.coreHeadSmokeEffect.IsSet()) {
+        EyePlace place;
+        place.forward = HeadShift(look, radius) + (kSmokeEyeForward + kSmokeHeadForward) * unit;
+        place.up = (kSmokeEyeUp + kSmokeHeadUp) * unit;
+        place.side = kSmokeEyeSide * unit;
+        place.shaped = true;
+        place.axis = Normalize(kSmokeEyeAxis, Vec3{0.0f, 0.0f, -1.0f});
+        // 外へ開く向きは、長い方の向きに直角にする。
+        place.facing = Normalize(Difference(kSmokeEyeFacing, Scale(place.axis, Dot(kSmokeEyeFacing, place.axis))),
+                                 Vec3{1.0f, 0.0f, 0.0f});
+        return place;
+    }
     return {HeadShift(look, radius) + kEyeForward * unit, kEyeUp * unit, kEyeSide * unit};
+}
+
+Vec3 SerpentBodyModels::SmokeHeadPoint(const SerpentState& serpent, const SerpentLook& look, float radius, Vec3 model) {
+    const Vec3 forward = Normalize(FaceForward(serpent), Vec3{0.0f, 0.0f, 1.0f});
+    const Vec3 up = HeadUp(serpent, look);
+    const Vec3 right = Cross(up, forward);
+    const float unit = HeadUnit(look, radius);
+    return Add(Add(serpent.headPosition,
+                   Scale(forward, HeadShift(look, radius) + (model.z + kSmokeHeadForward) * unit)),
+               Add(Scale(up, (model.y + kSmokeHeadUp) * unit), Scale(right, model.x * unit)));
 }
 
 HIKARI::GameProjectTransform SerpentBodyModels::HeadTransform(const SerpentState& serpent, const SerpentLook& look,

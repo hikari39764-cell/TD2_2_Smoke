@@ -24,7 +24,13 @@ struct FinalEnding : HIKARI::Component {
     FIELD(HIKARI::Sequence, endingSequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をせず、ふだんの勝ち方）")
     FIELD(HIKARI::Entity, endingStageObject, {},
           "舞台の物体（コードが描画のフレームごとに置く。資産のカメラはこれに付く。空なら演出をしない）")
-    static constexpr float endingTriggerDistance = 45.0f; // 始める距離：プレイヤーの体の中心から大蛇の頭まで (m)
+    FIELD(bool, endingStartWithChase, true,
+          "雲に乗って追跡戦が始まった所から、すぐ演出を流す（操作する追跡戦は無い。切ると、頭に近づいた所から流す）",
+          HIKARI::Tip("入れている時は、資産の始めの「追い上げ」のカットから流れます（始めのカメラへ切って入る）。表の始めの"
+                      "大蛇の頭の所は、続きの演出が終わった時の実際の頭の所に合わせてあります（ずれは、"
+                      "endingBlendSerpentSeconds で混ぜます）。"))
+    // 始める距離：プレイヤーの体の中心から大蛇の頭まで (m。endingStartWithChase を切っている時だけ)
+    static constexpr float endingTriggerDistance = 45.0f;
     // 舞台が回って行く向き：太陽の方位からの角度（度。太陽が取れない時は回らない）
     static constexpr float endingHeroSunAngle = 115.0f;
     FIELD(std::string, endingTracksFile, "Final/ending_tracks.csv",
@@ -64,6 +70,17 @@ struct FinalEnding : HIKARI::Component {
     static constexpr float endingMotionBlurShutter = 200.0f;
     static constexpr float endingMotionBlurMaxPixels = 28.0f;    // レンズ：動きのぼかしの長さの上限（1080p の画素）
     static constexpr float endingMotionBlurBlendSeconds = 0.12f; // レンズ：動きのぼかしの強さを変える長さ (秒)
+    // 追い撮りのぶれ：飛ぶ区間（資産のイベント区間 Chase:<強さ>）で、背景だけをカメラの動きから流す（プレイヤーと
+    // ひょうたんは流さない）。エンジンの動きのぼかしは骨のある模型を止まった物として流すので、区間の中は Blur:0:0 で切る。
+    FIELD(HIKARI::PostProfile, endingChaseProfile, {}, "追い撮りのぶれの効果（ChaseBlur。空なら使わない）",
+          HIKARI::Group("追い撮りのぶれ", false))
+    FIELD(float, endingChaseShutter, 360.0f, "…シャッター角（度。360 で 1 フレームの動きの分だけ流す）",
+          HIKARI::Range(0.0f, 720.0f), HIKARI::Step(5.0f))
+    FIELD(float, endingChaseMaxPixels, 40.0f, "…流れの長さの上限（1080p の画素）", HIKARI::Range(0.0f, 200.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, endingChaseGuardRadius, 2.2f,
+          "…プレイヤーと雲のまわりで流れを弱める球の半径 (m。0 で弱めない。体のすぐ外の雲の煙が流れすぎないように)",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
     FIELD(float, testEndingAtSeconds, 0.0f,
           "確かめ用：追跡戦に入ってからこの秒で、距離に関係なく締めの演出を始める（0 は使わない）",
           HIKARI::Range(0.0f, 300.0f), HIKARI::Group("確かめ用", false))

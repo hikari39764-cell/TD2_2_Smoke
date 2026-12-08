@@ -17,6 +17,8 @@ public:
     static void BeginScripted(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick);
     // 吠える（roarSeconds を 0 から数え始める）。
     static void Roar(Serpent& serpent, uint64_t tick);
+    // にらむ（glareSeconds を 0 から数え始める。目だけが強く光る）。
+    static void Glare(Serpent& serpent, uint64_t tick);
     // 入りの演出で、回っている間に体から雷を落とす（showBoltSeconds を 0 から数え始める）。
     static void ShowBolt(Serpent& serpent, uint64_t tick);
     // 追跡戦の動きへ切り替える（位置・向き・速さは今のまま続ける）。jumpSeconds が 0 以上なら、先に決まった道筋を

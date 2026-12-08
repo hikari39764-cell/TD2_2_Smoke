@@ -22,6 +22,20 @@ struct Handoff {
     HIKARI::GameProjectFloat3 filmEye{};
     HIKARI::GameProjectFloat3 filmTarget{};
     float filmFov = 1.0f;
+    // 入りの最後の咆哮で吹き飛ばす時：にらむカットのまま blastCut 秒、吹き飛んだ先のカット（blastEye・blastTarget・
+    // blastFov）を blastShot 秒見せてから、blastBlend 秒でゲームのカメラへ混ぜる。
+    bool blast = false;
+    float blastCut = 0.0f;
+    float blastShot = 0.0f;
+    float blastBlend = 0.0f;
+    HIKARI::GameProjectFloat3 blastEye{};
+    HIKARI::GameProjectFloat3 blastTarget{};
+    float blastFov = 1.0f;
+    // 吹き飛んだ先のカットの後の、ひょうたんの目覚めのカット（awakenShot 秒。0 は無し。そのあと混ぜる）。
+    float awakenShot = 0.0f;
+    HIKARI::GameProjectFloat3 awakenEye{};
+    HIKARI::GameProjectFloat3 awakenTarget{};
+    float awakenFov = 1.0f;
     // 渡しの段に入ってからの秒と、渡し切る秒。
     float settleClock = 0.0f;
     float settleSeconds = 0.0f;

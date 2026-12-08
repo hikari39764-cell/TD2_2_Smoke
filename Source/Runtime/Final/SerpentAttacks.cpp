@@ -774,6 +774,14 @@ bool AddShowBolt(Serpent& serpent, Vec3 origin, Vec3 target, float radius, float
     return false;
 }
 
+void MarkQuiet(Serpent& serpent, uint32_t serial) {
+    for (SerpentBolt& bolt : serpent.state.bolts)
+        if (bolt.phase != SerpentBoltPhase::None && bolt.serial == serial)
+            bolt.quiet = true;
+}
+
+bool InCatchFan(const Serpent& serpent, const Gourd& gourd, Vec3 position) { return InFan(serpent, gourd, position); }
+
 void StepShow(Serpent& serpent, float dt, uint64_t tick) {
     // 演出の雷は枠を持たないので、落ちた tick の当たりは見ない（プレイヤーは渡さない）。
     SerpentPlayerView none;

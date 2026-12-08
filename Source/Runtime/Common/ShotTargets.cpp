@@ -103,7 +103,7 @@ bool Sweep(Vec3 start, Vec3 direction, float maxDistance, float radius, uint64_t
     return found;
 }
 
-void Report(const Hit& hit, float damage, Vec3 direction, bool strong) {
+void Report(const Hit& hit, float damage, Vec3 direction, bool strong, Vec3 at, bool fire) {
     Owner* slot = Find(hit.owner);
     if (slot == nullptr)
         return;
@@ -117,6 +117,8 @@ void Report(const Hit& hit, float damage, Vec3 direction, bool strong) {
     }
     inbox.lastDirection = direction;
     inbox.strong = inbox.strong || strong;
+    inbox.lastAt = at;
+    inbox.fire = inbox.fire || fire;
 }
 
 Received Take(uint64_t owner) {

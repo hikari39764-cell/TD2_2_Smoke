@@ -19,6 +19,14 @@ using Bindings = std::array<HIKARI::GameProjectSequenceBinding, 4>;
 void Choose(BossFrame& frame, FinalPhase& final, HIKARI::ObjectView bossObject);
 // 置き直しの頼みがあれば実行する（プレイヤーを舞台の +Z へ、ボスへ向けて）。置いた次の tick に足の埋まりを直す。
 void PlacePlayer(BossFrame& frame, FinalPhase& final);
+// 確かめ用：プレイヤーを、水平に (centerX, centerZ) の方へ meters だけ寄せ、その所の地面の上へ置き直す。
+void TestMoveInward(BossFrame& frame, float centerX, float centerZ, float meters);
+// 入りの最後の咆哮で吹き飛ばす先を決める：場の真ん中 (centerX, centerZ) から、いまいる側へ finalBlastLandMeters の所へ着き、
+// その手前 finalBlastKnockMeters から飛ぶ。着いた所を見せるカメラも決めて、final.state へ書く。決められたら true
+// （もう真ん中にいる・地面が見つからない時は false）。
+bool PlanBlast(BossFrame& frame, FinalPhase& final, float centerX, float centerZ);
+// プレイヤーを at の地面の上へ置き、facing（水平）へ向ける（動作の途中なら打ち切る）。
+void PlaceAt(BossFrame& frame, HIKARI::GameProjectFloat3 at, HIKARI::GameProjectFloat3 facing);
 // 資産の結びを作る。結べた数を返す（結べない役は飛ばす）。
 uint32_t Bind(HIKARI::WorldView& world, const Boss& boss, const FinalPhase& final, Bindings& out);
 

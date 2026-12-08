@@ -11,13 +11,18 @@
 #include "HIKARI/Project/SequenceView.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
+#include "../BossBody/BossCinematicFx.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
 #include "../Combat/Damageable.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
+#include "../Gourd/GourdShotComponent.h"
+#include "../Gourd/GourdShotRules.h"
+#include "../Gourd/GourdShotVisuals.h"
 #include "../Player/PlayerRules.h"
+#include "FinalCoilShow.h"
 #include "FinalPhaseCues.h"
 #include "FinalPhaseStage.h"
 #include "SerpentArena.h"
@@ -41,7 +46,7 @@ constexpr float kGoneScale = 0.001f;
 constexpr std::array<std::string_view, kFinalCueCount> kCueNames{
     "Final.Stagger", "Final.Shot",  "Final.Impact", "Final.Tip",   "Final.Gone",
     "Final.Rumble",  "Final.Erupt", "Final.Roar",   "Final.Coil",  "Final.Bolt",
-    "Final.Flee",    "Final.Fight", "Final.Summon", "Final.Mount", "Final.Settle"};
+    "Final.Flee",    "Final.Glare", "Final.Fight", "Final.Summon", "Final.Mount", "Final.Settle"};
 constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 
@@ -158,6 +163,18 @@ void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& final) {
     BossShowPlayback::Stop(frame.world, state.sequence);
     Log(frame.boss, final, "Skip", "");
     ActCues(frame, final, -1.0f);
+    // 飛ばした時も、島の上の戦いは場の真ん中から始める（咆哮で吹き飛んだ後と同じ所へ置く）。
+    state.blast = false;
+    if (final.finalBlastEnabled && GroundFight(final) && !state.outro) {
+        bool planned = false;
+        ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+            if (planned)
+                return;
+            planned = FinalPhaseStage::PlanBlast(frame, final, serpent.arenaCenterX, serpent.arenaCenterZ);
+        });
+        if (planned)
+            FinalPhaseStage::PlaceAt(frame, state.blastLand, {-state.blastAway.x, 0.0f, -state.blastAway.z});
+    }
     Enter(frame.boss, final, AfterSettle(final));
 }
 
@@ -172,6 +189,79 @@ void SyncSerpent(const FinalPhase& final) {
         if (serpent.state.mode == SerpentMode::Scripted)
             SerpentRules::SyncScriptClock(serpent, state.ruleSeconds - erupt.start, rate);
     });
+}
+
+// 入りの最後の咆哮で吹き飛ばす（渡しの段でする）：始める時に、飛ばす先を決めて、大蛇を吠えさせる。
+// 着いた所の土ぼこりの大きさ（頭の叩きつけを 1 として）。
+constexpr float kBlastDustScale = 0.3f;
+
+void BeginBlast(BossFrame& frame, FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    state.blast = false;
+    state.blastPlaced = false;
+    state.blastThrown = false;
+    state.blastLanded = false;
+    state.awakenIgnited = false;
+    state.awakenFramed = false;
+    if (!final.finalBlastEnabled || !GroundFight(final) || state.outro || state.skipped)
+        return;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        if (state.blast)
+            return;
+        state.blast = FinalPhaseStage::PlanBlast(frame, final, serpent.arenaCenterX, serpent.arenaCenterZ);
+        if (state.blast)
+            SerpentRules::Roar(serpent, frame.boss.tick);
+    });
+    if (!state.blast)
+        return;
+    state.settleClock = 0.0f;
+    BossCinematicFx::Shake(frame.boss, final.finalBlastShake);
+    Log(frame.boss, final, "Blast", "");
+}
+
+// 渡しの段の毎 tick：にらむカットのまま吠えた後、プレイヤーを飛び始める所へ置き（切る瞬間。白黒の閃きで隠す）、次の tick に
+// 場の真ん中へ吹き飛ばし、着いた所に土ぼこりを出す。起き上がるまで、入力は止めておく。
+void StepBlast(BossFrame& frame, FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    if (!state.blast || frame.player == nullptr)
+        return;
+    PlayerRules::HoldForCinematic(*frame.player, kHoldTicks);
+    const int cut = std::max(1, static_cast<int>(std::lround(final.finalBlastCutSeconds * FixedTick::kPerSecond)));
+    if (!state.blastPlaced) {
+        if (state.frame < cut)
+            return;
+        state.blastPlaced = true;
+        FinalPhaseStage::PlaceAt(frame, state.blastFrom, {-state.blastAway.x, 0.0f, -state.blastAway.z});
+        if (final.finalBlastFlashSeconds > 0.0f)
+            BossCinematicFx::MonoFlash(frame.boss, 1.0f, final.finalBlastFlashSeconds);
+        return;
+    }
+    if (!state.blastThrown) {
+        state.blastThrown = true;
+        state.blastThrownFrame = state.frame;
+        PlayerRules::BlowBack(*frame.player, state.blastAway,
+                              std::hypot(state.blastFrom.x - state.blastLand.x, state.blastFrom.z - state.blastLand.z));
+        return;
+    }
+    if (!state.blastLanded && state.frame >= state.blastThrownFrame + frame.player->knockbackFrames) {
+        state.blastLanded = true;
+        ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+            ++serpent.state.slamSerial;
+            serpent.state.slamAt = state.blastLand;
+            serpent.state.slamScale = kBlastDustScale;
+        });
+    }
+    // ひょうたんの目覚めのカット：決めた時刻に、口から屈折の輪と閃きを広げて揺らす（ここから、目覚めた砲撃になる）。
+    const float awaken = FinalPhaseRules::AwakenLength(final);
+    const float ignite = FinalPhaseRules::AwakenStart(final) + std::min(final.finalAwakenIgniteSeconds, awaken);
+    if (awaken > 0.0f && !state.awakenIgnited && static_cast<float>(state.frame) / FixedTick::kPerSecond >= ignite) {
+        state.awakenIgnited = true;
+        ComponentLookup::ForEachGame<GourdShot>(
+            [&](HIKARI::ObjectView, GourdShot& shot) { GourdShotVisuals::NotifyIgnite(shot); });
+        if (final.finalAwakenShake > 0.0f)
+            BossCinematicFx::Shake(frame.boss, final.finalAwakenShake);
+        Log(frame.boss, final, "Awaken", "");
+    }
 }
 
 void StepShow(BossFrame& frame, FinalPhase& final) {
@@ -194,22 +284,41 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
     ActCues(frame, final, -1.0f);
     BossShowPlayback::Stop(frame.world, state.sequence);
     Enter(frame.boss, final, FinalBeat::Settle);
+    BeginBlast(frame, final);
+}
+
+// 止めの一撃（大蛇の HP を空にした命中）：いちばん長い止まり・白黒の閃き・強い揺れ。続きの演出は逃げる段の後に切って入る。
+void Finisher(Boss& boss, const FinalPhase& final) {
+    if (final.finalFinisherStopFrames > 0)
+        BossCinematicFx::HitStop(boss, final.finalFinisherStopFrames);
+    if (final.finalFinisherMonoSeconds > 0.0f)
+        BossCinematicFx::MonoFlash(boss, 1.0f, final.finalFinisherMonoSeconds);
+    if (final.finalFinisherShake > 0.0f)
+        BossCinematicFx::Shake(boss, final.finalFinisherShake);
 }
 
 // 島の上の戦い：大蛇の HP が空になったら（空へ逃げ始める）、逃げる段へ。大蛇が場面にいなければ、すぐ続きへ。
 void StepFight(BossFrame& frame, FinalPhase& final) {
     FinalPhaseState& state = final.state;
+    // 巻き付きの見せ方（カットを決め、プレイヤーを止める）。
+    FinalCoilShow::Step(frame, final);
     bool any = false;
     bool defeated = false;
     const float seconds = static_cast<float>(state.frame) / FixedTick::kPerSecond;
     ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
         any = true;
+        // 確かめ用：戦いの始めに、プレイヤーを島の中へ寄せる。
+        if (final.testFightInward > 0.0f && state.frame == 2)
+            FinalPhaseStage::TestMoveInward(frame, serpent.arenaCenterX, serpent.arenaCenterZ, final.testFightInward);
         if (final.testFightWinSeconds > 0.0f && seconds >= final.testFightWinSeconds)
             SerpentArena::Empty(serpent, frame.boss.tick);
         defeated = defeated || SerpentArena::Defeated(serpent);
     });
-    if (!any || defeated)
+    if (!any || defeated) {
+        if (defeated)
+            Finisher(frame.boss, final);
         Enter(frame.boss, final, FinalBeat::Flee);
+    }
 }
 
 // 続き（雲を呼んで乗る）を始める：舞台のプレイヤーの所へ置き直し、大蛇を決まった道筋の Final.Fight の所へ戻して
@@ -365,6 +474,12 @@ void FinalPhaseRules::Begin(Boss& boss, FinalPhase& final) {
 
 void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
     FinalPhase* final = frame.final;
+    // 島の上の戦いの間だけ、ひょうたんの砲撃を目覚めた砲撃にする（毎 tick 入れ直す。戦いの外では、ふだんの砲撃）。
+    // 目覚めのカットで口から炎が噴いた後も、目覚めた砲撃にしておく（口の火が、戦いへそのまま続く）。
+    const bool awakened = final != nullptr && final->finalAwakenShot &&
+                          (Fighting(final) || (final->state.beat == FinalBeat::Settle && final->state.awakenIgnited));
+    ComponentLookup::ForEachGame<GourdShot>(
+        [awakened](HIKARI::ObjectView, GourdShot& shot) { GourdShotRules::SetAwakened(shot, awakened); });
     if (final == nullptr || final->state.beat == FinalBeat::None)
         return;
     FinalPhaseState& state = final->state;
@@ -397,10 +512,11 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         return;
     case FinalBeat::Show: StepShow(frame, *final); return;
     case FinalBeat::Settle:
+        StepBlast(frame, *final);
         if (!AllActed(*final))
             ActCues(frame, *final, -1.0f);
         if (state.frame >=
-            std::max(0, static_cast<int>(std::lround(final->finalSettleSeconds * FixedTick::kPerSecond))))
+            std::max(0, static_cast<int>(std::lround(FinalPhaseRules::SettleSeconds(*final) * FixedTick::kPerSecond))))
             Enter(frame.boss, *final, AfterSettle(*final));
         return;
     case FinalBeat::Fight: StepFight(frame, *final); return;

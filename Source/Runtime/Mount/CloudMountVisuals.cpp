@@ -395,13 +395,18 @@ void StepTrims(HIKARI::WorldView& world, CloudMount& mount, Vec3 bodyCenter, flo
     const bool riding =
         mount.state == CloudMountState::Riding && !mount.arrival.flying && mount.arrival.scatterAge < 0.0f;
     const float speed = riding ? flight.speed : 0.0f;
+    // 締めの演出が飛び方を決めている間は、尾の帯と気流の錐（白い線）を出さない：カメラが体のまわりを回り込むと、
+    // 線が空を横切る描いた線に見える。速さは背景の流れ（追い撮りのぶれ）とカメラで見せる。空気のゆがみは残す。
+    const bool lineless = mount.external.ticks > 0 && mount.external.scripted;
     const float streakShare = SpeedShare(speed, mount.trimStreakStartSpeed, mount.trimStreakFullSpeed);
-    const float streak = std::max(0.0f, riding && flight.boosting ? mount.trimStreakBoostAmount * streakShare
-                                                                  : mount.trimStreakAmount * streakShare);
+    const float streak = lineless ? 0.0f
+                                  : std::max(0.0f, riding && flight.boosting ? mount.trimStreakBoostAmount * streakShare
+                                                                             : mount.trimStreakAmount * streakShare);
     const float haze =
         std::max(0.0f, mount.trimHazeAmount) * SpeedShare(speed, mount.trimHazeStartSpeed, mount.trimHazeFullSpeed);
-    const float cone =
-        std::max(0.0f, mount.trimConeAmount) * SpeedShare(speed, mount.trimConeStartSpeed, mount.trimConeFullSpeed);
+    const float cone = lineless ? 0.0f
+                                : std::max(0.0f, mount.trimConeAmount) *
+                                      SpeedShare(speed, mount.trimConeStartSpeed, mount.trimConeFullSpeed);
     const auto step = [&](float current, float target) {
         return Approach(current, target, target > current ? mount.trimRiseSeconds : mount.trimFallSeconds, dt);
     };
@@ -471,9 +476,11 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
     Feedback::SubmitCameraShake(world, mount.arrival.cameraDip, PlayerRules::GetCamera(player),
                                 std::max(0.0f, frame.unscaledDt));
     HIKARI::GameProjectTransform bodyTransform{};
+    // 外から休ませている間（parkTicks）は、出したままにしない（消えかけ・散る途中は残す）。
+    const bool keep = mount.cloudKeepAlive && mount.parkTicks <= 0;
     const bool wanted =
-        mount.cloudEffect.IsSet() && (mount.cloudKeepAlive || mount.cloudHiddenSeconds < mount.cloudLingerSeconds ||
-                                      mount.arrival.scatterAge >= 0.0f);
+        mount.cloudEffect.IsSet() &&
+        (keep || mount.cloudHiddenSeconds < mount.cloudLingerSeconds || mount.arrival.scatterAge >= 0.0f);
     if (!wanted || !body.GetWorldTransform(bodyTransform)) {
         Stop(world, mount);
         return;

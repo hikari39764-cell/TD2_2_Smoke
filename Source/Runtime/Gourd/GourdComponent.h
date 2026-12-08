@@ -94,6 +94,7 @@ struct Gourd : HIKARI::Component {
           HIKARI::Tip("GPU から吸った霧の量を読み取るため、煙の増加は 1〜3 フレーム遅れます。"))
     FIELD(float, fireShotDuration, 4.0f, "火弾の長さ (秒。火を吸うたびに残りをこの長さへ戻す。0 は火弾にしない)",
           HIKARI::Range(0.0f, 600.0f), HIKARI::Group("火弾（火を吸った後）"))
+    FIELD(bool, testFireShot, false, "確かめ用：いつも火弾の状態にする（火を吸わなくても、火弾として撃つ）")
     // 場の火をこれだけ吸うたびに火弾の残りを戻す (m²)
     // 吸い込みで場の火を消すか、ボスの火の刃（火を残す斬撃・ナイフ）を吸い取ると、
     // しばらく撃つ弾が火弾になります（威力の倍率は砲撃の「火弾の威力の倍率」）。霞の刃では火弾になりません。
@@ -226,6 +227,9 @@ struct Gourd : HIKARI::Component {
     int absorbBuffer = 0;
     // 筋斗雲に乗ったまま吸い込みを使える残り tick（第 3 段階の追跡戦の間、大蛇の規則が毎 tick 入れ直す。0 で使えない）。
     int rideAbsorbTicks = 0;
+    // 吸い込みの力を、第 3 段階の大蛇の技の煙の域（FluidChannels::kSerpentMist）へも届ける残り tick（大蛇の規則が、
+    // 島の上の戦いと追跡戦の間、毎 tick 入れ直す。0 で届けない）。
+    int serpentMistTicks = 0;
     bool absorbing = false;
     GourdAbsorbPhase absorbPhase = GourdAbsorbPhase::Idle;
     int absorbPhaseFrames = 0;

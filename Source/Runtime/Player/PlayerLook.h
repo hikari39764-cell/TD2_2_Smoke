@@ -126,6 +126,56 @@ struct PlayerLook : HIKARI::Component {
           HIKARI::Tip("後ろ歩きから前歩きへは、後ろ歩きにする角度よりこれだけ閉じてから戻す（境目で行き来しない）。"))
     FIELD(float, strideTwistSeconds, 0.12f, "ひねりを追う長さ（秒）", HIKARI::Range(0.0f, 1.0f))
 
+    // ---- 地上で吸う間の踏ん張り（c-50970a）：下の体を踏ん張る構え（absorbBraceClip）にし、向きを変える時は上半身が
+    // 先に回って脚が残り、差が開いたら足を踏み替えて追う（absorbStepClip）。上半身は背中から取り出す動き
+    // （absorbDrawClip）から構えへ。吸えている速さで胸を前へ引かれて震え、斬撃を噛む・呑み込むと弾かれる。
+    FIELD(float, absorbStanceBlendSeconds, 0.18f, "構え・足踏みへ替える混ぜ（秒）", HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Group("吸い込みの踏ん張り（地上）", false),
+          HIKARI::Tip("吸い始めに歩き・待機から構えへ、足踏みと構えの間を替える時の混ぜ。筋斗雲に乗ったまま吸う間は"
+                      "使わない（乗る構えの上に absorbClip を重ねる）。"))
+    FIELD(float, absorbDrawSeconds, 0.28f, "背中から取り出す長さ（秒）", HIKARI::Range(0.05f, 2.0f),
+          HIKARI::Tip("吸い始めにひょうたんが背中にある時、右手で取って両手で構えるまでの長さ。吸う力は構えの前隙"
+                      "（Gourd.absorbWindupFrames）の後に出るので、取る所（absorbDrawGrabTime）がその頃に来る長さにする。"
+                      "もう手に持っている時（撃った後に抱えている間）は取り出さずに構える。"))
+    FIELD(float, absorbDrawGrabTime, 0.536f, "取り出し：右手がひょうたんを取る所（進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("取り出しのクリップは回復のクリップの初めを縮めたもの。右手が背中のひょうたんに届く所で持ち替える。"))
+    FIELD(float, absorbDrawBothHandsTime, 0.80f, "取り出し：左手が添えて両手で持つ所（進み 0〜1）",
+          HIKARI::Range(0.0f, 1.0f),
+          HIKARI::Tip("ここから gourdCarrySeconds で、右手から両手の間へひょうたんを動かす。"))
+    FIELD(float, absorbDrawCarryWidth, 0.08f, "取り出し：背中から右手への持ち替えに使う幅（進み）",
+          HIKARI::Range(0.0f, 0.5f))
+    FIELD(float, absorbStepStartDegrees, 28.0f, "脚が残る角度がこれを超えたら踏み替える（度）",
+          HIKARI::Range(0.0f, 90.0f),
+          HIKARI::Tip("向きを変える時、上半身と模型は体の向きへ回り、腰から下は前の向きに残る（腰を残し、背骨 3 本で"
+                      "上半身を戻す）。その差がこれを超えたら足踏みのクリップにして、脚を体の向きへ追わせる。"))
+    FIELD(float, absorbStepEndDegrees, 4.0f, "踏み替えを終える角度（度）", HIKARI::Range(0.0f, 45.0f),
+          HIKARI::Tip("脚が残る角度がこれより小さくなり、absorbStepMinSeconds 以上踏んだら構えに戻す。"))
+    FIELD(float, absorbStepTurnSpeed, 300.0f, "踏み替える間に脚が向きを追う速さ（度/秒）",
+          HIKARI::Range(10.0f, 2000.0f),
+          HIKARI::Tip("吸う間に体が回る速さ（Gourd.absorbTurnSpeed）より速くしておくと、回り続けても脚が追いつく。"))
+    FIELD(float, absorbStepMinSeconds, 0.27f, "一度踏み替え始めたら踏む長さ（秒）", HIKARI::Range(0.0f, 2.0f),
+          HIKARI::Tip("足踏みのクリップの半周（片足を 1 回踏む）くらい。小さく回るたびに一瞬だけ足が浮かないように。"))
+    FIELD(float, absorbTwistMax, 70.0f, "脚が残れる上限（度）", HIKARI::Range(0.0f, 120.0f),
+          HIKARI::Tip("これを超えて回ると、脚は引きずられて付いて来る。"))
+    FIELD(float, absorbStepMoveSpeed, 0.12f, "これより速く歩く間は足踏みにする（m/s）", HIKARI::Range(0.0f, 5.0f))
+    FIELD(float, absorbPullForward, 5.0f, "吸う力で胸を前へ引かれる角度（度。吸う速さが最大の時）",
+          HIKARI::Range(0.0f, 30.0f),
+          HIKARI::Tip("吸えている速さ（Gourd.intakeRate を absorbFullIntake で割った 0〜1）に比べて、胸（leanUpperNode）を"
+                      "前へ倒す。霧が無くて吸えていない時は倒さない。"))
+    FIELD(float, absorbStrainBack, 3.0f, "吸う力に腰の上を後ろへ反らして堪える角度（度）", HIKARI::Range(0.0f, 30.0f),
+          HIKARI::Tip("吸えている速さに比べて、腰の上（leanLowerNode）を後ろへ反らす。"))
+    FIELD(float, absorbShakeDegrees, 0.7f, "吸う力で震える大きさ（度）", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, absorbShakeHz, 13.0f, "震える速さ（Hz）", HIKARI::Range(1.0f, 40.0f))
+    FIELD(float, absorbSlashPull, 7.0f, "斬撃を引き込む間に胸を前へ引かれる角度（度）", HIKARI::Range(0.0f, 30.0f),
+          HIKARI::Tip("ボスの斬撃・ナイフを口へ引き込んでいる間（Gourd.pullBlend）に足す。腰の上の反らしも同じ割合で足す。"))
+    FIELD(float, absorbSlashShake, 1.6f, "斬撃を引き込む間に震える大きさ（度）", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, absorbBiteKick, 9.0f, "斬撃を噛んだ時に胸を前へ弾く角度（度。いちばん倒れた所）",
+          HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, absorbGulpKick, 7.0f, "呑み込んだ時に胸を後ろへ弾く角度（度。いちばん反った所）",
+          HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, absorbKickHz, 5.0f, "弾いた後に戻る速さ（Hz）", HIKARI::Range(0.5f, 20.0f))
+
     // ---- ひょうたんを持つ（上半身に重ねる攻撃・吸い込みのクリップと、ひょうたんの置き場所）
     FIELD(float, attackCockTime, 0.387f, "攻撃：いちばん捻って引いた所（クリップの進み 0〜1）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Group("ひょうたんを持つ", false),
@@ -284,7 +334,16 @@ struct PlayerLook : HIKARI::Component {
     FIELD(std::string, deadClip, "HitDead", "死んだ時のクリップ（空で使わない）",
           HIKARI::Tip("手を上げ、膝を突いて両手を突き、うつ伏せに倒れて止まる（動捕。3.9 秒）。"))
     FIELD(std::string, attackClip, "Attack", "攻撃のクリップ（上半身に重ねる）")
-    FIELD(std::string, absorbClip, "Absorb", "吸い込みのクリップ（上半身に重ねる）")
+    FIELD(std::string, absorbClip, "Absorb", "吸い込みのクリップ（上半身に重ねる）",
+          HIKARI::Tip("筋斗雲に乗ったまま吸う間と、模型に踏ん張る構えのクリップが無い時に使う。地上では absorbBraceClip。"))
+    FIELD(std::string, absorbBraceClip, "AbsorbBrace", "地上で吸う：踏ん張る構えのクリップ（全身。空で使わない）",
+          HIKARI::Tip("足を前後に開いて腰を落とし、上体を後ろへ傾けてひょうたんを両手で前へ構える（繰り返す。2 秒）。"
+                      "下の体に流し、上半身にも重ねる（上半身の向きはクリップのまま）。"))
+    FIELD(std::string, absorbStepClip, "AbsorbStep", "地上で吸う：構えのまま足を踏み替えるクリップ（空で使わない）",
+          HIKARI::Tip("構えのまま左右の足を交互に浮かせる（繰り返す。0.54 秒）。向きを追う間と歩く間に下の体に流す。"))
+    FIELD(std::string, absorbDrawClip, "AbsorbDraw", "地上で吸う：背中から取り出すクリップ（上半身に重ねる。空で使わない）",
+          HIKARI::Tip("右手で背中のひょうたんを取り、両手で構えへ持ってくる（回復の初めを縮めたもの。終わりは構えの "
+                      "初めの姿）。"))
     FIELD(std::string, healClip, "Heal", "回復のクリップ（上半身に重ねる。空で使わない）",
           HIKARI::Tip("右手で背中のひょうたんを取り、両手で口の前へ持ち上げ、頭を反らして飲み、下ろして背中へ戻す"
                       "（動捕。3.5 秒）。速さは healDrinkTime を回復が起きる F に合わせて決める。"))
@@ -305,6 +364,8 @@ struct PlayerLook : HIKARI::Component {
     FIELD(float, attackClipSeconds, 2.583f, "攻撃のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f),
           HIKARI::Tip("重ねのクリップを替える時に、新しいクリップの姿を取り出すのに使う（layerCatchSeconds）。"))
     FIELD(float, absorbClipSeconds, 1.958f, "吸い込みのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(float, absorbBraceClipSeconds, 2.0f, "踏ん張る構えのクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
+    FIELD(float, absorbDrawClipSeconds, 0.333f, "取り出すクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(float, healClipSeconds, 3.5f, "回復のクリップの長さ（秒）", HIKARI::Range(0.05f, 10.0f))
     FIELD(std::string, headNode, "Head", "頭の骨（回復で、ひょうたんの口を向ける所）")
     FIELD(std::string, upperBodyNode, "Spine", "上半身の重ねの根の骨", HIKARI::Tip("この骨から先だけに重ねる。"))
@@ -441,6 +502,28 @@ struct PlayerLook : HIKARI::Component {
     float leftHand = 0.0f;
     // 演出で飲む間、ひょうたんの口を口元へ向ける度合い（0 抱える向き・1 口元）。
     float showMouth = 0.0f;
+    // 地上で吸う間の踏ん張り：下の体を構え・足踏みにしているか、脚の向き（世界の度）を追っているかとその向き、
+    // 踏み替えているかとその経過（秒）。
+    bool stanceOn = false;
+    bool stanceLegs = false;
+    float legYaw = 0.0f;
+    bool stepping = false;
+    float stepTime = 0.0f;
+    // 取り出す動きの経過（秒。負は流していない）と、構えを流し始めた時の吸い込みの経過（秒）。
+    float drawClock = -1.0f;
+    float braceStart = 0.0f;
+    // 吸う力の手応え：吸えている速さ・斬撃を引き込む度合い（0〜1、ならした値）、震えの時計（秒）、弾くばね、
+    // 見た噛んだ数・呑み込んだ数（増えたら弾く）、このフレームに背骨へ足す角度（度。下の骨の前後・上の骨の前後と左右）。
+    float absorbPull = 0.0f;
+    float absorbSlash = 0.0f;
+    float shakeClock = 0.0f;
+    PlayerLookSpring absorbKick{};
+    bool absorbSeen = false;
+    uint64_t biteSeen = 0;
+    uint64_t gulpSeen = 0;
+    float absorbLowerPitch = 0.0f;
+    float absorbUpperPitch = 0.0f;
+    float absorbUpperRoll = 0.0f;
 };
 
 // 演出が手に持たせるひょうたんの持ち方（PlayerLook::showHold）。

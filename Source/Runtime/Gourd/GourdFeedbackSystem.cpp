@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "HIKARI/Project/ActionViews.h"
 #include "../Common/ComponentLookup.h"
@@ -14,6 +15,7 @@
 #include "GourdCatchFeedback.h"
 #include "GourdComponent.h"
 #include "GourdRules.h"
+#include "GourdAwakenFx.h"
 #include "GourdScreenFx.h"
 #include "GourdShotComponent.h"
 #include "GourdShotVisuals.h"
@@ -30,6 +32,13 @@ constexpr int kCameraPriority = 310;
 // 発射時の色ずれを識別する番号と優先度。
 constexpr uint64_t kChromaSource = 0x5444324702ull;
 constexpr int kChromaPriority = 310;
+// 目覚めた砲撃の発射の瞬間の、放射状のぼかし（速度感の全画面の効果を、筋なしで短く出す）：識別する番号と優先度、
+// はっきり見える真ん中の半径・ぼかし切る半径・ぼかしの長さ（画面の高さを 1 として）。
+constexpr uint64_t kBlurSource = 0x5444324703ull;
+constexpr int kBlurPriority = 7;
+constexpr float kBlurSharpRadius = 0.16f;
+constexpr float kBlurFullRadius = 0.75f;
+constexpr float kBlurLength = 0.08f;
 
 void LogStart(const GourdShot& shot) {
     if (shot.traceEveryFrames <= 0)
@@ -116,7 +125,21 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
         const bool fire = shot.lastShotFire;
         feedback.cameraScale = fire ? std::max(0.0f, feedback.fireCameraScale) : 1.0f;
         feedback.chromaScale = fire ? std::max(0.0f, feedback.fireChromaScale) : 1.0f;
-        const float rumbleScale = fire ? std::max(0.0f, feedback.fireRumbleScale) : 1.0f;
+        float rumbleScale = fire ? std::max(0.0f, feedback.fireRumbleScale) : 1.0f;
+        // 目覚めた砲撃の発射は、さらに強く・長く（揺れ幅も強める）。
+        if (shot.lastShotAwakened) {
+            feedback.cameraFrames = std::max(feedback.cameraFrames, shot.awakenFeelFrames);
+            feedback.cameraScale = std::max(feedback.cameraScale, shot.awakenFeelScale);
+            feedback.chromaScale = std::max(feedback.chromaScale, shot.awakenChromaScale);
+            feedback.cameraShakeAmplitude *= std::max(0.0f, shot.awakenShakeScale);
+            rumbleScale = std::max(rumbleScale, 2.0f);
+            // 火を吸った後の目覚めた砲撃は、さらに強く。
+            if (fire) {
+                const float more = std::max(shot.awakenFireFeelScale, 1.0f);
+                feedback.cameraScale *= more;
+                feedback.cameraShakeAmplitude *= more;
+            }
+        }
         Feedback::Rumble(world, std::min(1.0f, feedback.rumbleLow * rumbleScale),
                          std::min(1.0f, feedback.rumbleHigh * rumbleScale), feedback.rumbleFrames);
         LogStart(shot);
@@ -125,6 +148,27 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
     if (!feedback.active || duration <= 0.0f || feedback.ageSeconds >= duration) {
         feedback.active = false;
         return;
+    }
+    // 目覚めた砲撃の発射の瞬間：画面の真ん中から外へ、短い放射状のぼかし（砲の圧。すぐ消える）。
+    // 目覚めの全画面の効果（awakenFxProfile）がある時は、そちらが流れを出す（全画面の効果は 1 つしか掛からない）。
+    if (shot.lastShotAwakened && !shot.awakenFxProfile.IsSet() && shot.awakenBlurProfile.IsSet() &&
+        shot.awakenBlurStrength > 0.0f) {
+        const float seconds = std::max(shot.awakenBlurSeconds, 0.02f);
+        if (feedback.ageSeconds < seconds) {
+            const float fade = 1.0f - feedback.ageSeconds / seconds;
+            HIKARI::GameProjectActionPostFrameRequest blur{};
+            blur.sourceId = kBlurSource ^ object.GetHandle().value;
+            blur.priority = kBlurPriority;
+            blur.values[0] = {VectorMath::Clamp01(shot.awakenBlurStrength) * fade * fade, 0.5f, 0.5f, 0.0f};
+            blur.channelMasks[0] = 1u | 2u | 4u;
+            blur.values[1] = {0.5f, 0.5f, 0.0f, 0.0f};
+            blur.channelMasks[1] = 1u | 2u | 4u | 8u;
+            blur.values[2] = {kBlurSharpRadius, kBlurFullRadius, kBlurLength, 0.0f};
+            blur.channelMasks[2] = 1u | 2u | 4u;
+            blur.values[3] = {0.0f, 0.0f, 0.0f, 0.0f};
+            blur.channelMasks[3] = 1u;
+            (void)world.GetPresentationVfx().SubmitActionPostProfile(std::string_view(shot.awakenBlurProfile.guid), blur);
+        }
     }
     HIKARI::GameProjectCameraModifier modifier{};
     const bool accepted = SubmitCamera(world, object, feedback, modifier);
@@ -167,6 +211,9 @@ void GourdFeedbackSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::Fra
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
         GourdCatchFeedback::Update(world, object, gourd, frame);
         GourdScreenFx::Update(world, object, gourd, frame);
+        // 目覚めたひょうたんの全画面の効果（吸い込みの効果より後に送る。強い方が掛かる）。
+        ComponentLookup::ForEachOnObject<GourdShot>(
+            object, [&](HIKARI::ObjectView, GourdShot& shot) { GourdAwakenFx::Update(world, object, gourd, shot, frame); });
     });
 }
 
