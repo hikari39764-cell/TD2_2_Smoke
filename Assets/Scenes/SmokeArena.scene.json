@@ -2100,7 +2100,7 @@
             "atlas": {
               "$hikari.assetGuid": "2731a4a6826e73f0f4577aef1c74494a"
             },
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る描質優先速度"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~設定画面全ウィンド音量戻る描質優先速度力尽きたタイトルにやり直すボス戦から第二三形態"
           },
           "type": "TD2_2.SpriteFont"
         },
@@ -2108,6 +2108,15 @@
           "id": 3,
           "properties": {},
           "type": "TD2_2.SettingsMenu"
+        },
+        {
+          "id": 4,
+          "properties": {
+            "titleScene": {
+              "$hikari.assetGuid": "aaed3b66bc23bb45d2f1cbb9f0b52d96"
+            }
+          },
+          "type": "TD2_2.RetryMenu"
         }
       ],
       "editorLocked": false,

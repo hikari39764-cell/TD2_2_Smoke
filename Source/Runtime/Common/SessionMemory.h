@@ -19,6 +19,8 @@ struct SessionMemory {
     bool openingSeen = false;
     // タイトルで「ボス戦から」を選んだ（次の場面のチュートリアルが 1 度だけ読んで消し、ボスの島の戻り場所へ移す）。
     bool bossStartPending = false;
+    // 負けた後に「第 n 形態から」を選んだ時の段（2 以上。0 は頼みなし）。次の場面のボスが 1 度だけ読んで消す。
+    int restartStage = 0;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。

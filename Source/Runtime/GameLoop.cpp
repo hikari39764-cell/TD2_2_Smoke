@@ -11,6 +11,7 @@
 #include "Final/SerpentRules.h"
 #include "Flow/FlowComponent.h"
 #include "Flow/FlowSystem.h"
+#include "Flow/RetryMenu.h"
 #include "Gourd/GourdFeedbackSystem.h"
 #include "Gourd/GourdShotSystem.h"
 #include "Gourd/GourdSystem.h"
@@ -284,6 +285,15 @@ struct SettingsLoop : HIKARI::System {
     HIKARI_USES(SettingsMenu)
 
     void LateUpdate(float) override { SettingsMenuSystem::LateUpdate(); }
+};
+
+// 負けた後のやり直しの選び。戦いの HUD（負けの画面の色）の後、設定画面の前に重ねる。
+struct RetryLoop : HIKARI::System {
+    HIKARI_SYSTEM(RetryLoop)
+    HIKARI_LATE_ORDER(205)
+    HIKARI_USES(RetryMenu)
+
+    void LateUpdate(float dt) override { RetryMenuSystem::LateUpdate(dt); }
 };
 
 // 行動ツリーと演出のプレビューは編集時にも使う。

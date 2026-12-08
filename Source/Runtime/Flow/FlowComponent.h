@@ -114,6 +114,8 @@ struct Flow : HIKARI::Component {
     bool startHeightKnown = false;
     float startHeight = 0.0f;
     bool restartRequested = false;
+    // 負けた後にやり直しの選びで選ばれたやり直し方（RetryChoice の番号。0 はまだ）。
+    int retryChoice = 0;
     bool restartRejectedLogged = false;
     // HUD の矩形を出せなかった警告を出したか（1 回だけ出す）。
     bool hudRejectedLogged = false;

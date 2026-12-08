@@ -14,6 +14,7 @@
 #include "BossSelection.h"
 #include "../Combat/Damageable.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
 #include "../Final/FinalPhaseRules.h"
 
 namespace Project_TD2_2 {
@@ -132,6 +133,11 @@ void ApplyTestDamage(Boss& boss, Damageable& health) {
 uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageable& health) {
     Boss& boss = frame.boss;
     BossHealthBars::Prepare(boss, frame.shift, health);
+    // 負けた後に「第二形態から」を選んだやり直し（Play の覚え書きの頼みを 1 度だけ読んで消す）。
+    if (SessionMemory* memory = CurrentSessionMemory(); memory != nullptr && memory->restartStage >= 2) {
+        memory->restartStage = 0;
+        BossHealthBars::StartAtPhaseTwo(boss, health);
+    }
     ApplyTestDamage(boss, health);
     // 当てられた回数は技の選び方が覚える（連続攻撃への割り込み、突進系の出やすさ）。前隙の間なら大技が崩れる。
     const uint64_t hits = BossSelection::NoteHits(boss, health.hitCount);

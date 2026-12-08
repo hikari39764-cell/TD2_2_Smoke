@@ -13,6 +13,7 @@
 #include "../Common/GameLog.h"
 #include "../Final/FinalEndingRules.h"
 #include "../Final/FinalPhaseRules.h"
+#include "../Flow/RetryMenu.h"
 #include "../Opening/OpeningRules.h"
 #include "../Title/TitleScreen.h"
 #include "../Ui/SpriteFont.h"
@@ -247,8 +248,10 @@ void SettingsMenuSystem::LateUpdate() {
             return;
         if (!menu.open) {
             // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
+            // 負けた後のやり直しの選びが出ている間も開かない。
             const bool pressed = !menu.onTitle && HIKARI::Input::Pressed("Gameplay.Menu") &&
-                                 !HIKARI::Input::Down("Gameplay.Sprint") && !CutscenePlaying();
+                                 !HIKARI::Input::Down("Gameplay.Sprint") && !CutscenePlaying() &&
+                                 !RetryMenuRules::Shown();
             if (!menu.openRequested && !pressed)
                 return;
             // 開いたフレームは、開くのに使った入力を読まない。
