@@ -122,7 +122,7 @@ SerpentBodyModels::EyePlace SerpentBodyModels::Eye(const SerpentLook& look, floa
 
 HIKARI::GameProjectTransform SerpentBodyModels::HeadTransform(const SerpentState& serpent, const SerpentLook& look,
                                                               float radius) {
-    const Vec3 forward = Normalize(serpent.headForward, Vec3{0.0f, 0.0f, 1.0f});
+    const Vec3 forward = Normalize(FaceForward(serpent), Vec3{0.0f, 0.0f, 1.0f});
     const float unit = HeadUnit(look, radius);
     HIKARI::GameProjectTransform transform{};
     transform.position = Add(serpent.headPosition, Scale(forward, HeadShift(look, radius)));
@@ -144,7 +144,7 @@ float SerpentBodyModels::HeadBack(const SerpentLook& look, float radius) {
 }
 
 Vec3 SerpentBodyModels::HeadUp(const SerpentState& serpent, const SerpentLook& look) {
-    return Upright(serpent.headUp, Normalize(serpent.headForward, Vec3{0.0f, 0.0f, 1.0f}), look.state.eyeUp);
+    return Upright(FaceUp(serpent), Normalize(FaceForward(serpent), Vec3{0.0f, 0.0f, 1.0f}), look.state.eyeUp);
 }
 
 Vec3 SerpentBodyModels::Dorsal(Vec3 previous, Vec3 tangent) {
@@ -190,7 +190,7 @@ int SerpentBodyModels::SmokePieces(const SerpentState& serpent, const SerpentLoo
         first + static_cast<float>(std::max(limit - tailCount, 0)) * segment * unit * spacing + tailLength;
     end = std::min(length, reach);
 
-    const Vec3 forward = Normalize(serpent.headForward, Vec3{0.0f, 0.0f, 1.0f});
+    const Vec3 forward = Normalize(FaceForward(serpent), Vec3{0.0f, 0.0f, 1.0f});
     Vec3 dorsal = HeadUp(serpent, look);
     int count = 0;
     for (float from = first; count < limit && from < end - 0.05f; ++count) {
@@ -225,7 +225,7 @@ void SerpentBodyModels::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner,
     // 現れ方は、大きさで見せる（実体は透けさせられない）。
     const float presence = Smoothstep(serpent->presence);
     const float radius = serpent->bodyRadius * look.lookRadiusScale * look.state.fluid.radiusScale;
-    const Vec3 forward = Normalize(serpent->headForward, Vec3{0.0f, 0.0f, 1.0f});
+    const Vec3 forward = Normalize(FaceForward(*serpent), Vec3{0.0f, 0.0f, 1.0f});
     const Vec3 up = HeadUp(*serpent, look);
 
     const HIKARI::GameProjectTransform head = HeadTransform(*serpent, look, radius);

@@ -51,7 +51,7 @@ constexpr float kTiny = 1e-5f;
 
 // 頭が通った所を記録する間 (m)：演出と追跡戦の長い方の体が、記録の点の数に収まる間。
 float RecordSpacing(const Serpent& serpent) {
-    const float longest = std::max(serpent.showLength, serpent.serpentLength);
+    const float longest = std::max({serpent.showLength, serpent.serpentLength, serpent.arenaLength});
     return std::max(serpent.spineSpacing, longest / static_cast<float>(kSerpentTrailCapacity - kTrailSpare));
 }
 

@@ -24,8 +24,10 @@ void FinalShowCamera::Submit(const Handoff& handoff, Player& player) {
 
 void FinalShowCamera::Update(const FinalPhase& final, Player& player) {
     const FinalPhaseState& state = final.state;
-    // 確かめ用：済みの後も、ゲームのカメラを大蛇の頭へ向け続ける（姿勢はゲームのカメラのまま。重み 1）。
-    if (state.beat == FinalBeat::Done && final.testFaceSerpent) {
+    // 大蛇が島から空へ逃げる間（と、確かめ用に済みの後も）、ゲームのカメラを大蛇の頭へ向ける（姿勢はゲームのカメラの
+    // まま。重み 1）。
+    if ((state.beat == FinalBeat::Flee && final.finalFleeFaceSerpent) ||
+        (state.beat == FinalBeat::Done && final.testFaceSerpent)) {
         PlayerCinematicRequest request;
         request.gameWeight = 1.0f;
         request.focus = state.focus;

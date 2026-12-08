@@ -20,6 +20,7 @@
 #include "../Player/PlayerRules.h"
 #include "FinalPhaseCues.h"
 #include "FinalPhaseStage.h"
+#include "SerpentArena.h"
 #include "SerpentChaseRules.h"
 #include "SerpentHash.h"
 #include "SerpentMotion.h"
@@ -38,8 +39,9 @@ constexpr float kGoneScale = 0.001f;
 
 // イベント区間の名前 → 拍。
 constexpr std::array<std::string_view, kFinalCueCount> kCueNames{
-    "Final.Stagger", "Final.Shot", "Final.Impact", "Final.Tip",  "Final.Gone",   "Final.Rumble", "Final.Erupt",
-    "Final.Roar",    "Final.Coil", "Final.Bolt",   "Final.Flee", "Final.Summon", "Final.Mount",  "Final.Settle"};
+    "Final.Stagger", "Final.Shot",  "Final.Impact", "Final.Tip",   "Final.Gone",
+    "Final.Rumble",  "Final.Erupt", "Final.Roar",   "Final.Coil",  "Final.Bolt",
+    "Final.Flee",    "Final.Fight", "Final.Summon", "Final.Mount", "Final.Settle"};
 constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 
@@ -54,11 +56,23 @@ void Enter(Boss& boss, FinalPhase& final, FinalBeat beat) {
     Log(boss, final, "Beat", "");
 }
 
+// 島の上の戦いをするか（項目が入っていて、資産に Final.Fight がある。資産を読む前は項目だけで決める）。
+bool GroundFight(const FinalPhase& final) { return final.finalGroundFight && !final.state.fightMissing; }
+
+// 今の部分で済ませてよい最後の拍：島の上の戦いの入り（続きに入る前）は Final.Fight まで、ほかは全部。
+size_t CueLimit(const FinalPhase& final) {
+    if (GroundFight(final) && !final.state.outro)
+        return static_cast<size_t>(FinalCue::Fight) + 1;
+    return kFinalCueCount;
+}
+
 // 拍の規則を、まだ済ませていないものだけ、拍の順に済ませる。upTo は済ませてよい時刻（負なら時刻を見ずに全部）。
+// 島の上の戦いの入りでは Final.Fight より後の拍（雲を呼ぶ・乗る・追跡戦）は済ませない。
 // 雲に乗せられなかった（次の tick にまた試す）拍で止める（後の拍を先に済ませない）。
 void ActCues(BossFrame& frame, FinalPhase& final, float upTo) {
     FinalPhaseState& state = final.state;
-    for (size_t c = 0; c < kFinalCueCount; ++c) {
+    const size_t limit = CueLimit(final);
+    for (size_t c = 0; c < limit; ++c) {
         if (state.acted[c])
             continue;
         const FinalCue cue = static_cast<FinalCue>(c);
@@ -71,7 +85,13 @@ void ActCues(BossFrame& frame, FinalPhase& final, float upTo) {
 }
 
 bool AllActed(const FinalPhase& final) {
-    return std::all_of(final.state.acted.begin(), final.state.acted.end(), [](bool acted) { return acted; });
+    const auto end = final.state.acted.begin() + static_cast<std::ptrdiff_t>(CueLimit(final));
+    return std::all_of(final.state.acted.begin(), end, [](bool acted) { return acted; });
+}
+
+// 拍の規則を全部済ませた後に入る段：島の上の戦いの入りなら戦い、ほかは済み。
+FinalBeat AfterSettle(const FinalPhase& final) {
+    return GroundFight(final) && !final.state.outro ? FinalBeat::Fight : FinalBeat::Done;
 }
 
 void AddClip(FinalClipCues& clips, std::string_view clip, const HIKARI::GameProjectSequenceEventClip& source) {
@@ -80,14 +100,15 @@ void AddClip(FinalClipCues& clips, std::string_view clip, const HIKARI::GameProj
     clips.items[clips.count++] = {std::string(clip), source.startSeconds, std::max(0.0f, source.durationSeconds)};
 }
 
-// 演技を始める：資産を流し（舞台の印・ボスの骨格の体・プレイヤーの模型・大蛇を結ぶ）、イベント区間を読む。断られたら
-// 演出をせず、拍の規則を全部済ませて済みへ（すぐ追跡戦）。
-void StartShow(BossFrame& frame, FinalPhase& final) {
+// 演技を始める：資産を from 秒から流し（舞台の印・ボスの骨格の体・プレイヤーの模型・大蛇を結ぶ）、イベント区間を読む。
+// 断られたら演出をせず、拍の規則を全部済ませて次の段へ（島の上の戦いの入りなら戦い、ほかは済み＝すぐ追跡戦）。
+void StartShow(BossFrame& frame, FinalPhase& final, float from) {
     HIKARI::WorldView& world = frame.world;
     Boss& boss = frame.boss;
     FinalPhaseState& state = final.state;
     state.sequence = {};
     HIKARI::GameProjectSequencePlayOptions options = BossShowPlayback::PlayOptions(final.finalPlaybackRate);
+    options.startTimeSeconds = std::max(0.0f, from);
     FinalPhaseStage::Bindings bindings{};
     const uint32_t bound = FinalPhaseStage::Bind(world, boss, final, bindings);
     options.bindings = bound > 0u ? bindings.data() : nullptr;
@@ -96,37 +117,48 @@ void StartShow(BossFrame& frame, FinalPhase& final) {
         state.sequence = world.GetSequence().Play(std::string_view(final.finalSequence.guid), options);
     HIKARI::GameProjectSequencePlaybackSnapshot snapshot{};
     if (!state.sequence.IsValid() || !world.GetSequence().GetSnapshot(state.sequence, snapshot)) {
-        GameLog::WarnBounded<200>("Boss", "[FinalPhase] 演出の資産を流せません（%s）。演出をせず追跡戦へ入ります",
+        GameLog::WarnBounded<200>("Boss", "[FinalPhase] 演出の資産を流せません（%s）。演出をせず次へ進みます",
                                   !final.finalSequence.IsSet() ? "空" : final.finalSequence.guid);
         state.skipped = true;
         ActCues(frame, final, -1.0f);
-        Enter(boss, final, FinalBeat::Done);
+        Enter(boss, final, AfterSettle(final));
         return;
     }
-    state.showTicks = BossShowPlayback::ShowTicks(snapshot.durationSeconds, options.playbackRate);
+    state.showTicks =
+        BossShowPlayback::ShowTicks(snapshot.durationSeconds - options.startTimeSeconds, options.playbackRate);
+    state.ruleSeconds = snapshot.timeSeconds;
+    state.showSeconds = snapshot.timeSeconds;
     FinalPhaseRules::ReadCues(world, state.sequence, final);
+    if (final.finalGroundFight && !state.outro && FinalPhaseRules::Cue(final, FinalCue::Fight).start < 0.0f) {
+        state.fightMissing = true;
+        GameLog::WarnBounded<200>("Boss", "[FinalPhase] 演出の資産に Final.Fight がありません。島の上の戦いをせず、"
+                                          "これまでどおり演出の後すぐ追跡戦へ入ります");
+    }
     Enter(boss, final, FinalBeat::Show);
     char extra[200]{};
-    std::snprintf(extra, sizeof(extra), "handle=%llu seconds=%.2f bound=%u bossClips=%zu playerClips=%zu",
+    std::snprintf(extra, sizeof(extra), "handle=%llu seconds=%.2f from=%.2f bound=%u bossClips=%zu playerClips=%zu",
                   static_cast<unsigned long long>(state.sequence.value), static_cast<double>(snapshot.durationSeconds),
-                  bound, state.bossClips.count, state.playerClips.count);
+                  static_cast<double>(snapshot.timeSeconds), bound, state.bossClips.count, state.playerClips.count);
     Log(boss, final, "Sequence", extra);
 }
 
 // 飛ばす（押されたのは描画のフレームなので、次の tick に進める）：舞台がまだなら決めて置き、残りの拍の規則を全部
-// 済ませて済みへ（演出を最後まで流した時と同じ終わりの姿：体は消え、大蛇は追跡戦、プレイヤーは雲の上）。
+// 済ませて次の段へ（演出を最後まで流した時と同じ終わりの姿。入りなら体は消え大蛇は島の外周、続きなら大蛇は追跡戦、
+// プレイヤーは雲の上）。
 void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& final) {
     FinalPhaseState& state = final.state;
     state.skipRequested = false;
     state.skipped = true;
-    BossShowPlayback::Stop(frame.world, state.sequence);
     if (state.beat == FinalBeat::Begin) {
         FinalPhaseStage::Choose(frame, final, bossObject);
         FinalPhaseStage::PlacePlayer(frame, final);
+        // 拍の時刻（続きを流し始める Final.Fight など）を読むために、資産を一度流してすぐ止める。
+        StartShow(frame, final, 0.0f);
     }
+    BossShowPlayback::Stop(frame.world, state.sequence);
     Log(frame.boss, final, "Skip", "");
     ActCues(frame, final, -1.0f);
-    Enter(frame.boss, final, FinalBeat::Done);
+    Enter(frame.boss, final, AfterSettle(final));
 }
 
 // 大蛇の決まった道筋の時刻を、資産の時刻（Final.Erupt から）に合わせる（大蛇が現れた後、演技の間の毎 tick）。
@@ -150,7 +182,9 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
         state.ruleSeconds = snapshot.timeSeconds;
     ActCues(frame, final, state.ruleSeconds);
     SyncSerpent(final);
-    const FinalCueTime& settle = FinalPhaseRules::Cue(final, FinalCue::Settle);
+    // 入りは Final.Fight（島の上の戦いの時）、ほかは Final.Settle で渡しへ。
+    const bool fightPart = GroundFight(final) && !state.outro;
+    const FinalCueTime& settle = FinalPhaseRules::Cue(final, fightPart ? FinalCue::Fight : FinalCue::Settle);
     const bool ended =
         !read || BossShowPlayback::ReachedEnd(snapshot) || (settle.start >= 0.0f && state.ruleSeconds >= settle.start);
     if (state.frame < state.showTicks && !ended)
@@ -160,6 +194,62 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
     ActCues(frame, final, -1.0f);
     BossShowPlayback::Stop(frame.world, state.sequence);
     Enter(frame.boss, final, FinalBeat::Settle);
+}
+
+// 島の上の戦い：大蛇の HP が空になったら（空へ逃げ始める）、逃げる段へ。大蛇が場面にいなければ、すぐ続きへ。
+void StepFight(BossFrame& frame, FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    bool any = false;
+    bool defeated = false;
+    const float seconds = static_cast<float>(state.frame) / FixedTick::kPerSecond;
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        any = true;
+        if (final.testFightWinSeconds > 0.0f && seconds >= final.testFightWinSeconds)
+            SerpentArena::Empty(serpent, frame.boss.tick);
+        defeated = defeated || SerpentArena::Defeated(serpent);
+    });
+    if (!any || defeated)
+        Enter(frame.boss, final, FinalBeat::Flee);
+}
+
+// 続き（雲を呼んで乗る）を始める：舞台のプレイヤーの所へ置き直し、大蛇を決まった道筋の Final.Fight の所へ戻して
+// （空の高い所。切り替えはカットで隠れる）、資産を Final.Fight から流す。
+void StartOutro(BossFrame& frame, FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    state.outro = true;
+    state.skipped = false;
+    state.sequenceSeen = -1.0f;
+    state.sequenceStall = 0.0f;
+    state.sequenceStalled = false;
+    state.settleClock = 0.0f;
+    state.filmValid = false;
+    state.placePending = frame.player != nullptr;
+    FinalPhaseStage::PlacePlayer(frame, final);
+    // 入りは区間の始めで止めたので、続きは区間の終わりから流す（間にカットを置けば、止めた所と流し始めの所が
+    // 別のカットになり、渡しのカメラに次のカットの画が混ざらない）。
+    const FinalCueTime& fight = FinalPhaseRules::Cue(final, FinalCue::Fight);
+    const float from = fight.start >= 0.0f ? fight.start + fight.length : -1.0f;
+    if (from < 0.0f) {
+        // 拍の時刻が分からない（資産を流せなかった）：続きの演出をせず、残りの拍を済ませて追跡戦へ。
+        state.skipped = true;
+        Log(frame.boss, final, "OutroSkip", "");
+        ActCues(frame, final, -1.0f);
+        Enter(frame.boss, final, FinalBeat::Done);
+        return;
+    }
+    const FinalCueTime& erupt = FinalPhaseRules::Cue(final, FinalCue::Erupt);
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+        SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick);
+        if (erupt.start >= 0.0f && from >= erupt.start)
+            SerpentMotion::JumpScripted(serpent, from - erupt.start);
+    });
+    StartShow(frame, final, from);
+}
+
+// 大蛇が逃げる間：プレイヤーを止め、決めた秒の後に続きを始める。
+void StepFlee(BossFrame& frame, FinalPhase& final) {
+    if (final.state.frame >= std::max(0, static_cast<int>(std::lround(final.finalFleeSeconds * FixedTick::kPerSecond))))
+        StartOutro(frame, final);
 }
 
 // 追跡戦で大蛇の頭に追い付いたら、少し置いて撃破にする：第 3 段階の間は当たらないボスの HP を、ここで空にする
@@ -289,11 +379,12 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
     }
     if (HoldsPlayer(final) && frame.player != nullptr)
         PlayerRules::HoldForCinematic(*frame.player, kHoldTicks);
-    // 体は崖から落ちて消えるので、ロックオンは外しておく（カメラが、落ちた体を追って崖の下を向かない）。
-    if (frame.player != nullptr)
+    // 体は崖から落ちて消えるので、ロックオンは外しておく（カメラが、落ちた体を追って崖の下を向かない）。島の上の戦いの
+    // 間は外さない（大蛇の頭をロックオンする。BossLockTarget が的を大蛇へ向ける）。
+    if (frame.player != nullptr && !Fighting(final))
         PlayerRules::ReleaseLock(*frame.player);
     FinalPhaseStage::PlacePlayer(frame, *final);
-    if (state.skipRequested && HoldsPlayer(final)) {
+    if (state.skipRequested && Skippable(final)) {
         Skip(frame, bossObject, *final);
         return;
     }
@@ -302,7 +393,7 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
     switch (state.beat) {
     case FinalBeat::Begin:
         FinalPhaseStage::Choose(frame, *final, bossObject);
-        StartShow(frame, *final);
+        StartShow(frame, *final, 0.0f);
         return;
     case FinalBeat::Show: StepShow(frame, *final); return;
     case FinalBeat::Settle:
@@ -310,8 +401,10 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
             ActCues(frame, *final, -1.0f);
         if (state.frame >=
             std::max(0, static_cast<int>(std::lround(final->finalSettleSeconds * FixedTick::kPerSecond))))
-            Enter(frame.boss, *final, FinalBeat::Done);
+            Enter(frame.boss, *final, AfterSettle(*final));
         return;
+    case FinalBeat::Fight: StepFight(frame, *final); return;
+    case FinalBeat::Flee: StepFlee(frame, *final); return;
     default: return;
     }
 }
@@ -436,6 +529,8 @@ const char* FinalPhaseRules::BeatName(FinalBeat beat) {
     case FinalBeat::Begin: return "Begin";
     case FinalBeat::Show: return "Show";
     case FinalBeat::Settle: return "Settle";
+    case FinalBeat::Fight: return "Fight";
+    case FinalBeat::Flee: return "Flee";
     case FinalBeat::Done: return "Done";
     }
     return "Unknown";

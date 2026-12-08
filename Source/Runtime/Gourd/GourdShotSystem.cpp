@@ -9,6 +9,7 @@
 #include "../Common/ComponentLookup.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
+#include "../Common/ShotTargets.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Player/PlayerRules.h"
@@ -448,10 +449,17 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
     query.filter.ignoredObjectHandle = projectile.ignoredPlayer.value;
     query.filter.includeTriggers = 0;
     HIKARI::GameProjectPhysicsHit hit{};
-    const bool didHit = step > 0.0f && world.GetPhysicsQueries().ShapeCast(query, hit) &&
-                        hit.objectHandle != owner.GetHandle().value &&
-                        hit.objectHandle != projectile.ignoredPlayer.value;
-    const float traveled = didHit ? std::clamp(hit.distance, 0.0f, step) : step;
+    const bool physicsHit = step > 0.0f && world.GetPhysicsQueries().ShapeCast(query, hit) &&
+                            hit.objectHandle != owner.GetHandle().value &&
+                            hit.objectHandle != projectile.ignoredPlayer.value;
+    // 物理の当たりを持たない的（大蛇）も、物理で当たった所までの通り道で調べる（地面や岩の向こうには当てない）。
+    const float reach = physicsHit ? std::clamp(hit.distance, 0.0f, step) : step;
+    ShotTargets::Hit target{};
+    const bool targetHit = step > 0.0f && ShotTargets::Sweep(projectile.position, projectile.direction, reach,
+                                                             query.shape.radius, shot.processedTick, target);
+    const bool didHit = physicsHit || targetHit;
+    const uint64_t hitObject = targetHit ? target.owner : hit.objectHandle;
+    const float traveled = targetHit ? target.distance : reach;
     projectile.distance = std::min(shot.range, projectile.distance + traveled);
     projectile.position = Add(projectile.position, Scale(projectile.direction, traveled));
     projectile.speed = GourdShotRules::GetSpeedAtDistance(shot, projectile.distance);
@@ -459,8 +467,17 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
     projectile.densityScale = GourdShotRules::GetDensityAtDistance(shot, projectile.distance);
     if (didHit) {
         float health = 0.0f;
-        const bool accepted = ApplyHit(world, shot, projectile, hit.objectHandle, health);
-        LogProjectile(shot, projectile, "ProjectileHit", hit.objectHandle, accepted, health);
+        bool accepted = false;
+        if (targetHit) {
+            // 威力は弾の規則のまま渡し、部位ごとの割合は的の持ち主が決める。
+            ShotTargets::Report(target, GourdShotRules::GetProjectileDamage(shot, projectile), projectile.direction,
+                                projectile.lead || projectile.fire);
+            accepted = true;
+        } else {
+            accepted = ApplyHit(world, shot, projectile, hitObject, health);
+        }
+        LogProjectile(shot, projectile, targetHit ? "ProjectileHitTarget" : "ProjectileHit", hitObject, accepted,
+                      health);
         projectile.active = false;
         projectile.waitingForVisualUpdate = true;
         // 遠くで当たるほど威力が落ちる規則に合わせ、命中の派手さも射程端へ向けて抑える。
@@ -473,8 +490,8 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
         GourdShotFogReturn::MarkFire(shot, burst, shot.impactFireFrames);
         projectile.flashFramesLeft = shot.shellFlashFrames;
         projectile.fadeFramesLeft = std::max(shot.shellFadeFrames, shot.shellFlashFrames);
-        AddGroundPush(world, shot, projectile.position, hit.objectHandle);
-        GourdShotFogReturn::Queue(world, shot, projectile, hit.objectHandle);
+        AddGroundPush(world, shot, projectile.position, hitObject);
+        GourdShotFogReturn::Queue(world, shot, projectile, hitObject);
     } else if (projectile.distance >= shot.range) {
         LogProjectile(shot, projectile, "Dissipate");
         projectile.active = false;
@@ -556,6 +573,7 @@ void GourdShotSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameCon
 }
 
 void GourdShotSystem::OnWorldDetached(HIKARI::WorldView& world) {
+    ShotTargets::Clear();
     ComponentLookup::ForEachGame<GourdShot>([&](HIKARI::ObjectView, GourdShot& shot) {
         GourdShotVisuals::Stop(world, shot);
         GourdShotFogReturn::Clear(shot);

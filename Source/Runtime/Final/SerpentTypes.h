@@ -23,6 +23,7 @@ enum class SerpentMode : uint8_t {
     Chase,    // 追跡戦：規則が逃げる道筋を作る
     Absorbed, // 締めの演出：ひょうたんの口へ、尾の先から引き込まれていく
     Staged,   // 締めの演出の吸い込みの前：頭は演出（FinalEnding）が tick ごとに決めた所を通り、体はその跡から作る
+    Arena,    // 島の上の戦い：島の外周を回り、撃たれる（HP と体勢は SerpentArena）
 };
 
 struct SerpentSpinePoint {
@@ -88,6 +89,11 @@ struct SerpentState {
     HIKARI::GameProjectFloat3 headForward{0.0f, 0.0f, 1.0f};
     HIKARI::GameProjectFloat3 headUp{0.0f, 1.0f, 0.0f};
     float speed = 0.0f;
+    // 頭の見る向きと上の向き（見た目の頭の向き。長さ 1）。faceOwn の間だけ使い、それ以外は進む向き・上の向きと同じ
+    // （FaceForward・FaceUp で読む）。島の上の戦いでは SerpentSway が毎 tick 書く（見る点を追う向きと、曲がる時の傾き）。
+    HIKARI::GameProjectFloat3 faceForward{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 faceUp{0.0f, 1.0f, 0.0f};
+    bool faceOwn = false;
     // 体の太さ（頭のすぐ後ろの半径。m）と、今の体の長さ（背骨の点が届いている長さ。m）。
     float bodyRadius = 0.0f;
     float bodyLength = 0.0f;
@@ -114,5 +120,13 @@ struct SerpentState {
     SerpentBolt bolts[kSerpentBoltCapacity]{};
     SerpentMist mists[kSerpentMistCapacity]{};
 };
+
+// 見た目の頭の向き（見る向き）と上の向き。
+inline HIKARI::GameProjectFloat3 FaceForward(const SerpentState& state) {
+    return state.faceOwn ? state.faceForward : state.headForward;
+}
+inline HIKARI::GameProjectFloat3 FaceUp(const SerpentState& state) {
+    return state.faceOwn ? state.faceUp : state.headUp;
+}
 
 } // namespace Project_TD2_2

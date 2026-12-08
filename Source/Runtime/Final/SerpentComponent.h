@@ -235,19 +235,97 @@ struct Serpent : HIKARI::Component {
           HIKARI::Range(1.0f, 120.0f))
     FIELD(float, absorbShrinkScale, 0.3f, "…口へ入る時の太さ（倍率）", HIKARI::Range(0.05f, 1.0f))
 
+    FIELD(float, arenaCenterX, 6.0f, "島の上の戦い：頭が回る外周の中心 X（世界。島の真ん中）",
+          HIKARI::Range(-5000.0f, 5000.0f), HIKARI::Group("島の上の戦い"))
+    FIELD(float, arenaCenterZ, 11.0f, "…中心 Z（世界）", HIKARI::Range(-5000.0f, 5000.0f))
+    FIELD(float, arenaRadius, 92.0f, "頭が回る外周の半径 (m。島の縁は中心から 80〜90 m ほど)",
+          HIKARI::Range(10.0f, 600.0f))
+    FIELD(float, arenaHeight, 3412.0f, "頭が回る高さ（世界の Y。島の地面は 3400〜3404 ほど）",
+          HIKARI::Range(-10000.0f, 10000.0f))
+    FIELD(float, arenaBobMeters, 4.0f, "…上下のうねりの幅 (m)", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, arenaBobWavelength, 110.0f, "…上下のうねりの 1 周期の長さ (m。外周の上の道のり)",
+          HIKARI::Range(10.0f, 2000.0f))
+    FIELD(float, arenaWeaveMeters, 6.0f, "…内外へのうねりの幅 (m。体の長さの 0.03〜0.1 倍が蛇らしい)",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, arenaWeaveWavelength, 70.0f, "…内外へのうねりの 1 周期の長さ (m。体の長さの 0.4〜0.7 倍)",
+          HIKARI::Range(10.0f, 2000.0f))
+    FIELD(float, arenaSpeed, 18.0f, "外周を回る速さ (m/秒)", HIKARI::Range(1.0f, 50.0f))
+    FIELD(float, arenaAcceleration, 12.0f, "速さを変えられる強さ (m/秒²)", HIKARI::Range(0.5f, 200.0f))
+    FIELD(float, arenaLength, 120.0f, "島の上の戦いの体の長さ (m)", HIKARI::Range(5.0f, 400.0f))
+    FIELD(float, arenaLookAheadMeters, 16.0f, "頭が狙う、外周の上の先の点までの道のり (m)", HIKARI::Range(2.0f, 200.0f))
+    FIELD(float, arenaTurnDegreesPerSecond, 70.0f, "頭が向きを変えられる速さ（度/秒）", HIKARI::Range(5.0f, 720.0f))
+    FIELD(float, arenaReturnDistance, 30.0f,
+          "外周からこれより離れている間は、戻る速さで外周へ向かう (m。入りの演出の終わりに空にいる時など)",
+          HIKARI::Range(1.0f, 2000.0f))
+    FIELD(float, arenaReturnSpeed, 40.0f, "…戻る速さ (m/秒)", HIKARI::Range(1.0f, 50.0f),
+          HIKARI::Tip("見た目（SerpentLook）の fluidBodyMaxSpeed に近づくと、体を流体の煙で作れなくなります。"
+                      "それより遅くします。"))
+    FIELD(float, arenaHealth, 2400.0f, "HP（ひょうたんの弾 1 発は 120 ほど）", HIKARI::Range(1.0f, 100000.0f))
+    FIELD(float, arenaHeadHitRadius, 4.5f, "頭の当たりの半径 (m。頭の中心から)", HIKARI::Range(0.1f, 30.0f))
+    FIELD(float, arenaBodyHitScale, 1.0f, "胴の当たりの半径（体の太さに掛ける倍率。0 で胴に当たらない）",
+          HIKARI::Range(0.0f, 4.0f))
+    FIELD(float, arenaBodyHitLength, 90.0f, "胴の当たりがある長さ（頭の後ろから m。尾の先は細いので外す）",
+          HIKARI::Range(0.0f, 400.0f))
+    FIELD(float, arenaBodyDamageShare, 0.25f, "胴に当たった時の威力の割合（頭は満額）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(int, arenaHeadHitsToDown, 4,
+          "頭にこの回数当てると崩れる（決まるのは、いまの動きが終わってから。崩れに入ると数え直す）",
+          HIKARI::Range(1, 50))
+    FIELD(float, arenaDownSeconds, 5.0f, "崩れ：崩れてから外周へ戻り始めるまでの秒（伏せに落ちる間を含む）",
+          HIKARI::Range(0.5f, 30.0f))
+    FIELD(float, arenaDownInward, 25.0f, "崩れ：伏せる所（頭がいた所から、島の中心へ m。島の縁は中心から 75〜92 m）",
+          HIKARI::Range(0.0f, 200.0f))
+    FIELD(float, arenaDownLift, 2.5f, "崩れ：伏せた頭の中心の、地面からの高さ (m)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, arenaDownFallbackHeight, 3403.0f, "崩れ：地面が見つからない時の、地面の高さ（世界の Y）",
+          HIKARI::Range(-10000.0f, 10000.0f))
+    FIELD(float, arenaDownSpeed, 26.0f, "崩れ：伏せる所へ落ちる速さ (m/秒)", HIKARI::Range(1.0f, 50.0f))
+    FIELD(float, arenaFleeSpeed, 45.0f, "HP が空：空へ逃げる速さ (m/秒)", HIKARI::Range(1.0f, 50.0f))
+    FIELD(float, arenaFleeClimb, 2.0f, "…逃げる向きの、上向きの割合（外向き 1 に対して）", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, swayMaxSpeed, 50.0f, "島の上の戦い：頭の速さの上限 (m/秒。流体の煙が玉にならない速さ)",
+          HIKARI::Range(5.0f, 60.0f), HIKARI::Group("島の上の戦いの体の動き"))
+    FIELD(float, swaySideMeters, 7.0f, "体を伝う横の波の幅（尾の端。m。体の長さの 0.03〜0.1 倍）",
+          HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, swayUpMeters, 2.5f, "…縦の波の幅（尾の端。m）", HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, swayWavelength, 65.0f, "…波 1 つの長さ (m。体の長さの 0.4〜0.7 倍)", HIKARI::Range(5.0f, 400.0f))
+    FIELD(float, swaySlip, 0.8f, "…進む速さ ÷ 波が尾へ流れる速さ（1 より小さいほど、波が進むより速く後ろへ流れる）",
+          HIKARI::Range(0.2f, 1.5f))
+    FIELD(float, swayIdleSpeed, 8.0f, "…止まっている時も波が流れる速さ (m/秒)", HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, swayNeckMeters, 10.0f, "…頭の後ろの、波を入れない首の長さ (m。首が波を吸い取り、頭は揺れない)",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, swayHeadShare, 0.3f, "…首のすぐ後ろの波の幅（尾の端に対する割合。尾ほど大きく揺れる）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, swaySurgeShare, 0.25f, "波の一押しごとの速さの伸び（巡航の速さに対する割合。0 で一定の速さ）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, swayFaceSeconds, 0.5f, "頭の向きが見る点を追う秒（大きいほどゆったり）", HIKARI::Range(0.02f, 5.0f))
+    FIELD(float, swayFaceMaxDegrees, 35.0f, "頭の向きが、進む向きから外れてよい角（度。首が曲がる量。大きいと頭の煙と胴の煙の継ぎ目が開く）",
+          HIKARI::Range(0.0f, 120.0f))
+    FIELD(float, swayWatchRange, 160.0f, "この距離より近いプレイヤーを見続ける (m。遠ければ進む向きを見る)",
+          HIKARI::Range(0.0f, 1000.0f))
+    FIELD(float, swayBankScale, 1.0f, "曲がる時に内側へ傾く強さ（横の加速度から決まる傾きに掛ける倍率）",
+          HIKARI::Range(0.0f, 4.0f))
+    FIELD(float, swayBankMaxDegrees, 35.0f, "…傾きの上限（度）", HIKARI::Range(0.0f, 80.0f))
+    FIELD(float, swayBankSeconds, 0.4f, "…傾きが追い付く秒", HIKARI::Range(0.02f, 5.0f))
+    FIELD(float, swayRecoilDegrees, 35.0f, "頭に当たった時、頭がのけぞる角（度）", HIKARI::Range(0.0f, 90.0f))
+    FIELD(float, swayRecoilMeters, 5.0f, "…のけぞりの波の幅 (m。首から尾へ伝わる)", HIKARI::Range(0.0f, 30.0f))
+    FIELD(float, swayRecoilSpeed, 50.0f, "…のけぞりの波が尾へ伝わる速さ (m/秒)", HIKARI::Range(5.0f, 400.0f))
+    FIELD(float, swayRecoilSeconds, 1.2f, "…のけぞりが収まる秒（頭が戻り、波が弱まる）", HIKARI::Range(0.1f, 10.0f))
     FIELD(std::string, testAttack, {},
           "確かめ用：攻撃をこれだけにする（Curtain・Bars・Sweep・Cross・Aimed・Mist。空なら選ぶ）",
           HIKARI::Group("確かめ用"))
     FIELD(float, testFleeSpeed, 0.0f, "確かめ用：逃げる速さの上限を、追い始めからこの値にする (m/秒。0 は使わない)",
           HIKARI::Range(0.0f, 200.0f))
     FIELD(int, traceEveryFrames, 0, "確かめ用：この F ごとに状態を記録へ書く（0 は書かない）", HIKARI::Range(0, 600))
-    NOTE("演出の拍 Final.Erupt で崖の下から現れて決まった道筋をたどり、Final.Roar で吠え、Final.Settle から追跡戦に"
-         "切り替わります。追跡戦：筋斗雲はふだんどおり自由に飛べます（離れすぎる所に空気の壁）。大蛇は島の周りを、"
-         "距離を保って逃げます。前へ回り込むと向きを変えて逃げ、横から寄ると反対へよけます。大蛇は時間とともに疲れて"
-         "遅くなり（ブーストすれば始めから差が詰まり、巡航だけでもやがて追い付けます）、黒い霧の塊を吸うとさらに"
-         "遅くなります。疲れるほど、よけず、向きも変えなくなります。chaseForceSeconds たっても追い付かれていなければ、"
-         "大蛇の方から来ます。頭に届けば勝ちです。追跡戦の雷・霧では、chaseHitsCanKill を入れない限り倒れません。"
-         "舞台（崖の縁の印）はボスの FinalPhase が決めて渡します。")
+    FIELD(float, testArenaHitSeconds, 0.0f, "確かめ用：島の上の戦いの間、この秒ごとに頭へ当てる（0 は使わない）",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, testArenaHitDamage, 150.0f, "確かめ用：…当てる威力", HIKARI::Range(0.0f, 100000.0f))
+    NOTE(
+        "演出の拍 Final.Erupt で崖の下から現れて決まった道筋をたどり、Final.Roar で吠え、Final.Fight から島の上の"
+        "戦いになります（島の外周を回り、頭と胴に弾が当たる。頭に決めた回数当てると、いまの動きの後で崩れる）。HP が"
+        "空になると空へ逃げ、雲を呼ぶ演出の Final.Settle から追跡戦に切り替わります。追跡戦：筋斗雲はふだんどおり自由に飛べます（離れすぎる所に空気の壁）。大蛇は島の周りを、"
+        "距離を保って逃げます。前へ回り込むと向きを変えて逃げ、横から寄ると反対へよけます。大蛇は時間とともに疲れて"
+        "遅くなり（ブーストすれば始めから差が詰まり、巡航だけでもやがて追い付けます）、黒い霧の塊を吸うとさらに"
+        "遅くなります。疲れるほど、よけず、向きも変えなくなります。chaseForceSeconds たっても追い付かれていなければ、"
+        "大蛇の方から来ます。頭に届けば勝ちです。追跡戦の雷・霧では、chaseHitsCanKill を入れない限り倒れません。"
+        "舞台（崖の縁の印）はボスの FinalPhase が決めて渡します。")
 
     // 規則と見た目の間で受け渡す状態（規則だけが書く）。
     SerpentState state;
@@ -273,6 +351,8 @@ struct Serpent : HIKARI::Component {
     SerpentChaseRuntime chase;
     SerpentAttackRuntime attack;
     SerpentAbsorbRuntime absorb;
+    SerpentArenaRuntime arena;
+    SerpentSwayRuntime sway;
     // 確かめ用の記録の数え。
     uint64_t tick = 0;
 };

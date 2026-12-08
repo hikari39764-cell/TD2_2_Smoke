@@ -22,6 +22,10 @@ public:
     // 追跡戦の動きへ切り替える（位置・向き・速さは今のまま続ける）。jumpSeconds が 0 以上なら、先に決まった道筋を
     // その秒まで一度に進める（演出を飛ばした時）。まだ現れていなければ、現れさせてから（秒が負なら表の終わりまで）。
     static void BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds);
+    // 島の上の戦いへ切り替える（位置・向き・速さは今のまま続ける。外周へは自分で戻る）。jumpSeconds が 0 以上なら、先に
+    // 決まった道筋をその秒まで一度に進める（演出を飛ばした時）。まだ現れていなければ、現れさせてから（秒が負なら表の
+    // 終わりまで）。
+    static void BeginArena(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds);
     // 吸い込みの場所を先に知らせる（始める 1〜2 秒前。動きは変えない）：見た目が、流体の域を出して煙を満たしておく。
     static void PrepareAbsorb(Serpent& serpent, HIKARI::GameProjectFloat3 mouth, HIKARI::GameProjectFloat3 axis,
                               uint64_t tick);

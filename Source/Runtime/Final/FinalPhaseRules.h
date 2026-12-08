@@ -19,23 +19,33 @@ public:
     static void Begin(Boss& boss, FinalPhase& final);
     // 固定 tick（BossPhaseShiftRules::Step の後）：段を進め、拍の規則を済ませ、演出の間はプレイヤーを止める。
     static void Step(BossFrame& frame, HIKARI::ObjectView bossObject);
-    // 演出の間（始めの頼みから、カメラを渡し終えるまで）。HUD はプレイヤーの条を引っ込める。
+    // 演出の間（始めの頼みから、カメラを渡し終えるまで。島の上の戦いの間は除く）。HUD はプレイヤーの条を引っ込める。
     static bool Cinematic(const FinalPhase* final) {
         if (final == nullptr)
             return false;
         const FinalBeat beat = final->state.beat;
-        return beat != FinalBeat::None && beat != FinalBeat::Done;
+        return beat != FinalBeat::None && beat != FinalBeat::Done && beat != FinalBeat::Fight;
     }
-    // プレイヤーの入力を止めて無敵にしておく間（渡しの段に入ったら返す）。
+    // プレイヤーの入力を止めて無敵にしておく間（渡しの段に入ったら返す。大蛇が逃げる間も止める）。
     static bool HoldsPlayer(const FinalPhase* final) {
+        if (final == nullptr)
+            return false;
+        const FinalBeat beat = final->state.beat;
+        return beat == FinalBeat::Begin || beat == FinalBeat::Show || beat == FinalBeat::Flee;
+    }
+    // 演出を飛ばせる間（演技の間）。
+    static bool Skippable(const FinalPhase* final) {
         return final != nullptr && (final->state.beat == FinalBeat::Begin || final->state.beat == FinalBeat::Show);
     }
+    // 島の上の戦いの間（プレイヤーは自由に動け、大蛇の頭をロックオンできる）。
+    static bool Fighting(const FinalPhase* final) { return final != nullptr && final->state.beat == FinalBeat::Fight; }
     // ボスの体の物体を舞台に止めておく間（舞台を決めた後ずっと。体は落ちて消えた後も戻らない）。
     static bool Pinned(const FinalPhase* final) {
         if (final == nullptr)
             return false;
         const FinalBeat beat = final->state.beat;
-        return beat == FinalBeat::Show || beat == FinalBeat::Settle || beat == FinalBeat::Done;
+        return beat == FinalBeat::Show || beat == FinalBeat::Settle || beat == FinalBeat::Fight ||
+               beat == FinalBeat::Flee || beat == FinalBeat::Done;
     }
     // 第 3 段階の勝ち：当たらないボスの HP をここで空にする（次の tick にボスが撃破になり、戦いの流れが勝ちにする）。
     // extra は記録の行に足す文字（追跡戦で追い付いた時と、締めの演出の終わりが使う）。

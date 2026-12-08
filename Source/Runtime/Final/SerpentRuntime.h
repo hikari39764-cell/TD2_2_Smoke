@@ -179,4 +179,55 @@ struct SerpentAttackRuntime {
     int mistsFaded = 0;
 };
 
+// 島の上の戦いの動き。動きの途中で崩れ・逃げを決めない（決めるのは、いまの動きが終わった時）。
+enum class SerpentArenaMove : uint8_t {
+    Circle, // 島の外周を回る（いつでも次の動きへ移れる）
+    Down,   // 崩れ：頭が島の縁へ落ちて伏せる（決めた秒の後、外周へ戻る）
+    Flee,   // HP が空：空へ逃げる（戻らない）
+};
+
+// 島の上の戦いの途中（HP・体勢・外周を回る向き）。
+struct SerpentArenaRuntime {
+    SerpentArenaMove move = SerpentArenaMove::Circle;
+    float moveSeconds = 0.0f;
+    // 外周を回る向き（+1 が上から見て反時計回り）と、頭がいる所の外周の角度（rad）。
+    int direction = 1;
+    float angle = 0.0f;
+    // 外周の上を進んだ長さ (m。うねりの位相に使う)。
+    float travelled = 0.0f;
+    float health = 0.0f;
+    float maxHealth = 0.0f;
+    // 頭に当てた回数（崩れまでの数え。崩れに入ると 0 へ戻す）と、崩れを決めて、いまの動きが終わるのを待っている。
+    int headHits = 0;
+    bool downPending = false;
+    // 伏せる所（世界）。
+    HIKARI::GameProjectFloat3 downAt{};
+    // 確かめ用の数え。
+    int hitsHead = 0;
+    int hitsBody = 0;
+    int downs = 0;
+    float damageTaken = 0.0f;
+    float testHitClock = 0.0f;
+};
+
+// 島の上の戦いの体の動き（SerpentSway）：体を伝う波、頭の見る向き、傾き、押し出す加速、のけぞり。
+struct SerpentSwayRuntime {
+    // 戦いに入ってからの秒（波を少しずつ入れる）。
+    float seconds = 0.0f;
+    // 波の位相（rad。増えるほど波が尾へ流れる）。
+    float wavePhase = 0.0f;
+    // 押し出しを除いた巡航の速さ (m/秒)。
+    float cruiseSpeed = 0.0f;
+    // 見る向き（のけぞりを足す前。長さ 1）。
+    HIKARI::GameProjectFloat3 face{0.0f, 0.0f, 1.0f};
+    // 前の tick の見る向きと、ならした横の加速度（世界。曲がる内側を向く。m/秒²）。
+    HIKARI::GameProjectFloat3 lastForward{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 lean{};
+    // のけぞり：頭に当たってからの秒（負は無し）と、撃った側から離れる向き（水平。長さ 1）。
+    float recoilSeconds = -1.0f;
+    HIKARI::GameProjectFloat3 recoilAway{0.0f, 0.0f, 1.0f};
+    // 確かめ用：いちばん大きく振れた背骨の点の、道からのずれ (m)。
+    float widest = 0.0f;
+};
+
 } // namespace Project_TD2_2

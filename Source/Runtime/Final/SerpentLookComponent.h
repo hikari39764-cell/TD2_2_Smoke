@@ -69,6 +69,8 @@ struct SerpentFluidState {
     HIKARI::GameProjectFloat3 bodyTarget{};
     // 体に付いて動く域：頭が速すぎて煙を入れられない状態が続いている秒（続いたら域を消す）。
     float bodyFastSeconds = 0.0f;
+    // 体に付いて動く域を（出し直して）置いてからの秒（煙が満ちるまで、煙の管を消さない）。
+    float bodyAgeSeconds = 0.0f;
     float core = 1.0f;
     // 吠えた時の押しを出した。
     bool roarSent = false;
@@ -361,6 +363,11 @@ struct SerpentLook : HIKARI::Component {
           HIKARI::Tip("この速さを超えた状態が続く間は、体に付いて動く域そのものを消し、体は煙の管で見せます（逃げる所"
                       "など）。遅くなると域を出し直します。域そのものも、この速さより速くは動かしません。頭の煙の"
                       "エフェクト（頭に付く域）は、速さに関係なく出します。"))
+    FIELD(float, fluidBodyFillSeconds, 1.5f,
+          "体に付いて動く域を出し直してから、煙の管を消し始めるまでの秒（その間、体は煙の管で見せる）",
+          HIKARI::Range(0.0f, 10.0f),
+          HIKARI::Tip("出し直した域は空なので、すぐ管を消すと、域に煙が満ちるまで体が見えなくなります（速すぎて域を"
+                      "消した後や、離れすぎて出し直した後）。短いと体が一瞬消え、長いと管と煙が重なる時間が延びます。"))
     FIELD(float, fluidStageLingerSeconds, 12.0f, "舞台の域：大蛇が離れてから、残った煙が消えるまで待つ秒",
           HIKARI::Range(0.0f, 60.0f))
     FIELD(float, fluidShowRadiusScale, 2.0f, "演出の間の体の太さ（倍率。煙の管と流体の両方。当たりは無い）",

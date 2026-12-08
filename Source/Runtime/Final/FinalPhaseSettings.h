@@ -12,8 +12,10 @@ namespace Project_TD2_2 {
 // 設定ではなく、第 3 段階の入りの演出の段と実行時の状態を持つ（設定の項目は FinalPhaseComponent.h）。
 
 // 演出の段：始めの頼み → 演出の資産を流す → ゲームのカメラへ渡す → 済み（その後は追跡戦）。規則（FinalPhaseRules）が
-// 固定 tick ごとに進め、見た目が読む。
-enum class FinalBeat { None, Begin, Show, Settle, Done };
+// 固定 tick ごとに進め、見た目が読む。島の上の戦い（finalGroundFight）では、入り（資産を Final.Fight まで流す）の
+// 渡しの後に戦い（Fight）、大蛇の HP が空になると逃げる（Flee）、続き（資産を Final.Fight から流す）の演技と渡しを
+// 経て済み。
+enum class FinalBeat { None, Begin, Show, Settle, Fight, Flee, Done };
 
 // 演出の資産（Sequence）のイベント区間の名前で決まる拍。名前は「Final.<拍>」。時刻は資産が決め、コードは名前で読む。
 enum class FinalCue {
@@ -28,6 +30,7 @@ enum class FinalCue {
     Coil,    // 場の上を回る（見た目の拍）
     Bolt,    // 回っている間に、体から雷を落とす（大蛇の showBoltSeconds を 0 から数える）
     Flee,    // 逃げる（見た目の拍）
+    Fight,   // 島の上の戦い：入りの演出は区間の始めで終わり、大蛇は島の外周を回り始める（続きは区間の終わりから流す）
     Summon,  // 筋斗雲が遠くから飛んで来る（まだ乗らない）
     Mount,   // 雲が足元に着いて乗る：ここからプレイヤーは Ride、筋斗雲は Riding（位置は跳ばない）
     Settle,  // カメラをゲーム（騎乗）のカメラへ戻し始め、止めていた操作を返し、大蛇を追跡戦へ
@@ -141,6 +144,10 @@ struct FinalPhaseState {
     bool skipped = false;
     // 追跡戦で大蛇の頭に追い付いて、撃破にした。
     bool won = false;
+    // 島の上の戦い：続き（資産を Final.Fight から流す）に入ったか。資産に Final.Fight が無く、戦いをせずこれまでどおり
+    // 追跡戦へ入るか。
+    bool outro = false;
+    bool fightMissing = false;
     // 確かめ用の吸い込み：始めたか、ひょうたんの口の位置と、口から外へ向く向き（世界）。
     bool testAbsorbPrepared = false;
     bool testAbsorbBegun = false;

@@ -336,6 +336,9 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
         fluid.bodyCenter = target;
         fluid.bodyVelocity = {};
         fluid.bodyPlaced = true;
+        fluid.bodyAgeSeconds = 0.0f;
+        GameLog::InfoBounded<160>("Serpent", "FluidBodyPlace target=(%.1f,%.1f,%.1f)", static_cast<double>(target.x),
+                                  static_cast<double>(target.y), static_cast<double>(target.z));
     } else if (dt > 1.0e-5f) {
         // 狙いが進む速さをならして先に進めてから、ずれを縮める（規則の tick と描画のフレームの数が違っても、域が
         // なめらかに動く。エンジンは域の動きから、煙を置いて行く風を見積もる）。域が動ける速さより速い狙いの動き
@@ -352,6 +355,7 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
         fluid.bodyCenter = Add(fluid.bodyCenter, Limited(Difference(wanted, fluid.bodyCenter), maxSpeed * dt));
     }
     fluid.bodyTarget = target;
+    fluid.bodyAgeSeconds += std::max(dt, 0.0f);
     Place(world, fluid.bodyVfx, look.fluidBodyEffect, fluid.bodyCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
 }
 
@@ -653,6 +657,8 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     const Path path = SerpentSpinePath::Build(*serpent, serpent->headPosition);
     const Vec3 forward = Normalize(serpent->headForward, Vec3{0.0f, 0.0f, 1.0f});
     const Vec3 back = Scale(forward, -1.0f);
+    // 頭の形の向き（見る向き）。forward・back は進む向き（頭が押しのける煙と、行く先を開ける所）。
+    const Vec3 face = Normalize(FaceForward(*serpent), forward);
     const bool stageOn = fluid.stageVfx.IsValid();
     const bool headInStage = stageOn && InStage(*rules, look, serpent->headPosition, 0.0f);
 
@@ -696,11 +702,15 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     if (look.fluidBodyEffect.IsSet() && !headInStage && !absorbed && fluid.bodyFastSeconds < kBodyFastSeconds) {
         PlaceBody(world, path, emitLength, look, dt);
     } else {
+        if (fluid.bodyPlaced && fluid.bodyFastSeconds >= kBodyFastSeconds)
+            GameLog::InfoBounded<128>("Serpent", "FluidBodyFast speed=%.1f", static_cast<double>(serpent->speed));
         StopOne(world, fluid.bodyVfx);
         fluid.bodyPlaced = false;
     }
     const bool bodyOn = fluid.bodyVfx.IsValid();
-    const bool covered = headInStage || absorbed || (bodyOn && slow > 0.5f);
+    // 出し直した域は空なので、煙が満ちるまでは煙の管で体を見せる（すぐ消すと、遠くの体が一瞬まるごと消える）。
+    const bool filled = fluid.bodyAgeSeconds >= std::max(look.fluidBodyFillSeconds, 0.0f);
+    const bool covered = headInStage || absorbed || (bodyOn && filled && slow > 0.5f);
     fluid.core = Approach(fluid.core, covered ? look.fluidCoreScale : 1.0f, kCoreSeconds, dt);
 
     const float tailLength = std::max(std::min(look.lookTailLength, bodyLength * 0.6f), 0.05f);
@@ -776,14 +786,14 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         // 頭を細かい域の煙で作っている時は、頭のまわりの粗い煙を置かない（頭と首の形に、粗い煙の玉が重なる）。
         if (look.coreManeSmoke > 0.0f && !smokeHead) {
             const Lump lump = lumpAt(0.0f);
-            const Vec3 side = Cross(headUp, forward);
+            const Vec3 side = Cross(headUp, face);
             const float cover = Clamp01(look.coreHeadCover);
             for (int k = 0; k < kWrapPoints; ++k) {
                 const float r =
                     headScale * Lerp(kWrapOpen.radius[k], kWrapFull.radius[k], cover) * (k == 0 ? lump.size : 1.0f);
                 const Vec3 at =
                     Add(serpent->headPosition,
-                        Scale(Add(Add(Scale(forward, Lerp(kWrapOpen.forward[k], kWrapFull.forward[k], cover)),
+                        Scale(Add(Add(Scale(face, Lerp(kWrapOpen.forward[k], kWrapFull.forward[k], cover)),
                                       Scale(headUp, Lerp(kWrapOpen.up[k], kWrapFull.up[k], cover))),
                                   Scale(side, kWrapSide[k] * Lerp(kWrapOpen.side, kWrapFull.side, cover))),
                               headScale));
@@ -797,7 +807,7 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
             const float roar = SerpentBodyModels::Roar(*serpent, look);
             const float r = headScale * kMouthRadius;
             const Vec3 at = Add(serpent->headPosition,
-                                Add(Scale(forward, headScale * kMouthForward), Scale(headUp, headScale * kMouthUp)));
+                                Add(Scale(face, headScale * kMouthForward), Scale(headUp, headScale * kMouthUp)));
             sender.Emit(kMouthId, at, r,
                         look.fluidHeadDensity * look.coreMouthSmoke * (1.0f + look.coreMouthRoar * roar) * pace /
                             (2.0f * r * kFalloffMean) * gate(at),

@@ -15,9 +15,19 @@ struct FinalPhase : HIKARI::Component {
     FIELD(bool, finalEnabled, true, "2 本目の条が空になったら、撃破にせず第 3 段階へ入る（切ると撃破で勝ち）",
           HIKARI::Group("第 3 段階の入り（崖から落ちる → 大蛇 → 筋斗雲）", false))
     NOTE("2 本目の条が空になると、ボスは撃たれてよろめき、最後の一発で崖から落ちて雲の中へ消えます。崖の下から黒い煙の"
-         "大蛇が噴き上がり、場の上を回って逃げ、プレイヤーは筋斗雲を呼んで跳び乗り、追跡戦が始まります。カメラと"
+         "大蛇が噴き上がって場の上を回り、Final.Fight で入りの演出が終わって、島の外周を回る大蛇との戦いになります"
+         "（finalGroundFight）。大蛇の HP を空にすると大蛇は空へ逃げ、Final.Fight から続きの演出を流して、プレイヤーは"
+         "筋斗雲を呼んで跳び乗り、追跡戦が始まります。カメラと"
          "拍の時刻は演出の資産（イベント区間 Final.<拍>）、動きはクリップの区間（Anim.<クリップ> がボス、"
          "PlayerAnim.<クリップ> がプレイヤー）が受け持ちます。第 3 段階の間は勝ちになりません。")
+    FIELD(bool, finalGroundFight, true,
+          "島の上の戦い：入りの演出を Final.Fight で止めて、島の上で大蛇と戦う（大蛇の HP が空になったら、Final.Fight "
+          "から続きの演出＝雲を呼んで乗る を流し、追跡戦へ）。切ると、これまでどおり演出の後すぐ追跡戦")
+    FIELD(
+        float, finalFleeSeconds, 3.0f,
+        "島の上の戦い：大蛇の HP が空になってから、続きの演出を始めるまでの秒（大蛇が空へ逃げる。プレイヤーは止める）",
+        HIKARI::Range(0.0f, 20.0f))
+    FIELD(bool, finalFleeFaceSerpent, true, "島の上の戦い：大蛇が空へ逃げる間、ゲームのカメラを大蛇の頭へ向ける")
     FIELD(HIKARI::Sequence, finalSequence, {},
           "演出の資産（時計・カメラ・イベント区間。空なら演出をせず、すぐ追跡戦へ）")
     FIELD(HIKARI::Entity, finalStageObject, {},
@@ -102,8 +112,15 @@ struct FinalPhase : HIKARI::Component {
     FIELD(std::string, finalSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
     FIELD(
         bool, testStartChase, false,
-        "確かめ用：第 3 段階に入ったら演出をすぐ飛ばして追跡戦から始める（入り方はふだんどおり 2 本目の条が空になった時）",
+        "確かめ用：第 3 段階に入ったら入りの演出をすぐ飛ばす（島の上の戦いを切っていれば追跡戦から。入り方はふだんどおり 2 本目の条が空になった時）",
         HIKARI::Group("確かめ用", false))
+    FIELD(float, testFightWinSeconds, 0.0f,
+          "確かめ用：島の上の戦いに入ってからこの秒で、大蛇の HP を空にする（0 は使わない）",
+          HIKARI::Range(0.0f, 600.0f))
+    FIELD(bool, testStartFinal, false,
+          "確かめ用：ボスの登場が始まったら（登場を飛ばすと早い）、1・2 本目の条をすぐ空にして第 3 段階へ入る"
+          "（変わり目の演出も飛ばす）")
+    FIELD(bool, testPlayerFullHealth, false, "確かめ用：プレイヤーの HP を毎 tick 満たす（倒れない。落ちれば負け）")
     FIELD(bool, testFaceSerpent, false,
           "確かめ用：演出の後も、ゲームのカメラを大蛇の頭へ向け続ける（前へ飛ぶだけで大蛇を追える）")
     FIELD(float, testAbsorbSeconds, 0.0f,

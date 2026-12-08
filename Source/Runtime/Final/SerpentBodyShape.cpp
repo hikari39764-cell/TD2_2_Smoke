@@ -118,7 +118,8 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
 
     // 演出の間の太さと、流体の煙が覆っている間の体の細さは、流体の側（SerpentFluid）が決める。
     const float radius = serpent.bodyRadius * look.lookRadiusScale * state.fluid.radiusScale;
-    const Vec3 forward = Normalize(serpent.headForward, Vec3{0.0f, 0.0f, 1.0f});
+    // 頭の向きは見る向き（島の上の戦いでは、進む向きと違う所を見る）。
+    const Vec3 forward = Normalize(FaceForward(serpent), Vec3{0.0f, 0.0f, 1.0f});
     // 中の実体（頭・体・尾のモデル）がある時は、煙の管が、鼻先から尾まで実体をすっぽり包む（煙が竜の肌になる）。
     const bool solid = look.coreEnabled;
     if (solid && look.coreShellScale <= 0.0f)
@@ -210,7 +211,8 @@ void SerpentBodyShape::Build(const SerpentState& serpent, SerpentLook& look, Ser
     out.ringCount += count;
 
     // 目：頭の中心から前・左右・上。頭が真上や真下を向いている時は、前のフレームの上の向きを使う。
-    Vec3 up = Difference(serpent.headUp, Scale(forward, Dot(serpent.headUp, forward)));
+    const Vec3 faceUp = FaceUp(serpent);
+    Vec3 up = Difference(faceUp, Scale(forward, Dot(faceUp, forward)));
     if (Length(up) < 0.2f)
         up = Difference(state.eyeUp, Scale(forward, Dot(state.eyeUp, forward)));
     if (Length(up) < 1.0e-3f)

@@ -10,6 +10,7 @@
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdRules.h"
 #include "SerpentAbsorb.h"
+#include "SerpentArena.h"
 #include "SerpentAttacks.h"
 #include "SerpentChaseRules.h"
 #include "SerpentMotion.h"
@@ -138,6 +139,21 @@ void SerpentRules::BeginChase(HIKARI::WorldView& world, Serpent& serpent, uint64
                                                                          : -1.0f));
 }
 
+void SerpentRules::BeginArena(HIKARI::WorldView& world, Serpent& serpent, uint64_t tick, float jumpSeconds) {
+    const SerpentMode from = serpent.state.mode;
+    if (from == SerpentMode::Hidden) {
+        BeginScripted(world, serpent, tick);
+        if (jumpSeconds < 0.0f)
+            jumpSeconds = SerpentPath::EndSeconds(serpent);
+    }
+    if (jumpSeconds >= 0.0f)
+        SerpentMotion::JumpScripted(serpent, jumpSeconds);
+    SerpentArena::Begin(serpent);
+    serpent.state.mode = SerpentMode::Arena;
+    serpent.modeSeconds = 0.0f;
+    LogMode(serpent, from, jumpSeconds >= 0.0f ? "fight-jump" : "fight", tick);
+}
+
 void SerpentRules::PrepareAbsorb(Serpent& serpent, Vec3 mouth, Vec3 axis, uint64_t tick) {
     if (serpent.state.mode == SerpentMode::Hidden || serpent.state.mode == SerpentMode::Absorbed)
         return;
@@ -211,6 +227,7 @@ const char* SerpentRules::ModeName(SerpentMode mode) {
     case SerpentMode::Chase: return "Chase";
     case SerpentMode::Absorbed: return "Absorbed";
     case SerpentMode::Staged: return "Staged";
+    case SerpentMode::Arena: return "Arena";
     }
     return "Unknown";
 }
@@ -219,9 +236,14 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
     if (!GameSession::IsPlayingFixed(frame))
         return;
     const float dt = frame.fixedDt;
-    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
+    ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView object, Serpent& serpent) {
         ++serpent.tick;
         SerpentState& state = serpent.state;
+        // 頭の見る向きは、書く動き（島の上の戦い）の tick だけ使う。
+        state.faceOwn = false;
+        // 島の上の戦いの外では、弾の当たりの球を出さない。
+        if (state.mode != SerpentMode::Arena)
+            SerpentArena::Leave(object);
         if (state.mode == SerpentMode::Hidden)
             return;
         serpent.modeSeconds += dt;
@@ -236,6 +258,8 @@ void SerpentSystem::FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameCon
         } else if (state.mode == SerpentMode::Staged) {
             // 頭は締めの演出（ボスの tick の中）が置いた。ここでは演出の雷だけを進める。
             SerpentAttacks::StepShow(serpent, dt, frame.fixedTickIndex);
+        } else if (state.mode == SerpentMode::Arena) {
+            SerpentArena::Step(world, object, serpent, view, dt, frame.fixedTickIndex);
         } else if (state.mode == SerpentMode::Absorbed) {
             const bool wasDone = SerpentAbsorb::Done(serpent);
             SerpentAbsorb::Step(serpent, dt);
