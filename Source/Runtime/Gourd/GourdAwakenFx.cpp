@@ -54,7 +54,7 @@ constexpr float kPullFall = 14.0f;
 constexpr float kGatherStartRadius = 0.75f;
 constexpr float kGatherFadeInShare = 0.2f;
 // 目覚めた合図の一拍の、撃った時の一拍に対する強さ。
-constexpr float kIgniteScale = 1.35f;
+constexpr float kIgniteScale = 2.0f;
 // 閃きは、一拍の始めのこの割合の間だけ。
 constexpr float kFlashShare = 0.34f;
 // 撃った後に陽炎が強まる分（陽炎の強さへ足す量）と、引くまでの秒。演出が頼んだ吸い込みに対する陽炎の割合。

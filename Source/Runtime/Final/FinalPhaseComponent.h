@@ -111,15 +111,22 @@ struct FinalPhase : HIKARI::Component {
                       "プレイヤーが倒れて起き上がる所を見せてから、ゲームのカメラへ混ぜます。場の火と霧の域は島の真ん中にしか"
                       "無いので、戦いを真ん中から始めます。切ると、崖の縁のまま finalFightSettleSeconds で渡します。演出を"
                       "飛ばした時は、吹き飛んだ後と同じ所へ置きます。"))
-    FIELD(float, finalBlastCutSeconds, 0.4f, "…吠えてから、吹き飛んだ先のカットへ切るまでの秒（にらむカットのまま）",
+    FIELD(bool, finalSkipKeepsBlast, true,
+          "…入りの演出を飛ばした時・第 3 形態からやり直した時も、にらむ所の手前から流して、咆哮の吹き飛ばしと目覚めのカットを見せる（もう一度押すと全部飛ばす）")
+    FIELD(float, finalSkipLeadSeconds, 2.4f, "…その時、にらむ拍の何秒前から流すか（大蛇の煙がそろう間）", HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, finalBlastCutSeconds, 0.6f, "…吠えてから、吹き飛んだ先のカットへ切るまでの秒（にらむカットのまま）",
           HIKARI::Range(0.05f, 3.0f))
-    FIELD(float, finalBlastShotSeconds, 1.1f, "…吹き飛んだ先のカットを見せる秒（倒れて起き上がり始めるまで）",
+    FIELD(float, finalBlastShotSeconds, 1.9f, "…吹き飛んだ先のカットを見せる秒（倒れて起き上がり始めるまで）",
           HIKARI::Range(0.1f, 5.0f))
     FIELD(float, finalBlastBlendSeconds, 0.6f, "…そのあと、ゲームのカメラへ混ぜる秒", HIKARI::Range(0.0f, 5.0f))
     FIELD(float, finalBlastLandMeters, 10.0f, "…着く所：場の真ん中から、元いた側へこの距離 (m)", HIKARI::Range(0.0f, 60.0f))
-    FIELD(float, finalBlastKnockMeters, 14.0f, "…カットの中で吹き飛ぶ長さ (m。着く所の、元いた側の手前から飛ぶ)",
+    FIELD(float, finalBlastKnockMeters, 10.0f, "…カットの中で吹き飛ぶ長さ (m。着く所の、元いた側の手前から飛ぶ)",
           HIKARI::Range(2.0f, 40.0f))
     FIELD(float, finalBlastShake, 0.8f, "…吠えた瞬間の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(int, finalBlastFlyFrames, 54, "…吹き飛びの長さ (F。飛んで、着いて、転がって止まるまで)", HIKARI::Range(8, 240))
+    FIELD(float, finalBlastFlyHeight, 2.2f, "…吹き飛びの放物線の高さ (m)", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, finalBlastFlyEase, 1.35f, "…吹き飛びの速さの寄り方（1 で等速。大きいほど、出だしが速く終わりが遅い）", HIKARI::Range(1.0f, 4.0f))
+    // 切った直後の 2〜3 フレームは、カメラの近くの草が遠くの粗い姿のまま画面いっぱいに出る。その間だけ白黒で覆う。
     FIELD(float, finalBlastFlashSeconds, 0.12f, "…切る瞬間の白黒の閃きの秒（0 で出さない）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, finalBlastCameraBack, 12.0f, "…吹き飛んだ先のカットのカメラ：着く所から、場の奥へ下がる距離 (m)",
           HIKARI::Range(1.0f, 60.0f))
@@ -128,29 +135,40 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalBlastCameraHeight, 2.4f,
           "…地面からの高さ (m。低いほど大蛇を見上げるが、低すぎると地面の霧の中に入って画面の下が白くなる)",
           HIKARI::Range(0.2f, 20.0f))
-    FIELD(float, finalBlastCameraLookUp, 0.6f, "…狙う所を、カメラの高さより上げる量 (m。奥の大蛇を画面に入れる)",
+    FIELD(float, finalBlastCameraLookUp, -0.6f, "…狙う所を、カメラの高さより上げる量 (m。奥の大蛇を画面に入れる)",
           HIKARI::Range(-10.0f, 20.0f))
     FIELD(float, finalBlastCameraFov, 32.0f, "…縦の画角 (度。狭いほど、奥の大蛇が大きく見える)", HIKARI::Range(10.0f, 100.0f))
-    FIELD(float, finalAwakenShotSeconds, 2.3f,
+    FIELD(float, finalAwakenShotSeconds, 3.0f,
           "渡し：吹き飛んだ先のカットの後に、ひょうたんの目覚めのカットを見せる秒（0 で見せない。吹き飛ばす時だけ）",
           HIKARI::Range(0.0f, 8.0f),
           HIKARI::Tip("起き上がったプレイヤーが、ひょうたんを構えて大蛇を狙う。画が口へ寄り、口に青緑の炎が灯って強まり、"
                       "finalAwakenIgniteSeconds の所で口から屈折の輪と閃きが広がって、目覚めた砲撃になります（そこから、"
                       "ひょうたんのまわりに陽炎が立ち続けます）。見せ方は全画面の効果で、GourdShot の awakenFx の項目と、"
                       "効果の資産 GourdAwaken で調整します。カメラは、プレイヤーの右前から、ひょうたんの口と顔を近くで写します。"))
-    FIELD(float, finalAwakenIgniteSeconds, 1.25f, "…カットの中で、目覚める（輪と閃きが広がる）時刻 (秒)",
+    FIELD(float, finalAwakenIgniteSeconds, 1.45f, "…カットの中で、目覚める（輪と閃きが広がる）時刻 (秒)",
           HIKARI::Range(0.0f, 8.0f))
     FIELD(float, finalAwakenBlendSeconds, 0.0f,
           "…カットの後、ゲームのカメラへ混ぜる秒（0 で切って戻る。前からの近い画から、背中のカメラへ混ぜると、カメラが"
           "プレイヤーを半周して見える）",
           HIKARI::Range(0.0f, 5.0f))
     FIELD(float, finalAwakenGather, 1.6f, "…目覚めるまで、口へ吸い込む強さ（画の寄りと、霧の筋）", HIKARI::Range(0.0f, 4.0f))
-    FIELD(float, finalAwakenShake, 0.7f, "…目覚めた瞬間の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, finalAwakenShake, 0.85f, "…目覚めた瞬間の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    FIELD(int, finalAwakenStopFrames, 6, "…目覚めた瞬間に止める長さ (F。0 で止めない)", HIKARI::Range(0, 30))
+    FIELD(bool, finalAwakenHeroShot, true,
+          "…目覚めた瞬間に、プレイヤーの右後ろの低い所から、ひょうたんの炎の向こうに大蛇を望むカットへ切る（切ると、寄りのカットのまま）")
+    FIELD(float, finalAwakenHeroBack, 4.6f, "…そのカメラ：プレイヤーの後ろへ下がる距離 (m)", HIKARI::Range(0.5f, 30.0f))
+    FIELD(float, finalAwakenHeroSide, 3.1f, "…横へずらす距離 (m。正はプレイヤーの右)", HIKARI::Range(-20.0f, 20.0f))
+    FIELD(float, finalAwakenHeroHeight, -0.4f, "…ひょうたんからの高さ (m。負で見上げる)", HIKARI::Range(-5.0f, 10.0f))
+    FIELD(float, finalAwakenHeroAim, 0.5f, "…見る向きを、ひょうたんから大蛇の頭へ寄せる割合（0 でひょうたん、1 で大蛇の頭が真ん中）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, finalAwakenHeroPull, 1.4f, "…カットの間に、さらに下がる距離 (m。押しのける波に押されるように)",
+          HIKARI::Range(0.0f, 10.0f))
+    FIELD(float, finalAwakenHeroFov, 40.0f, "…縦の画角 (度)", HIKARI::Range(10.0f, 100.0f))
     FIELD(std::string, finalAwakenClip, "",
           "…プレイヤーのクリップ（空なら、攻撃のクリップ：ひょうたんを構えて大蛇を狙う姿。体の向きは、ふだんと同じ）")
     FIELD(float, finalAwakenClipFrom, 0.45f, "…クリップの始めの所（0〜1。構え始め）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, finalAwakenClipTo, 0.73f, "…クリップの終わりの所（0〜1。撃つ手前）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, finalAwakenHoldLeadSeconds, 0.5f,
+    FIELD(float, finalAwakenHoldLeadSeconds, 0.1f,
           "…カットの前から、構えの姿にしておく秒（切った時に、ひょうたんが背中から手へ動く所を見せない）",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, finalAwakenTargetHeight, 0.3f, "…カメラが狙う所：手に持ったひょうたんからの高さ (m。ひょうたんと顔の間)",

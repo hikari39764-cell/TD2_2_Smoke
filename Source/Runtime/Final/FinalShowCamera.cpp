@@ -80,7 +80,7 @@ void FinalShowCamera::Update(const FinalPhase& final, Player& player) {
     handoff.awakenShot = state.awakenFramed ? FinalPhaseRules::AwakenLength(final) : 0.0f;
     handoff.awakenEye = state.awakenEye;
     handoff.awakenTarget = state.awakenTarget;
-    handoff.awakenFov = final.finalAwakenCameraFov * VectorMath::kRadiansPerDegree;
+    handoff.awakenFov = state.awakenFov;
     Submit(handoff, player);
 }
 

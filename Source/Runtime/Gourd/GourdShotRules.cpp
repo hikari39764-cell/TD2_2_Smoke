@@ -72,6 +72,8 @@ void GourdShotRules::ReserveFluidDomains(GourdShot& shot, size_t count) { shot.r
 
 void GourdShotRules::SetAwakened(GourdShot& shot, bool awakened) { shot.awakened = awakened; }
 
+void GourdShotRules::SetFogStill(GourdShot& shot, bool still) { shot.fogStill = still; }
+
 bool GourdShotRules::IsAwakened(const GourdShot& shot) { return shot.awakened && shot.awakenEnabled; }
 
 int GourdShotRules::GetWindupFrames(const GourdShot& shot) {

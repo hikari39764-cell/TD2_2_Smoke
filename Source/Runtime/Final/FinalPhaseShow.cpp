@@ -12,6 +12,7 @@
 #include "../BossBody/BossBodyComponent.h"
 #include "../BossBody/BossCinematicShared.h"
 #include "../Common/ComponentLookup.h"
+#include "../Common/FixedTick.h"
 #include "../Common/VectorMath.h"
 #include "../Gourd/GourdComponent.h"
 #include "../Gourd/GourdRules.h"
@@ -84,15 +85,21 @@ void AimGourd(const FinalPhase& final, const PlayerLook& look, HIKARI::ObjectVie
 
 // プレイヤーの模型へ、資産のクリップの区間（PlayerAnim.<クリップ>）を頼む。演技の間は終わった区間も次の区間まで最後の
 // 姿で持ち、渡しと済みの後は区間の中だけ流す（区間が終われば、ふだんの姿＝雲の上へ混ぜて戻る）。
+// 吹き飛ぶ時に、にらんでいた姿から吹っ飛びの姿へ混ぜる長さ (秒)。
+constexpr float kBlownBlendSeconds = 0.1f;
+
 void DrivePlayer(FinalPhase& final, float ahead) {
     FinalPhaseState& state = final.state;
     const bool driving = Acting(state) || PlayerClipRemains(state, ahead);
+    // 咆哮で吹き飛ぶ間（足が浮いてから）は、演出のクリップを外す：吹っ飛び・着地・起き上がりを、プレイヤーのふだんの動きで
+    // 見せる（外さないと、にらんでいた立ち姿のまま、体が放物線の上を運ばれる）。
+    const bool blown = state.beat == FinalBeat::Settle && state.blast && state.blastLifted;
     const FinalClipCue* clip =
-        driving ? FinalPhaseRules::ClipAt(state.playerClips, ahead, state.beat == FinalBeat::Show) : nullptr;
+        driving && !blown ? FinalPhaseRules::ClipAt(state.playerClips, ahead, state.beat == FinalBeat::Show) : nullptr;
     if (clip == nullptr && !state.playerClipShown)
         return;
     ComponentLookup::ForEachGame<PlayerLook>([&](HIKARI::ObjectView object, PlayerLook& look) {
-        look.cinematicBlendOut = final.finalClipBlendOutSeconds;
+        look.cinematicBlendOut = blown ? std::min(final.finalClipBlendOutSeconds, kBlownBlendSeconds) : final.finalClipBlendOutSeconds;
         look.cinematicAim = clip != nullptr;
         if (clip == nullptr) {
             look.cinematicClip.clear();
@@ -154,6 +161,28 @@ void ShowAwaken(FinalPhase& final) {
     const Vec3 front = state.awakenFront;
     // プレイヤーの右（前が +Z の時に −X）。
     const Vec3 right{-front.z, 0.0f, front.x};
+    state.awakenFov = final.finalAwakenCameraFov * VectorMath::kRadiansPerDegree;
+    // 目覚めた後：プレイヤーの背の低い所から、ひょうたんの光の向こうに大蛇を望む（切って入り、押しのける波に押されるように
+    // 少し下がる）。
+    if (final.finalAwakenHeroShot && state.awakenIgnited) {
+        const float ignite = std::min(final.finalAwakenIgniteSeconds, length);
+        const float v = VectorMath::Clamp01((clock - ignite) / std::max(length - ignite, 1.0e-3f));
+        const float back = final.finalAwakenHeroBack + final.finalAwakenHeroPull * (1.0f - (1.0f - v) * (1.0f - v));
+        // カメラの枠は、ひょうたんから大蛇の頭への水平の向きで取る（プレイヤーの肩越しに、その先の大蛇が入る。プレイヤーの体の
+        // 向きで取ると、大蛇が横にいる時に画から外れる）。
+        const Vec3 ahead = BossMath::FlatNormalize(VectorMath::Difference(state.focus, state.awakenCenter), front);
+        const Vec3 aside{-ahead.z, 0.0f, ahead.x};
+        state.awakenEye = BossMath::Add(BossMath::Add(BossMath::Add(state.awakenCenter, BossMath::Mul(ahead, -back)),
+                                                      BossMath::Mul(aside, final.finalAwakenHeroSide)),
+                                        {0.0f, final.finalAwakenHeroHeight, 0.0f});
+        // 見る向きは、ひょうたんへの向きと大蛇の頭への向きの間（割合 finalAwakenHeroAim）：手前にプレイヤー、奥に大蛇が入る。
+        const Vec3 toGourd = VectorMath::Normalize(VectorMath::Difference(state.awakenCenter, state.awakenEye), front);
+        const Vec3 toHead = VectorMath::Normalize(VectorMath::Difference(state.focus, state.awakenEye), front);
+        const Vec3 view = VectorMath::Normalize(VectorMath::Lerp(toGourd, toHead, VectorMath::Clamp01(final.finalAwakenHeroAim)), front);
+        state.awakenTarget = BossMath::Add(state.awakenEye, BossMath::Mul(view, 10.0f));
+        state.awakenFov = final.finalAwakenHeroFov * VectorMath::kRadiansPerDegree;
+        return;
+    }
     const float away = final.finalAwakenCameraFront - final.finalAwakenCameraPush * VectorMath::Smoothstep(u);
     state.awakenTarget = state.awakenCenter;
     state.awakenEye = BossMath::Add(BossMath::Add(BossMath::Add(state.awakenCenter, BossMath::Mul(front, away)),
@@ -188,9 +217,12 @@ void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
     default: break;
     }
     BossCinematicShared::KeepFilmPose(world, state, state.beat == FinalBeat::Show && !state.skipped);
-    // レンズの効果（黒帯・ピント・動きのぼかし）：演技の間だけ。渡しの段で引っ込める。
+    // レンズの効果（黒帯・ピント・動きのぼかし）：演技の間だけ。渡しの段で引っ込める（咆哮で吹き飛ばす時は、吹き飛んだ先の
+    // カットと目覚めのカットが終わるまで出しておく）。
+    const bool cuts = state.beat == FinalBeat::Settle && state.blast &&
+                      state.settleClock < FinalPhaseRules::AwakenStart(final) + FinalPhaseRules::AwakenLength(final);
     FinalPhaseLens::Submit(world, FinalPhaseLens::SettingsOf(final), state.lens, state.showSeconds,
-                           state.beat == FinalBeat::Show && !state.skipped, dt);
+                           ((state.beat == FinalBeat::Show) || cuts) && !state.skipped, dt);
     if (state.beat != FinalBeat::Done || final.testFaceSerpent)
         state.focus = Focus(final);
     // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（変わり目の演出と同じ）。

@@ -211,6 +211,15 @@ struct FinalPhaseState {
     // 飛ばす：押された・飛ばした。
     bool skipRequested = false;
     bool skipped = false;
+    // 入りを飛ばした時に、にらむ所の手前から流し直した（咆哮の吹き飛ばしと目覚めのカットは見せる。もう一度押すと全部飛ばす）。
+    bool softSkipped = false;
+    // 咆哮に押されて、にらむカットの終わりに足が浮いた。
+    bool blastLifted = false;
+    // 吹き飛んで着いた tick と、ひょうたんが目覚めた tick（渡しの段に入ってからの数。−1 はまだ。場の霧を押す時刻に使う）。
+    int blastLandedFrame = -1;
+    int awakenIgnitedFrame = -1;
+    // 目覚めのカットの今の縦の画角（ラジアン。寄りのカットと、目覚めた後の背からのカットで違う）。
+    float awakenFov = 0.66f;
     // 追跡戦で大蛇の頭に追い付いて、撃破にした。
     bool won = false;
     // 島の上の戦い：続き（資産を Final.Fight から流す）に入ったか。資産に Final.Fight が無く、戦いをせずこれまでどおり

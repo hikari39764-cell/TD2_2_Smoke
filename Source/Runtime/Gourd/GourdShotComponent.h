@@ -424,6 +424,9 @@ struct GourdShot : HIKARI::Component {
     // 最終段階の目覚めた砲撃の間か（第 3 段階の規則が毎 tick 入れる）と、最後に撃った弾が目覚めた弾だったか。
     bool awakened = false;
     bool lastShotAwakened = false;
+    // 第 3 段階の間か（第 3 段階の規則が毎 tick 入れる）。その間は、撃っても場の霧を動かさない：砲口・目覚めた溜め・
+    // 飛んでいる弾の下・命中で足元の霧を押す力と、終点で霧を戻す注入を出さない。
+    bool fogStill = false;
     // 演出（ひょうたんの目覚めのカット）が頼む、口へ吸い込む強さ（頼まれたフレームだけ効く。0 は無し）。霧の筋の側と、
     // 全画面の効果の側が、それぞれ読んで消す。
     float showGather = 0.0f;
