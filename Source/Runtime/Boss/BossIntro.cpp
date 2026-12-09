@@ -7,6 +7,7 @@
 #include "HIKARI/Project/SequenceView.h"
 #include "BossMath.h"
 #include "BossShowPlayback.h"
+#include "../Audio/MusicFadeOut.h"
 #include "../Audio/ShowSoundDuck.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
@@ -183,6 +184,10 @@ void BossIntroRules::Step(HIKARI::WorldView& world, const Boss& boss, BossIntro&
     Enter(boss, intro, BossIntroPhase::Done);
 }
 
-void BossIntro::OnDestroy() { ShowSoundDuck::Release(); }
+void BossIntro::OnDestroy() {
+    ShowSoundDuck::Release();
+    // 締めの演出で曲を消している途中に場面を離れた時、曲の系統の音量を下げたままにしない。
+    MusicFadeOut::Release();
+}
 
 } // namespace Project_TD2_2

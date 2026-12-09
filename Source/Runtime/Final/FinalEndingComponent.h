@@ -22,6 +22,9 @@ struct FinalEnding : HIKARI::Component {
         "始め、Ending.Win（無ければ資産の終わり）で撃破にします。PlayerAnim.<クリップ> はプレイヤーのクリップ、"
         "Focus:・Blur: はレンズの効果です。")
     FIELD(HIKARI::Sequence, endingSequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をせず、ふだんの勝ち方）")
+    FIELD(float, endingMusicFadeSeconds, 2.0f,
+          "演出が始まってから、鳴っている戦いの曲が消えきるまで (秒。演出の音は資産の音の提示トラックで鳴らす。0 ですぐ止める)",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
     FIELD(HIKARI::Entity, endingStageObject, {},
           "舞台の物体（コードが描画のフレームごとに置く。資産のカメラはこれに付く。空なら演出をしない）")
     FIELD(bool, endingStartWithChase, true,

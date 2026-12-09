@@ -4016,7 +4016,7 @@
 {"id":16,"name":"PlayerAnim.Show_Drink","startSeconds":39.0,"durationSeconds":21.292},
 {"id":17,"name":"Ending.Win","startSeconds":66.0,"durationSeconds":0.1}]},{"type":"presentationCue","enabled":true,"clips":[
 {"id":1,"name":"ひょうたんに吸い込む","kind":"audio","startSeconds":30.5,"durationSeconds":5.976,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_drawn_in.mp3","volume":1.0,"bus":"Se","spatial":false},
-{"id":2,"name":"締めの演出の音","kind":"audio","startSeconds":0.0,"durationSeconds":85.423,"targetBinding":0,"soundPath":"Assets/Audio/Ending/mix_final_cinema.mp3","volume":1.0,"bus":"Se","spatial":false}]}],"screenEffects":[
+{"id":2,"name":"締めの演出の音","kind":"audio","startSeconds":0.0,"durationSeconds":72.173,"targetBinding":0,"soundPath":"Assets/Audio/Ending/mix_final_cinema.mp3","volume":1.0,"sourceOffsetSeconds":13.25,"fadeInSeconds":0.3,"bus":"Se","spatial":false}]}],"screenEffects":[
 {"id":1,"name":"落雷：曝光","kind":2,"enabled":true,"start":2.3,"duration":0.14,"fadeIn":0.01,"fadeOut":0.12,"amount":0.4,"weight":1.0,"color":[1,1,1]},
 {"id":2,"name":"落雷：曝光","kind":2,"enabled":true,"start":5.4,"duration":0.14,"fadeIn":0.01,"fadeOut":0.12,"amount":0.4,"weight":1.0,"color":[1,1,1]},
 {"id":3,"name":"落雷：曝光","kind":2,"enabled":true,"start":8.5,"duration":0.14,"fadeIn":0.01,"fadeOut":0.12,"amount":0.4,"weight":1.0,"color":[1,1,1]},

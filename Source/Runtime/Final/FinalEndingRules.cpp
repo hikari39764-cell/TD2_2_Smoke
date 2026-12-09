@@ -12,6 +12,7 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/EnvironmentView.h"
 #include "HIKARI/Project/SequenceView.h"
+#include "../Audio/MusicFadeOut.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
 #include "../Common/SequenceBinding.h"
@@ -413,6 +414,8 @@ void Start(BossFrame& frame, FinalEnding& ending, Serpent& serpent, HIKARI::Obje
         return;
     }
     state.showTicks = BossShowPlayback::ShowTicks(snapshot.durationSeconds, options.playbackRate);
+    // 演出の音（資産の音の提示トラック）に戦いの曲を重ねない。
+    MusicFadeOut::Begin(ending.endingMusicFadeSeconds);
     ReadCues(world, ending);
     SerpentRules::BeginStaged(serpent, frame.boss.tick);
     Enter(frame, ending, FinalEndingBeat::Show);
@@ -448,6 +451,7 @@ void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalEnding& ending, 
     state.skipRequested = false;
     state.skipped = true;
     BossShowPlayback::Stop(frame.world, state.sequence);
+    MusicFadeOut::Finish();
     if (serpent != nullptr)
         SerpentRules::Vanish(*serpent, frame.boss.tick);
     Log(frame, ending, "Skip", "");
@@ -483,6 +487,7 @@ void FinalEndingRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
     if (!Enabled(ending))
         return;
     FinalEndingState& state = ending->state;
+    MusicFadeOut::Step(frame.dt);
     HIKARI::ObjectView serpentObject{};
     Serpent* serpent = FindSerpent(&serpentObject);
     switch (state.beat) {
