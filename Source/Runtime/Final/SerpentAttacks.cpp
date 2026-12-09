@@ -7,6 +7,7 @@
 
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentChaseRules.h"
@@ -202,6 +203,7 @@ void StartBolt(Serpent& serpent, const SerpentStrikeFrame& frame, SerpentBoltAxi
         std::snprintf(extra, sizeof(extra), "axis=%s offset=%.2f strikeIn=%.3f", AxisName(axis),
                       static_cast<double>(offset), static_cast<double>(bolt.phaseLength));
         Log("BoltCharge", tick, bolt.serial, bolt.origin, extra);
+        GameSound::PlayAt(Se::BossElectricCharge, {bolt.origin.x, bolt.origin.y, bolt.origin.z});
         return;
     }
 }
@@ -699,11 +701,14 @@ float Launch(Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
             Queue(serpent, static_cast<float>(index) * serpent.boltSweepGapSeconds, 1u << (Lanes(serpent) / 2), 0u,
                   nullptr, charge);
         return static_cast<float>(repeat - 1) * serpent.boltSweepGapSeconds;
-    case Pattern::Mist:
+    case Pattern::Mist: {
+        const auto& head = serpent.state.headPosition;
+        GameSound::PlayAt(Se::BossBreathDarkSmoke, {head.x, head.y, head.z});
         StartMists(serpent, frame, tick);
         if (tier != Tier::Far && Random01(attack) < kMistBarsChance)
             Queue(serpent, kMistBarsDelay, 0u, BarLevels(serpent, 1), nullptr, charge);
         return 0.0f;
+    }
     }
     return 0.0f;
 }

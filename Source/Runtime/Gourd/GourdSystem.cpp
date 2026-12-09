@@ -10,6 +10,7 @@
 #include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Player/PlayerRules.h"
 #include "GourdAbsorbField.h"
 #include "GourdAbsorbVisuals.h"
@@ -114,7 +115,11 @@ void StepAbsorb(Gourd& gourd) {
     });
     if (!gourd.playerValid)
         GourdRules::EnterAbsorbPhase(gourd, GourdAbsorbPhase::Idle);
+    const bool wasAbsorbing = gourd.absorbing;
     gourd.absorbing = gourd.absorbPhase == GourdAbsorbPhase::Absorbing;
+    // 吸い込みをやめた（吸っている所から抜けた）時に、栓をする音。
+    if (wasAbsorbing && !gourd.absorbing)
+        GameSound::Play(Se::GourdCork);
     // 砲撃（実行順が前）も同じ tick に先行入力を見るので、使い終わってから減らす。
     gourd.absorbBuffer = std::max(0, gourd.absorbBuffer - 1);
 }

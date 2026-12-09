@@ -9,6 +9,7 @@
 #include "../Common/ShotTargets.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentAttacks.h"
 #include "SerpentGround.h"
@@ -529,6 +530,7 @@ void StepCoilSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
     if (!arena.coilRoared && t + kTiny >= serpent.coilRoarAt) {
         arena.coilRoared = true;
         state.roarSeconds = 0.0f;
+        GameSound::PlayAt(Se::BossRoar, {state.headPosition.x, state.headPosition.y, state.headPosition.z});
         SerpentGround::Impact(world, serpent, 0.5f * serpent.coilSlamTrauma, 0);
         Log(serpent, "CoilRoar", tick);
     }

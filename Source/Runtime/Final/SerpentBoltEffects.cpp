@@ -9,6 +9,7 @@
 #include "../Common/FixedTick.h"
 #include "../Common/VectorMath.h"
 #include "../Common/VfxPlayback.h"
+#include "../Common/GameSound.h"
 #include "../Player/Feedback.h"
 #include "../Player/Player.h"
 #include "../Mount/CloudMountSpeedFx.h"
@@ -77,6 +78,7 @@ void SerpentBoltEffects::Fire(HIKARI::WorldView& world, const SerpentBolt& bolt,
         if (look.boltOriginScale > 0.0f)
             VfxPlayback::PlayOneShot(world, strikeEffect, bolt.origin, look.boltOriginScale * gain);
     }
+    GameSound::PlayAt(Se::BossThunder, {struck.x, struck.y, struck.z});
     // カメラの揺れ：プレイヤーに近いほど強い。
     if (look.boltShake <= 0.0f || look.boltShakeRange <= 0.0f)
         return;
@@ -124,6 +126,7 @@ void SerpentBoltEffects::Step(HIKARI::WorldView& world, const SerpentState* serp
     // 落雷の前触れ：落ちる所の地面が明滅する。
     if (serpent != nullptr && serpent->warnSerial != state.warnSerial) {
         state.warnSerial = serpent->warnSerial;
+        GameSound::PlayAt(Se::BossElectricCharge, {serpent->warnAt.x, serpent->warnAt.y, serpent->warnAt.z});
         if (look.lookEnabled && look.boltWarnEffect.IsSet())
             VfxPlayback::PlayOneShot(world, look.boltWarnEffect, serpent->warnAt, std::max(look.boltWarnScale, 0.1f));
     }

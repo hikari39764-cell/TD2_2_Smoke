@@ -8,6 +8,7 @@
 #include "../Burn/BurnField.h"
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/Feedback.h"
 #include "../Player/PlayerRules.h"
@@ -1056,6 +1057,7 @@ MoveResult StepBreath(HIKARI::WorldView& world, Serpent& serpent, const SerpentP
         ground.breathHitClock = 0.0f;
         ground.breathPuffClock = 0.0f;
         Log("BreathBegin", tick, state.headPosition, "");
+        GameSound::PlayAt(Se::BossBreathDarkSmoke, {state.headPosition.x, state.headPosition.y, state.headPosition.z});
         EnterMove(serpent, SerpentArenaMove::BreathSweep, tick);
         return MoveResult::Continue;
     }

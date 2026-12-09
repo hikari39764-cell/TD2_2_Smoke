@@ -1,4 +1,5 @@
 #include "BossMoveExecutor.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -126,6 +127,7 @@ float Slide(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distanc
                               ? Sub(PlayerGround(frame), Mul(toPlayer, boss.dashStopDistance))
                               : boss.ground;
             BossMoveExecutor::ClampToArena(boss, boss.dashTo);
+            GameSound::PlayAt(Se::BossDash, {boss.dashFrom.x, boss.dashFrom.y, boss.dashFrom.z});
             LogExtra<96>(boss, "DashSlide", "distance=%.3f frames=%d",
                          static_cast<double>(FlatLength(Sub(boss.dashTo, boss.dashFrom))), slide);
         } else {
@@ -382,6 +384,7 @@ void SwingStep(BossFrame& frame, const BossMove& move, const BossSegmentProgress
         swing.active = true;
         swing.strike = g.hitIndex;
         swing.charged = IsChargeGap(boss, move, g.segment - 1);
+        GameSound::PlayAt(Se::BossSwordSwing, {boss.ground.x, boss.ground.y, boss.ground.z});
     }
     if (boss.segmentDone[static_cast<size_t>(g.segment)])
         return;

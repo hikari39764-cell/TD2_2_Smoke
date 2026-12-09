@@ -1,4 +1,5 @@
 #include "BossSpinCombo.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,6 +86,7 @@ void Plant(BossFrame& frame, const BossMove& move) {
                   static_cast<double>(state.plantPoint.x), static_cast<double>(state.plantPoint.z),
                   static_cast<double>(FlatLength(Sub(state.plantPoint, boss.ground))), state.plantFrame,
                   state.plantCount);
+    GameSound::PlayAt(Se::BossMetalImpact, {state.plantPoint.x, state.plantPoint.y, state.plantPoint.z});
     BossDetonation::Schedule(frame, boss.move, std::max(0, move.hitCount - 1), state.plantPoint);
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 
 // Play の間、シーンの読み直し（やり直し）をまたいで覚えておくこと。シーンと一緒に消える部品・システムには置けないので、
@@ -28,6 +29,11 @@ struct SessionMemory {
     bool bossStartPending = false;
     // 負けた後に「第 n 形態から」を選んだ時の段（2 以上。0 は頼みなし）。次の場面のボスが 1 度だけ読んで消す。
     int restartStage = 0;
+    // 戦いの時計：形態ごとに戦った秒（[1]〜[3]。[0] は使わない）。演出・ポーズの間は進まない（Flow/BattleClock）。
+    std::array<float, 4> stageSeconds{};
+    // 次に戦いが始まった時に、どの形態から時計を 0 に戻すか（1 なら全部。「第 n 形態から」のやり直しでは n にし、
+    // それより前の形態の秒は残す）。
+    int clockFromStage = 1;
 };
 
 // いまの Play の覚え書き。Play が始まっていない・終わった後は nullptr。

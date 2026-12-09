@@ -93,27 +93,30 @@ void DrawLose(const HIKARI::UiView& ui, const FightEndScreen& screen, const HudI
 }
 
 // 字の絵が、叩きつけの瞬間に大きい所から 1 へ一気に縮んで決まり、その後ゆっくり大きくなる。
-void DrawSlamWord(const FightEndScreen& screen, const Box& word, float age) {
+void DrawSlamWord(const FightEndScreen& screen, const Box& word, float age, float fade) {
     if (age < 0.0f)
         return;
     const float k = HudDraw::Progress(age, 0.0f, screen.winWordPopSeconds);
     const float rest = (1.0f - k) * (1.0f - k) * (1.0f - k);
     const float scale = (1.0f + (screen.winWordPopScale - 1.0f) * rest) * (1.0f + screen.winWordDrift * age);
     const Box box = HudDraw::Scaled(word, scale, word.x + word.width * 0.5f, word.y + word.height * 0.5f);
-    HudDraw::Whole(screen.winWord, box, HudDraw::Progress(age, 0.0f, screen.winWordPopSeconds * 0.25f));
+    HudDraw::Whole(screen.winWord, box, HudDraw::Progress(age, 0.0f, screen.winWordPopSeconds * 0.25f) * fade);
 }
 
-void DrawWin(const FightEndScreen& screen, float t) {
+// retryMenu の時は、選び（タイム）が出る時刻から字と横帯を消していく（明るみは残す）。
+void DrawWin(const FightEndScreen& screen, float t, bool retryMenu) {
+    const float fade =
+        retryMenu ? 1.0f - HudDraw::Ease(HudDraw::Progress(t, screen.winMenuSeconds, kRetrySwapSeconds)) : 1.0f;
     const Box word{screen.winWordX, screen.winWordY, screen.winWordWidth, screen.winWordHeight};
     const float slam = FightEndSmoke::SlamSeconds(screen);
     if (slam >= 0.0f) {
-        DrawSlamWord(screen, word, t - slam);
+        DrawSlamWord(screen, word, t - slam, fade);
         return;
     }
     HudDraw::Whole(screen.winLight, kScreen, HudDraw::Ease(HudDraw::Progress(t, 0.0f, screen.winLightSeconds)));
-    DrawBand(screen, screen.winBand, HudDraw::Progress(t, screen.winBandDelay, screen.winBandSeconds));
+    DrawBand(screen, screen.winBand, HudDraw::Progress(t, screen.winBandDelay, screen.winBandSeconds), fade);
     DrawWord(screen.winWord, word, t, screen.winWordDelay, screen.winWordSeconds, screen.winWordStartScale,
-             screen.winWordDrift);
+             screen.winWordDrift, fade);
 }
 
 // やり直した後（とタイトルの「ボス戦から」の後）の場面の初めに、前の場面が沈んだ覆いの色を一度だけ受け取る。
@@ -188,12 +191,14 @@ void Draw(HIKARI::WorldView& world, HIKARI::ObjectView object, FightEndScreen& s
         DrawLose(ui, screen, input);
         FightEndSmoke::Watch(world, screen, input.dt);
     } else if (input.phase == FlowPhase::Won) {
-        const bool covering = screen.endSeconds >= input.restartSeconds - screen.coverSeconds;
+        // 選びがある時は、選ばれるまで覆わない（時刻では沈まない）。
+        const bool covering =
+            input.retryMenu ? input.retryChosen : screen.endSeconds >= input.restartSeconds - screen.coverSeconds;
         FightEndSmoke::Step(world, object, screen, screen.endSeconds, input.dt, covering);
-        DrawWin(screen, screen.endSeconds);
+        DrawWin(screen, screen.endSeconds, input.retryMenu);
     } else if (testTime >= 0.0f) {
         FightEndSmoke::Step(world, object, screen, testTime, kTestStep, false);
-        DrawWin(screen, testTime);
+        DrawWin(screen, testTime, false);
     } else {
         FightEndSmoke::Watch(world, screen, input.dt);
     }

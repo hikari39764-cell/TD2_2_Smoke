@@ -19,9 +19,12 @@
 #include "../Opening/OpeningRules.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerRules.h"
+#include "BattleClock.h"
 #include "FlowComponent.h"
+#include "FlowCutscene.h"
 #include "FlowRules.h"
 #include "RetryMenu.h"
+#include "../Common/GameSound.h"
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 
@@ -218,8 +221,8 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
     input.phase = flow.phase;
     input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
-    // 負けた後にやり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う。
-    input.retryMenu = flow.phase == FlowPhase::Lost && RetryMenuRules::Present();
+    // やり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う（勝ちも）。
+    input.retryMenu = over && RetryMenuRules::Present();
     input.retryChosen = flow.retryChoice != 0;
     input.retryToTitle = flow.retryChoice == static_cast<int>(RetryChoice::Title);
     input.settling = flow.tick < kSettleTicks || actors.cameraSnapPending;
@@ -227,8 +230,30 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     return input;
 }
 
-// やり直しの選びを出すまでの秒（負けてから）。決着の画面があれば、その項目から読む（字が出きってから選びへ替わる）。
-float RetryMenuSeconds() {
+// 選ばれたやり直し方を Play の覚え書きに書く（場面を読み直した後の場面が読む）。戦いの時計は、第 n 形態からなら
+// その形態から後だけを 0 に戻す（それより前の形態の秒は残す）。
+void RememberChoice(RetryChoice choice) {
+    SessionMemory* memory = CurrentSessionMemory();
+    if (memory == nullptr)
+        return;
+    memory->restartStage = 0;
+    memory->clockFromStage = 1;
+    if (choice == RetryChoice::Boss) {
+        // ボスの島の入口から（チュートリアルを終えたことにして、渡りの戻り場所へ移す）。
+        memory->tutorialDone = true;
+        memory->bossStartPending = true;
+    } else if (choice == RetryChoice::StageTwo) {
+        memory->restartStage = 2;
+        memory->clockFromStage = 2;
+    } else if (choice == RetryChoice::StageThree) {
+        memory->restartStage = 3;
+        memory->clockFromStage = 3;
+    }
+}
+
+// やり直しの選びを出すまでの秒（負け・勝ちから）。決着の画面があれば、その項目から読む（負けは字が出きってから、
+// 勝ちは霧が字に決まってから選びへ替わる）。
+float RetryMenuSeconds(bool won) {
     // 決着の画面が無い場面では、前の負けの色（画面が暗くなりきるまで 2 秒）と同じ時刻に出す。
     constexpr float kFallbackSeconds = 2.0f;
     float seconds = kFallbackSeconds;
@@ -237,36 +262,31 @@ float RetryMenuSeconds() {
         if (found)
             return;
         found = true;
-        seconds = screen.retryMenuSeconds;
+        seconds = won ? screen.winMenuSeconds : screen.retryMenuSeconds;
     });
     return seconds;
 }
 
-// 負けた後（やり直しの選びがある場面）：決着の画面の字が出きったら（RetryMenuSeconds）選びを出し、選ばれたやり直し方を
-// Play の覚え書きに書いてから（1 度だけ）、場面を読み直すかタイトルへ移る。
+// 負けた後・勝った後（やり直しの選びがある場面）：決着の画面の字が出きったら（RetryMenuSeconds）選びを出し（勝った
+// 時はタイムも）、選ばれたやり直し方を Play の覚え書きに書いてから（1 度だけ）、場面を読み直すかタイトルへ移る。
 void StepRetry(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
     if (flow.restartRequested)
         return;
     if (flow.retryChoice == 0) {
-        if (flow.phaseTicks < static_cast<uint64_t>(FlowRules::SecondsToTicks(RetryMenuSeconds(), frame.fixedDt)))
+        const bool won = flow.phase == FlowPhase::Won;
+        if (flow.phaseTicks < static_cast<uint64_t>(FlowRules::SecondsToTicks(RetryMenuSeconds(won), frame.fixedDt)))
             return;
-        RetryMenuRules::Offer(!flow.engaged, flow.publishedStage);
+        if (!won) {
+            RetryMenuRules::Offer(!flow.engaged, flow.publishedStage);
+        } else {
+            const SessionMemory* memory = CurrentSessionMemory();
+            RetryMenuRules::OfferWin(memory != nullptr ? BattleClock::Total(*memory) : 0.0f);
+        }
         const RetryChoice choice = RetryMenuRules::Take();
         if (choice == RetryChoice::None)
             return;
         flow.retryChoice = static_cast<int>(choice);
-        if (SessionMemory* memory = CurrentSessionMemory()) {
-            memory->restartStage = 0;
-            if (choice == RetryChoice::Boss) {
-                // ボスの島の入口から（チュートリアルを終えたことにして、渡りの戻り場所へ移す）。
-                memory->tutorialDone = true;
-                memory->bossStartPending = true;
-            } else if (choice == RetryChoice::StageTwo) {
-                memory->restartStage = 2;
-            } else if (choice == RetryChoice::StageThree) {
-                memory->restartStage = 3;
-            }
-        }
+        RememberChoice(choice);
     }
     if (static_cast<RetryChoice>(flow.retryChoice) != RetryChoice::Title) {
         RequestRestart(world, flow);
@@ -283,6 +303,26 @@ void StepRetry(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow
     RequestRestart(world, flow, std::string_view(title->guid));
 }
 
+// 戦いの時計：戦いが始まった tick に戻す所を戻し、戦っている間（演出・ポーズの間を除く）だけ、いまの形態の秒を
+// 進める。勝った tick に合計を記録へ書く。合計はゲーム全体の値（Fight.Seconds）へ出す。
+void StepClock(const HIKARI::FrameContext& frame, const Flow& flow, FlowPhase before) {
+    SessionMemory* memory = CurrentSessionMemory();
+    if (memory == nullptr)
+        return;
+    if (before != FlowPhase::Fighting && flow.phase == FlowPhase::Fighting)
+        BattleClock::Begin(*memory);
+    if (flow.phase == FlowPhase::Fighting && !frame.paused && !FlowCutscene::Playing())
+        BattleClock::Advance(*memory, flow.publishedStage, frame.fixedDt);
+    const float total = BattleClock::Total(*memory);
+    if (before == FlowPhase::Fighting && flow.phase == FlowPhase::Won)
+        GameLog::InfoBounded<160>(
+            "Flow", "ClockClear tick=%llu total=%.3f stage1=%.3f stage2=%.3f stage3=%.3f",
+            static_cast<unsigned long long>(flow.tick), static_cast<double>(total),
+            static_cast<double>(memory->stageSeconds[1]), static_cast<double>(memory->stageSeconds[2]),
+            static_cast<double>(memory->stageSeconds[3]));
+    HIKARI::Params::Set(kFightSecondsVariable, total);
+}
+
 void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& flow) {
     const Actors actors = FindActors();
     // プレイヤーとボスの両方がいる場面だけで流れを進める。
@@ -293,11 +333,16 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
     const char* reason = FlowRules::Step(flow, observation);
     if (reason != nullptr)
         LogChange(flow, before, reason, observation);
+    if (before != FlowPhase::Lost && flow.phase == FlowPhase::Lost)
+        GameSound::Play(Se::Lose);
+    if (before != FlowPhase::Won && flow.phase == FlowPhase::Won)
+        GameSound::Play(Se::Win);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);
+    StepClock(frame, flow, before);
     HoldBoss(!flow.engaged);
-    if (flow.phase == FlowPhase::Lost && RetryMenuRules::Present()) {
+    if ((flow.phase == FlowPhase::Lost || flow.phase == FlowPhase::Won) && RetryMenuRules::Present()) {
         StepRetry(world, frame, flow);
         return;
     }

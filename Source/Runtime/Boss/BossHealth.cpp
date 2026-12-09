@@ -1,4 +1,5 @@
 #include "BossHealth.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <string>
@@ -182,6 +183,7 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
         boss.hitShakeCount += static_cast<uint32_t>(std::min<uint64_t>(hits, kBossHitMemory));
         boss.hitShakeDirection = {direction.x, direction.y, direction.z};
         boss.hitShakeDamage = health.LastRawDamage();
+        GameSound::PlayAt(Se::BossArmorHit, {boss.ground.x, boss.ground.y + BossPose::RootHeight(boss), boss.ground.z});
     }
     // 累計は条を満たしても戻さない（差分だけを読むので、2 本目を満たした tick も気絶値の基準はずれない）。
     const double base = health.baseDamageTotal;
@@ -215,6 +217,7 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
         BossRules::CancelRequest(boss);
         boss.state = BossState::Dead;
         boss.stateFrame = 0;
+        GameSound::PlayAt(Se::BossArmorFall, {boss.ground.x, boss.ground.y, boss.ground.z});
         GameLog::InfoBounded<128>("Boss", "Defeated tick=%llu object=%llu", static_cast<unsigned long long>(boss.tick),
                                   static_cast<unsigned long long>(object.GetSceneObjectId()));
     }

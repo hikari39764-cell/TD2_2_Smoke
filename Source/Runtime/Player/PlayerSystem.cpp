@@ -14,6 +14,7 @@
 #include "PlayerRules.h"
 #include "../Common/PlayerMotion.h"
 #include "../Common/GameLog.h"
+#include "../Common/GameSound.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -193,6 +194,7 @@ void StartBufferedAction(HIKARI::WorldView& world, HIKARI::ObjectView object, Pl
         player.healApplied = false;
         player.healBuffer = 0;
         PlayerRules::EnterState(player, PlayerState::Heal);
+        GameSound::Play(Se::PlayerDrink);
     }
 }
 
@@ -531,6 +533,7 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
     if (player.pendingHitFeedback) {
         player.pendingHitFeedback = false;
         const bool knockback = player.pendingHitFeedbackKnockback;
+        GameSound::Play(knockback ? Se::PlayerHit : Se::PlayerMinorHit);
         Feedback::CameraShakeParams shake{};
         shake.sourceId = kHitCameraSource;
         shake.priority = kPlayerPriority;
@@ -571,6 +574,7 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
     if (player.pendingRollFeedback) {
         // 回避の出だし：カメラを少し引いて戻し、画を一瞬流す（体が速く抜けた感じ）。
         player.pendingRollFeedback = false;
+        GameSound::Play(Se::PlayerDodge);
         Feedback::CameraShakeParams fov{};
         fov.sourceId = kRollFovSource;
         fov.priority = kPlayerPriority;
@@ -594,6 +598,14 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
                                   static_cast<double>(offset.y), static_cast<double>(std::hypot(offset.x, offset.y)),
                                   static_cast<int>(accepted));
     }
+}
+
+// 足音：ふだんの状態で移動の入力がある間だけ流す（走っている間は走る足音）。止まる・回避・食らう・乗る・演出・
+// ポーズで止める。
+void StepFootsteps(const Player& player, const HIKARI::FrameContext& frame) {
+    const bool moving = std::hypot(player.moveInput.x, player.moveInput.z) > 0.1f;
+    const bool walking = !frame.paused && player.state == PlayerState::Normal && player.cinematicHold <= 0 && moving;
+    GameSound::Keep(GameSound::Hold::Steps, player.sprinting ? Se::PlayerRun : Se::PlayerWalk, walking);
 }
 
 // 自分の足での 1 固定 tick の向きと移動（騎乗中は呼ばない）。
@@ -703,12 +715,20 @@ void PlayerSystem::PostFixedUpdate(const HIKARI::FrameContext& frame) {
 }
 
 void PlayerSystem::LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
-    if (!IsPlaying(frame))
+    if (!IsPlaying(frame)) {
+        GameSound::Keep(GameSound::Hold::Steps, Se::PlayerWalk, false);
         return;
+    }
+    bool anyPlayer = false;
     ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
         PlayerCamera::Update(world, object, player, std::max(0.0f, frame.unscaledDt), frame.fixedInterpolationAlpha);
         StepHitFeedback(world, player, frame);
+        StepFootsteps(player, frame);
+        anyPlayer = true;
     });
+    // プレイヤーのいない場面（タイトルへ戻った時など）では、足音を残さない。
+    if (!anyPlayer)
+        GameSound::Keep(GameSound::Hold::Steps, Se::PlayerWalk, false);
 }
 
 void PlayerSystem::PreRender(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {

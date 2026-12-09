@@ -1,4 +1,5 @@
 #include "BossKasumiStep.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <array>
@@ -312,6 +313,9 @@ void BossKasumiStep::Begin(BossFrame& frame, const BossMove& move) {
         static_cast<double>(frame.player != nullptr ? FlatLength(Sub(PlayerGround(frame), boss.ground)) : -1.0f),
         choice.used == 0 ? "-" : choice.rejected);
     Log(boss, "KasumiStep", extra);
+    // 間合いを詰める踏み込み（横へ避ける霞歩は鳴らさない）。
+    if (!move.sidestep)
+        GameSound::PlayAt(Se::BossDash, {state.from.x, state.from.y, state.from.z});
 }
 
 void BossKasumiStep::Act(BossFrame& frame, float progress) {
