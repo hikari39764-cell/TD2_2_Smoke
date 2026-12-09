@@ -496,7 +496,7 @@ struct SerpentLook : HIKARI::Component {
          "（頭が通った跡が体になる）。色・濃さ・消える速さ・光る色は、流体の域の資産（SerpentFluidStage・"
          "SerpentFluidBody）で調整します。"
          "煙を強く押す値（速さの付く項目）を上げる時は少しずつ：域の流れを弱めるのは資産の drag だけで、体に付いて動く"
-         "域は 0.8（SerpentFluidBody・SerpentFluidCoil）、頭の域は 0.35（SerpentHeadSmoke）、"
+         "域は 0.8（SerpentFluidBody・SerpentFluidCoil）、頭の域は 1.6（SerpentHeadSmoke。頭の形を保つので強め）、"
          "舞台の域（SerpentFluidStage）は 0 です。"
          "一度付いた風は何秒も（舞台の域では演出の間ずっと）残って、後から入れた煙を体から吹き離します（煙が透けて"
          "散らばり、流すたびに形が変わる）。")
@@ -630,7 +630,9 @@ struct SerpentLook : HIKARI::Component {
     FIELD(float, hitFlashHeat, 12.0f, "…当たった所で光る熱い煙の温度（0 で光らせない）", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, hitFlashStrength, 18.0f, "…その煙の強さ", HIKARI::Range(0.0f, 400.0f))
     FIELD(float, hitFlashSeconds, 0.22f, "…光っている秒", HIKARI::Range(0.02f, 2.0f))
-    FIELD(float, hitFlashJet, 10.0f, "…炎が当たった所から外へ噴き出す速さ (m/秒)", HIKARI::Range(0.0f, 40.0f))
+    FIELD(float, hitFlashJet, 0.0f,
+          "…炎が当たった所から外へ噴き出す速さ (m/秒。0 は噴き出さない：頭の煙の域に外向きの流れが入り、頭の煙が散る)",
+          HIKARI::Range(0.0f, 40.0f))
     FIELD(float, strongHitRadius, 1.7f,
           "強い弾（目覚めた砲撃）の命中：炎の球の倍率（隙の間の命中の値に掛ける。隙の外でも出る）",
           HIKARI::Range(0.1f, 6.0f))

@@ -92,7 +92,8 @@ constexpr float kBreathLingerSeconds = 3.6f;
 constexpr float kInhaleFlowLift = 1.0f;
 // 逆吸いで吸っている間、口の線の火を口の奥へ引き込む速さ（ふだん噴き出す速さに対する割合）。
 constexpr float kInhaleFireBack = 0.6f;
-constexpr float kCrestBackShare = 1.2f;
+// たてがみの火は絶えず入るので、後ろへ流す速さを大きくすると、頭の上の煙をいつも後ろへ運び、頭の形が崩れる。
+constexpr float kCrestBackShare = 0.6f;
 // 頭の火が顔の方へ燃え広がり始める火の強さ（これより弱い間は、後ろ頭だけ）。
 constexpr float kFireSpreadFrom = 0.45f;
 constexpr uint64_t kInhalePullBase = 211u;

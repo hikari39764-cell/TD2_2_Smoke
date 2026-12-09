@@ -312,7 +312,7 @@
           "emissionHotTemperature": 6.0,
           "emissionIntensity": 80000.0,
           "emissionTemperature": 0.8,
-          "expansionPerBurn": 0.3,
+          "expansionPerBurn": 0.18,
           "extinction": 4.5,
           "fuelPerBurn": 1.0,
           "heatPerBurn": 3.0,
@@ -322,8 +322,8 @@
           "maxSubsteps": 2,
           "multipleScattering": 0.7,
           "prewarmSeconds": 0.0,
-          "priority": 99,
-          "relativeWind": 0.35,
+          "priority": 100,
+          "relativeWind": 0.2,
           "resolution": 184,
           "scatteringColor": [
             0.045,
@@ -333,7 +333,7 @@
           "smokePerBurn": 0.9,
           "substepRate": 60.0,
           "temperatureDissipation": 3.5,
-          "vorticity": 3.5,
+          "vorticity": 2.4,
           "weight": 0.0,
           "channel": "Channel6"
         },
@@ -341,7 +341,7 @@
           "collisionPlaneEnabled": false,
           "collisionPlaneHeight": 0.0,
           "collisionThickness": 0.5,
-          "drag": 0.35,
+          "drag": 1.6,
           "field": {
             "attraction": 0.0,
             "axis": [
@@ -357,7 +357,7 @@
             "evolution": 1.5,
             "frequency": 0.6,
             "radius": 0.0,
-            "turbulence": 6.0,
+            "turbulence": 3.0,
             "vortex": 0.0
           },
           "fluidCoupling": 0.0,
@@ -1247,8 +1247,8 @@
           "emissionNoiseScale": 1.8,
           "forceMode": "Acceleration",
           "fuelFraction": 0.0,
-          "guideStrength": 0.9,
-          "guideThickness": 0.5,
+          "guideStrength": 1.4,
+          "guideThickness": 1.0,
           "id": "module.fluidSource.28b153498b231c2d426e9846657ed771",
           "outflow": 0.0,
           "radialSpeed": 0.0,
