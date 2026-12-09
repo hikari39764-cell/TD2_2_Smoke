@@ -6,6 +6,7 @@
 #include "HIKARI/Extend/World.h"
 #include "../Common/PlayerMotion.h"
 #include "../Common/GameLog.h"
+#include "../Common/GameSound.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -216,6 +217,8 @@ void PlayerRules::StepBurn(Player& player, float dt, uint64_t tick) {
 }
 
 void PlayerRules::EnterDeath(Player& player) {
+    if (player.state != PlayerState::Dead)
+        GameSound::Play(Se::PlayerFall);
     EnterState(player, PlayerState::Dead);
     player.lockedOn = false;
     player.lockTargetHandle = {};

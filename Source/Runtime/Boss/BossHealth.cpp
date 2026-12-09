@@ -183,7 +183,9 @@ uint64_t BossHealth::Sync(BossFrame& frame, HIKARI::ObjectView object, Damageabl
         boss.hitShakeCount += static_cast<uint32_t>(std::min<uint64_t>(hits, kBossHitMemory));
         boss.hitShakeDirection = {direction.x, direction.y, direction.z};
         boss.hitShakeDamage = health.LastRawDamage();
-        GameSound::PlayAt(Se::BossArmorHit, {boss.ground.x, boss.ground.y + BossPose::RootHeight(boss), boss.ground.z});
+        const HIKARI::Vec3 chest{boss.ground.x, boss.ground.y + BossPose::RootHeight(boss), boss.ground.z};
+        GameSound::PlayAt(Se::BossArmorHit, chest);
+        GameSound::PlayAt(Se::BossMoan, chest);
     }
     // 累計は条を満たしても戻さない（差分だけを読むので、2 本目を満たした tick も気絶値の基準はずれない）。
     const double base = health.baseDamageTotal;
