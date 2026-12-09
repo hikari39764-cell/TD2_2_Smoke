@@ -29,6 +29,17 @@ void UiSound::Select() {
     });
 }
 
+void UiSound::Cancel() {
+    PlayFirst([](const UiSounds& sounds, float& volume) -> const HIKARI::Sound& {
+        if (!sounds.cancelSound.IsSet()) {
+            volume = sounds.submitVolume;
+            return sounds.submitSound;
+        }
+        volume = sounds.cancelVolume;
+        return sounds.cancelSound;
+    });
+}
+
 void UiSound::Submit() {
     PlayFirst([](const UiSounds& sounds, float& volume) -> const HIKARI::Sound& {
         volume = sounds.submitVolume;

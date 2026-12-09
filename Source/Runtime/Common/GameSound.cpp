@@ -38,6 +38,15 @@ Picked Pick(const BattleSounds& s, Se se) {
     case Se::BossElectricCharge: return {&s.bossElectricCharge, s.bossElectricChargeVolume};
     case Se::BossThunder: return {&s.bossThunder, s.bossThunderVolume};
     case Se::Lose: return {&s.lose, s.loseVolume};
+    case Se::Win: return {&s.win, s.winVolume};
+    case Se::PlayerWalk: return {&s.playerWalk, s.playerWalkVolume};
+    case Se::PlayerRun:
+        return s.playerRun.IsSet() ? Picked{&s.playerRun, s.playerRunVolume}
+                                   : Picked{&s.playerWalk, s.playerWalkVolume};
+    case Se::PlayerMinorHit:
+        return s.playerMinorHit.IsSet() ? Picked{&s.playerMinorHit, s.playerMinorHitVolume}
+                                        : Picked{&s.playerHit, s.playerHitVolume};
+    case Se::GourdDryFire: return {&s.gourdDryFire, s.gourdDryFireVolume};
     }
     return {};
 }
@@ -56,11 +65,9 @@ bool TooSoon(Se se) {
     return false;
 }
 
-// 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。
+// 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ（重ねない間は見ない）。
 template <class PlayFn>
-void PlayFirst(Se se, PlayFn&& play) {
-    if (static_cast<size_t>(se) >= lastPlayed.size() || TooSoon(se))
-        return;
+void PlayPicked(Se se, PlayFn&& play) {
     bool done = false;
     ComponentLookup::ForEachGame<BattleSounds>([&](HIKARI::ObjectView, BattleSounds& sounds) {
         if (done)
@@ -72,7 +79,40 @@ void PlayFirst(Se se, PlayFn&& play) {
     });
 }
 
+// 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。
+template <class PlayFn>
+void PlayFirst(Se se, PlayFn&& play) {
+    if (static_cast<size_t>(se) >= lastPlayed.size() || TooSoon(se))
+        return;
+    PlayPicked(se, play);
+}
+
+struct HeldVoice {
+    HIKARI::Audio::Handle handle{};
+    Se se = Se::Count;
+    bool active = false;
+};
+std::array<HeldVoice, static_cast<size_t>(GameSound::Hold::Count)> held{};
+
 } // namespace
+
+void GameSound::Keep(Hold hold, Se se, bool on) {
+    if (static_cast<size_t>(hold) >= held.size())
+        return;
+    HeldVoice& voice = held[static_cast<size_t>(hold)];
+    if (voice.active && (!on || voice.se != se)) {
+        voice.handle.Stop();
+        voice.active = false;
+    }
+    if (!on || (voice.active && voice.handle.IsPlaying()))
+        return;
+    voice.active = false;
+    PlayPicked(se, [&](const HIKARI::Sound& sound, float volume) {
+        voice.handle = HIKARI::Audio::Play(sound, volume);
+        voice.se = se;
+        voice.active = true;
+    });
+}
 
 void GameSound::Play(Se se) {
     PlayFirst(se, [](const HIKARI::Sound& sound, float volume) { HIKARI::Audio::Play(sound, volume); });

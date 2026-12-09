@@ -108,6 +108,7 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
     auto& feedback = shot.feedback;
     if (feedback.observedDryFires != shot.dryFires) {
         feedback.observedDryFires = shot.dryFires;
+        GameSound::Play(Se::GourdDryFire);
         Feedback::Rumble(world, 0.0f, feedback.dryFireRumble, feedback.dryFireRumbleFrames);
     }
     if (feedback.observedShots != shot.shotsFired) {

@@ -326,6 +326,8 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
         LogChange(flow, before, reason, observation);
     if (before != FlowPhase::Lost && flow.phase == FlowPhase::Lost)
         GameSound::Play(Se::Lose);
+    if (before != FlowPhase::Won && flow.phase == FlowPhase::Won)
+        GameSound::Play(Se::Win);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);

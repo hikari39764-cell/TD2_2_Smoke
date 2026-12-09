@@ -223,7 +223,7 @@ void TitleScreen::Update(float dt) {
         rankingOpen = false;
         rankingClosed = true;
         navigateHeld = true;
-        UiSound::Submit();
+        UiSound::Cancel();
         GameLog::Info("Title", "RankingClose");
     }
     // 設定画面・順位表が開いている間は、後ろのボタンは受けない。順位表を閉じたフレームも受けない（閉じた決定を
@@ -261,7 +261,9 @@ void TitleScreen::Update(float dt) {
         // はじめるの後の選びでは、取り消しの入力でも戻る。
         if (pressed < 0 && startMenu && HIKARI::Input::Pressed(kCancelAction))
             pressed = kBackButton;
-        if (pressed >= 0)
+        if (pressed == kBackButton)
+            UiSound::Cancel();
+        else if (pressed >= 0)
             UiSound::Submit();
         if (pressed >= 0 && startMenu) {
             GameLog::InfoBounded<96>("Title", "Choose button=%s",

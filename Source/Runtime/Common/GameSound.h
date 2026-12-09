@@ -12,14 +12,24 @@ struct BattleSounds : HIKARI::Component {
          "音量は設定画面の音量（全体）も効きます。")
     FIELD(HIKARI::Sound, lose, {}, "負け（負けが決まった瞬間。「無惨」の画面）", HIKARI::Group("決着"))
     FIELD(float, loseVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, win, {}, "勝ち（勝ちが決まった瞬間）")
+    FIELD(float, winVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, playerDodge, {}, "回避（ローリングを出した時）", HIKARI::Group("プレイヤー"))
     FIELD(float, playerDodgeVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
-    FIELD(HIKARI::Sound, playerHit, {}, "食らった（のけぞり・吹き飛ばされ）")
+    FIELD(HIKARI::Sound, playerWalk, {}, "足音：歩く（歩いている間、繰り返して流す）")
+    FIELD(float, playerWalkVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, playerRun, {}, "足音：走る（走っている間、繰り返して流す。空なら歩くの音）")
+    FIELD(float, playerRunVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, playerMinorHit, {}, "軽く食らった（のけぞり。空なら吹き飛ばされの音）")
+    FIELD(float, playerMinorHitVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, playerHit, {}, "吹き飛ばされた")
     FIELD(float, playerHitVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, playerDrink, {}, "飲む（回復を始めた時）")
     FIELD(float, playerDrinkVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdChargeUp, {}, "溜め（目覚めた砲撃の溜めを始めた時）", HIKARI::Group("ヒョウタン"))
     FIELD(float, gourdChargeUpVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, gourdDryFire, {}, "空撃ち（煙が足りなくて撃てない時）")
+    FIELD(float, gourdDryFireVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdFire, {}, "撃つ（弾を撃った時）")
     FIELD(float, gourdFireVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdFireIgnite, {}, "火が付く（火を吸って火弾の状態になった時）")
@@ -83,6 +93,11 @@ enum class Se {
     BossElectricCharge,
     BossThunder,
     Lose,
+    Win,
+    PlayerWalk,
+    PlayerRun,
+    PlayerMinorHit,
+    GourdDryFire,
     Count, // 数（音ではない）
 };
 
@@ -91,6 +106,10 @@ namespace GameSound {
 void Play(Se se);
 // 場面の BattleSounds の音を position から鳴らす（3D。無い・空なら何もしない）。
 void PlayAt(Se se, HIKARI::Vec3 position);
+// 続けて流す音の枠。1 つの枠では 1 つの音だけが流れる（歩く足音と走る足音は同じ枠で、替わると頭から流し直す）。
+enum class Hold { Steps, Count };
+// on の間、枠で se を 2D で流し続ける（終わったら頭から流し直す）。off、または音が空なら止める。毎フレーム呼ぶ。
+void Keep(Hold hold, Se se, bool on);
 } // namespace GameSound
 
 } // namespace Project_TD2_2

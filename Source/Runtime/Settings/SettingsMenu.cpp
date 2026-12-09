@@ -172,7 +172,7 @@ bool Control(SettingsMenu& menu) {
         }
         if (HIKARI::Ui::Button("", left, top, right - left, menu.rowGap)) {
             if (row == kBackRow) {
-                UiSound::Submit();
+                UiSound::Cancel();
                 return false;
             }
             Change(menu, row, pointerX < menu.valueX ? -1 : 1);
@@ -181,7 +181,7 @@ bool Control(SettingsMenu& menu) {
 
     if (HIKARI::Input::Pressed("UI.Submit")) {
         if (menu.selected == kBackRow) {
-            UiSound::Submit();
+            UiSound::Cancel();
             return false;
         }
         // 音量は決定では回らない（左右で変える）。
@@ -189,7 +189,7 @@ bool Control(SettingsMenu& menu) {
             Change(menu, menu.selected, 1);
     }
     if (HIKARI::Input::Pressed("UI.Cancel") || HIKARI::Input::Pressed("Gameplay.Menu")) {
-        UiSound::Submit();
+        UiSound::Cancel();
         return false;
     }
     return true;

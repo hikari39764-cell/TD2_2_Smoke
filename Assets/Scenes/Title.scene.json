@@ -93,6 +93,9 @@
         {
           "id": 5,
           "properties": {
+            "cancelSound": {
+              "$hikari.assetGuid": "479c1d9944d6279c59b697634378caf4"
+            },
             "selectSound": {
               "$hikari.assetGuid": "da153deb4e9f90dbc59c98487645909e"
             },
