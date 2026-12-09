@@ -1,4 +1,5 @@
 #include "BossWaves.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -256,6 +257,10 @@ bool BossWaves::HitPlayer(BossFrame& frame, int damage, Vec3 direction, bool blo
     const bool ignite = accepted && fire;
     if (accepted) {
         BossReactionNodes::NoteHit(boss);
+        // 斬り（刀・剣気・ナイフ）が当たった音。叩きつけ・爆発・火の玉は、それぞれの爆ぜる音に任せる。
+        const std::string_view from = source != nullptr ? source : "";
+        if (from == "sword" || from == "wave" || from == "knife")
+            GameSound::PlayAt(Se::BossSlashImpact, {frame.playerCenter.x, frame.playerCenter.y, frame.playerCenter.z});
         // 当たった所の手応えを出す（ナイフは小さく）。火の当たりは炎が体を突き抜け、霞の当たりは霞が弾ける。
         AddBlast(boss, {.pushPending = true,
                         .effectPending = true,
@@ -319,6 +324,7 @@ uint64_t BossWaves::SpawnSlash(BossFrame& frame, const BossSlashLaunch& launch) 
     BossBurnMarks::ArmWave(boss, *move, wave);
     NoteRelease(frame, wave, 1.0f);
     LogWave(boss, wave, "WaveRelease");
+    GameSound::PlayAt(Se::BossSmokeSlash, {wave.position.x, wave.position.y, wave.position.z});
     return wave.id;
 }
 

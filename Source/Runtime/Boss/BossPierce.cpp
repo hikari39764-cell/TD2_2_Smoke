@@ -1,4 +1,5 @@
 #include "BossPierce.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -117,6 +118,7 @@ void Lock(BossFrame& frame) {
     // 駆ける時間（秒）と平均の速さ (m/s)：決めた F から駆け終える F までを、速さの倍で流した長さ。
     const float seconds = static_cast<float>(state.endFrame - state.lockFrame) / state.rate * frame.dt;
     const float speed = seconds > 0.0f ? state.length / seconds : 0.0f;
+    GameSound::PlayAt(Se::BossDash, {boss.ground.x, boss.ground.y, boss.ground.z});
     LogExtra<384>(boss, "PierceLock",
                   "dir=(%.3f,%.3f) playerDistance=%.3f length=%.3f shortened=%.3f travel=%.1f spin=%.1f "
                   "lockFrame=%d endFrame=%d curve=%d rate=%.2f seconds=%.3f speed=%.2f",

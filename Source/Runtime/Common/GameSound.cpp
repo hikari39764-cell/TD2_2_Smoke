@@ -2,6 +2,9 @@
 
 #include "ComponentLookup.h"
 
+#include <array>
+#include <chrono>
+
 namespace Project_TD2_2 {
 namespace {
 
@@ -21,13 +24,42 @@ Picked Pick(const BattleSounds& s, Se se) {
     case Se::GourdFireHit: return {&s.gourdFireHit, s.gourdFireHitVolume};
     case Se::GourdAbsorb: return {&s.gourdAbsorb, s.gourdAbsorbVolume};
     case Se::GourdCork: return {&s.gourdCork, s.gourdCorkVolume};
+    case Se::BossSwordSwing: return {&s.bossSwordSwing, s.bossSwordSwingVolume};
+    case Se::BossSlashImpact: return {&s.bossSlashImpact, s.bossSlashImpactVolume};
+    case Se::BossSmokeSlash: return {&s.bossSmokeSlash, s.bossSmokeSlashVolume};
+    case Se::BossSmokeBurst: return {&s.bossSmokeBurst, s.bossSmokeBurstVolume};
+    case Se::BossDash: return {&s.bossDash, s.bossDashVolume};
+    case Se::BossArmorHit: return {&s.bossArmorHit, s.bossArmorHitVolume};
+    case Se::BossMetalImpact: return {&s.bossMetalImpact, s.bossMetalImpactVolume};
+    case Se::BossHeavyBodyfall: return {&s.bossHeavyBodyfall, s.bossHeavyBodyfallVolume};
+    case Se::BossArmorFall: return {&s.bossArmorFall, s.bossArmorFallVolume};
+    case Se::BossRoar: return {&s.bossRoar, s.bossRoarVolume};
+    case Se::BossBreathDarkSmoke: return {&s.bossBreathDarkSmoke, s.bossBreathDarkSmokeVolume};
+    case Se::BossElectricCharge: return {&s.bossElectricCharge, s.bossElectricChargeVolume};
+    case Se::BossThunder: return {&s.bossThunder, s.bossThunderVolume};
     }
     return {};
+}
+
+// 同じ音をこれより短い間に重ねて鳴らさない（同じ瞬間に落ちる何本もの雷・同じ tick の何発もの当たりを 1 つにする）。
+constexpr double kSameSoundGapSeconds = 0.03;
+std::array<std::chrono::steady_clock::time_point, static_cast<size_t>(Se::Count)> lastPlayed{};
+
+bool TooSoon(Se se) {
+    const auto now = std::chrono::steady_clock::now();
+    auto& last = lastPlayed[static_cast<size_t>(se)];
+    if (last.time_since_epoch().count() != 0 &&
+        std::chrono::duration<double>(now - last).count() < kSameSoundGapSeconds)
+        return true;
+    last = now;
+    return false;
 }
 
 // 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。
 template <class PlayFn>
 void PlayFirst(Se se, PlayFn&& play) {
+    if (static_cast<size_t>(se) >= lastPlayed.size() || TooSoon(se))
+        return;
     bool done = false;
     ComponentLookup::ForEachGame<BattleSounds>([&](HIKARI::ObjectView, BattleSounds& sounds) {
         if (done)

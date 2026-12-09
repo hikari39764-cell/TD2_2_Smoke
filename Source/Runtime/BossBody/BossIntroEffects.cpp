@@ -1,4 +1,5 @@
 #include "BossIntroEffects.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <charconv>
@@ -210,6 +211,10 @@ void OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue) {
         intro.state.eyesLit = true;
         BossCinematicFx::EyeFlare(boss);
         intro.state.hazePending = true;
+        {
+            const HIKARI::GameProjectFloat3 feet = BossIntroSmoke::FeetWorld(intro);
+            GameSound::PlayAt(Se::BossRoar, {feet.x, feet.y, feet.z});
+        }
         break;
     default: break;
     }

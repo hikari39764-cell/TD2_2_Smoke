@@ -4,11 +4,11 @@
 
 namespace Project_TD2_2 {
 
-// 戦いの効果音。場面に 1 つ置くと、プレイヤー・ヒョウタンのコードが GameSound::Play で、この音を鳴らす。
+// 戦いの効果音。場面に 1 つ置くと、プレイヤー・ヒョウタン・ボスのコードが GameSound::Play で、この音を鳴らす。
 // 無い場面では何も鳴らない（コードは呼ぶだけで、どの音かはここで選ぶ）。
 struct BattleSounds : HIKARI::Component {
     HIKARI_COMPONENT(BattleSounds, "戦闘の音")
-    NOTE("プレイヤーとヒョウタンの動きに合わせて鳴らす効果音です。場面に 1 つ置きます。音が空なら鳴らしません。"
+    NOTE("プレイヤー・ヒョウタン・ボスの動きに合わせて鳴らす効果音です。場面に 1 つ置きます。音が空なら鳴らしません。"
          "音量は設定画面の音量（全体）も効きます。")
     FIELD(HIKARI::Sound, playerDodge, {}, "回避（ローリングを出した時）", HIKARI::Group("プレイヤー"))
     FIELD(float, playerDodgeVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
@@ -28,6 +28,32 @@ struct BattleSounds : HIKARI::Component {
     FIELD(float, gourdAbsorbVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdCork, {}, "栓（吸い込みをやめた時）")
     FIELD(float, gourdCorkVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossSwordSwing, {}, "刀を振る（斬りの振り）", HIKARI::Group("ボス"))
+    FIELD(float, bossSwordSwingVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossSlashImpact, {}, "斬りが当たる（プレイヤーに当たった所）")
+    FIELD(float, bossSlashImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossSmokeSlash, {}, "煙の斬撃（飛ぶ斬撃を放った時）")
+    FIELD(float, bossSmokeSlashVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossSmokeBurst, {}, "煙が爆ぜる（範囲爆発・炎爆）")
+    FIELD(float, bossSmokeBurstVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossDash, {}, "踏み込み（突進・間合いを詰める）")
+    FIELD(float, bossDashVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossArmorHit, {}, "鎧に当たる（プレイヤーの弾がボスに当たった所）")
+    FIELD(float, bossArmorHitVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossMetalImpact, {}, "金属の衝撃（叩きつけ）")
+    FIELD(float, bossMetalImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossHeavyBodyfall, {}, "重い着地（飛び上がった後の着地・膝をつく）")
+    FIELD(float, bossHeavyBodyfallVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossArmorFall, {}, "鎧が崩れる（倒した時）")
+    FIELD(float, bossArmorFallVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossRoar, {}, "咆哮（登場・形態の変わり目）")
+    FIELD(float, bossRoarVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossBreathDarkSmoke, {}, "黒煙の吐息（大蛇が黒煙を吐く）", HIKARI::Group("ボス（大蛇）"))
+    FIELD(float, bossBreathDarkSmokeVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossElectricCharge, {}, "雷の溜め（雷を落とす前）")
+    FIELD(float, bossElectricChargeVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossThunder, {}, "落雷（雷が落ちた所）")
+    FIELD(float, bossThunderVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
 };
 
 // コードから鳴らす効果音の名前。足す時は BattleSounds に音と大きさの項目を足し、GameSound.cpp の Pick にも足す。
@@ -41,6 +67,20 @@ enum class Se {
     GourdFireHit,
     GourdAbsorb,
     GourdCork,
+    BossSwordSwing,
+    BossSlashImpact,
+    BossSmokeSlash,
+    BossSmokeBurst,
+    BossDash,
+    BossArmorHit,
+    BossMetalImpact,
+    BossHeavyBodyfall,
+    BossArmorFall,
+    BossRoar,
+    BossBreathDarkSmoke,
+    BossElectricCharge,
+    BossThunder,
+    Count, // 数（音ではない）
 };
 
 namespace GameSound {
