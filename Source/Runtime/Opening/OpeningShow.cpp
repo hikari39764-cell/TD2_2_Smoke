@@ -108,7 +108,16 @@ void SubmitCover(HIKARI::WorldView& world, const Opening& opening, float amount)
     request.y = -request.referenceHeight;
     request.width = request.referenceWidth * 3.0f;
     request.height = request.referenceHeight * 3.0f;
-    request.tint = {opening.coverColor.r, opening.coverColor.g, opening.coverColor.b, opening.coverColor.a * amount};
+    // 演技が始まったら、タイトルから引き継いだ明るい色から、霧の塊の中の色へ寄せて行く（覆いが消えた時に、明るさが段に
+    // ならない）。
+    const OpeningState& state = opening.state;
+    const bool showing = state.beat == OpeningBeat::Show || state.beat == OpeningBeat::Settle;
+    const float deep = showing && opening.coverDeepSeconds > 0.0f
+                           ? VectorMath::Smoothstep(VectorMath::Clamp01(state.showSeconds / opening.coverDeepSeconds))
+                           : 0.0f;
+    const auto mix = [&](float a, float b) { return a + (b - a) * deep; };
+    request.tint = {mix(opening.coverColor.r, opening.coverDeepColor.r), mix(opening.coverColor.g, opening.coverDeepColor.g),
+                    mix(opening.coverColor.b, opening.coverDeepColor.b), opening.coverColor.a * amount};
     (void)world.GetUi().SubmitSprite(UiLayout::kSolidTexture, request);
 }
 

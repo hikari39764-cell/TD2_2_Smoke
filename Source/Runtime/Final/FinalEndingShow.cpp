@@ -14,6 +14,7 @@
 #include "../Player/Player.h"
 #include "../Player/PlayerLook.h"
 #include "FinalChaseBlur.h"
+#include "FinalEndingShots.h"
 #include "FinalEndingStage.h"
 #include "FinalPhaseLens.h"
 #include "FinalPhaseRules.h"
@@ -61,7 +62,11 @@ void PlacePlayer(const FinalEnding& ending, float seconds, uint64_t frameIndex) 
     });
     ComponentLookup::ForEachGame<CloudMount>([&](HIKARI::ObjectView, CloudMount& mount) {
         mount.showRootFrame = frameIndex;
-        mount.showRootCenter = pose.center;
+        // 雲は足元に置かれる（体の中心の真下）。体が傾く・横転する間も足の下に付くように、体の回転で回した足元から
+        // 逆算した中心を渡す。
+        const float below = mount.standOffset + mount.cloudBelowFeet;
+        const Vec3 feet = VectorMath::Add(pose.center, VectorMath::Rotate(root.rotation, Vec3{0.0f, -below, 0.0f}));
+        mount.showRootCenter = Vec3{feet.x, feet.y + below, feet.z};
         mount.showRootYaw = pose.yaw / VectorMath::kRadiansPerDegree;
         // 雲の傾きは右が下がる向きが正、表は左が下がる向きが正。
         mount.showRootBank = -pose.bank / VectorMath::kRadiansPerDegree;
@@ -147,6 +152,7 @@ void Update(HIKARI::WorldView& world, FinalEnding& ending, const HIKARI::FrameCo
         PlacePlayer(ending, state.showSeconds, frame.frameIndex);
         PlaceGourd(ending, state.showSeconds, frame.frameIndex);
     }
+    FinalEndingShots::Update(world, ending, state.showSeconds, dt, Acting(state));
     // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（入りの演出と同じ）。
     DriveClip(ending, state.showSeconds + dt * rate);
 }
@@ -198,9 +204,9 @@ void PlaceStage(const FinalEnding& ending, float seconds) {
 }
 
 void Stop(HIKARI::WorldView& world, FinalEnding& ending) {
-    (void)world;
     FinalEndingState& state = ending.state;
     FinalChaseBlur::Stop(ending);
+    FinalEndingShots::Reset(world, ending);
     if (state.playerClipShown) {
         ComponentLookup::ForEachGame<PlayerLook>(
             [&](HIKARI::ObjectView, PlayerLook& look) { look.cinematicClip.clear(); });

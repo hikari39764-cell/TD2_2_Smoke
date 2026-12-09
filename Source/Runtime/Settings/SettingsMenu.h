@@ -16,8 +16,8 @@ struct SettingsData {
 };
 
 // 設定画面（画面モード・描画・音量・戦闘時間を表示）。同じ物体の「スプライトフォント」で描く。タイトルではタイトル画面の
-// 「設定」から、戦場ではメニューの入力（P / Start）で開き、開いている間はゲームを止める。値は閉じた時に保存する。
-// 戦場では、戦闘時間を表示が ON の時、ボス戦の間（演出の間と決着の後を除く）右上に戦いの時計（Fight.Seconds）を出す。
+// 「設定」から、戦場ではメニューの入力（P / Start）で開き、開いている間はゲームを止め、戦いの入力を切る。値は閉じた時に
+// 保存する。戦場では、戦闘時間を表示が ON の時、ボス戦の間（演出の間と決着の後を除く）右上に戦いの時計（Fight.Seconds）を出す。
 struct SettingsMenu : HIKARI::Component {
     HIKARI_COMPONENT(SettingsMenu, "設定画面")
     NOTE("同じ物体の「スプライトフォント」で描きます。文を変えて新しい字が要る時は、その字の絵を作り直してください。"
@@ -65,9 +65,17 @@ struct SettingsMenu : HIKARI::Component {
     // 動いている間の状態（保存しない）。openRequested はタイトル画面が立てる。
     bool openRequested = false;
     bool open = false;
+    // 開いた後、取り消し（P / Start も含む）を一度離したか。離すまでは閉じない（開くのに押したままの入力で閉じない）。
+    bool closeArmed = false;
+    // 戦場で閉じた後、閉じるのに押した入力を離すまで、ゲームを止めたまま戦いの入力を戻さずに待っている。
+    bool releasing = false;
     bool onTitle = false;
     int selected = 0;
     bool navigateHeld = false;
+    // 前のフレームのマウスの位置（論理ピクセル）。マウスが動いた時だけ、重ねた項目を選ぶ。
+    bool pointerKnown = false;
+    float pointerX = 0.0f;
+    float pointerY = 0.0f;
     SettingsData data;
 };
 

@@ -289,7 +289,7 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
         SerpentState& state = serpent.state;
         const Vec3 head = FaceCenter(serpent);
         ++state.hitSerial;
-        // 頭への命中は、頭の、撃った側の面。胴への強い弾は、弾が当たった所（そこの煙を吹き飛ばす）。
+        // 頭への命中は、頭の、撃った側の面。胴への強い弾は、弾が当たった所。
         state.hitAt = headHit ? Add(head, Scale(Normalize(Difference(shooter, head), Scale(state.headForward, -1.0f)),
                                                 std::max(serpent.arenaHeadHitRadius, 0.0f) * kHitFaceShare))
                               : received.lastAt;

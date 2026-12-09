@@ -1598,24 +1598,7 @@
         "guide": false,
         "kind": "river",
         "paint": true,
-        "points": [
-          {
-            "position": [
-              -89.24183654785156,
-              3405.580322265625,
-              -99.92985534667969
-            ],
-            "widthMeters": 18.0
-          },
-          {
-            "position": [
-              -79.64549255371094,
-              3405.693115234375,
-              -137.103759765625
-            ],
-            "widthMeters": 18.0
-          }
-        ],
+        "points": [],
         "shelfMeters": 16.0,
         "shoreNoiseMeters": 2.0,
         "surface": 8,

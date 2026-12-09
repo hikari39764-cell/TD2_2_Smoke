@@ -100,7 +100,8 @@ void GourdShotFogReturn::MarkFire(GourdShot& shot, Vec3 position, int frames) {
 
 void GourdShotFogReturn::Queue(HIKARI::WorldView& world, GourdShot& shot, const GourdProjectile& projectile,
                                uint64_t ignoredObject) {
-    if (shot.fogReturnSmoke <= 0.0f)
+    // 第 3 段階の間は、場の霧へ戻さない（GourdShot::fogStill）。
+    if (shot.fogReturnSmoke <= 0.0f || shot.fogStill)
         return;
     Vec3 ground{};
     if (GourdShotGround::Find(world, projectile.position, shot.impactGroundReach, ignoredObject, ground))

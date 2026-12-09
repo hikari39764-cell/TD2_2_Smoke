@@ -1,12 +1,17 @@
 #include "GameSound.h"
 
 #include "ComponentLookup.h"
+#include "../Flow/FlowCutscene.h"
 
 #include <array>
 #include <chrono>
 
 namespace Project_TD2_2 {
 namespace {
+
+// プレイヤーを止めて流す演出の間（登場・形態の変わり目・第 3 段階の入り・締め・開幕）は、戦いの効果音を鳴らさない。
+// 演出の音は、演出の資産の音のトラックで鳴らす（演出の中で、ここの音と重ねない）。
+bool Silenced() { return FlowCutscene::Playing(); }
 
 struct Picked {
     const HIKARI::Sound* sound = nullptr;
@@ -82,7 +87,7 @@ void PlayPicked(Se se, PlayFn&& play) {
 // 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。
 template <class PlayFn>
 void PlayFirst(Se se, PlayFn&& play) {
-    if (static_cast<size_t>(se) >= lastPlayed.size() || TooSoon(se))
+    if (static_cast<size_t>(se) >= lastPlayed.size() || Silenced() || TooSoon(se))
         return;
     PlayPicked(se, play);
 }
@@ -100,6 +105,9 @@ void GameSound::Keep(Hold hold, Se se, bool on) {
     if (static_cast<size_t>(hold) >= held.size())
         return;
     HeldVoice& voice = held[static_cast<size_t>(hold)];
+    // 演出の間は、流している音も止める。
+    if (Silenced())
+        on = false;
     if (voice.active && (!on || voice.se != se)) {
         voice.handle.Stop();
         voice.active = false;

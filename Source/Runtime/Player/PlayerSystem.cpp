@@ -97,7 +97,7 @@ int StateDuration(const Player& player) {
     case PlayerState::Roll: return player.rollFrames;
     case PlayerState::Heal: return player.healFrames;
     case PlayerState::Stagger: return player.staggerFrames;
-    case PlayerState::Knockback: return player.knockbackFrames;
+    case PlayerState::Knockback: return PlayerKnockback::Frames(player);
     case PlayerState::Down: return player.downFrames;
     case PlayerState::GetUp: return player.getUpFrames;
     default: return 0;
@@ -342,7 +342,7 @@ Vec3 StateVelocity(Player& player, float dt) {
     } else if (player.state == PlayerState::Knockback) {
         // 前が速く後ろが遅い（ローリングと同じ形）。合計はちょうど knockbackDistanceNow。
         distance = player.knockbackDistanceNow *
-                   EaseOutStep(player.stateFrame, player.knockbackFrames, player.knockbackEasePower);
+                   EaseOutStep(player.stateFrame, PlayerKnockback::Frames(player), PlayerKnockback::Ease(player));
     }
     const float speed = distance / dt;
     return {player.actionDirection.x * speed, 0.0f, player.actionDirection.z * speed};
@@ -395,10 +395,10 @@ struct KnockbackProfile {
 };
 
 KnockbackProfile MakeKnockbackProfile(const Player& player) {
-    const float frames = static_cast<float>(std::max(1, player.knockbackFrames));
+    const float frames = static_cast<float>(std::max(1, PlayerKnockback::Frames(player)));
     KnockbackProfile profile;
-    profile.apexFrames = std::max(1.0f, player.knockbackApexAt * frames);
-    profile.landFrames = std::max(profile.apexFrames + 1.0f, player.knockbackLandAt * frames);
+    profile.apexFrames = std::max(1.0f, PlayerKnockback::ApexAt(player) * frames);
+    profile.landFrames = std::max(profile.apexFrames + 1.0f, PlayerKnockback::LandAt(player) * frames);
     return profile;
 }
 
@@ -407,7 +407,7 @@ int KnockbackLandTick(const KnockbackProfile& profile) { return static_cast<int>
 
 // 飛び始めから frames F たった時の高さ。
 float KnockbackHeightAt(const Player& player, const KnockbackProfile& profile, float frames) {
-    const float height = std::max(0.0f, player.knockbackHeight);
+    const float height = std::max(0.0f, PlayerKnockback::Height(player));
     if (frames <= 0.0f || frames >= profile.landFrames)
         return 0.0f;
     if (frames < profile.apexFrames) {
@@ -437,7 +437,7 @@ void KnockbackVertical(const Player& player, float dt, float& outLaunchSpeed, fl
     outGravity = (speedAt(k) - speedAt(k - 1.0f)) / dt;
     if (k >= profile.apexFrames) {
         const float fallSeconds = (profile.landFrames - profile.apexFrames) * dt;
-        outGravity = std::min(outGravity, -2.0f * std::max(0.0f, player.knockbackHeight) / (fallSeconds * fallSeconds));
+        outGravity = std::min(outGravity, -2.0f * std::max(0.0f, PlayerKnockback::Height(player)) / (fallSeconds * fallSeconds));
     }
 }
 
@@ -470,7 +470,7 @@ void StepKnockbackEvents(HIKARI::ObjectView object, Player& player, uint64_t tic
             static_cast<unsigned long long>(tick), static_cast<double>(player.knockbackDistanceNow),
             static_cast<double>(player.actionDirection.x), static_cast<double>(player.actionDirection.z));
     }
-    if (player.knockbackHeight <= 0.0f || player.stateFrame != KnockbackLandTick(MakeKnockbackProfile(player)))
+    if (PlayerKnockback::Height(player) <= 0.0f || player.stateFrame != KnockbackLandTick(MakeKnockbackProfile(player)))
         return;
     player.pendingLandFeedback = true;
     player.pendingLandFog = true;
@@ -505,7 +505,7 @@ void SubmitMovement(HIKARI::WorldView& world, HIKARI::ObjectView object, Player&
         return;
     }
     // 着地の後は、いつもの重力で地面を滑る（着地の判定も、坂や縁の扱いも運動学ソルバーに任せる）。
-    if (frozen || player.state != PlayerState::Knockback || player.knockbackHeight <= 0.0f ||
+    if (frozen || player.state != PlayerState::Knockback || PlayerKnockback::Height(player) <= 0.0f ||
         player.stateFrame > KnockbackLandTick(MakeKnockbackProfile(player))) {
         player.motionAccepted = collision.ignoredObjectHandle != 0u
                                     ? world.GetMotion().SubmitKinematicMoveWithCollisionOptions(move, collision)

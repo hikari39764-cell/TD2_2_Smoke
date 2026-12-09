@@ -30,6 +30,8 @@ public:
     static void ReserveFluidDomains(GourdShot& shot, size_t count);
     // 最終段階の目覚めた砲撃にする・戻す（第 3 段階の規則が毎 tick 入れる）。
     static void SetAwakened(GourdShot& shot, bool awakened);
+    // 撃っても場の霧を動かさない間にする・戻す（第 3 段階の規則が毎 tick 入れる）。
+    static void SetFogStill(GourdShot& shot, bool still);
     // いま撃てば目覚めた弾になるか。
     static bool IsAwakened(const GourdShot& shot);
     // いまの構えの前隙 (F) と、一発の煙消費（目覚めている間は、その値）。

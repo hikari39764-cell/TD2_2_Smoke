@@ -278,6 +278,9 @@ void PlayBurst(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& s
     ++shot.burstsPlayed;
 }
 
+// 目覚めた瞬間に口から噴く炎の大きさ（目覚めた砲撃の砲口の炎に対する倍率）。
+constexpr float kIgniteBurstScale = 1.6f;
+
 // 溜めの間、ひょうたんの口へ、光る霧の筋が流れ込む（進みに合わせて強まる）。演出（目覚めのカット）が頼んだフレームは、
 // その強さで流す。終わった後は、筋を止めて awakenChargeLingerSeconds だけ域を残す（残りが口へ吸われる）。域は使う間だけ
 // 出す（同時に描ける流体の域には上限がある）。
@@ -287,7 +290,7 @@ void UpdateCharge(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
         shot.igniteBurstPending = false;
         ComponentLookup::ForEachOnObject<Gourd>(object, [&](HIKARI::ObjectView, Gourd& gourd) {
             GourdShotVisuals::QueueBurst(shot, GourdBurstKind::Muzzle, false, gourd.drawMouthPosition,
-                                         gourd.drawAimDirection, 1.0f, true, true);
+                                         gourd.drawAimDirection, kIgniteBurstScale, true, true);
         });
     }
     const float gather = shot.showGather;
@@ -339,7 +342,8 @@ void UpdateCharge(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
 void SubmitFluid(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& shot, uint32_t& total, uint64_t id,
                  HIKARI::GameProjectFluidInteractionKind kind, Vec3 position, float radius, float strength,
                  Vec3 direction = {}) {
-    if (strength <= 0.0f)
+    // 第 3 段階の間は、場の霧を押さない（GourdShot::fogStill）。
+    if (strength <= 0.0f || shot.fogStill)
         return;
     if (total >= kFluidBudget) {
         ++shot.droppedVisuals;

@@ -227,6 +227,7 @@ void PublishFlags(const BossFrame& frame) {
             boss.shownBar = cut ? 0.0f : 1.0f;
         });
     }
+    boss.shownName = BossIntroRules::NameShown(intro) ? 1.0f : 0.0f;
     boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
                                   FinalPhaseRules::Cinematic(frame.final) || FinalEndingRules::Cinematic(frame.ending)
                               ? 1.0f

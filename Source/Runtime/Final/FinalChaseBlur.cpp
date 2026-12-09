@@ -35,6 +35,8 @@ constexpr float kGuardKeep = 0.7f;
 // 効果資産 ChaseBlur.hposteffect の、コードが毎フレーム送る slot（0〜5。6 は資産の値のまま）。
 constexpr uint32_t kAllChannels = 1u | 2u | 4u | 8u;
 constexpr uint32_t kSentSlots = 6u;
+// 雲海の面までの高さの下限 (m。面のすぐ上・中では、流れが大きくなりすぎる)。
+constexpr float kMinimumDeckHeight = 6.0f;
 
 void SetMasks(bool on) {
     const auto apply = [on](HIKARI::ObjectView object, uint32_t group) {
@@ -112,6 +114,13 @@ void Submit(HIKARI::WorldView& world, FinalEnding& ending, float amount, float u
         request.values[5] = {guardRadius, kGuardFeather, kGuardKeep, 0.0f};
         for (uint32_t slot = 0; slot < kSentSlots; ++slot)
             request.channelMasks[slot] = kAllChannels;
+        // 奥行きの形（行動の後処理は画面の深さを読めない）：カメラの下の雲海の面までの高さと、空気の球の半径。取り出しの数
+        // （同じ枠の x）は効果の既定のまま。
+        request.values[6] = {0.0f, 0.0f, std::max(view.eye.y - ending.endingChaseDeckAltitude, kMinimumDeckHeight),
+                             std::max(ending.endingChaseAirRadius, 0.0f)};
+        request.channelMasks[6] = 4u | 8u;
+        request.values[7] = {a * view.right.y, b * view.up.y, view.forward.y, 0.0f};
+        request.channelMasks[7] = kAllChannels;
         (void)world.GetPresentationVfx().SubmitActionPostProfile(std::string_view(ending.endingChaseProfile.guid),
                                                                  request);
     }
