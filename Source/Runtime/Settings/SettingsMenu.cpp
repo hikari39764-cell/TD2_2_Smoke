@@ -16,6 +16,7 @@
 #include "../Title/TitleScreen.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
+#include "../Ui/UiSounds.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -130,6 +131,7 @@ void Change(SettingsMenu& menu, int row, int step) {
         menu.data.volume = next;
         ApplyVolume(menu.data);
     }
+    UiSound::Submit();
     GameLog::InfoBounded<128>("Settings", "Change fullscreen=%d performance=%d volume=%d clock=%d",
                               menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume,
                               menu.data.showClock ? 1 : 0);
@@ -143,10 +145,12 @@ bool Control(SettingsMenu& menu) {
     const float strength = std::max(std::abs(stick.x), std::abs(stick.z));
     if (!menu.navigateHeld && strength >= kNavigatePress) {
         menu.navigateHeld = true;
-        if (std::abs(stick.z) >= std::abs(stick.x))
+        if (std::abs(stick.z) >= std::abs(stick.x)) {
             menu.selected = (menu.selected + (stick.z > 0.0f ? kRowCount - 1 : 1)) % kRowCount;
-        else
+            UiSound::Select();
+        } else {
             Change(menu, menu.selected, stick.x > 0.0f ? 1 : -1);
+        }
     } else if (menu.navigateHeld && strength <= kNavigateRelease) {
         menu.navigateHeld = false;
     }
@@ -161,23 +165,34 @@ bool Control(SettingsMenu& menu) {
         const float top = RowY(menu, row) - menu.rowGap * 0.5f;
         const float pointerY = pointer.normalizedY * kScreenHeight;
         const float pointerX = pointer.normalizedX * kScreenWidth;
-        if (hasPointer && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap)
+        if (hasPointer && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap &&
+            menu.selected != row) {
             menu.selected = row;
+            UiSound::Select();
+        }
         if (HIKARI::Ui::Button("", left, top, right - left, menu.rowGap)) {
-            if (row == kBackRow)
+            if (row == kBackRow) {
+                UiSound::Submit();
                 return false;
+            }
             Change(menu, row, pointerX < menu.valueX ? -1 : 1);
         }
     }
 
     if (HIKARI::Input::Pressed("UI.Submit")) {
-        if (menu.selected == kBackRow)
+        if (menu.selected == kBackRow) {
+            UiSound::Submit();
             return false;
+        }
         // 音量は決定では回らない（左右で変える）。
         if (menu.selected != kVolumeRow)
             Change(menu, menu.selected, 1);
     }
-    return !HIKARI::Input::Pressed("UI.Cancel") && !HIKARI::Input::Pressed("Gameplay.Menu");
+    if (HIKARI::Input::Pressed("UI.Cancel") || HIKARI::Input::Pressed("Gameplay.Menu")) {
+        UiSound::Submit();
+        return false;
+    }
+    return true;
 }
 
 void Centered(SpriteFont& font, std::string_view text, float x, float middle, float size, HIKARI::Color color) {

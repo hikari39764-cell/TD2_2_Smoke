@@ -15,6 +15,7 @@
 #include "../Settings/SettingsMenu.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
+#include "../Ui/UiSounds.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -222,6 +223,7 @@ void TitleScreen::Update(float dt) {
         rankingOpen = false;
         rankingClosed = true;
         navigateHeld = true;
+        UiSound::Submit();
         GameLog::Info("Title", "RankingClose");
     }
     // 設定画面・順位表が開いている間は、後ろのボタンは受けない。順位表を閉じたフレームも受けない（閉じた決定を
@@ -235,6 +237,7 @@ void TitleScreen::Update(float dt) {
             navigateHeld = true;
             // 上へ倒すと前のボタン、下へ倒すと次のボタン（端で回る）。
             selected = (selected + (vertical > 0.0f ? buttonCount - 1 : 1)) % buttonCount;
+            UiSound::Select();
         } else if (navigateHeld && std::abs(vertical) <= kNavigateRelease) {
             navigateHeld = false;
         }
@@ -245,8 +248,10 @@ void TitleScreen::Update(float dt) {
             const float boxLeft = buttonLeftX;
             const float boxTop = ButtonCenterY(*this, button) - buttonHeight * 0.5f;
             if (hasPointer && pointerX >= boxLeft && pointerX <= boxLeft + buttonWidth && pointerY >= boxTop &&
-                pointerY <= boxTop + buttonHeight)
+                pointerY <= boxTop + buttonHeight && selected != button) {
                 selected = button;
+                UiSound::Select();
+            }
             // エンジンのボタンは押せる範囲にだけ使う（字は ttf ではなく、下で SpriteFont で描く）。
             if (HIKARI::Ui::Button("", boxLeft, boxTop, buttonWidth, buttonHeight))
                 pressed = button;
@@ -256,6 +261,8 @@ void TitleScreen::Update(float dt) {
         // はじめるの後の選びでは、取り消しの入力でも戻る。
         if (pressed < 0 && startMenu && HIKARI::Input::Pressed(kCancelAction))
             pressed = kBackButton;
+        if (pressed >= 0)
+            UiSound::Submit();
         if (pressed >= 0 && startMenu) {
             GameLog::InfoBounded<96>("Title", "Choose button=%s",
                                      pressed == kTutorialButton ? "FromTutorial"

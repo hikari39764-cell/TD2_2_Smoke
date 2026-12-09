@@ -89,6 +89,20 @@
           "id": 4,
           "properties": {},
           "type": "TD2_2.RankingBoard"
+        },
+        {
+          "id": 5,
+          "properties": {
+            "selectSound": {
+              "$hikari.assetGuid": "da153deb4e9f90dbc59c98487645909e"
+            },
+            "selectVolume": 1.0,
+            "submitSound": {
+              "$hikari.assetGuid": "061982ee102782955ee8ca887c79a06e"
+            },
+            "submitVolume": 1.0
+          },
+          "type": "TD2_2.UiSounds"
         }
       ],
       "editorLocked": false,
