@@ -175,6 +175,19 @@ void FadeOutBattleMusic(float seconds) {
     });
 }
 
+void LeaveBattleMusic(float seconds) {
+    HIKARI::ForEach<BattleMusic>([seconds](HIKARI::Entity, BattleMusic& music) {
+        if (music.ended)
+            return;
+        if (Playing(music))
+            Stop(music, seconds);
+        music.pendingStage = 0;
+        music.outSeconds = -1.0f;
+        music.ended = true;
+        GameLog::InfoBounded<64>("Audio", "[BattleMusic] Leave t=%.2f", HIKARI::Time::Now());
+    });
+}
+
 void CueBattleMusic() {
     HIKARI::ForEach<BattleMusic>([](HIKARI::Entity, BattleMusic& music) {
         if (music.pendingStage <= 0 || music.cueRequested)

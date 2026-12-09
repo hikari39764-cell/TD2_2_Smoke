@@ -76,5 +76,8 @@ struct BattleMusic : HIKARI::Component {
 void CueBattleMusic();
 // 演出が、演出の資産のイベント区間「MusicOut」に来た時に呼ぶ。鳴っている曲を seconds 秒（区間の長さ）でゆっくり消す。
 void FadeOutBattleMusic(float seconds);
+// 一時停止の画面から場面を離れる（やり直す・タイトルに戻る）時に呼ぶ。鳴っている曲を seconds 秒で消し、この場面では
+// もう流さない（場面が替わるとエンジンが音を全部止めるので、その前に消しきる）。
+void LeaveBattleMusic(float seconds);
 
 } // namespace Project_TD2_2

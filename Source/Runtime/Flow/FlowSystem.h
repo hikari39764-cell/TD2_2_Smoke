@@ -13,4 +13,10 @@ namespace Project_TD2_2::FlowSystem {
 void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& fallback);
 void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& fallback);
 
+// 一時停止の画面から場面を離れられるか（決着の前：戦いの前か戦っている間）。
+bool CanLeaveFromPause();
+// 一時停止の画面から：やり直す（負けた時と同じ、いまの戦いの段から）か、タイトルへ移る（toTitle）のを頼む。止めている間
+// （固定 tick が回らない間）に呼ぶ。受け付けられたら、やり直し方を Play の覚え書きに書いて true。
+bool LeaveFromPause(HIKARI::WorldView& world, bool toTitle);
+
 } // namespace Project_TD2_2::FlowSystem

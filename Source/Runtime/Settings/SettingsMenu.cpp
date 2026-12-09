@@ -8,10 +8,13 @@
 #include "HIKARI/Game/Ui.h"
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/DisplaySettingsView.h"
+#include "../Audio/BattleMusic.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
 #include "../Flow/BattleClock.h"
 #include "../Flow/FlowComponent.h"
 #include "../Flow/FlowCutscene.h"
+#include "../Flow/FlowSystem.h"
 #include "../Flow/RetryMenu.h"
 #include "../Title/TitleScreen.h"
 #include "../Ui/SpriteFont.h"
@@ -28,13 +31,37 @@ constexpr std::string_view kUiContext = "UI";
 constexpr std::string_view kGameplayContext = "Gameplay";
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
-constexpr int kScreenRow = 0;
-constexpr int kGraphicsRow = 1;
-constexpr int kVolumeRow = 2;
-constexpr int kClockRow = 3;
-constexpr int kBackRow = 4;
-constexpr int kRowCount = 5;
 constexpr int kVolumeSteps = 10;
+// 項目の数の基本（タイトル）。これより多い時（戦場）は compactRowGap で詰め、並びの真ん中を同じ高さに置く。
+constexpr int kBaseRows = 5;
+constexpr int kMaxRows = 7;
+// 確かめの答えの押せる範囲：答えの真ん中から左右へ、choiceGap のこの割合。
+constexpr float kChoiceHalfShare = 0.8f;
+
+// 項目の種類。
+enum class Row { Screen, Graphics, Volume, Clock, Retry, Title, Back };
+
+struct RowList {
+    Row items[kMaxRows]{};
+    int count = 0;
+};
+
+// いま出す項目。戦場で決着の前だけ、戻るの上に、やり直すと（やり直しの選びにタイトルの場面が入っていれば）タイトルに
+// 戻るを入れる。
+RowList ListRows(const SettingsMenu& menu) {
+    RowList rows;
+    for (const Row row : {Row::Screen, Row::Graphics, Row::Volume, Row::Clock})
+        rows.items[rows.count++] = row;
+    if (!menu.onTitle && FlowSystem::CanLeaveFromPause()) {
+        rows.items[rows.count++] = Row::Retry;
+        if (RetryMenuRules::TitleScene() != nullptr)
+            rows.items[rows.count++] = Row::Title;
+    }
+    rows.items[rows.count++] = Row::Back;
+    return rows;
+}
+
+bool IsLeaveRow(Row row) { return row == Row::Retry || row == Row::Title; }
 
 void ApplyVolume(const SettingsData& data) {
     HIKARI::Audio::SetBusVolume("Master", static_cast<float>(std::clamp(data.volume, 0, kVolumeSteps)) /
@@ -96,9 +123,11 @@ void Open(SettingsMenu& menu) {
     menu.open = true;
     menu.openRequested = false;
     menu.closeArmed = false;
-    menu.selected = kScreenRow;
+    menu.selected = 0;
     menu.navigateHeld = true; // 開いた時に倒していた向きは数えない。
     menu.pointerKnown = false;
+    menu.asking = SettingsLeave::None;
+    menu.leaving = SettingsLeave::None;
     HIKARI::Input::SetContext(kUiContext, true);
     if (!menu.onTitle) {
         // 止めている間も描画のフレームは回り、戦いの入力（攻撃・回避・視点など）は読まれて溜まる。開いている間は切る。
@@ -139,21 +168,24 @@ void Release(SettingsMenu& menu) {
     GameLog::Info("Settings", "Release");
 }
 
-void Change(SettingsMenu& menu, int row, int step) {
-    if (row == kScreenRow) {
+// 値の項目の値を変える（値の無い項目では何もしない）。
+void Change(SettingsMenu& menu, Row row, int step) {
+    if (row == Row::Screen) {
         menu.data.fullscreen = !menu.data.fullscreen;
         ApplyDisplay(menu.data);
-    } else if (row == kGraphicsRow) {
+    } else if (row == Row::Graphics) {
         menu.data.performance = !menu.data.performance;
         ApplyDisplay(menu.data);
-    } else if (row == kClockRow) {
+    } else if (row == Row::Clock) {
         menu.data.showClock = !menu.data.showClock;
-    } else if (row == kVolumeRow) {
+    } else if (row == Row::Volume) {
         const int next = std::clamp(menu.data.volume + step, 0, kVolumeSteps);
         if (next == menu.data.volume)
             return;
         menu.data.volume = next;
         ApplyVolume(menu.data);
+    } else {
+        return;
     }
     UiSound::Submit();
     GameLog::InfoBounded<128>("Settings", "Change fullscreen=%d performance=%d volume=%d clock=%d",
@@ -161,23 +193,84 @@ void Change(SettingsMenu& menu, int row, int step) {
                               menu.data.showClock ? 1 : 0);
 }
 
-float RowY(const SettingsMenu& menu, int row) { return menu.rowTopY + menu.rowGap * static_cast<float>(row); }
+float RowGap(const SettingsMenu& menu, int count) { return count > kBaseRows ? menu.compactRowGap : menu.rowGap; }
 
-// 閉じる時は false。
-bool Control(SettingsMenu& menu) {
+// 項目の縦の真ん中。5 つの時は rowTopY から rowGap ずつ下がる。多い時も、並びの真ん中を 5 つの時と同じ高さに置く。
+float RowY(const SettingsMenu& menu, int index, int count) {
+    const float middle = menu.rowTopY + menu.rowGap * 0.5f * static_cast<float>(kBaseRows - 1);
+    return middle + RowGap(menu, count) * (static_cast<float>(index) - 0.5f * static_cast<float>(count - 1));
+}
+
+float ChoiceX(const SettingsMenu& menu, bool yes) {
+    return kScreenWidth * 0.5f + (yes ? -menu.choiceGap : menu.choiceGap);
+}
+
+// やり直す・タイトルに戻るを選んだ：確かめを、いいえを選んだ所から出す（倒したままのスティックは数えない）。
+void Ask(SettingsMenu& menu, Row row) {
+    menu.asking = row == Row::Retry ? SettingsLeave::Retry : SettingsLeave::Title;
+    menu.askYes = false;
+    menu.navigateHeld = true;
+    UiSound::Submit();
+    GameLog::InfoBounded<64>("Settings", "Ask target=%s", row == Row::Retry ? "Retry" : "Title");
+}
+
+// はいで決めた：画面を覆い始め、曲を同じ長さで消し始める。場面は覆いきってから頼む（StepLeave）。
+void BeginLeave(SettingsMenu& menu) {
+    menu.leaving = menu.asking;
+    menu.leaveTime = 0.0f;
+    menu.leaveRequested = false;
+    menu.leaveRejectedLogged = false;
+    UiSound::Submit();
+    LeaveBattleMusic(menu.leaveSeconds);
+    GameLog::InfoBounded<64>("Settings", "Leave target=%s",
+                             menu.leaving == SettingsLeave::Retry ? "Retry" : "Title");
+}
+
+// 確かめの操作：左右で答えを選び（左がはい）、上下でも替え、決定で決める。取り消し（P / Start も）はいいえ。
+// マウスは、動いた時に重ねた答えを選び、押すとその答えで決める。
+void ControlAsk(SettingsMenu& menu, bool pointerMoved, float pointerX, float pointerY, bool cancel) {
     const HIKARI::Vec3 stick = HIKARI::Input::Move("UI.Navigate");
     const float strength = std::max(std::abs(stick.x), std::abs(stick.z));
     if (!menu.navigateHeld && strength >= kNavigatePress) {
         menu.navigateHeld = true;
-        if (std::abs(stick.z) >= std::abs(stick.x)) {
-            menu.selected = (menu.selected + (stick.z > 0.0f ? kRowCount - 1 : 1)) % kRowCount;
+        const bool yes = std::abs(stick.x) >= std::abs(stick.z) ? stick.x < 0.0f : !menu.askYes;
+        if (yes != menu.askYes) {
+            menu.askYes = yes;
             UiSound::Select();
-        } else {
-            Change(menu, menu.selected, stick.x > 0.0f ? 1 : -1);
         }
     } else if (menu.navigateHeld && strength <= kNavigateRelease) {
         menu.navigateHeld = false;
     }
+    int chosen = -1; // 1 ははい、0 はいいえ。
+    const float half = menu.choiceGap * kChoiceHalfShare;
+    const float top = menu.choiceY - menu.rowGap * 0.5f;
+    for (const bool yes : {true, false}) {
+        const float left = ChoiceX(menu, yes) - half;
+        if (pointerMoved && pointerX >= left && pointerX <= left + half * 2.0f && pointerY >= top &&
+            pointerY < top + menu.rowGap && menu.askYes != yes) {
+            menu.askYes = yes;
+            UiSound::Select();
+        }
+        if (HIKARI::Ui::Button("", left, top, half * 2.0f, menu.rowGap))
+            chosen = yes ? 1 : 0;
+    }
+    if (chosen < 0 && HIKARI::Input::Pressed("UI.Submit"))
+        chosen = menu.askYes ? 1 : 0;
+    if (chosen < 0 && cancel)
+        chosen = 0;
+    if (chosen == 1) {
+        BeginLeave(menu);
+    } else if (chosen == 0) {
+        menu.asking = SettingsLeave::None;
+        menu.navigateHeld = true;
+        UiSound::Cancel();
+    }
+}
+
+// 閉じる時は false。
+bool Control(SettingsMenu& menu) {
+    const RowList rows = ListRows(menu);
+    menu.selected = std::clamp(menu.selected, 0, rows.count - 1);
 
     // マウス：動いた時だけ、重ねた項目を選ぶ（止まったマウスの下の項目へ、キーやスティックの選びを毎フレーム引き戻さない）。
     // 値の項目は、値の左側を押すと下げ、右側を押すと上げる。
@@ -191,41 +284,72 @@ bool Control(SettingsMenu& menu) {
     menu.pointerKnown = hasPointer;
     menu.pointerX = pointerX;
     menu.pointerY = pointerY;
+
+    // 取り消し（メニューの P / Start も取り消しに付けてある。戦場では開いている間、戦いの入力は切ってある）。
+    // 開いた後に取り消しを一度離すまでは読まない：UI の入力は開いた次のフレームから効くので、開くのに押したままの
+    // P / Start が、その時に取り消しの「押した」と読まれる。
+    const bool cancel = menu.closeArmed && HIKARI::Input::Pressed("UI.Cancel");
+    if (!menu.closeArmed)
+        menu.closeArmed = !HIKARI::Input::Down("UI.Cancel");
+
+    if (menu.asking != SettingsLeave::None) {
+        ControlAsk(menu, pointerMoved, pointerX, pointerY, cancel);
+        return true;
+    }
+
+    const HIKARI::Vec3 stick = HIKARI::Input::Move("UI.Navigate");
+    const float strength = std::max(std::abs(stick.x), std::abs(stick.z));
+    if (!menu.navigateHeld && strength >= kNavigatePress) {
+        menu.navigateHeld = true;
+        if (std::abs(stick.z) >= std::abs(stick.x)) {
+            menu.selected = (menu.selected + (stick.z > 0.0f ? rows.count - 1 : 1)) % rows.count;
+            UiSound::Select();
+        } else {
+            Change(menu, rows.items[menu.selected], stick.x > 0.0f ? 1 : -1);
+        }
+    } else if (menu.navigateHeld && strength <= kNavigateRelease) {
+        menu.navigateHeld = false;
+    }
+
     const float left = menu.labelX;
     const float right = menu.valueX + menu.arrowGap + menu.textSize;
-    for (int row = 0; row < kRowCount; ++row) {
-        const float top = RowY(menu, row) - menu.rowGap * 0.5f;
-        if (pointerMoved && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap &&
-            menu.selected != row) {
-            menu.selected = row;
+    const float gap = RowGap(menu, rows.count);
+    for (int index = 0; index < rows.count; ++index) {
+        const Row row = rows.items[index];
+        const float top = RowY(menu, index, rows.count) - gap * 0.5f;
+        if (pointerMoved && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + gap &&
+            menu.selected != index) {
+            menu.selected = index;
             UiSound::Select();
         }
-        if (HIKARI::Ui::Button("", left, top, right - left, menu.rowGap)) {
-            if (row == kBackRow) {
+        if (HIKARI::Ui::Button("", left, top, right - left, gap)) {
+            if (row == Row::Back) {
                 UiSound::Cancel();
                 return false;
+            }
+            if (IsLeaveRow(row)) {
+                Ask(menu, row);
+                return true;
             }
             Change(menu, row, pointerX < menu.valueX ? -1 : 1);
         }
     }
 
     if (HIKARI::Input::Pressed("UI.Submit")) {
-        if (menu.selected == kBackRow) {
+        const Row row = rows.items[menu.selected];
+        if (row == Row::Back) {
             UiSound::Cancel();
             return false;
         }
+        if (IsLeaveRow(row)) {
+            Ask(menu, row);
+            return true;
+        }
         // 音量は決定では回らない（左右で変える）。
-        if (menu.selected != kVolumeRow)
-            Change(menu, menu.selected, 1);
+        if (row != Row::Volume)
+            Change(menu, row, 1);
     }
-    // 取り消しで閉じる（メニューの P / Start も取り消しに付けてある。戦場では開いている間、戦いの入力は切ってある）。
-    // 開いた後に取り消しを一度離すまでは読まない：UI の入力は開いた次のフレームから効くので、開くのに押したままの
-    // P / Start が、その時に取り消しの「押した」と読まれる。
-    if (!menu.closeArmed) {
-        menu.closeArmed = !HIKARI::Input::Down("UI.Cancel");
-        return true;
-    }
-    if (HIKARI::Input::Pressed("UI.Cancel")) {
+    if (cancel) {
         UiSound::Cancel();
         return false;
     }
@@ -242,28 +366,80 @@ void Draw(const SettingsMenu& menu, SpriteFont& font) {
                     menu.onTitle ? menu.titleShadeColor : menu.shadeColor);
     Centered(font, menu.titleText, kScreenWidth * 0.5f, menu.headingY, menu.headingSize, menu.selectedColor);
     const std::string volume = std::to_string(menu.data.volume);
-    for (int row = 0; row < kRowCount; ++row) {
-        const float middle = RowY(menu, row);
-        const bool selected = row == menu.selected;
+    const RowList rows = ListRows(menu);
+    for (int index = 0; index < rows.count; ++index) {
+        const Row row = rows.items[index];
+        const float middle = RowY(menu, index, rows.count);
+        const bool selected = index == menu.selected;
         const HIKARI::Color color = selected ? menu.selectedColor : menu.textColor;
         if (selected)
             SpriteText::Box(font, menu.labelX - 36.0f, middle - 20.0f, 4.0f, 40.0f, menu.markColor);
-        const std::string& label = row == kScreenRow     ? menu.screenText
-                                   : row == kGraphicsRow ? menu.graphicsText
-                                   : row == kVolumeRow   ? menu.volumeText
-                                   : row == kClockRow    ? menu.clockText
-                                                         : menu.backText;
+        const std::string& label = row == Row::Screen     ? menu.screenText
+                                   : row == Row::Graphics ? menu.graphicsText
+                                   : row == Row::Volume   ? menu.volumeText
+                                   : row == Row::Clock    ? menu.clockText
+                                   : row == Row::Retry    ? menu.retryText
+                                   : row == Row::Title    ? menu.leaveTitleText
+                                                          : menu.backText;
         SpriteText::Draw(font, label, menu.labelX, middle - menu.textSize * 0.5f, menu.textSize, color);
-        if (row == kBackRow)
+        if (row == Row::Back || IsLeaveRow(row))
             continue;
-        const std::string& value = row == kVolumeRow  ? volume
-                                   : row == kClockRow ? (menu.data.showClock ? menu.clockOnText : menu.clockOffText)
-                                   : row == kGraphicsRow
+        const std::string& value = row == Row::Volume  ? volume
+                                   : row == Row::Clock ? (menu.data.showClock ? menu.clockOnText : menu.clockOffText)
+                                   : row == Row::Graphics
                                        ? (menu.data.performance ? menu.performanceText : menu.qualityText)
                                        : (menu.data.fullscreen ? menu.fullscreenText : menu.windowText);
         Centered(font, value, menu.valueX, middle, menu.textSize, color);
         Centered(font, "<", menu.valueX - menu.arrowGap, middle, menu.textSize, color);
         Centered(font, ">", menu.valueX + menu.arrowGap, middle, menu.textSize, color);
+    }
+    if (menu.asking == SettingsLeave::None)
+        return;
+    // 確かめ：項目の上にもう一度暗さをかけ、確かめの文と、はい・いいえを出す。
+    SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f, menu.shadeColor);
+    const std::string& ask = menu.asking == SettingsLeave::Retry ? menu.retryAskText : menu.leaveTitleAskText;
+    Centered(font, ask, kScreenWidth * 0.5f, menu.askY, menu.headingSize, menu.selectedColor);
+    for (const bool yes : {true, false}) {
+        const bool selected = yes == menu.askYes;
+        const HIKARI::Color color = selected ? menu.selectedColor : menu.textColor;
+        const std::string& text = yes ? menu.yesText : menu.noText;
+        const float x = ChoiceX(menu, yes);
+        Centered(font, text, x, menu.choiceY, menu.textSize, color);
+        if (selected)
+            SpriteText::Box(font, x - SpriteText::Measure(font, text, menu.textSize) * 0.5f - 36.0f,
+                            menu.choiceY - 20.0f, 4.0f, 40.0f, menu.markColor);
+    }
+}
+
+// はいで決めた後：設定画面の上の覆いを濃くしていき、覆いきって、決定・取り消し・マウスのボタンが離れてから場面を頼む
+// （押したままの入力が次の場面で「押した」と読まれないように）。頼んだ後も、場面が替わるまで覆ったままにする。やり直す
+// 時は、次の場面がこの色から明けるよう覚えておく（タイトルの「ボス戦から」と同じ明け）。
+void StepLeave(SettingsMenu& menu, SpriteFont& font) {
+    menu.leaveTime += std::max(0.0f, HIKARI::Extend::CurrentFrame().unscaledDt);
+    const float k = menu.leaveSeconds > 0.0f ? std::clamp(menu.leaveTime / menu.leaveSeconds, 0.0f, 1.0f) : 1.0f;
+    Draw(menu, font);
+    HIKARI::Color cover = menu.leaveColor;
+    cover.a *= k * k * (3.0f - 2.0f * k);
+    SpriteText::Box(font, -kScreenWidth, -kScreenHeight, kScreenWidth * 3.0f, kScreenHeight * 3.0f, cover);
+    if (menu.leaveRequested || k < 1.0f || !InputReleased())
+        return;
+    const bool toTitle = menu.leaving == SettingsLeave::Title;
+    HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
+    if (!FlowSystem::LeaveFromPause(world, toTitle)) {
+        if (!menu.leaveRejectedLogged) {
+            menu.leaveRejectedLogged = true;
+            GameLog::Warn("Settings", "場面の移りが受け付けられません。受け付けられるまで頼み直します");
+        }
+        return;
+    }
+    menu.leaveRequested = true;
+    if (toTitle)
+        return;
+    if (SessionMemory* memory = CurrentSessionMemory()) {
+        memory->fightEndCover = kStartCover;
+        memory->startCoverColor[0] = menu.leaveColor.r;
+        memory->startCoverColor[1] = menu.leaveColor.g;
+        memory->startCoverColor[2] = menu.leaveColor.b;
     }
 }
 
@@ -304,6 +480,10 @@ void SettingsMenuSystem::LateUpdate() {
             return;
         // 時計は設定画面より先に描く（開いている間は、設定画面の暗さの下になる）。
         DrawClock(menu, *font);
+        if (menu.leaving != SettingsLeave::None) {
+            StepLeave(menu, *font);
+            return;
+        }
         if (menu.releasing) {
             if (InputReleased())
                 Release(menu);
