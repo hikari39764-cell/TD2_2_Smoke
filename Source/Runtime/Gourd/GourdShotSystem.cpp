@@ -12,6 +12,7 @@
 #include "../Common/ShotTargets.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Player/PlayerRules.h"
 #include "GourdPlayerLookup.h"
 #include "GourdRules.h"
@@ -373,6 +374,8 @@ void BeginWindup(HIKARI::WorldView& world, GourdShot& shot, Gourd& gourd, Player
     shot.beginTick = shot.processedTick;
     shot.nextFireTick = shot.beginTick + static_cast<uint64_t>(windupFrames);
     shot.attackBuffer = 0;
+    if (GourdShotRules::IsAwakened(shot))
+        GameSound::Play(Se::GourdChargeUp);
     // 発射 tick の PlayerSystem（実行順が前）が先に走るため、その境界までロックをつなぐ。
     // 発射時刻は増やさず、同じ tick の Fire が後隙のロックに置き換える。
     PlayerRules::LockActions(player, windupFrames + 1);
@@ -605,6 +608,8 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
                                      !(special && targetHit) || shot.awakenImpactOnTarget,
                                      targetHit && target.part == ShotTargets::Part::Head);
         GourdShotFogReturn::MarkFire(shot, burst, shot.impactFireFrames);
+        if (projectile.fire)
+            GameSound::PlayAt(Se::GourdFireHit, {burst.x, burst.y, burst.z});
         projectile.flashFramesLeft = shot.shellFlashFrames;
         // 目覚めた弾の火の玉は、尾の粒子が消えるまで資産を残す（発するのは止める）。
         projectile.fadeFramesLeft = special ? std::max(shot.awakenCometFadeFrames, shot.shellFlashFrames)

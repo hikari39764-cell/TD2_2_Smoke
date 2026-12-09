@@ -14,6 +14,7 @@
 #include "PlayerRules.h"
 #include "../Common/PlayerMotion.h"
 #include "../Common/GameLog.h"
+#include "../Common/GameSound.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -193,6 +194,7 @@ void StartBufferedAction(HIKARI::WorldView& world, HIKARI::ObjectView object, Pl
         player.healApplied = false;
         player.healBuffer = 0;
         PlayerRules::EnterState(player, PlayerState::Heal);
+        GameSound::Play(Se::PlayerDrink);
     }
 }
 
@@ -531,6 +533,7 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
     if (player.pendingHitFeedback) {
         player.pendingHitFeedback = false;
         const bool knockback = player.pendingHitFeedbackKnockback;
+        GameSound::Play(Se::PlayerHit);
         Feedback::CameraShakeParams shake{};
         shake.sourceId = kHitCameraSource;
         shake.priority = kPlayerPriority;
@@ -571,6 +574,7 @@ void StepHitFeedback(HIKARI::WorldView& world, Player& player, const HIKARI::Fra
     if (player.pendingRollFeedback) {
         // 回避の出だし：カメラを少し引いて戻し、画を一瞬流す（体が速く抜けた感じ）。
         player.pendingRollFeedback = false;
+        GameSound::Play(Se::PlayerDodge);
         Feedback::CameraShakeParams fov{};
         fov.sourceId = kRollFovSource;
         fov.priority = kPlayerPriority;
