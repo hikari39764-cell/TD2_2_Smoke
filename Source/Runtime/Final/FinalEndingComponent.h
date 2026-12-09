@@ -22,9 +22,18 @@ struct FinalEnding : HIKARI::Component {
         "始め、Ending.Win（無ければ資産の終わり）で撃破にします。PlayerAnim.<クリップ> はプレイヤーのクリップ、"
         "Focus:・Blur: はレンズの効果です。")
     FIELD(HIKARI::Sequence, endingSequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をせず、ふだんの勝ち方）")
-    FIELD(float, endingMusicFadeSeconds, 2.0f,
-          "演出が始まってから、鳴っている戦いの曲が消えきるまで (秒。演出の音は資産の音の提示トラックで鳴らす。0 ですぐ止める)",
-          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(
+        HIKARI::Sound, endingMixSound, {},
+        "締めの音（第 3 段階の入りの続き＝雲を呼んで乗る所を流し始めた時から鳴らし、締めの演出の終わりまで続く 1 本の音。"
+        "空なら鳴らさない）",
+        HIKARI::Group("締めの音", false))
+    FIELD(float, endingMixVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(
+        float, endingMusicFadeSeconds, 2.0f,
+        "締めの音が鳴り始めてから、鳴っている戦いの曲が消えきるまで (秒。締めの音が空なら締めの演出の始めから。0 ですぐ止める)",
+        HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(float, endingMixSkipFadeSeconds, 0.5f, "…続きや締めの演出を飛ばした時、締めの音が消えきるまで (秒)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Entity, endingStageObject, {},
           "舞台の物体（コードが描画のフレームごとに置く。資産のカメラはこれに付く。空なら演出をしない）")
     FIELD(bool, endingStartWithChase, true,

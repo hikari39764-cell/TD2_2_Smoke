@@ -437,6 +437,9 @@
             "endingChaseProfile": {
               "$hikari.assetGuid": "f71ae9a0078a489d9ae6c0f57846c83b"
             },
+            "endingMixSound": {
+              "$hikari.assetGuid": "8956883f1b489867c65377743cc7e63b"
+            },
             "endingSequence": {
               "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
             },

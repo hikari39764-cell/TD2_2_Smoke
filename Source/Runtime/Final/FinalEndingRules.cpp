@@ -24,6 +24,7 @@
 #include "../Mount/CloudMountComponent.h"
 #include "../Player/PlayerLook.h"
 #include "../Player/PlayerRules.h"
+#include "FinalEndingMix.h"
 #include "FinalEndingShots.h"
 #include "FinalEndingShow.h"
 #include "FinalEndingStage.h"
@@ -414,8 +415,9 @@ void Start(BossFrame& frame, FinalEnding& ending, Serpent& serpent, HIKARI::Obje
         return;
     }
     state.showTicks = BossShowPlayback::ShowTicks(snapshot.durationSeconds, options.playbackRate);
-    // 演出の音（資産の音の提示トラック）に戦いの曲を重ねない。
-    MusicFadeOut::Begin(ending.endingMusicFadeSeconds);
+    // 締めの音が鳴っていない時（続きを飛ばした・続きが無かった）も、戦いの曲は消す。
+    if (!FinalEndingMix::Playing())
+        MusicFadeOut::Begin(ending.endingMusicFadeSeconds);
     ReadCues(world, ending);
     SerpentRules::BeginStaged(serpent, frame.boss.tick);
     Enter(frame, ending, FinalEndingBeat::Show);
@@ -452,6 +454,7 @@ void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalEnding& ending, 
     state.skipped = true;
     BossShowPlayback::Stop(frame.world, state.sequence);
     MusicFadeOut::Finish();
+    FinalEndingMix::Stop(ending.endingMixSkipFadeSeconds);
     if (serpent != nullptr)
         SerpentRules::Vanish(*serpent, frame.boss.tick);
     Log(frame, ending, "Skip", "");
@@ -488,6 +491,10 @@ void FinalEndingRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         return;
     FinalEndingState& state = ending->state;
     MusicFadeOut::Step(frame.dt);
+    // 締めの音は資産の飛ばしに付いて行かないので、続きの演出を飛ばしたら止める（締めの演出とずれるため）。
+    if (frame.final != nullptr && frame.final->state.outro && frame.final->state.skipped)
+        FinalEndingMix::Stop(ending->endingMixSkipFadeSeconds);
+    FinalEndingMix::Step(frame.dt);
     HIKARI::ObjectView serpentObject{};
     Serpent* serpent = FindSerpent(&serpentObject);
     switch (state.beat) {

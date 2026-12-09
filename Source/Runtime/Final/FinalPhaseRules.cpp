@@ -24,6 +24,8 @@
 #include "../Gourd/GourdShotVisuals.h"
 #include "../Player/PlayerRules.h"
 #include "FinalCoilShow.h"
+#include "FinalEndingMix.h"
+#include "FinalEndingRules.h"
 #include "FinalPhaseCues.h"
 #include "FinalPhaseStage.h"
 #include "SerpentArena.h"
@@ -425,6 +427,9 @@ void StartOutro(BossFrame& frame, FinalPhase& final) {
             SerpentMotion::JumpScripted(serpent, from - erupt.start);
     });
     StartShow(frame, final, from);
+    // 締めの音はここ（続きの始め）から、締めの演出の終わりまで鳴らし続ける。
+    if (FinalEndingRules::Enabled(frame.ending))
+        FinalEndingMix::Begin(*frame.ending);
 }
 
 // 大蛇が逃げる間：プレイヤーを止め、決めた秒の後に続きを始める。
