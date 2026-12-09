@@ -24,6 +24,7 @@
 #include "FlowCutscene.h"
 #include "FlowRules.h"
 #include "RetryMenu.h"
+#include "../Common/GameSound.h"
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 
@@ -31,6 +32,10 @@ namespace Project_TD2_2 {
 namespace {
 
 using GameSession::IsPlaying;
+
+// 場面の始めの置き直し（やり直し・「ボス戦から」の戻り場所へ移す）は、初めの固定 tick に頼まれ、物理が次の tick までに
+// 動かす。やり直し後の明けは、この数の固定 tick が進むまで覆ったまま待つ。
+constexpr uint64_t kSettleTicks = 2;
 
 void Log(HIKARI::GameProjectLogLevel level, const char* message) { HIKARI::WriteProjectLog(level, "Flow", message); }
 
@@ -53,13 +58,17 @@ struct Actors {
     float fireShotDuration = 0.0f;
     // 空撃ち（押したのに撃てなかった）の数（砲撃の部品が数える）。
     uint64_t shotDryFires = 0;
+    // プレイヤーのカメラが、置き直した体の後ろへ据わって落ち着くのを待っている。
+    bool cameraSnapPending = false;
 };
 
 Actors FindActors() {
     Actors actors;
-    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player&) {
-        if (actors.player.value == 0)
-            actors.player = object.GetHandle();
+    ComponentLookup::ForEachGame<Player>([&](HIKARI::ObjectView object, Player& player) {
+        if (actors.player.value != 0)
+            return;
+        actors.player = object.GetHandle();
+        actors.cameraSnapPending = player.cameraSnapRequested || player.cameraSnapSettleSeconds > 0.0f;
     });
     ComponentLookup::ForEachGame<Gourd>([&](HIKARI::ObjectView object, Gourd& gourd) {
         if (actors.gourd.value != 0)
@@ -210,12 +219,14 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     const bool over = flow.phase == FlowPhase::Lost || flow.phase == FlowPhase::Won;
     input.playerShown = !over && cinematic < 0.5f && !OpeningRules::Blocking();
     input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
+    input.bossNameShown = !over && HIKARI::Params::GetFloat(kBossNameShownVariable, 0.0f) >= 0.5f;
     input.phase = flow.phase;
     input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
     // やり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う（勝ちも）。
     input.retryMenu = over && RetryMenuRules::Present();
     input.retryChosen = flow.retryChoice != 0;
     input.retryToTitle = flow.retryChoice == static_cast<int>(RetryChoice::Title);
+    input.settling = flow.tick < kSettleTicks || actors.cameraSnapPending;
     input.dt = std::max(0.0f, frame.unscaledDt);
     return input;
 }
@@ -323,6 +334,10 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
     const char* reason = FlowRules::Step(flow, observation);
     if (reason != nullptr)
         LogChange(flow, before, reason, observation);
+    if (before != FlowPhase::Lost && flow.phase == FlowPhase::Lost)
+        GameSound::Play(Se::Lose);
+    if (before != FlowPhase::Won && flow.phase == FlowPhase::Won)
+        GameSound::Play(Se::Win);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);

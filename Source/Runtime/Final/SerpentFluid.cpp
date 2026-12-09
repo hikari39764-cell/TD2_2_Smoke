@@ -53,13 +53,11 @@ constexpr float kSlamLift = 0.5f;
 constexpr uint64_t kInhaleSinkId = 210u;
 // 隙の間に頭の中へ灯す熱い煙、頭への命中の押しと光。
 constexpr uint64_t kExposeCoreId = 240u;
-constexpr uint64_t kHitBurstId = 241u;
 constexpr uint64_t kHitFlashId = 242u;
-// 頭の中に灯す熱い煙を置く所（煙の頭の形のモデルの 1 単位。横・上・前。両目の間の奥）。命中で光る熱い煙の球の
-// 半径（吹き飛ばす範囲に対する割合）と、隙の外の命中で押す範囲（同じ）。
+// 頭の中に灯す熱い煙を置く所（煙の頭の形のモデルの 1 単位。横・上・前。両目の間の奥）と、命中で光る熱い煙の球の
+// 半径（hitBurstRadius に対する割合）。
 constexpr Vec3 kExposeCoreAt{0.0f, 0.15f, 0.9f};
 constexpr float kHitFlashShare = 0.4f;
-constexpr float kGuardPuffShare = 0.6f;
 // 頭の火：燃料を入れる点（煙の頭の形のモデルの 1 単位。モデルの原点から前・上・横へ。頭は後ろ −1.1 から鼻先 2.4、
 // 半幅 1.35、上 0.9・下 −0.9）と、球の大きさ・量の倍率。口の線に沿って、鼻先の下に 1 つ・両側の唇に 2 つ・口の端に
 // 2 つ、頭の上から首の後ろへ（たてがみ）5 つ。吠えた後に火が強いままの秒。たてがみの火が後ろへ流れる速さ（上へ昇る
@@ -1271,26 +1269,14 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         sender.Fuel(kBreathJetBase + 2u, Add(mouth, Scale(axis, headScale * kBreathFarAhead)), jet * 1.2f,
                     look.breathJetFuel * 0.6f * power, blow, look.headFireHeat, FluidChannels::kSerpentHead);
     }
-    // 頭への命中：隙の間は、当たった所の煙を外へ吹き飛ばし、熱い煙を短く光らせる（煙の頭に穴が開いて、中が光る）。
-    // 隙の外は、小さく押すだけ（煙に吸われた手応え）。押すのは頭の煙の域だけ（体の煙の域へ届けると、首のまわりの
-    // 体の煙が散って、形が崩れる）。
+    // 頭への命中：隙の間と、強い弾（目覚めた砲撃。隙の外でも）は、当たった所で熱い煙を短く光らせる。煙は押さない
+    // （命中で煙を吹き飛ばすと、頭の煙が散って形が崩れる）。
     if (serpent->hitSerial != fluid.hitSerial) {
         fluid.hitSerial = serpent->hitSerial;
         fluid.hitOffset = Difference(serpent->hitAt, serpent->headPosition);
         fluid.hitStrong = serpent->hitStrong;
-        const float reach = headScale * std::max(look.hitBurstRadius, 0.1f);
-        if (serpent->hitStrong) {
-            // 強い弾（目覚めた砲撃）：隙の外でも、当たった所の煙を大きく吹き飛ばし、炎を噴かせる。
+        if (serpent->hitStrong || serpent->hitExposed)
             fluid.hitSeconds = 0.0f;
-            sender.Burst(kHitBurstId, serpent->hitAt, reach * std::max(look.strongHitRadius, 0.1f),
-                         look.strongHitBurstSpeed, Vec3{}, FluidChannels::kSerpentHead);
-        } else if (serpent->hitExposed) {
-            fluid.hitSeconds = 0.0f;
-            sender.Burst(kHitBurstId, serpent->hitAt, reach, look.hitBurstSpeed, Vec3{}, FluidChannels::kSerpentHead);
-        } else {
-            sender.Burst(kHitBurstId, serpent->hitAt, reach * kGuardPuffShare, look.guardPuffSpeed, Vec3{},
-                         FluidChannels::kSerpentHead);
-        }
     }
     if (fluid.hitSeconds >= 0.0f) {
         const bool strong = fluid.hitStrong;

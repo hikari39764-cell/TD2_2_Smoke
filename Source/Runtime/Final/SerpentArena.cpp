@@ -9,6 +9,7 @@
 #include "../Common/ShotTargets.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentAttacks.h"
 #include "SerpentGround.h"
@@ -288,7 +289,7 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
         SerpentState& state = serpent.state;
         const Vec3 head = FaceCenter(serpent);
         ++state.hitSerial;
-        // 頭への命中は、頭の、撃った側の面。胴への強い弾は、弾が当たった所（そこの煙を吹き飛ばす）。
+        // 頭への命中は、頭の、撃った側の面。胴への強い弾は、弾が当たった所。
         state.hitAt = headHit ? Add(head, Scale(Normalize(Difference(shooter, head), Scale(state.headForward, -1.0f)),
                                                 std::max(serpent.arenaHeadHitRadius, 0.0f) * kHitFaceShare))
                               : received.lastAt;
@@ -529,6 +530,7 @@ void StepCoilSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
     if (!arena.coilRoared && t + kTiny >= serpent.coilRoarAt) {
         arena.coilRoared = true;
         state.roarSeconds = 0.0f;
+        GameSound::PlayAt(Se::BossRoar, {state.headPosition.x, state.headPosition.y, state.headPosition.z});
         SerpentGround::Impact(world, serpent, 0.5f * serpent.coilSlamTrauma, 0);
         Log(serpent, "CoilRoar", tick);
     }

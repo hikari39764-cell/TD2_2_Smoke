@@ -435,6 +435,12 @@
             "endingSequence": {
               "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
             },
+            "endingShotBurstEffect": {
+              "$hikari.assetGuid": "b3688f5fbb511bd05881590a5f0affff"
+            },
+            "endingShotEffect": {
+              "$hikari.assetGuid": "a6e0cf345b7b7cba151e38f67cef3c29"
+            },
             "endingStageObject": {
               "$hikariRef": "SceneObject",
               "id": 995
@@ -2335,6 +2341,42 @@
           "id": 4,
           "properties": {},
           "type": "TD2_2.HudPreview"
+        },
+        {
+          "id": 5,
+          "properties": {
+            "centerX": 960.0,
+            "driftScale": 0.02500000037252903,
+            "driftSeconds": 6.0,
+            "hideRise": 6.0,
+            "hideSeconds": 0.5,
+            "nameCenterY": 770.0,
+            "nameHeight": 135.5,
+            "nameImage": {
+              "$hikari.assetGuid": "6f044cc76417c760e0de1c92af1f5867"
+            },
+            "nameWidth": 880.0,
+            "revealSeconds": 1.2999999523162842,
+            "revealSoftness": 0.2800000011920929,
+            "startScale": 1.0499999523162842,
+            "subAlpha": 0.8199999928474426,
+            "subCenterY": 871.5,
+            "subDelay": 0.6000000238418579,
+            "subHeight": 72.5,
+            "subImage": {
+              "$hikari.assetGuid": "ca802c4125a5f9da88961a91907af283"
+            },
+            "subRise": 10.0,
+            "subSeconds": 0.8999999761581421,
+            "subWidth": 559.5,
+            "tint": [
+              0.9300000071525574,
+              0.8999999761581421,
+              0.8600000143051147,
+              1.0
+            ]
+          },
+          "type": "TD2_2.BossNameCard"
         }
       ],
       "editorLocked": false,
@@ -2425,6 +2467,9 @@
         {
           "id": 1,
           "properties": {
+            "islandMusic": {
+              "$hikari.assetGuid": "4b989af02b5f5531e6bfdde8f7d76fd3"
+            },
             "stageOneMusic": {
               "$hikari.assetGuid": "20fc9dca261747529ee8cc4ca358b323"
             },
@@ -2436,6 +2481,16 @@
             }
           },
           "type": "TD2_2.BattleMusic"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "endFadeSeconds": 3.0,
+            "fadeInSeconds": 3.0,
+            "soundPath": "Assets/Audio/amb_sky_island_wind.wav",
+            "volume": 1.0
+          },
+          "type": "TD2_2.AmbientSound"
         }
       ],
       "editorLocked": false,

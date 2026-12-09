@@ -129,8 +129,9 @@ struct FightEndScreen : HIKARI::Component {
     // 動いている間の状態（保存しない）。前のフレームの段階と、負け・勝ちに入ってからの実時間の秒。
     FlowPhase phaseBefore = FlowPhase::Waiting;
     float endSeconds = 0.0f;
-    // やり直した後の明け：覆いの色（0 なし、1 負け、2 勝ち）と、明け始めてからの秒。
+    // やり直した後の明け：覆いの色（0 なし、1 負け、2 勝ち、3 タイトルの「ボス戦から」）、その色、明け始めてからの秒。
     int uncover = 0;
+    HIKARI::Color3 uncoverColor{};
     float uncoverTime = 0.0f;
     bool uncoverRead = false;
     // 勝ちの字の霧（カメラ・域・叩きつけ）。確かめ用の時計。

@@ -1,4 +1,5 @@
 #include "BossIntroEffects.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <charconv>
@@ -15,6 +16,7 @@
 #include "BossCinematicShared.h"
 #include "BossIntroActor.h"
 #include "BossIntroSmoke.h"
+#include "../Audio/BattleMusic.h"
 #include "../Boss/BossFrame.h"
 #include "../Common/GameLog.h"
 #include "../Boss/BossIntro.h"
@@ -23,6 +25,7 @@
 #include "../Player/Feedback.h"
 #include "../Common/FieldValues.h"
 #include "../Common/UiLayout.h"
+#include "../Audio/ShowSoundDuck.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -126,6 +129,10 @@ BossIntroCueKind KindOf(BossIntroCue& cue) {
         return BossIntroCueKind::Omen;
     if (text == "Helm.Glint")
         return BossIntroCueKind::HelmGlint;
+    if (text == "Music")
+        return BossIntroCueKind::Music;
+    if (text == "Name")
+        return BossIntroCueKind::Name;
     return BossIntroCueKind::Other;
 }
 
@@ -145,6 +152,8 @@ void StepCues(Boss& boss, BossIntro& intro, float t) {
         if (t < start) {
             if (cue.entered && cue.kind == BossIntroCueKind::Eyes)
                 state.eyesLit = false;
+            if (cue.entered && cue.kind == BossIntroCueKind::Name)
+                state.nameCued = false;
             cue.entered = cue.left = false;
             continue;
         }
@@ -210,7 +219,15 @@ void OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue) {
         intro.state.eyesLit = true;
         BossCinematicFx::EyeFlare(boss);
         intro.state.hazePending = true;
+        {
+            const HIKARI::GameProjectFloat3 feet = BossIntroSmoke::FeetWorld(intro);
+            GameSound::PlayAt(Se::BossRoar, {feet.x, feet.y, feet.z});
+        }
         break;
+    // 第一形態の曲を上げる（刀へ手を伸ばす所）。
+    case BossIntroCueKind::Music: CueBattleMusic(); break;
+    // ボスの名前を出す（HUD の BossNameCard が、ゲーム全体の値 Boss.NameShown を読んで出す）。
+    case BossIntroCueKind::Name: intro.state.nameCued = true; break;
     default: break;
     }
 }
@@ -318,6 +335,16 @@ void BossIntroEffects::Update(Boss& boss, BossIntro& intro, float showSeconds, f
     }
     if (state.phase == BossIntroPhase::Show || state.phase == BossIntroPhase::Settle || state.previewing)
         StepCues(boss, intro, showSeconds);
+    // 演技の間だけ、曲と環境の音を下げる（イベント区間「Duck.Music」「Duck.Ambient」）。飛ばした・演技の外では元へ戻す。
+    ShowSoundDuck::Request duck{};
+    if (state.phase == BossIntroPhase::Show && !state.skipped)
+        for (int k = 0; k < state.cueCount; ++k) {
+            const HIKARI::GameProjectSequenceEventClip& clip = state.cues[static_cast<size_t>(k)].clip;
+            const std::string_view name{clip.name,
+                                        static_cast<size_t>(std::find(clip.name, std::end(clip.name), '\0') - clip.name)};
+            ShowSoundDuck::Add(duck, name, clip.startSeconds, clip.durationSeconds, showSeconds);
+        }
+    ShowSoundDuck::Apply(duck);
 }
 
 void BossIntroEffects::Render(HIKARI::WorldView& world, HIKARI::ObjectView object, Boss& boss, const BossBody& body,

@@ -1,8 +1,8 @@
 {
-  "durationSeconds": 5.6000000000000005,
+  "durationSeconds": 3.4,
   "emitters": [
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -254,7 +254,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 1.6,
@@ -829,7 +829,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Near Low",
@@ -840,7 +840,7 @@
       "startDelay": 0.0
     },
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -1092,7 +1092,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 1.6,
@@ -1667,7 +1667,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Near High",
@@ -1675,10 +1675,10 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 0.35
+      "startDelay": 0.187
     },
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -1930,7 +1930,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 2.6,
@@ -2505,7 +2505,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Mid Low",
@@ -2513,10 +2513,10 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 0.1
+      "startDelay": 0.053
     },
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -2768,7 +2768,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 2.6,
@@ -3343,7 +3343,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Mid High",
@@ -3351,10 +3351,10 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 0.44999999999999996
+      "startDelay": 0.24
     },
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -3606,7 +3606,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 3.6,
@@ -4181,7 +4181,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Far Low",
@@ -4189,10 +4189,10 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 0.2
+      "startDelay": 0.107
     },
     {
-      "activeDuration": 3.0,
+      "activeDuration": 1.6,
       "anchor": [
         0.0,
         0.0,
@@ -4444,7 +4444,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.9,
           "emissionNoiseScale": 3.6,
@@ -5019,7 +5019,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Far High",
@@ -5027,10 +5027,10 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 0.55
+      "startDelay": 0.293
     },
     {
-      "activeDuration": 2.3000000000000003,
+      "activeDuration": 1.5,
       "anchor": [
         0.0,
         0.0,
@@ -5282,7 +5282,7 @@
           }
         },
         "fluidSource": {
-          "absorption": 0.6,
+          "absorption": 1.2,
           "channel": "Channel1",
           "emissionNoise": 0.4,
           "emissionNoiseScale": 4.0,
@@ -5857,7 +5857,7 @@
           "maximumParticles": 1024,
           "minimumImpactSpeed": 1.0,
           "particlesPerEvent": 4,
-          "ratePerSecond": 0.3
+          "ratePerSecond": 0.6
         }
       },
       "name": "Flood Body",
@@ -5865,7 +5865,7 @@
       "parameterTracks": [],
       "parentEmitterId": "",
       "specialOutputs": [],
-      "startDelay": 3.1
+      "startDelay": 1.7
     }
   ],
   "inputs": [],

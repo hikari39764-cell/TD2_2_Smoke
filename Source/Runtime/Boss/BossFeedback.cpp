@@ -1,4 +1,5 @@
 #include "BossFeedback.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 
@@ -73,6 +74,8 @@ void BossFeedback::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, B
     if (boss.feedback.breakPending) {
         boss.feedback.breakPending = false;
         Trigger(world, object, boss);
+        // 崩れて膝をつく重さ。
+        GameSound::PlayAt(Se::BossHeavyBodyfall, {boss.ground.x, boss.ground.y, boss.ground.z});
     }
     if (boss.feedback.burstPending) {
         // 範囲爆発の叩きつけ：爆発の瞬間にカメラを揺らし、パッドを振るわせる。時間は止めない。

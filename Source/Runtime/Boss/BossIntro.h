@@ -62,6 +62,11 @@ public:
     static HIKARI::GameProjectTransform StageTransform(const Boss& boss, const BossIntro& intro);
     // 舞台の足元の変換（役者の物体を置く所。向きは舞台の向き）。
     static HIKARI::GameProjectTransform GroundTransform(const BossIntro& intro);
+    // ボスの名前を出すか（演技の間、名前の拍「Name」に入ってから。演技が済む・飛ばすと下ろす）。
+    static bool NameShown(const BossIntro* intro) {
+        return intro != nullptr && intro->state.phase == BossIntroPhase::Show && intro->state.nameCued &&
+               !intro->state.skipped;
+    }
     // ボスの HP の条を出すか（演技が済んでから出す）。
     static bool BarShown(const BossIntro* intro);
     // いまの段の長さ (F)。長さの無い段（待つ・済み）は 0。

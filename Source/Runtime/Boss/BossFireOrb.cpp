@@ -1,4 +1,5 @@
 #include "BossFireOrb.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -324,6 +325,7 @@ void Land(BossFrame& frame) {
     const float radius = std::max(0.0f, boss.fireOrbBlastRadius);
     const BlastHit result = HitAround(frame, state, move, state.to, radius, 1.0f, true, "fireOrb");
     RequestImpact(boss, state.to, radius, boss.fireOrbBlastScale, 1.0f);
+    GameSound::PlayAt(Se::BossSmokeBurst, {state.to.x, state.to.y, state.to.z});
     state.ringId = 0;
     state.spreading = false;
     if (move != nullptr) {

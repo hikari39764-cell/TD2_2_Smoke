@@ -1,4 +1,5 @@
 #include "BossSpecialMoves.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,6 +117,7 @@ void BurstLeap(BossFrame& frame, const BossMove& move) {
         boss.burstDropAimed = false;
         boss.ground = boss.dashTo;
         boss.height = 0.0f;
+        GameSound::PlayAt(Se::BossHeavyBodyfall, {boss.dashTo.x, boss.dashTo.y, boss.dashTo.z});
     }
 }
 
@@ -160,6 +162,7 @@ void SpinAct(BossFrame& frame, const BossMove& move, const BossSegmentProgress& 
         const bool burst = !!boss.burstEffect.IsSet() || !!boss.burstMistEffect.IsSet();
         boss.feedback.burstPending = burst;
         boss.feedback.burstScale = 1.0f;
+        GameSound::PlayAt(Se::BossSmokeBurst, {boss.ground.x, boss.ground.y, boss.ground.z});
         BossWaves::AddBlast(boss, {.pushPending = burst,
                                    .effectPending = true,
                                    .fire = boss.bladeLit,

@@ -6,6 +6,7 @@
 
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Extend/World.h"
+#include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
 #include "Player.h"
 #include "PlayerCameraInternal.h"
@@ -38,6 +39,16 @@ constexpr float kNoDepthLagLimit = 1000.0f;
 constexpr float kLookActiveHoldSeconds = 0.25f;
 // 演出のカメラの向きなどを単位ベクトルにする時の、長さの下限（これ以下は向きが決まらない）。
 constexpr float kMinimumDirectionLength = 1.0e-5f;
+// 置き直し：体が置いた所からこの距離 (m) の内に来たら着いたとみなし、カメラを据え直す。置いた所が少し宙でも、着いた
+// 最初のフレームはまだ落ちきっていない。
+constexpr float kSnapArriveMeters = 1.5f;
+// 置き直し：体が着かないまま、この描画のフレーム数を待ったら、その場で据え直す（置き直しが断られた時に待ち続けない）。
+constexpr int kSnapWaitFrames = 30;
+// 置き直し：据え直した後、この秒は落ち着く前とみなす（やり直しの明けを待たせる）。エンジンの追従カメラ（場面の
+// Gameplay Camera の CameraFollow）は置き直しを自分のならしで追い、エンジンが最後にかける壁当たりの確かめは、その
+// 遅れた追従点から視点へ当たりを調べる。追従点が島の縁の陰を通る間（据え直しの約 0.3 秒後に数フレーム）、こちらの
+// 姿勢が遅れた追従点の側へ引き戻されて画が跳ぶので、追従点が追いつくまで（155 m 先へ移っても約 0.4 秒）覆っておく。
+constexpr float kSnapSettleSeconds = 0.5f;
 
 // 要求の値（負は Player の値のまま）。
 float RequestedOr(float requested, float fallback) { return requested >= 0.0f ? requested : fallback; }
@@ -130,6 +141,19 @@ void StepRollWeight(Player& player, float dt) {
     const float step = dt / seconds;
     player.cameraRollWeight = target > player.cameraRollWeight ? std::min(target, player.cameraRollWeight + step)
                                                                : std::max(target, player.cameraRollWeight - step);
+}
+
+// 置き直し（StageSystem）を頼まれていて、体が置いた所へ着いた（か、待ちきった）フレームに true を返し、頼みを消す。
+bool TakeSnap(Player& player, Vec3 body) {
+    if (!player.cameraSnapRequested)
+        return false;
+    const Vec3 offset = VectorMath::Difference(body, player.cameraSnapAt);
+    const bool arrived = VectorMath::Length(offset) <= kSnapArriveMeters;
+    if (!arrived && ++player.cameraSnapWaitFrames < kSnapWaitFrames)
+        return false;
+    player.cameraSnapRequested = false;
+    GameLog::InfoBounded<128>("PlayerCamera", "Snap arrived=%d wait=%d", arrived ? 1 : 0, player.cameraSnapWaitFrames);
+    return true;
 }
 
 void FollowPivot(Player& player, const CameraLimits& limits, Vec3 goal, float dt) {
@@ -438,8 +462,12 @@ void PlayerCamera::Update(HIKARI::WorldView& world, HIKARI::ObjectView object, P
     // カメラががくつく。
     body.position = PlayerRules::PresentedPosition(player, body.position, alpha);
     const Vec3 goal{body.position.x, body.position.y + player.cameraPivotHeight, body.position.z};
-    if (!player.cameraReady)
+    // 置き直した体が着いたら、追いかけずに体の後ろへ据え直す（向きは体の向き、軸は体の上、ならしの速さは 0）。
+    const bool snapped = TakeSnap(player, body.position);
+    if (!player.cameraReady || snapped)
         Start(world, camera, player, goal);
+    player.cameraSnapSettleSeconds =
+        snapped ? kSnapSettleSeconds : std::max(0.0f, player.cameraSnapSettleSeconds - dt);
     const Aim aim = StepAim(world, player, limits, resetRequested, body.position, goal, dt);
     const BuiltPose built = BuildPose(world, object.GetHandle().value, player, limits, aim, dt);
     SubmitPose(world, camera, player, limits, aim, built, body.position, dt);

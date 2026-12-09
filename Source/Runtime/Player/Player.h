@@ -541,6 +541,12 @@ struct Player : HIKARI::Component {
     Feedback::BlurPulse blurPulse{};
     // いまの吹っ飛びの距離（食らった時に決まる。表の「吹っ飛びの距離 m」が空なら knockbackDistance）と、始めた位置。
     float knockbackDistanceNow = 0.0f;
+    // いまの吹っ飛びの形（演出の吹き飛ばしは、長さ・高さ・曲がり方を変える。0 以下・負は、ふだんの値。PlayerKnockback で読む）。
+    int knockbackFramesNow = 0;
+    float knockbackHeightNow = -1.0f;
+    float knockbackEaseNow = 0.0f;
+    float knockbackApexNow = 0.0f;
+    float knockbackLandNow = 0.0f;
     HIKARI::GameProjectFloat3 knockbackOrigin{};
     // 着地した tick に立て、描画フレームの手応え（揺れ・振動）と霧の押しが使ったら消す。
     bool pendingLandFeedback = false;
@@ -627,6 +633,13 @@ struct Player : HIKARI::Component {
     float cameraResetFromYaw = 0.0f;
     float cameraResetFromPitch = 0.0f;
     float cameraResetToYaw = 0.0f;
+    // 置き直し（やり直し・ボス戦から。StageSystem が立てる）：体が cameraSnapAt に着いたら、カメラを体の後ろへ一度に
+    // 据え直す（置き直しを追いかけない）。着くのを待ったフレーム数と、据え直した後、エンジンの追従カメラが追いつくのを
+    // 待つ残りの秒（PlayerCamera の kSnapSettleSeconds から減る。0 より大きい間は、やり直しの明けを覆ったまま待つ）。
+    bool cameraSnapRequested = false;
+    HIKARI::GameProjectFloat3 cameraSnapAt{};
+    int cameraSnapWaitFrames = 0;
+    float cameraSnapSettleSeconds = 0.0f;
     // 壁・岩・地形へ潜らない：軸のずらし（肩越し・ロックの上げ）と、軸から視点までの距離を、当たりで縮めている
     // いまの長さ (m) とならしの速さ。何も無い所では 0。確かめの記録（cameraTrace）用に、このフレームに当たった物（無け
     // れば 0）と、
@@ -670,5 +683,24 @@ struct Player : HIKARI::Component {
     // その差が揺れなどの補正の大きさ。
     HIKARI::GameProjectFloat3 cameraTraceEye{};
 };
+
+// いまの吹っ飛びの形（その回だけの値があればそれ、無ければふだんの値）。
+namespace PlayerKnockback {
+inline int Frames(const Player& player) {
+    return player.knockbackFramesNow > 0 ? player.knockbackFramesNow : Player::knockbackFrames;
+}
+inline float Height(const Player& player) {
+    return player.knockbackHeightNow >= 0.0f ? player.knockbackHeightNow : Player::knockbackHeight;
+}
+inline float Ease(const Player& player) {
+    return player.knockbackEaseNow > 0.0f ? player.knockbackEaseNow : Player::knockbackEasePower;
+}
+inline float ApexAt(const Player& player) {
+    return player.knockbackApexNow > 0.0f ? player.knockbackApexNow : Player::knockbackApexAt;
+}
+inline float LandAt(const Player& player) {
+    return player.knockbackLandNow > 0.0f ? player.knockbackLandNow : Player::knockbackLandAt;
+}
+} // namespace PlayerKnockback
 
 } // namespace Project_TD2_2

@@ -8,6 +8,7 @@
 #include "../Burn/BurnField.h"
 #include "../Common/GameLog.h"
 #include "../Common/VectorMath.h"
+#include "../Common/GameSound.h"
 #include "../Gourd/GourdRules.h"
 #include "../Player/Feedback.h"
 #include "../Player/PlayerRules.h"
@@ -1056,6 +1057,7 @@ MoveResult StepBreath(HIKARI::WorldView& world, Serpent& serpent, const SerpentP
         ground.breathHitClock = 0.0f;
         ground.breathPuffClock = 0.0f;
         Log("BreathBegin", tick, state.headPosition, "");
+        GameSound::PlayAt(Se::BossBreathDarkSmoke, {state.headPosition.x, state.headPosition.y, state.headPosition.z});
         EnterMove(serpent, SerpentArenaMove::BreathSweep, tick);
         return MoveResult::Continue;
     }
@@ -1850,7 +1852,11 @@ SerpentArenaMove Step(HIKARI::WorldView& world, Serpent& serpent, const SerpentP
                       uint64_t tick) {
     SerpentGroundRuntime& ground = serpent.ground;
     SerpentArenaRuntime& arena = serpent.arena;
-    ground.seconds += dt;
+    // 演出が止めている間は、戦いの時計を進めない（最初の技までの間は、プレイヤーが動けるようになってから数える）。
+    if (ground.holdTicks > 0)
+        --ground.holdTicks;
+    else
+        ground.seconds += dt;
     ground.contactGuard = std::max(0.0f, ground.contactGuard - dt);
     ground.flareLeft = std::max(0.0f, ground.flareLeft - dt);
     // 出ている雷（予兆・閃光・残り）と、雲の光・落雷・煙の玉を進める。

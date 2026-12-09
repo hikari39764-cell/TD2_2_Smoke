@@ -19,7 +19,7 @@ using Vec3 = HIKARI::GameProjectFloat3;
 using Quat = HIKARI::GameProjectQuaternion;
 
 // 表の列の数（時刻を含む）。
-constexpr size_t kTrackColumns = 22;
+constexpr size_t kTrackColumns = 23;
 constexpr size_t kBoltColumns = 9;
 
 using ProjectDataText::ParseRow;
@@ -78,6 +78,7 @@ void ParseTracks(const std::string& text, FinalEndingState& state) {
         row.gourdRotation = NormalizeQuat({v[16], v[17], v[18], v[19]});
         row.gourdScale = std::max(v[20], 0.01f);
         row.gourdMode = ModeOf(v[21]);
+        row.playerPitch = v[22];
         state.rows.push_back(row);
     });
 }
@@ -223,6 +224,7 @@ FinalEndingTrackRow RowAt(const FinalEndingState& state, float seconds) {
     row.playerYaw = mix(ra.playerYaw, rb.playerYaw);
     row.playerBank = mix(ra.playerBank, rb.playerBank);
     row.playerBoost = mix(ra.playerBoost, rb.playerBoost);
+    row.playerPitch = mix(ra.playerPitch, rb.playerPitch);
     row.head = VectorMath::Lerp(ra.head, rb.head, share);
     row.gourd = VectorMath::Lerp(ra.gourd, rb.gourd, share);
     row.gourdRotation = VectorMath::Nlerp(ra.gourdRotation, rb.gourdRotation, share);
@@ -241,15 +243,19 @@ PlayerPose PlayerAt(const FinalEndingState& state, float seconds, float blendSec
     pose.center = VectorMath::Lerp(carried, ToWorld(stage, row.player), u);
     pose.yaw = state.startPlayerYaw + BossMath::WrapPi(tableYaw - state.startPlayerYaw) * u;
     pose.bank = row.playerBank * VectorMath::kRadiansPerDegree * u;
+    pose.pitch = row.playerPitch * VectorMath::kRadiansPerDegree * u;
     pose.boost = row.playerBoost;
     return pose;
 }
 
 Quat PlayerRotation(const PlayerPose& pose) {
-    // 前の軸（+Z）回りに、左（+X）が下がる向きへ傾ける。
+    // 向きの後に、横の軸（+X）回りに頭を上げ、前の軸（+Z）回りに、左（+X）が下がる向きへ傾ける。
     const float half = -pose.bank * 0.5f;
     const Quat bank{0.0f, 0.0f, std::sin(half), std::cos(half)};
-    return NormalizeQuat(VectorMath::Multiply(BossMath::YawRotation(pose.yaw), bank));
+    const float lift = -pose.pitch * 0.5f;
+    const Quat pitch{std::sin(lift), 0.0f, 0.0f, std::cos(lift)};
+    return NormalizeQuat(
+        VectorMath::Multiply(BossMath::YawRotation(pose.yaw), VectorMath::Multiply(pitch, bank)));
 }
 
 Vec3 HeadAt(const FinalEndingState& state, float seconds, float blendSeconds) {

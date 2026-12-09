@@ -1,4 +1,5 @@
 #include "FinalPhaseCues.h"
+#include "../Common/GameSound.h"
 
 #include <algorithm>
 
@@ -140,6 +141,9 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
         // 当たった所から刀の火を消す（体が消える Final.Gone を待たない）。
         frame.boss.bladeQuenched = true;
         Hit(final);
+        // 撃たれて鎧が崩れる（飛ばした時は、まとめて済ませるので鳴らさない）。
+        if (!final.state.skipped)
+            GameSound::PlayAt(Se::BossArmorFall, {frame.boss.ground.x, frame.boss.ground.y, frame.boss.ground.z});
         break;
     case FinalCue::Tip: {
         const FinalCueTime& tip = FinalPhaseRules::Cue(final, FinalCue::Tip);
@@ -151,7 +155,15 @@ bool Act(BossFrame& frame, FinalPhase& final, FinalCue cue) {
     case FinalCue::Erupt:
         WithSerpent([&](Serpent& serpent) { SerpentRules::BeginScripted(frame.world, serpent, frame.boss.tick); });
         break;
-    case FinalCue::Roar: WithSerpent([&](Serpent& serpent) { SerpentRules::Roar(serpent, frame.boss.tick); }); break;
+    case FinalCue::Roar:
+        WithSerpent([&](Serpent& serpent) {
+            SerpentRules::Roar(serpent, frame.boss.tick);
+            if (!final.state.skipped) {
+                const auto& head = serpent.state.headPosition;
+                GameSound::PlayAt(Se::BossRoar, {head.x, head.y, head.z});
+            }
+        });
+        break;
     case FinalCue::Glare:
         // 飛ばした時は、にらまない（すぐ戦いになる）。
         if (!final.state.skipped)

@@ -366,6 +366,9 @@ struct SerpentGroundRuntime {
     // 戦いに入ってからの秒と、次の技を出す時刻（その秒）。
     float seconds = 0.0f;
     float nextSeconds = 0.0f;
+    // 戦いの時計を止めておく残り (tick)：入りの最後の演出（咆哮の吹き飛ばし・目覚めのカット）の間は、技を出さない。演出が
+    // 毎 tick 入れ直す。
+    int holdTicks = 0;
     float lastBiteSeconds = -1000.0f;
     float lastBreathSeconds = -1000.0f;
     float lastDashSeconds = -1000.0f;

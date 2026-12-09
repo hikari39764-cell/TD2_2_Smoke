@@ -52,6 +52,15 @@ static const int kAuraTaps = 8;
 static const float kAuraEdgeReach = 0.3f;
 // 殻の陰影を残す割合（0 で、どこも同じ明るさで灯る）。
 static const float kAuraShade = 0.45f;
+// 内の光の染め：染まり切る早さ、染めた時の明るさの持ち上げ、暗い所にも乗せる色の下駄（白に対する割合）、真ん中に足す光の割合。
+static const float kAuraDye = 1.4f;
+static const float kAuraDyeLift = 1.0f;
+static const float kAuraDyeFloor = 0.012f;
+// 染まり切る割合の上限（殻の元の色を残す）。
+static const float kAuraDyeMax = 0.62f;
+static const float kAuraCore = 0.05f;
+// 足す光の上限（内の光がいくら強くても、縁が白く飛ばない）。
+static const float kAuraAddMax = 0.55f;
 
 // 明るさ（Rec.709 の重み）。
 float Luma(float3 color)
@@ -231,7 +240,14 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
                 const float white = max(gDisplayToScene, 1.0e-6f);
                 const float shade = lerp(1.0f, saturate(Luma(color) / (0.5f * white)), kAuraShade);
                 const float3 tint = pow(saturate(gUser[5].xyz), max(gDisplayGamma, 0.01f)) * white;
-                color += tint * (max(gUser[6].x, 0.0f) * aura * cover * (0.3f + 0.7f * mottle) * flicker * rimLight * shade);
+                // 殻の色と陰影を残して、内から染める（上から白く塗った光に見せない）：画素の明るさを光の色へ寄せて持ち上げ、
+                // 足す光は縁（輪郭の内側）に寄せる。真ん中は、殻の模様が見えたまま色が乗る。
+                const float body = max(gUser[6].x, 0.0f) * aura * cover * (0.3f + 0.7f * mottle) * flicker;
+                const float3 hue = tint / max(Luma(tint), 1.0e-6f);
+                const float dye = min(saturate(kAuraDye * body), kAuraDyeMax);
+                color = lerp(color, hue * (Luma(color) * kAuraDyeLift + kAuraDyeFloor * white), dye);
+                const float rim = 1.0f - smoothstep(0.45f, 0.95f, deep);
+                color += tint * (min(body, kAuraAddMax) * (kAuraCore + (rimLight - kAuraCore) * rim) * shade);
             }
         }
     }

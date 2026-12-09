@@ -5,6 +5,15 @@
 namespace Project_TD2_2 {
 
 // 呼び出し中に得た Player だけを渡す。参照を次フレームへ保持しない。
+// 吹き飛ばしの形（PlayerRules::BlowBack）。0 以下・負は、ふだんの値。
+struct PlayerBlowShape {
+    int frames = 0;
+    float height = -1.0f;
+    float easePower = 0.0f;
+    float apexAt = 0.0f;
+    float landAt = 0.0f;
+};
+
 class PlayerRules final {
 public:
     static void Initialize(Player& player);
@@ -21,7 +30,10 @@ public:
     // ダメージ無しで吹き飛ばす（演出の突風など。無敵・演出の間でも飛ぶ。HP・ヒットストップ・被弾の手応えは変えない）。
     // direction は押す世界方向（水平）、distance は吹っ飛びの距離 (m)。押された向きの反対を向いて飛び、ダウンして
     // 起き上がる（被弾の吹っ飛びと同じ動き）。死亡・無効な値では何もしない。
-    static void BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance);
+    // shape で、その回の吹っ飛びの形（長さ F・放物線の高さ m・前の速さの寄り方・頂点と着地の時）を変えられる（0 以下・負は
+    // ふだんの値）。
+    static void BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance,
+                         const PlayerBlowShape& shape = {});
     // 炎上で続けて受けるダメージ（種類は Burn）。HP だけを減らし、のけぞり・ヒットストップ・向きの変化・入力の取り
     // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。

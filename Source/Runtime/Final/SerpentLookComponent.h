@@ -113,7 +113,7 @@ struct SerpentFluidState {
     float anchorShare = -1.0f;
     uint32_t hitSerial = 0u;
     float hitSeconds = -1.0f;
-    // 光らせている命中が、強い弾（大きく吹き飛ばし、炎を噴かせる）か。
+    // 光らせている命中が、強い弾（目覚めた砲撃）か。
     bool hitStrong = false;
     HIKARI::GameProjectFloat3 hitOffset{};
     float hitGlow = 0.0f;
@@ -625,17 +625,15 @@ struct SerpentLook : HIKARI::Component {
           HIKARI::Range(0.0f, 40.0f))
     FIELD(float, exposedCoreStrength, 4.0f, "…その煙の強さ", HIKARI::Range(0.0f, 200.0f))
     FIELD(float, exposedCoreRadius, 0.3f, "…その球の半径（頭の大きさに対する倍率）", HIKARI::Range(0.05f, 2.0f))
-    FIELD(float, hitBurstSpeed, 16.0f, "隙の間の命中：当たった所の煙を外へ吹き飛ばす速さ (m/秒。0 で吹き飛ばさない)",
-          HIKARI::Range(0.0f, 80.0f))
-    FIELD(float, hitBurstRadius, 0.9f, "…吹き飛ばす範囲の半径（頭の大きさに対する倍率）", HIKARI::Range(0.1f, 4.0f))
+    FIELD(float, hitBurstRadius, 0.9f, "隙の間の命中：当たった所で光る範囲の半径（頭の大きさに対する倍率。煙は押さない）",
+          HIKARI::Range(0.1f, 4.0f))
     FIELD(float, hitFlashHeat, 12.0f, "…当たった所で光る熱い煙の温度（0 で光らせない）", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, hitFlashStrength, 18.0f, "…その煙の強さ", HIKARI::Range(0.0f, 400.0f))
     FIELD(float, hitFlashSeconds, 0.22f, "…光っている秒", HIKARI::Range(0.02f, 2.0f))
     FIELD(float, hitFlashJet, 10.0f, "…炎が当たった所から外へ噴き出す速さ (m/秒)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, strongHitRadius, 1.7f,
-          "強い弾（目覚めた砲撃）の命中：吹き飛ばす範囲と炎の球の倍率（隙の間の命中の値に掛ける。隙の外でも出る）",
+          "強い弾（目覚めた砲撃）の命中：炎の球の倍率（隙の間の命中の値に掛ける。隙の外でも出る）",
           HIKARI::Range(0.1f, 6.0f))
-    FIELD(float, strongHitBurstSpeed, 36.0f, "…当たった所の煙を外へ吹き飛ばす速さ (m/秒)", HIKARI::Range(0.0f, 80.0f))
     FIELD(float, strongHitFlashScale, 0.0f,
           "…頭の中から噴き出す橙の炎の量の倍率（隙の間の命中の煙の強さに掛ける。0 で噴かせない：プレイヤーの青緑の爆発と"
           "混ざらない）",
@@ -646,7 +644,6 @@ struct SerpentLook : HIKARI::Component {
           HIKARI::Range(0.0f, 40.0f))
     FIELD(float, hitFlareFlash, 0.9f, "…その間、体の中の稲光が出る割合（0〜1）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, hitEyeGain, 0.8f, "…目が強く光る分（倍率に足す。光っている秒で戻る）", HIKARI::Range(0.0f, 8.0f))
-    FIELD(float, guardPuffSpeed, 5.0f, "隙の外の命中：当たった所の煙を小さく押す速さ (m/秒)", HIKARI::Range(0.0f, 40.0f))
     FIELD(HIKARI::VfxAsset, slamDebrisEffect, {},
           "噛みつきが地面に刺さった時：刺さった所に 1 度出す効果（土くれ・砂の輪。空なら出さない）")
     FIELD(float, slamDebrisScale, 4.0f, "…その効果の大きさ（倍率）", HIKARI::Range(0.1f, 20.0f))

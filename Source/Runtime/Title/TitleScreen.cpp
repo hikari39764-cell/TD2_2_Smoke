@@ -15,6 +15,7 @@
 #include "../Settings/SettingsMenu.h"
 #include "../Ui/SpriteFont.h"
 #include "../Ui/SpriteText.h"
+#include "../Ui/UiSounds.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -173,6 +174,14 @@ void BeginStart(const TitleScreen& title) {
         memory->openingPending = !title.fromBoss;
         memory->tutorialDone = title.fromBoss;
         memory->bossStartPending = title.fromBoss;
+        // 「ボス戦から」：次の場面は、読み込みの間とボスの島へ置き直す一瞬を、タイトルが沈んだ色で覆ったまま待ち、
+        // 置き直しが済んでから明ける（決着の画面の明けを使う）。「はじめる」は開幕の演出が自分で覆う。
+        if (title.fromBoss) {
+            memory->fightEndCover = kStartCover;
+            memory->startCoverColor[0] = title.leaveColor.r;
+            memory->startCoverColor[1] = title.leaveColor.g;
+            memory->startCoverColor[2] = title.leaveColor.b;
+        }
     }
     if (!title.floodEffect.IsSet())
         return;
@@ -217,13 +226,18 @@ void TitleScreen::Update(float dt) {
     SettingsMenu* settings = Get<SettingsMenu>();
     const RankingBoard* board = Get<RankingBoard>();
     // 順位表を開いている間は、戻るだけを受ける。
+    bool rankingClosed = false;
     if (rankingOpen && (board == nullptr || ControlRanking(*this, *board))) {
         rankingOpen = false;
+        rankingClosed = true;
         navigateHeld = true;
+        UiSound::Cancel();
         GameLog::Info("Title", "RankingClose");
     }
-    // 設定画面・順位表が開いている間は、後ろのボタンは受けない。
-    const bool covered = rankingOpen || (settings != nullptr && (settings->open || settings->openRequested));
+    // 設定画面・順位表が開いている間は、後ろのボタンは受けない。順位表を閉じたフレームも受けない（閉じた決定を
+    // 後ろのボタンがもう一度受けて、選んでいるランキングをまた開いてしまう）。
+    const bool covered =
+        rankingOpen || rankingClosed || (settings != nullptr && (settings->open || settings->openRequested));
     const int buttonCount = ButtonCount(*this);
     if (chosen < 0 && !waiting && !covered) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
@@ -231,6 +245,7 @@ void TitleScreen::Update(float dt) {
             navigateHeld = true;
             // 上へ倒すと前のボタン、下へ倒すと次のボタン（端で回る）。
             selected = (selected + (vertical > 0.0f ? buttonCount - 1 : 1)) % buttonCount;
+            UiSound::Select();
         } else if (navigateHeld && std::abs(vertical) <= kNavigateRelease) {
             navigateHeld = false;
         }
@@ -241,8 +256,10 @@ void TitleScreen::Update(float dt) {
             const float boxLeft = buttonLeftX;
             const float boxTop = ButtonCenterY(*this, button) - buttonHeight * 0.5f;
             if (hasPointer && pointerX >= boxLeft && pointerX <= boxLeft + buttonWidth && pointerY >= boxTop &&
-                pointerY <= boxTop + buttonHeight)
+                pointerY <= boxTop + buttonHeight && selected != button) {
                 selected = button;
+                UiSound::Select();
+            }
             // エンジンのボタンは押せる範囲にだけ使う（字は ttf ではなく、下で SpriteFont で描く）。
             if (HIKARI::Ui::Button("", boxLeft, boxTop, buttonWidth, buttonHeight))
                 pressed = button;
@@ -252,6 +269,10 @@ void TitleScreen::Update(float dt) {
         // はじめるの後の選びでは、取り消しの入力でも戻る。
         if (pressed < 0 && startMenu && HIKARI::Input::Pressed(kCancelAction))
             pressed = kBackButton;
+        if (pressed == kBackButton)
+            UiSound::Cancel();
+        else if (pressed >= 0)
+            UiSound::Submit();
         if (pressed >= 0 && startMenu) {
             GameLog::InfoBounded<96>("Title", "Choose button=%s",
                                      pressed == kTutorialButton ? "FromTutorial"
@@ -298,12 +319,14 @@ void TitleScreen::Update(float dt) {
 
     // はじめるを押した後は、カメラも物も動かさず、右の流れ落ちる煙の所から、煙だけが左へ広がって画面を覆って行く
     // （BeginStart で出した効果が、場面に置いてある空の流体の域 Title Flood Domain へ煙を注ぐ）。暗い色の物は、煙が届く頃に薄れて消える：題字の後ろの明るみは押してすぐ（黒い地の上では
-    // ほとんど見えず、煙の上では暗い染みになる）、吊るす線とボタンは、その横の位置へ煙が届く頃。題字は白いので、煙に溶ける
-    // ままにする。
+    // ほとんど見えず、煙の上では暗い染みになる）、ボタンは、その横の位置へ煙が届く頃。題字（漢字・英字）と吊るす線は、
+    // 押してすぐ薄れて、煙が広がる前に消える（titleFadeSeconds）。
     const bool starting = chosen == kStartButton;
     const float glowGone = starting ? Ramp(leaveTime, floodSoftSeconds) : 0.0f;
     const float glowAlpha = 1.0f - glowGone * glowGone * (3.0f - 2.0f * glowGone);
-    const float threadAlpha = FloodAlpha(*this, kanjiCenterX);
+    const float titleGone = starting ? Ramp(leaveTime, titleFadeSeconds) : 0.0f;
+    const float titleAlpha = 1.0f - titleGone * titleGone * (3.0f - 2.0f * titleGone);
+    const float threadAlpha = std::min(FloodAlpha(*this, kanjiCenterX), titleAlpha);
     const float buttonAlpha = FloodAlpha(*this, buttonLeftX + buttonWidth * 0.5f);
 
     // 地（a が 0 なら塗らず、後ろの 3D の場面を見せる）と、題字の後ろのぼけた明るみ。
@@ -330,13 +353,14 @@ void TitleScreen::Update(float dt) {
         SpriteText::Box(*font, kanjiCenterX - threadWidth * 0.5f, -kScreenHeight, threadWidth,
                         std::max(0.0f, threadBottom + kScreenHeight), Faded(threadColor, threadAlpha));
     }
-    DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanjiColor, 0.0f, split);
-    DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanjiColor, split, 1.0f);
+    const HIKARI::Color kanji = Faded(kanjiColor, titleAlpha);
+    DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanji, 0.0f, split);
+    DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanji, split, 1.0f);
 
     // 英字の題字：真ん中を軸に回して縦向きにする。
     constexpr float kDegreesToRadians = 3.14159265f / 180.0f;
-    DrawImage(logoImage, logoCenterX, logoCenterY, logoLength, logoLength / std::max(logoAspect, 0.01f), logoColor,
-              0.0f, 1.0f, logoRotation * kDegreesToRadians);
+    DrawImage(logoImage, logoCenterX, logoCenterY, logoLength, logoLength / std::max(logoAspect, 0.01f),
+              Faded(logoColor, titleAlpha), 0.0f, 1.0f, logoRotation * kDegreesToRadians);
 
     // ボタンの字（左揃え）。選んでいるボタンは明るい字にし、字の左に縦の棒を立てる。
     const float spacing = textSize * letterSpacing;

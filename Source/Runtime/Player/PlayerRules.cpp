@@ -96,6 +96,12 @@ bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectF
     player.pendingHitFeedbackKnockback = kind == PlayerDamageKind::Knockback;
     player.knockbackDistanceNow =
         std::isfinite(knockbackDistance) && knockbackDistance > 0.0f ? knockbackDistance : player.knockbackDistance;
+    // 被弾の吹っ飛びは、ふだんの形（演出の吹き飛ばしが変えた形を残さない）。
+    player.knockbackFramesNow = 0;
+    player.knockbackHeightNow = -1.0f;
+    player.knockbackEaseNow = 0.0f;
+    player.knockbackApexNow = 0.0f;
+    player.knockbackLandNow = 0.0f;
     if (player.health <= 0.0f) {
         EnterDeath(player);
     } else {
@@ -104,7 +110,8 @@ bool PlayerRules::ApplyDamage(Player& player, float amount, HIKARI::GameProjectF
     return true;
 }
 
-void PlayerRules::BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance) {
+void PlayerRules::BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance,
+                           const PlayerBlowShape& shape) {
     Initialize(player);
     if (!IsAlive(player) || !std::isfinite(direction.x) || !std::isfinite(direction.z) || !std::isfinite(distance) ||
         distance <= 0.0f)
@@ -116,6 +123,11 @@ void PlayerRules::BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, 
     player.actionLockFrames = 0;
     player.recoilFramesLeft = 0;
     player.knockbackDistanceNow = distance;
+    player.knockbackFramesNow = shape.frames;
+    player.knockbackHeightNow = shape.height;
+    player.knockbackEaseNow = shape.easePower;
+    player.knockbackApexNow = shape.apexAt;
+    player.knockbackLandNow = shape.landAt;
     EnterState(player, PlayerState::Knockback);
 }
 

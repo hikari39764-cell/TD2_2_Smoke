@@ -9,6 +9,7 @@
 #include "../Common/VectorMath.h"
 #include "../Common/VfxParameters.h"
 #include "../Common/VfxPlayback.h"
+#include "../Common/GameSound.h"
 #include "../Player/PlayerRules.h"
 
 namespace Project_TD2_2::GourdCatchFeedback {
@@ -100,6 +101,7 @@ void StepCatch(HIKARI::WorldView& world, HIKARI::ObjectView object, Gourd& gourd
         return;
     }
     gourd.catchObservedCount = gourd.catchCount;
+    GameSound::Play(Se::GourdAbsorb);
     const uint64_t owner = object.GetHandle().value;
     // 続けて入る間（X 字の 2 本・ナイフの扇）は、止めを重ねない。ほかの手応えは 1 つごとに出す。
     const uint64_t token =

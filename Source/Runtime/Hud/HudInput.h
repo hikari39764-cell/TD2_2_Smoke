@@ -33,6 +33,9 @@ struct HudInput {
     // 出すか（戦いの間で、ボスが「出す」と書いている間）。
     bool playerShown = false;
     bool bossShown = false;
+    // ボスの名前を出すか（登場の演出で大剣を抜いてから、演技が済むまで。Boss.NameShown）。名前が出ている間と消えていく
+    // 間は、ボスの条を出さない（名前が消えきってから条が開く）。
+    bool bossNameShown = false;
     // 戦いの流れの段階と、やり直すまでの秒（負け・勝ちの段階の時）。
     FlowPhase phase = FlowPhase::Waiting;
     float restartSeconds = 0.0f;
@@ -41,6 +44,9 @@ struct HudInput {
     bool retryMenu = false;
     bool retryChosen = false;
     bool retryToTitle = false;
+    // 場面の始めの置き直しが済んでいない（固定 tick が kSettleTicks 進むまでと、プレイヤーのカメラが置き直した体の後ろへ
+    // 据わって落ち着くまで）。やり直し・「ボス戦から」の後の明けは、これが下りるまで覆ったまま待つ。
+    bool settling = false;
     // 前のフレームからの実時間の秒（ヒットストップ・遅回しに引っ張られない）。
     float dt = 0.0f;
 };

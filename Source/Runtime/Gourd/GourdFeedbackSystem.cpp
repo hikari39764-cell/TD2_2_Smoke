@@ -9,6 +9,7 @@
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
+#include "../Common/GameSound.h"
 #include "../Common/VectorMath.h"
 #include "../Player/Feedback.h"
 #include "../Player/FeedbackCamera.h"
@@ -92,6 +93,7 @@ void StepFireStart(HIKARI::ObjectView object, GourdShot& shot) {
     shot.feedback.observedFireShot = fire;
     if (!started)
         return;
+    GameSound::Play(Se::GourdFireIgnite);
     GourdShotVisuals::QueueBurst(shot, GourdBurstKind::FireStart, true, mouth, aim, 1.0f);
     if (shot.traceEveryFrames > 0) {
         GameLog::InfoBounded<192>("GourdFeedback", "FireShotStart tick=%llu mouth=(%.3f,%.3f,%.3f) effect=%d",
@@ -106,10 +108,12 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
     auto& feedback = shot.feedback;
     if (feedback.observedDryFires != shot.dryFires) {
         feedback.observedDryFires = shot.dryFires;
+        GameSound::Play(Se::GourdDryFire);
         Feedback::Rumble(world, 0.0f, feedback.dryFireRumble, feedback.dryFireRumbleFrames);
     }
     if (feedback.observedShots != shot.shotsFired) {
         feedback.observedShots = shot.shotsFired;
+        GameSound::Play(Se::GourdFire);
         feedback.ageSeconds = 0.0f;
         feedback.direction = shot.muzzleDirection;
         // 手応えの値を項目から写す。押し続けの連射の 2 発目からは弱める。

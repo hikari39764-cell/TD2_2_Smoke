@@ -381,7 +381,7 @@ LookPose WantedPose(const PlayerLook& look, const Player& player, bool grounded)
     case PlayerState::Roll: return kPoseDodge;
     case PlayerState::Stagger: return kPoseStagger;
     case PlayerState::Knockback:
-        if (look.pose == kPoseDown || player.knockbackHeight <= 0.0f ||
+        if (look.pose == kPoseDown || PlayerKnockback::Height(player) <= 0.0f ||
             (grounded && player.stateFrame >= kKnockLiftFrames))
             return kPoseDown;
         return kPoseFly;
@@ -418,7 +418,7 @@ float PoseRate(const PlayerLook& look, const Player& player, LookPose pose) {
     case kPoseDown: {
         // 吹っ飛びの着地からなら、吹っ飛びの残りとダウンの全体。ダウンの途中からなら、ダウンの残り。
         const int left = player.state == PlayerState::Knockback
-                             ? std::max(0, player.knockbackFrames - player.stateFrame) + player.downFrames
+                             ? std::max(0, PlayerKnockback::Frames(player) - player.stateFrame) + player.downFrames
                              : player.downFrames - player.stateFrame;
         return fit(look.downClipSeconds, left);
     }
