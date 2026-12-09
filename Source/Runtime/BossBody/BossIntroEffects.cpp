@@ -131,6 +131,8 @@ BossIntroCueKind KindOf(BossIntroCue& cue) {
         return BossIntroCueKind::HelmGlint;
     if (text == "Music")
         return BossIntroCueKind::Music;
+    if (text == "Name")
+        return BossIntroCueKind::Name;
     return BossIntroCueKind::Other;
 }
 
@@ -150,6 +152,8 @@ void StepCues(Boss& boss, BossIntro& intro, float t) {
         if (t < start) {
             if (cue.entered && cue.kind == BossIntroCueKind::Eyes)
                 state.eyesLit = false;
+            if (cue.entered && cue.kind == BossIntroCueKind::Name)
+                state.nameCued = false;
             cue.entered = cue.left = false;
             continue;
         }
@@ -222,6 +226,8 @@ void OnCueStart(Boss& boss, BossIntro& intro, const BossIntroCue& cue) {
         break;
     // 第一形態の曲を上げる（刀へ手を伸ばす所）。
     case BossIntroCueKind::Music: CueBattleMusic(); break;
+    // ボスの名前を出す（HUD の BossNameCard が、ゲーム全体の値 Boss.NameShown を読んで出す）。
+    case BossIntroCueKind::Name: intro.state.nameCued = true; break;
     default: break;
     }
 }

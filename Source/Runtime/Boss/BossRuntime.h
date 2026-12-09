@@ -44,6 +44,8 @@ struct BossRuntime : HIKARI::Component {
     float barSeconds = 0.0f;
     // 登場の演出の間か（Boss.Cinematic へ書く）。
     float shownCinematic = 0.0f;
+    // ボスの名前を出すか（Boss.NameShown へ書く）。
+    float shownName = 0.0f;
     // Boss.Phase・Boss.PhaseSeconds へ書く値（固定 tick ごとに写す）。
     int shownPhase = 1;
     float shownPhaseSeconds = 0.0f;

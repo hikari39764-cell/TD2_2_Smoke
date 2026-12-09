@@ -113,7 +113,9 @@ enum class BossIntroCueKind : uint8_t {
     // 右手を握り込む間（指の間から煙が押し出される）。
     HandFist,
     // 第一形態の曲を上げる所（戦いの曲 BattleMusic へ合図する）。
-    Music
+    Music,
+    // ボスの名前を出す所（大剣を抜いた後。演技が済んでカメラがゲームへ戻り始める所で消える）。
+    Name
 };
 
 // 役者（BossIntroActor）が使うイベント区間の役：クリップを流す（Anim.<クリップ>）、部品が骨へ飛ぶ（Part.<部品>.Fly）、
@@ -175,6 +177,8 @@ struct BossIntroState {
     float showSeconds = 0.0f;
     bool skipSeen = false;
     bool eyesLit = false;
+    // 名前を出す拍（「Name」）に入った（巻き戻すと下ろす）。
+    bool nameCued = false;
     // 登場の黒い煙（BossIntroSmoke）：流体の域の再生、演技の後に消し続けた秒、外へ 1 回押す頼み（兜が収まった・
     // 刀が抜けた）。
     HIKARI::GameProjectVfxPlaybackHandle smokeHandle{};

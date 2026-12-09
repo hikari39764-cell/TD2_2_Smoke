@@ -219,6 +219,7 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     const bool over = flow.phase == FlowPhase::Lost || flow.phase == FlowPhase::Won;
     input.playerShown = !over && cinematic < 0.5f && !OpeningRules::Blocking();
     input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
+    input.bossNameShown = !over && HIKARI::Params::GetFloat(kBossNameShownVariable, 0.0f) >= 0.5f;
     input.phase = flow.phase;
     input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
     // やり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う（勝ちも）。

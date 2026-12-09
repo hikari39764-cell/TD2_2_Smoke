@@ -3,6 +3,8 @@
 #include "../Common/ComponentLookup.h"
 #include "BossHud.h"
 #include "BossHudDraw.h"
+#include "BossNameCard.h"
+#include "BossNameCardDraw.h"
 #include "FightEndScreen.h"
 #include "FightEndScreenDraw.h"
 #include "HudPreview.h"
@@ -28,6 +30,17 @@ void Draw(HIKARI::WorldView& world, const HudInput& actual) {
         player = true;
         PlayerHudDraw::Draw(hud, input);
     });
+    // ボスの名前（登場の演出の見得）：出ている間と消えていく間は、ボスの条を出さない（名前が消えきってから条が開く）。
+    bool named = false;
+    bool nameUp = false;
+    ComponentLookup::ForEachGame<BossNameCard>([&](HIKARI::ObjectView, BossNameCard& card) {
+        if (named)
+            return;
+        named = true;
+        nameUp = BossNameCardDraw::Draw(card, input);
+    });
+    if (nameUp)
+        input.bossShown = false;
     bool boss = false;
     ComponentLookup::ForEachGame<BossHud>([&](HIKARI::ObjectView, BossHud& hud) {
         if (boss)
