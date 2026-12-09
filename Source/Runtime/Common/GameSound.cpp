@@ -37,6 +37,7 @@ Picked Pick(const BattleSounds& s, Se se) {
     case Se::BossBreathDarkSmoke: return {&s.bossBreathDarkSmoke, s.bossBreathDarkSmokeVolume};
     case Se::BossElectricCharge: return {&s.bossElectricCharge, s.bossElectricChargeVolume};
     case Se::BossThunder: return {&s.bossThunder, s.bossThunderVolume};
+    case Se::Lose: return {&s.lose, s.loseVolume};
     }
     return {};
 }

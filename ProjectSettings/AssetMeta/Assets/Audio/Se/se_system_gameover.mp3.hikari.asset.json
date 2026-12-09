@@ -1,0 +1,10 @@
+{
+  "displayName": "se_system_gameover",
+  "guid": "91a40ee657b415987c94d8e51b49e3d4",
+  "importSettings": {},
+  "importerId": "AudioAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Audio/Se/se_system_gameover.mp3",
+  "type": "Audio"
+}

@@ -10,6 +10,8 @@ struct BattleSounds : HIKARI::Component {
     HIKARI_COMPONENT(BattleSounds, "戦闘の音")
     NOTE("プレイヤー・ヒョウタン・ボスの動きに合わせて鳴らす効果音です。場面に 1 つ置きます。音が空なら鳴らしません。"
          "音量は設定画面の音量（全体）も効きます。")
+    FIELD(HIKARI::Sound, lose, {}, "負け（負けが決まった瞬間。「無惨」の画面）", HIKARI::Group("決着"))
+    FIELD(float, loseVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, playerDodge, {}, "回避（ローリングを出した時）", HIKARI::Group("プレイヤー"))
     FIELD(float, playerDodgeVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, playerHit, {}, "食らった（のけぞり・吹き飛ばされ）")
@@ -80,6 +82,7 @@ enum class Se {
     BossBreathDarkSmoke,
     BossElectricCharge,
     BossThunder,
+    Lose,
     Count, // 数（音ではない）
 };
 

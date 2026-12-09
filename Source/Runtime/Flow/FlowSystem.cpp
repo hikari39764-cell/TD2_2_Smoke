@@ -24,6 +24,7 @@
 #include "FlowCutscene.h"
 #include "FlowRules.h"
 #include "RetryMenu.h"
+#include "../Common/GameSound.h"
 #include "../Common/GameLog.h"
 #include "../Common/SessionMemory.h"
 
@@ -323,6 +324,8 @@ void StepFlow(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow&
     const char* reason = FlowRules::Step(flow, observation);
     if (reason != nullptr)
         LogChange(flow, before, reason, observation);
+    if (before != FlowPhase::Lost && flow.phase == FlowPhase::Lost)
+        GameSound::Play(Se::Lose);
     if (reason != nullptr || flow.tick == 1)
         PublishPhase(flow);
     PublishStage(world, flow, actors.boss);
