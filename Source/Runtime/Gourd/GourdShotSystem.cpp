@@ -476,6 +476,8 @@ bool ApplyHit(HIKARI::WorldView& world, const GourdShot& shot, const GourdProjec
     const auto& d = projectile.direction;
     const bool accepted =
         damageable->Apply(GourdShotRules::GetProjectileDamage(shot, projectile), HIKARI::Vec3{d.x, d.y, d.z});
+    if (accepted && projectile.fire)
+        ++damageable->fireHitCount;
     // 押して最初の 1 発と火弾は、この命中の手応えだけを強めてもらう（両方なら強い方）。
     float push = 1.0f;
     int stop = 0;

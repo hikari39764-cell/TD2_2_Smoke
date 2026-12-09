@@ -1583,6 +1583,9 @@
         {
           "id": 4,
           "properties": {
+            "fireSlashEffect": {
+              "$hikari.assetGuid": "6e539e255514847188410bf7c2d81a0c"
+            },
             "slashEffect": {
               "$hikari.assetGuid": "a86e3e830ef54289e4dd42a4ef0a6100"
             }

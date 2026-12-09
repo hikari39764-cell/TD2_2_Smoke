@@ -28,6 +28,8 @@ struct TutorialSlash {
     float travelled = 0.0f;
     // 回避の無敵で抜けた（もう当たらない）。
     bool dodged = false;
+    // 炎の斬撃（炎の刃のエフェクトで出し、吸い取るとヒョウタンが火弾になる）。撃った時に決め、飛んでいる間は変えない。
+    bool fire = false;
     // 引き込み：始めの位置・幅と、捕まってからの秒。
     HIKARI::GameProjectFloat3 pullFrom{};
     float pullWidth = 0.0f;
@@ -46,12 +48,17 @@ struct TutorialSlash {
 // 練習の相手（カカシ）が飛ばす三日月の斬撃波。課題の流れ（TutorialFlow）が firing を入れている間、間を置いて
 // 溜めて（縮む）から傾きながら大きく回り（伸びる）、回り終わった時にプレイヤーへ水平の斬撃を飛ばし、弾んで戻る。カカシにはボスと同じ黒い煙を漂わせる。当たると HP が本当に減る（下限より下げない）。回避の無敵で抜けると数え、
 // ひょうたんの吸い込みで捕まえると口へ引き込んで煙を足し、数える。見た目はボスの煙の斬撃と同じエフェクト。
+// 課題の流れが fireSlashes を入れている間（火を吸う課題）は炎の斬撃を撃ち、吸い取るとボスの炎の刃と同じく
+// ヒョウタンが火弾になる（当たっても燃え移らせない）。
 struct TutorialSlasher : HIKARI::Component {
     HIKARI_COMPONENT(TutorialSlasher, "練習の斬撃")
-    NOTE("練習の的（カカシ）に付けます。撃つのは「チュートリアルの流れ」が決めます（回避・吸い込み・回復の課題の間）。"
-         "斬撃の見た目はボスの煙の斬撃のエフェクトを、幅に合わせて縮めて使います。")
+    NOTE("練習の的（カカシ）に付けます。撃つのは「チュートリアルの流れ」が決めます（回避・吸い込み・火を吸う・回復の"
+         "課題の間）。斬撃の見た目はボスの煙の斬撃のエフェクトを、幅に合わせて縮めて使います。火を吸う課題の斬撃は"
+         "「炎の斬撃のエフェクト」で出し、吸い取るとヒョウタンが火弾になります。")
     FIELD(HIKARI::VfxAsset, slashEffect, {}, "斬撃のエフェクト（ボスの煙の斬撃。局所 +X が飛ぶ向き、+Y が刃の幅）",
           HIKARI::Group("見た目"))
+    FIELD(HIKARI::VfxAsset, fireSlashEffect, {},
+          "炎の斬撃のエフェクト（火を吸う課題で撃つ。ボスの炎の刃 BossSlashWave。空なら斬撃のエフェクトで出す）")
     static constexpr float effectWidth = 11.0f;    // エフェクトが作られている幅 (m。斬撃の幅 ÷ これ が大きさの倍率)
     static constexpr float fadeSeconds = 0.25f;    // 斬撃が消えた後、霧が消えるまで見せる時間 (秒)
     static constexpr float impactSeconds = 0.2f;   // 当たった時に刃が砕けて散る時間 (秒)
@@ -108,16 +115,18 @@ struct TutorialSlasher : HIKARI::Component {
     static constexpr float pullPinch = 0.45f;    // 入りきる時の刃の細さ（厚み・前後の倍率）
     static constexpr float biteGlow = 0.9f;      // 捕まえた瞬間に光の層を膨らませる量
 
-    // 撃つか（課題の流れが毎 tick 入れる）。
+    // 撃つか、撃つ斬撃を炎の斬撃にするか（課題の流れが毎 tick 入れる）。
     STATE(bool, firing, false)
+    STATE(bool, fireSlashes, false)
     // 次の斬撃までの秒。
     STATE(float, cooldown, 0.0f)
     // 撃つ前に動き始めてからの秒（動いていない間は負）と、撃ってから弾んで戻る間の秒（戻っていない間は負）。
     STATE(float, windupTime, -1.0f)
     STATE(float, recoverTime, -1.0f)
-    // 回避の無敵で抜けた数・吸い込みで吸った数・当たった数（課題の流れが差を読む）。
+    // 回避の無敵で抜けた数・吸い込みで吸った数（そのうち炎の斬撃の数）・当たった数（課題の流れが差を読む）。
     STATE(int, dodged, 0)
     STATE(int, caught, 0)
+    STATE(int, fireCaught, 0)
     STATE(int, struck, 0)
 
     // 同時に飛ぶ斬撃は 2 つまで（1 つに流体域を 1 つ使う）。

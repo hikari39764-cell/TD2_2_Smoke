@@ -9,7 +9,7 @@ namespace Project_TD2_2::TutorialFlowRules {
 
 using namespace VectorMath;
 
-int GoalCount(int step) { return step == kStepWalk ? 2 : 1; }
+int GoalCount(int step) { return step == kStepWalk || step == kStepFire ? 2 : 1; }
 
 float GoalTarget(const TutorialFlow& flow, int step, int goal) {
     switch (step) {
@@ -18,6 +18,7 @@ float GoalTarget(const TutorialFlow& flow, int step, int goal) {
     case kStepAbsorb: return flow.absorbSmoke;
     case kStepDodge: return static_cast<float>(flow.dodgeCount);
     case kStepSwallow: return static_cast<float>(flow.swallowCount);
+    case kStepFire: return goal == 0 ? 1.0f : static_cast<float>(flow.fireShotHits);
     case kStepLock:
     case kStepHeal: return 1.0f;
     default: return 0.0f;
@@ -57,6 +58,8 @@ float TurnedDegrees(Vec3 from, Vec3 to) {
     return std::acos(dot) / kRadiansPerDegree;
 }
 
-bool StepUsesSlashes(int step) { return step == kStepDodge || step == kStepSwallow || step == kStepHeal; }
+bool StepUsesSlashes(int step) {
+    return step == kStepDodge || step == kStepSwallow || step == kStepFire || step == kStepHeal;
+}
 
 } // namespace Project_TD2_2::TutorialFlowRules

@@ -35,6 +35,7 @@ const std::string& GoalText(const TutorialHud& hud, int step, int goal) {
     case kStepAbsorb: return hud.absorbGoal;
     case kStepDodge: return hud.dodgeGoal;
     case kStepSwallow: return hud.swallowGoal;
+    case kStepFire: return goal == 0 ? hud.fireSwallowGoal : hud.fireShotGoal;
     default: return hud.healGoal;
     }
 }

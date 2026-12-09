@@ -60,9 +60,16 @@ int TargetHits(const TutorialFlow& flow) {
     return target != nullptr ? target->hits : 0;
 }
 
+int TargetFireHits(const TutorialFlow& flow) {
+    const TutorialTarget* target = flow.target.Get<TutorialTarget>();
+    return target != nullptr ? target->fireHits : 0;
+}
+
 TutorialSlasher* Slasher(const TutorialFlow& flow) { return flow.target.Get<TutorialSlasher>(); }
 
 float Smoke(const PlayerRef& ref) { return ref.gourd != nullptr ? GourdRules::GetSmoke(*ref.gourd) : 0.0f; }
+
+bool FireShotActive(const PlayerRef& ref) { return ref.gourd != nullptr && GourdRules::IsFireShot(*ref.gourd); }
 
 bool LockedOnTarget(const TutorialFlow& flow, const Player& player) {
     if (!player.lockedOn || !flow.target.IsAlive())
@@ -80,15 +87,40 @@ void Remember(TutorialFlow& flow, const PlayerRef& ref) {
     flow.lastForward = ref.player->moveForward;
     flow.lastState = ref.player->state;
     flow.seenHits = TargetHits(flow);
+    flow.seenFireHits = TargetFireHits(flow);
     flow.lastSmoke = Smoke(ref);
     if (const TutorialSlasher* slasher = Slasher(flow)) {
         flow.seenDodged = slasher->dodged;
         flow.seenCaught = slasher->caught;
+        flow.seenFireCaught = slasher->fireCaught;
     }
 }
 
+// 火を吸う課題：炎の斬撃を吸い取ったら目標 0、火弾が的に当たったら目標 1。吸った後、火弾が切れたまま
+// fireShotGraceSeconds たっても当たらなければ、目標 0 を戻す（吸う行が濃く戻り、カカシがまた撃つ）。
+void MeasureFire(TutorialFlow& flow, const PlayerRef& ref, const TutorialSlasher* slasher, float dt, uint64_t tick) {
+    if (slasher != nullptr && slasher->fireCaught > flow.seenFireCaught)
+        flow.goalA = 1.0f;
+    flow.goalB += static_cast<float>(std::max(0, TargetFireHits(flow) - flow.seenFireHits));
+    if (GoalFraction(flow, 1) >= 1.0f) {
+        // 火弾が当たった（火を吸っていた）。
+        flow.goalA = 1.0f;
+        return;
+    }
+    if (GoalFraction(flow, 0) < 1.0f || FireShotActive(ref)) {
+        flow.fireLapse = 0.0f;
+        return;
+    }
+    flow.fireLapse += dt;
+    if (flow.fireLapse < flow.fireShotGraceSeconds)
+        return;
+    flow.goalA = 0.0f;
+    flow.fireLapse = 0.0f;
+    LogStep("FireLapse", flow, tick);
+}
+
 // いまの課題の量を、前の tick からの差で足す。
-void Measure(TutorialFlow& flow, const PlayerRef& ref) {
+void Measure(TutorialFlow& flow, const PlayerRef& ref, float dt, uint64_t tick) {
     const Player& player = *ref.player;
     const TutorialSlasher* slasher = Slasher(flow);
     switch (flow.step) {
@@ -111,6 +143,7 @@ void Measure(TutorialFlow& flow, const PlayerRef& ref) {
         if (slasher != nullptr)
             flow.goalA += static_cast<float>(std::max(0, slasher->caught - flow.seenCaught));
         break;
+    case kStepFire: MeasureFire(flow, ref, slasher, dt, tick); break;
     case kStepHeal:
         if (player.state == PlayerState::Heal)
             flow.healSeen = true;
@@ -121,15 +154,19 @@ void Measure(TutorialFlow& flow, const PlayerRef& ref) {
     }
 }
 
-// 練習の斬撃を撃たせるか：回避と斬撃を吸う課題の間。回復の課題では、HP が満タン（回復できない）の間だけ撃たせる。
+// 練習の斬撃を撃たせるか：回避と斬撃を吸う課題の間。火を吸う課題では、炎の斬撃を吸っていない（または火弾が切れて
+// 吸い直す）間だけ炎の斬撃を撃たせる。回復の課題では、HP が満タン（回復できない）の間だけ撃たせる。
 void DriveSlasher(const TutorialFlow& flow, const Player& player) {
     TutorialSlasher* slasher = Slasher(flow);
     if (slasher == nullptr)
         return;
     bool firing = flow.step < kStepCount && flow.clearTime < 0.0f && StepUsesSlashes(flow.step);
+    if (firing && flow.step == kStepFire)
+        firing = GoalFraction(flow, 0) < 1.0f;
     if (firing && flow.step == kStepHeal)
         firing = !flow.healSeen && PlayerRules::GetHealth(player) >= PlayerRules::GetMaxHealth(player);
     slasher->firing = firing;
+    slasher->fireSlashes = flow.step == kStepFire;
 }
 
 void OpenGate(const TutorialFlow& flow) {
@@ -164,6 +201,7 @@ void BeginStep(TutorialFlow& flow, const PlayerRef& ref, uint64_t tick) {
     flow.stepTime = 0.0f;
     flow.clearTime = -1.0f;
     flow.healSeen = false;
+    flow.fireLapse = 0.0f;
     if (flow.step >= kStepCount) {
         flow.doneTime = 0.0f;
         OpenGate(flow);
@@ -290,7 +328,7 @@ void Step(TutorialFlow& flow, const PlayerRef& ref, const HIKARI::FrameContext& 
             BeginStep(flow, ref, frame.fixedTickIndex);
         }
     } else {
-        Measure(flow, ref);
+        Measure(flow, ref, dt, frame.fixedTickIndex);
         if (StepDone(flow))
             FinishStep(flow, player, frame.fixedTickIndex);
     }

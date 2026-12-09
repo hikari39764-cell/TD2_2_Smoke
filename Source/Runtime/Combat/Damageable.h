@@ -44,6 +44,8 @@ struct Damageable : HIKARI::Component {
     // （STATE は uint64_t・double を持てないので、普通のメンバー）。
     uint64_t hitCount = 0;
     double baseDamageTotal = 0.0;
+    // そのうち火弾（火を吸った後の弾）の命中の数（撃った側が数える。チュートリアルの火を吸う課題が差分を読む）。
+    uint64_t fireHitCount = 0;
 
     void OnStart() override;
     void Update(float dt) override;
