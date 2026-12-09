@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "HIKARI/Project/SequenceView.h"
+#include "../Audio/BattleMusic.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
 #include "../BossBody/BossCinematicFx.h"
@@ -49,6 +50,8 @@ constexpr std::array<std::string_view, kFinalCueCount> kCueNames{
     "Final.Flee",    "Final.Glare", "Final.Fight", "Final.Summon", "Final.Mount", "Final.Settle"};
 constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
+// 第三形態の曲を上げる所のイベント区間の名前（戦いの曲 BattleMusic へ合図する）。
+constexpr std::string_view kMusicCueName = "Music";
 
 void Log(const Boss& boss, const FinalPhase& final, const char* what, const char* extra) {
     GameLog::InfoBounded<320>("Boss", "Final%s tick=%llu beat=%s %s", what, static_cast<unsigned long long>(boss.tick),
@@ -271,6 +274,11 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
     if (read)
         state.ruleSeconds = snapshot.timeSeconds;
     ActCues(frame, final, state.ruleSeconds);
+    // 第三形態の曲へ入れ替える所（黒い煙が噴き上がる所）。飛ばした時は、戦いの曲が演出の終わりで入れ替える。
+    if (!state.musicCued && state.musicSeconds >= 0.0f && state.ruleSeconds >= state.musicSeconds) {
+        state.musicCued = true;
+        CueBattleMusic();
+    }
     SyncSerpent(final);
     // 入りは Final.Fight（島の上の戦いの時）、ほかは Final.Settle で渡しへ。
     const bool fightPart = GroundFight(final) && !state.outro;
@@ -615,6 +623,11 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
         }
         if (FinalPhaseLens::AddClip(state.lens, name, clips[k].startSeconds, clips[k].durationSeconds))
             continue;
+        if (name == kMusicCueName) {
+            if (state.musicSeconds < 0.0f)
+                state.musicSeconds = clips[k].startSeconds;
+            continue;
+        }
         for (size_t c = 0; c < kFinalCueCount; ++c) {
             if (name == kCueNames[c] && state.cues[c].start < 0.0f)
                 state.cues[c] = {clips[k].startSeconds, std::max(0.0f, clips[k].durationSeconds)};

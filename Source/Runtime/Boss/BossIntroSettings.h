@@ -111,7 +111,9 @@ enum class BossIntroCueKind : uint8_t {
     // 剣先の寄りのカットの間（この段がある演出は、抜刀の煙をこの段に合わせて出す）。
     SwordTip,
     // 右手を握り込む間（指の間から煙が押し出される）。
-    HandFist
+    HandFist,
+    // 第一形態の曲を上げる所（戦いの曲 BattleMusic へ合図する）。
+    Music
 };
 
 // 役者（BossIntroActor）が使うイベント区間の役：クリップを流す（Anim.<クリップ>）、部品が骨へ飛ぶ（Part.<部品>.Fly）、

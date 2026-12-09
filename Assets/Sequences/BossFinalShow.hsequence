@@ -2184,6 +2184,7 @@
 {"id":22,"name":"Final.Rumble","startSeconds":8.35,"durationSeconds":1.6},
 {"id":23,"name":"Focus:4.50:60.90:0.60","startSeconds":8.35,"durationSeconds":0.9},
 {"id":24,"name":"Focus:60.81:53.99:0.45","startSeconds":9.25,"durationSeconds":0.7},
+{"id":69,"name":"Music","startSeconds":9.95,"durationSeconds":0.1},
 {"id":25,"name":"Final.Erupt","startSeconds":9.95,"durationSeconds":2.75},
 {"id":26,"name":"Focus:85.72:52.24:0.40","startSeconds":9.95,"durationSeconds":0.55},
 {"id":27,"name":"PlayerAnim.HitLight","startSeconds":10.2,"durationSeconds":0.875},

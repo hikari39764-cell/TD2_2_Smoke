@@ -201,6 +201,9 @@ struct BossIntro : HIKARI::Component {
     static constexpr float introClearAbsorption = 6.0f;    // 煙：消す速さ (1/秒。拍 Smoke.Clear と演技の後)
     static constexpr float introSmokeLingerSeconds = 1.5f; // 煙：演技の後、消し続けてから域を止めるまでの長さ (秒)
 
+    // 場面を離れる・Play を止める時：演技が下げていた曲の音量を戻す（ShowSoundDuck）。
+    void OnDestroy() override;
+
     BossIntroState state;
 };
 

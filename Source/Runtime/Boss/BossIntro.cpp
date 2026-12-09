@@ -7,6 +7,7 @@
 #include "HIKARI/Project/SequenceView.h"
 #include "BossMath.h"
 #include "BossShowPlayback.h"
+#include "../Audio/ShowSoundDuck.h"
 #include "../Common/FixedTick.h"
 #include "../Common/GameLog.h"
 
@@ -181,5 +182,7 @@ void BossIntroRules::Step(HIKARI::WorldView& world, const Boss& boss, BossIntro&
     BossShowPlayback::Stop(world, state.sequence);
     Enter(boss, intro, BossIntroPhase::Done);
 }
+
+void BossIntro::OnDestroy() { ShowSoundDuck::Release(); }
 
 } // namespace Project_TD2_2

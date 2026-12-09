@@ -189,6 +189,10 @@ struct FinalPhaseState {
     bool sequenceStalled = false;
     // 規則が拍ごとに 1 度だけ済ませたか（記録・弾・落下・隠す・大蛇・雲）。
     std::array<bool, kFinalCueCount> acted{};
+    // 第三形態の曲を上げる所（イベント区間「Music」の始め。無ければ負）と、合図を出したか。拍（FinalCue）にしないのは、
+    // 島の上の戦いの入りで済ませる拍の区切り（Final.Fight まで）に関わらないようにするため。
+    float musicSeconds = -1.0f;
+    bool musicCued = false;
     // プレイヤーを置き直す頼み（舞台を決めた tick に立つ）と、置いた次の tick に足の埋まりを見る頼み。
     bool placePending = false;
     HIKARI::GameProjectFloat3 placeAt{};
