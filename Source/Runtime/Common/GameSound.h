@@ -5,7 +5,8 @@
 namespace Project_TD2_2 {
 
 // 戦いの効果音。場面に 1 つ置くと、プレイヤー・ヒョウタン・ボスのコードが GameSound::Play で、この音を鳴らす。
-// 無い場面では何も鳴らない（コードは呼ぶだけで、どの音かはここで選ぶ）。
+// 無い場面では何も鳴らない（コードは呼ぶだけで、どの音かはここで選ぶ）。プレイヤーを止めて流す演出の間
+// （FlowCutscene::Playing）は鳴らさない：演出の音は、演出の資産の音のトラックで付ける。
 struct BattleSounds : HIKARI::Component {
     HIKARI_COMPONENT(BattleSounds, "戦闘の音")
     NOTE("プレイヤー・ヒョウタン・ボスの動きに合わせて鳴らす効果音です。場面に 1 つ置きます。音が空なら鳴らしません。"
