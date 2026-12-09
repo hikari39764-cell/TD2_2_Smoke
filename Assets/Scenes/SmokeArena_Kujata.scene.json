@@ -1831,7 +1831,7 @@
             "atlas": {
               "$hikari.assetGuid": "b7a441d2ca6bef0ce6e60484b8b5c816"
             },
-            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~左スティック／　移動右マウ視点ロオンリ煙を放つ長押し吸う斬撃回避復門が開いた"
+            "glyphs": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~左スティック／　移動右マウ視点ロオンリ煙を放つ長押し吸う斬撃回避復門が開いた炎の火弾地面と、ばらくになる"
           },
           "type": "TD2_2.SpriteFont"
         },
