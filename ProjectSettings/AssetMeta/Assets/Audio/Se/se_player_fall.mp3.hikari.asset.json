@@ -1,0 +1,10 @@
+{
+  "displayName": "se_player_fall",
+  "guid": "93059fcea1be419abff2350b77c9def5",
+  "importSettings": {},
+  "importerId": "AudioAssetImporter",
+  "importerVersion": 1,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Audio/Se/se_player_fall.mp3",
+  "type": "Audio"
+}

@@ -128,6 +128,7 @@ void Launch(BossFrame& frame, const BossMove& move, int toThrow) {
     state.move = boss.move;
     state.strike = std::max(0, HitWindows(move) - 1);
     state.burningBefore = BurnFieldAccess::GetBurningArea(frame.world);
+    GameSound::PlayAt(Se::BossBombardmentShot, {state.launchFrom.x, state.launchFrom.y, state.launchFrom.z});
     LogExtra<224>(boss, "FireOrbLaunch", "from=(%.2f,%.2f,%.2f) anchorY=%.2f balls=%d plungeIn=%d",
                   static_cast<double>(state.launchFrom.x), static_cast<double>(state.launchFrom.y),
                   static_cast<double>(state.launchFrom.z), static_cast<double>(state.anchor.y), state.rainCount,
@@ -272,6 +273,7 @@ void LandBall(BossFrame& frame, BossFireRainBall& ball) {
                   boss.fireRainKnockback, "fireRain");
     state.rainHits += result.hit ? 1 : 0;
     RequestImpact(boss, ball.to, radius, boss.fireRainBlastScale, boss.fireRainShake);
+    GameSound::PlayAt(Se::BossBombardmentImpact, {ball.to.x, ball.to.y, ball.to.z});
     const BossBurnMark* pool =
         move != nullptr ? BossBurnMarks::Find(*move, BossBurnShape::Pool, state.strike, boss.lastPhaseNumber) : nullptr;
     if (pool != nullptr && boss.fireRainPoolRadius > 0.0f)
@@ -298,6 +300,7 @@ void Plunge(BossFrame& frame) {
     state.position = state.from;
     state.throwTick = boss.tick;
     state.flightFrames = std::max(1, boss.fireOrbFlightFrames);
+    GameSound::PlayAt(Se::BossFireballLargeFall, {state.from.x, state.from.y, state.from.z});
     GameLog::InfoBounded<288>(
         "Boss",
         "FireOrbPlunge tick=%llu from=(%.2f,%.2f,%.2f) to=(%.2f,%.2f) reach=%.2f flight=%d "
@@ -325,7 +328,7 @@ void Land(BossFrame& frame) {
     const float radius = std::max(0.0f, boss.fireOrbBlastRadius);
     const BlastHit result = HitAround(frame, state, move, state.to, radius, 1.0f, true, "fireOrb");
     RequestImpact(boss, state.to, radius, boss.fireOrbBlastScale, 1.0f);
-    GameSound::PlayAt(Se::BossSmokeBurst, {state.to.x, state.to.y, state.to.z});
+    GameSound::PlayAt(Se::BossFireballLargeImpact, {state.to.x, state.to.y, state.to.z});
     state.ringId = 0;
     state.spreading = false;
     if (move != nullptr) {

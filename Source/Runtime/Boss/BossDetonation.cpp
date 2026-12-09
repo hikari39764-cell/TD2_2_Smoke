@@ -8,6 +8,7 @@
 #include "BossWaves.h"
 #include "../Burn/BurnField.h"
 #include "../Common/GameLog.h"
+#include "../Common/GameSound.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -47,6 +48,7 @@ void Fire(BossFrame& frame, BossDetonationState& state, int index) {
     Boss& boss = frame.boss;
     BossDetonationBlast& blast = state.blasts[static_cast<size_t>(index)];
     blast.done = true;
+    GameSound::PlayAt(Se::BossFireballMediumImpact, {blast.center.x, blast.center.y, blast.center.z});
     const float cleared = blast.plant ? 0.0f : BurnFieldAccess::ClearCluster(frame.world, blast.cluster);
     float playerDistance = -1.0f;
     bool dodged = false;
