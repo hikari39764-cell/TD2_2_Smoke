@@ -27,6 +27,8 @@ struct BattleSounds : HIKARI::Component {
     FIELD(float, playerHitVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, playerDrink, {}, "飲む（回復を始めた時）")
     FIELD(float, playerDrinkVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, playerFall, {}, "倒れる（HP が 0 になった時。負けの音の前）")
+    FIELD(float, playerFallVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdChargeUp, {}, "溜め（目覚めた砲撃の溜めを始めた時）", HIKARI::Group("ヒョウタン"))
     FIELD(float, gourdChargeUpVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, gourdDryFire, {}, "空撃ち（煙が足りなくて撃てない時）")
@@ -53,6 +55,20 @@ struct BattleSounds : HIKARI::Component {
     FIELD(float, bossDashVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, bossArmorHit, {}, "鎧に当たる（プレイヤーの弾がボスに当たった所）")
     FIELD(float, bossArmorHitVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossMoan, {}, "うめき（弾が当たった時、鎧の音に重ねる）")
+    FIELD(float, bossMoanVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(float, bossMoanGapSeconds, 2.5f, "…一度鳴らしたら、次に鳴らすまでの間 (秒。続けて当てても重ねない)",
+          HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(HIKARI::Sound, bossBombardmentShot, {}, "炎爆：火の玉を空へ放つ")
+    FIELD(float, bossBombardmentShotVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossBombardmentImpact, {}, "炎爆：降ってくる小さい火球が着地した所")
+    FIELD(float, bossBombardmentImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossFireballLargeFall, {}, "炎爆：空の火の玉そのものが落ち始める")
+    FIELD(float, bossFireballLargeFallVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossFireballLargeImpact, {}, "炎爆：火の玉そのものが着弾した所（空なら煙が爆ぜるの音）")
+    FIELD(float, bossFireballLargeImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(HIKARI::Sound, bossFireballMediumImpact, {}, "場の火の引爆（回転連撃の後、地面の火が爆ぜた所）")
+    FIELD(float, bossFireballMediumImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, bossMetalImpact, {}, "金属の衝撃（叩きつけ）")
     FIELD(float, bossMetalImpactVolume, 1.0f, "…大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
     FIELD(HIKARI::Sound, bossHeavyBodyfall, {}, "重い着地（飛び上がった後の着地・膝をつく）")
@@ -99,6 +115,13 @@ enum class Se {
     PlayerRun,
     PlayerMinorHit,
     GourdDryFire,
+    PlayerFall,
+    BossMoan,
+    BossBombardmentShot,
+    BossBombardmentImpact,
+    BossFireballLargeFall,
+    BossFireballLargeImpact,
+    BossFireballMediumImpact,
     Count, // 数（音ではない）
 };
 

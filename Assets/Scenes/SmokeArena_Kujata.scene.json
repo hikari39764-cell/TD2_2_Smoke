@@ -2500,6 +2500,117 @@
             "volume": 1.0
           },
           "type": "TD2_2.AmbientSound"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "bossArmorFall": {
+              "$hikari.assetGuid": "07eaf07c05376cd6ec67913bb628fe15"
+            },
+            "bossArmorHit": {
+              "$hikari.assetGuid": "66302ee17394f4a935f052dd7a95461e"
+            },
+            "bossBombardmentImpact": {
+              "$hikari.assetGuid": "2e0d3a33fe0aec26ceb5ae69ef7d243b"
+            },
+            "bossBombardmentShot": {
+              "$hikari.assetGuid": "e9f9b52ef11e849156e4416f59ab34e2"
+            },
+            "bossBreathDarkSmoke": {
+              "$hikari.assetGuid": "8579ccf6f7975974390b5e00f0de54d3"
+            },
+            "bossDash": {
+              "$hikari.assetGuid": "110797a72993e350226db05964d25193"
+            },
+            "bossElectricCharge": {
+              "$hikari.assetGuid": "3e2104c2115dc3317eb631728ab7649e"
+            },
+            "bossFireballLargeFall": {
+              "$hikari.assetGuid": "693057db52369510b6238cf88526bb1e"
+            },
+            "bossFireballLargeImpact": {
+              "$hikari.assetGuid": "26aa35f593550cc4d5b429a520f7376e"
+            },
+            "bossFireballMediumImpact": {
+              "$hikari.assetGuid": "5a335a471af15a15f4058ba724d6824d"
+            },
+            "bossHeavyBodyfall": {
+              "$hikari.assetGuid": "76d7c8ba668ce1c7339fb927f1103bb6"
+            },
+            "bossMetalImpact": {
+              "$hikari.assetGuid": "c5fdad5e7c73a39564c8bdb19f028cb3"
+            },
+            "bossMoan": {
+              "$hikari.assetGuid": "8b1fe34779f6b2c2ffa46c9fa12611bc"
+            },
+            "bossRoar": {
+              "$hikari.assetGuid": "2f82b76c3d11fcf6100eb970bb40be4d"
+            },
+            "bossSlashImpact": {
+              "$hikari.assetGuid": "fd7d9a535e059360d2d65b7a97f26b2d"
+            },
+            "bossSmokeBurst": {
+              "$hikari.assetGuid": "636ea30959bc4421d68535cb22d169c4"
+            },
+            "bossSmokeSlash": {
+              "$hikari.assetGuid": "bca6e85ce2ecb43bd275ee5f879fa131"
+            },
+            "bossSwordSwing": {
+              "$hikari.assetGuid": "2f9755c7b7ca0d21a0848695810d6a3a"
+            },
+            "bossThunder": {
+              "$hikari.assetGuid": "6e9824c99a184f6162cacbdeef6297d3"
+            },
+            "gourdAbsorb": {
+              "$hikari.assetGuid": "5c321b887406723f38115ea7a2f6d886"
+            },
+            "gourdChargeUp": {
+              "$hikari.assetGuid": "0f1c931a0461b090224fecd1801e9436"
+            },
+            "gourdCork": {
+              "$hikari.assetGuid": "d8c2766f624b7ff5d5c9d2a4a053d478"
+            },
+            "gourdDryFire": {
+              "$hikari.assetGuid": "f386daf1223d92fd3581fff4b908991c"
+            },
+            "gourdFire": {
+              "$hikari.assetGuid": "87196c6f89fdcde4fd5865e877bcf8a0"
+            },
+            "gourdFireHit": {
+              "$hikari.assetGuid": "509f963fb43b7d08efb7409cbf4fbde3"
+            },
+            "gourdFireIgnite": {
+              "$hikari.assetGuid": "e2fcc68a7e4826082f20f9922e0e8d8d"
+            },
+            "lose": {
+              "$hikari.assetGuid": "91a40ee657b415987c94d8e51b49e3d4"
+            },
+            "playerDodge": {
+              "$hikari.assetGuid": "a6fcf2a32522a1de6515ee66144d7184"
+            },
+            "playerDrink": {
+              "$hikari.assetGuid": "9925fd75c4c5538280482e0721ef1c4c"
+            },
+            "playerFall": {
+              "$hikari.assetGuid": "93059fcea1be419abff2350b77c9def5"
+            },
+            "playerHit": {
+              "$hikari.assetGuid": "cf7556e2a655af5b9b82fe9f9dd2e9b2"
+            },
+            "playerMinorHit": {
+              "$hikari.assetGuid": "73111e0bc02f165fe4c8095f07f0de2f"
+            },
+            "playerRun": {
+              "$hikari.assetGuid": "a7efca400e0c52adde1707ac8bb7cf0f"
+            },
+            "playerWalk": {
+              "$hikari.assetGuid": "d5f29b57ab73c90df88658d933fc2f86"
+            },
+            "win": {
+              "$hikari.assetGuid": "00660d9e5dec56c019a29577ecf97663"
+            }
+          },
+          "type": "TD2_2.BattleSounds"
         }
       ],
       "editorLocked": false,

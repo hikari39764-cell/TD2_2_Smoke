@@ -1146,7 +1146,7 @@
 {"id":2,"name":"Shift.Leak","startSeconds":0.3253,"durationSeconds":2.6054},
 {"id":3,"name":"Shift.Fall","startSeconds":1.4859,"durationSeconds":0.1},
 {"id":4,"name":"Shift.Reach","startSeconds":4.2755,"durationSeconds":3.5519},
-{"id":15,"name":"Music","startSeconds":7.2,"durationSeconds":0.1},
+{"id":15,"name":"Music","startSeconds":6.87,"durationSeconds":0.1},
 {"id":5,"name":"Shift.Grab","startSeconds":7.8274,"durationSeconds":0.2924},
 {"id":6,"name":"Shift.Field","startSeconds":7.8274,"durationSeconds":1.5},
 {"id":7,"name":"Shift.Ignite","startSeconds":8.1198,"durationSeconds":1.2715},
@@ -1158,7 +1158,17 @@
 {"id":13,"name":"Shift.Slash","startSeconds":14.9672,"durationSeconds":0.54},
 {"id":17,"name":"Shift.Name","startSeconds":15.4,"durationSeconds":0.1},
 {"id":14,"name":"Shift.Settle","startSeconds":18.1767,"durationSeconds":0.1}]},{"type":"animation","id":1,"name":"Boss","enabled":true,"targetBinding":1,"restoreOnStop":false,"clips":[
-{"id":1,"clipName":"Shift_Fire","startSeconds":0.0,"durationSeconds":18.9333,"clipStartSeconds":0.0,"playRate":1.0,"loop":false,"maskRoot":"Hips","weight":1.0,"blendInSeconds":0.0,"blendOutSeconds":0.0}]}],"screenEffects":[
+{"id":1,"clipName":"Shift_Fire","startSeconds":0.0,"durationSeconds":18.9333,"clipStartSeconds":0.0,"playRate":1.0,"loop":false,"maskRoot":"Hips","weight":1.0,"blendInSeconds":0.0,"blendOutSeconds":0.0}]},{"type":"presentationCue","enabled":true,"clips":[
+{"id":1,"name":"反響する一撃","kind":"audio","startSeconds":0.0,"durationSeconds":3.06,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_blast.mp3","volume":1.0,"bus":"Se","spatial":false},
+{"id":2,"name":"不気味な風","kind":"audio","startSeconds":0.0,"durationSeconds":11.07,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_wind.mp3","volume":0.57,"bus":"Se","spatial":false,"sourceOffsetSeconds":1.284,"fadeOutSeconds":0.3},
+{"id":3,"name":"踏み込む_1","kind":"audio","startSeconds":1.38,"durationSeconds":1.25,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_stomp.mp3","volume":1.0,"bus":"Se","spatial":false},
+{"id":4,"name":"刀に火_前","kind":"audio","startSeconds":7.456,"durationSeconds":3.58,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_blade_fire.mp3","volume":1.0,"bus":"Se","spatial":false},
+{"id":5,"name":"刀に火_後","kind":"audio","startSeconds":8.553,"durationSeconds":5.45,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_blade_fire.mp3","volume":1.0,"bus":"Se","spatial":false,"sourceOffsetSeconds":3.581},
+{"id":6,"name":"振り","kind":"audio","startSeconds":10.865,"durationSeconds":1.45,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_sword_swing.mp3","volume":1.0,"bus":"Se","spatial":false},
+{"id":7,"name":"突進_遅く","kind":"audio","startSeconds":12.317,"durationSeconds":5.3,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_dash.mp3","volume":1.0,"bus":"Se","spatial":false,"pitch":0.6},
+{"id":8,"name":"地響き","kind":"audio","startSeconds":12.82,"durationSeconds":4.91,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_rumble.mp3","volume":1.0,"bus":"Se","spatial":false,"fadeOutSeconds":0.3},
+{"id":9,"name":"踏み込む_2","kind":"audio","startSeconds":15.056,"durationSeconds":1.25,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_stomp.mp3","volume":1.0,"bus":"Se","spatial":false},
+{"id":10,"name":"遠くの大きな衝撃","kind":"audio","startSeconds":15.158,"durationSeconds":3.0,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_impact.mp3","volume":1.0,"bus":"Se","spatial":false,"fadeOutSeconds":0.8}]}],"screenEffects":[
 {"id":1,"name":"中招：径向模糊","kind":13,"enabled":true,"start":0.1753,"duration":0.34,"fadeIn":0.02,"fadeOut":0.3,"amount":0.11,"weight":1.0,"color":[1,1,1]},
 {"id":2,"name":"中招：色差","kind":11,"enabled":true,"start":0.1753,"duration":0.4,"fadeIn":0.02,"fadeOut":0.36,"amount":28.0,"weight":1.0,"color":[1,1,1]},
 {"id":3,"name":"瘫下：径向模糊","kind":13,"enabled":true,"start":1.4859,"duration":0.22,"fadeIn":0.02,"fadeOut":0.2,"amount":0.045,"weight":1.0,"color":[1,1,1]},

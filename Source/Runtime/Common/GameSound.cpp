@@ -3,6 +3,7 @@
 #include "ComponentLookup.h"
 #include "../Flow/FlowCutscene.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 
@@ -16,6 +17,8 @@ bool Silenced() { return FlowCutscene::Playing(); }
 struct Picked {
     const HIKARI::Sound* sound = nullptr;
     float volume = 0.0f;
+    // 一度鳴らしたら、同じ音を次に鳴らすまでの間 (秒。0 なら kSameSoundGapSeconds だけ)。
+    float gapSeconds = 0.0f;
 };
 
 Picked Pick(const BattleSounds& s, Se se) {
@@ -52,6 +55,15 @@ Picked Pick(const BattleSounds& s, Se se) {
         return s.playerMinorHit.IsSet() ? Picked{&s.playerMinorHit, s.playerMinorHitVolume}
                                         : Picked{&s.playerHit, s.playerHitVolume};
     case Se::GourdDryFire: return {&s.gourdDryFire, s.gourdDryFireVolume};
+    case Se::PlayerFall: return {&s.playerFall, s.playerFallVolume};
+    case Se::BossMoan: return {&s.bossMoan, s.bossMoanVolume, s.bossMoanGapSeconds};
+    case Se::BossBombardmentShot: return {&s.bossBombardmentShot, s.bossBombardmentShotVolume};
+    case Se::BossBombardmentImpact: return {&s.bossBombardmentImpact, s.bossBombardmentImpactVolume};
+    case Se::BossFireballLargeFall: return {&s.bossFireballLargeFall, s.bossFireballLargeFallVolume};
+    case Se::BossFireballLargeImpact:
+        return s.bossFireballLargeImpact.IsSet() ? Picked{&s.bossFireballLargeImpact, s.bossFireballLargeImpactVolume}
+                                                 : Picked{&s.bossSmokeBurst, s.bossSmokeBurstVolume};
+    case Se::BossFireballMediumImpact: return {&s.bossFireballMediumImpact, s.bossFireballMediumImpactVolume};
     }
     return {};
 }
@@ -60,36 +72,39 @@ Picked Pick(const BattleSounds& s, Se se) {
 constexpr double kSameSoundGapSeconds = 0.03;
 std::array<std::chrono::steady_clock::time_point, static_cast<size_t>(Se::Count)> lastPlayed{};
 
-bool TooSoon(Se se) {
+bool TooSoon(Se se, float gapSeconds) {
     const auto now = std::chrono::steady_clock::now();
     auto& last = lastPlayed[static_cast<size_t>(se)];
-    if (last.time_since_epoch().count() != 0 &&
-        std::chrono::duration<double>(now - last).count() < kSameSoundGapSeconds)
+    if (last.time_since_epoch().count() != 0 && std::chrono::duration<double>(now - last).count() <
+                                                    std::max(kSameSoundGapSeconds, static_cast<double>(gapSeconds)))
         return true;
     last = now;
     return false;
 }
 
-// 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ（重ねない間は見ない）。
+// 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。checkGap なら、重ねない間も見る。
 template <class PlayFn>
-void PlayPicked(Se se, PlayFn&& play) {
+void PlayPicked(Se se, bool checkGap, PlayFn&& play) {
     bool done = false;
     ComponentLookup::ForEachGame<BattleSounds>([&](HIKARI::ObjectView, BattleSounds& sounds) {
         if (done)
             return;
         done = true;
         const Picked picked = Pick(sounds, se);
-        if (picked.sound != nullptr && picked.sound->IsSet() && picked.volume > 0.0f)
-            play(*picked.sound, picked.volume);
+        if (picked.sound == nullptr || !picked.sound->IsSet() || picked.volume <= 0.0f)
+            return;
+        if (checkGap && TooSoon(se, picked.gapSeconds))
+            return;
+        play(*picked.sound, picked.volume);
     });
 }
 
 // 場面の最初の BattleSounds から se の音を選び、鳴らせるなら play を呼ぶ。
 template <class PlayFn>
 void PlayFirst(Se se, PlayFn&& play) {
-    if (static_cast<size_t>(se) >= lastPlayed.size() || Silenced() || TooSoon(se))
+    if (static_cast<size_t>(se) >= lastPlayed.size() || Silenced())
         return;
-    PlayPicked(se, play);
+    PlayPicked(se, true, play);
 }
 
 struct HeldVoice {
@@ -115,7 +130,7 @@ void GameSound::Keep(Hold hold, Se se, bool on) {
     if (!on || (voice.active && voice.handle.IsPlaying()))
         return;
     voice.active = false;
-    PlayPicked(se, [&](const HIKARI::Sound& sound, float volume) {
+    PlayPicked(se, false, [&](const HIKARI::Sound& sound, float volume) {
         voice.handle = HIKARI::Audio::Play(sound, volume);
         voice.se = se;
         voice.active = true;
