@@ -440,6 +440,12 @@
             "endingSequence": {
               "$hikari.assetGuid": "4f928c3df6dbed6e51962b760f8bf639"
             },
+            "endingShotBurstEffect": {
+              "$hikari.assetGuid": "b3688f5fbb511bd05881590a5f0affff"
+            },
+            "endingShotEffect": {
+              "$hikari.assetGuid": "a6e0cf345b7b7cba151e38f67cef3c29"
+            },
             "endingStageObject": {
               "$hikariRef": "SceneObject",
               "id": 995
@@ -2429,6 +2435,9 @@
         {
           "id": 1,
           "properties": {
+            "islandMusic": {
+              "$hikari.assetGuid": "4b989af02b5f5531e6bfdde8f7d76fd3"
+            },
             "stageOneMusic": {
               "$hikari.assetGuid": "20fc9dca261747529ee8cc4ca358b323"
             },
@@ -2440,6 +2449,16 @@
             }
           },
           "type": "TD2_2.BattleMusic"
+        },
+        {
+          "id": 2,
+          "properties": {
+            "endFadeSeconds": 3.0,
+            "fadeInSeconds": 3.0,
+            "soundPath": "Assets/Audio/amb_sky_island_wind.wav",
+            "volume": 1.0
+          },
+          "type": "TD2_2.AmbientSound"
         }
       ],
       "editorLocked": false,
