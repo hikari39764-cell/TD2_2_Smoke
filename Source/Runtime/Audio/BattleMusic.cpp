@@ -6,7 +6,9 @@
 
 #include "../Boss/BossParams.h"
 #include "../Common/GameLog.h"
+#include "../Common/SessionMemory.h"
 #include "../Flow/FlowComponent.h"
+#include "../Opening/OpeningRules.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -165,6 +167,26 @@ void FadeOutRequested(BattleMusic& music) {
                              HIKARI::Time::Now(), static_cast<double>(fade));
 }
 
+// 開幕の演出を待っているか（タイトルの頼みを開幕がまだ読んでいない・演出が流れている）。
+bool OpeningHolds() {
+    const SessionMemory* memory = CurrentSessionMemory();
+    return (memory != nullptr && memory->openingPending) || OpeningRules::Blocking();
+}
+
+// 空島の曲を無音から上げる（場面の始め・開幕の演出の「Music」・演出が済んだ・飛ばした所）。
+void StartIsland(BattleMusic& music) {
+    music.islandWaiting = false;
+    music.musicHandle = HIKARI::Audio::PlayMusic(music.islandMusic, music.islandFadeSeconds);
+    if (!music.musicHandle.IsPlaying()) {
+        GameLog::Warn("Audio", "[BattleMusic] 空島の曲を流せません");
+        return;
+    }
+    music.islandPlaying = true;
+    music.busySeconds = std::max(0.0f, music.islandFadeSeconds);
+    GameLog::InfoBounded<64>("Audio", "[BattleMusic] Island t=%.2f cue=%d", HIKARI::Time::Now(),
+                             static_cast<int>(music.islandCued));
+}
+
 } // namespace
 
 void FadeOutBattleMusic(float seconds) {
@@ -183,6 +205,7 @@ void LeaveBattleMusic(float seconds) {
             Stop(music, seconds);
         music.pendingStage = 0;
         music.outSeconds = -1.0f;
+        music.islandWaiting = false;
         music.ended = true;
         GameLog::InfoBounded<64>("Audio", "[BattleMusic] Leave t=%.2f", HIKARI::Time::Now());
     });
@@ -197,8 +220,19 @@ void CueBattleMusic() {
     });
 }
 
+void CueIslandMusic() {
+    HIKARI::ForEach<BattleMusic>([](HIKARI::Entity, BattleMusic& music) {
+        if (!music.islandWaiting || music.islandCued)
+            return;
+        music.islandCued = true;
+        GameLog::InfoBounded<64>("Audio", "[BattleMusic] IslandCue t=%.2f", HIKARI::Time::Now());
+    });
+}
+
 void BattleMusic::OnStart() {
     islandPlaying = false;
+    islandWaiting = false;
+    islandCued = false;
     playingStage = 0;
     pendingStage = 0;
     waitSeconds = 0.0f;
@@ -217,16 +251,10 @@ void BattleMusic::OnStart() {
     fadingHandle = {};
     fadeTotal = 0.0f;
     fadeElapsed = 0.0f;
-    if (!islandMusic.IsSet())
-        return;
-    musicHandle = HIKARI::Audio::PlayMusic(islandMusic, islandFadeSeconds);
-    if (!musicHandle.IsPlaying()) {
-        GameLog::Warn("Audio", "[BattleMusic] 空島の曲を流せません");
-        return;
-    }
-    islandPlaying = true;
-    busySeconds = std::max(0.0f, islandFadeSeconds);
-    GameLog::InfoBounded<64>("Audio", "[BattleMusic] Island t=%.2f", HIKARI::Time::Now());
+    // 空島の曲は最初の Update で上げる（開幕の演出がある時は「Music」まで待つ）。途中で上げても画が止まらないよう、
+    // 画が覆われている今のうちに読み込んでおく。
+    Preload(islandMusic, 0);
+    islandWaiting = islandMusic.IsSet();
 }
 
 void BattleMusic::Update(float) {
@@ -236,6 +264,9 @@ void BattleMusic::Update(float) {
     StepFade(*this, real);
     if (ended)
         return;
+    // 空島の曲：開幕の演出を待つ間は上げず、演出の「Music」（着地の後）か、演出が無い・済んだ・飛ばした所で上げる。
+    if (islandWaiting && (islandCued || !OpeningHolds()))
+        StartIsland(*this);
     busySeconds = std::max(0.0f, busySeconds - real);
     const int stateValue = HIKARI::Params::GetInt(kFightStateVariable, 0);
     // 前の場面の値が残っている間（この場面の流れがまだ値を出していない間）は読まない（場面の始めの tick で出す）。

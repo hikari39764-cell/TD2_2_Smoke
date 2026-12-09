@@ -17,6 +17,7 @@
 #include "../Common/SequenceBinding.h"
 #include "../Common/ComponentLookup.h"
 #include "../Common/FixedTick.h"
+#include "../Audio/BattleMusic.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
 #include "../Common/VectorMath.h"
@@ -38,7 +39,7 @@ constexpr int kHoldTicks = 2;
 constexpr float kResyncSeconds = 2.0f / FixedTick::kPerSecond;
 
 constexpr std::array<std::string_view, kOpeningCueCount> kCueNames{"Opening.FogEnd", "Opening.Punch", "Opening.Land",
-                                                                   "Opening.Burst"};
+                                                                   "Opening.Burst", "Music"};
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 constexpr std::string_view kSpeedPrefix = "Speed:";
 // クリップの区間の名前の、流す範囲（@始め-終わり）と回数（*回数）の印。
@@ -196,6 +197,7 @@ void ActCue(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Opening
             (void)VfxPlayback::PlayOneShot(world, opening.landEffect, at);
         state.landPushPending = opening.landPush > 0.0f;
         break;
+    case OpeningCue::Music: CueIslandMusic(); break;
     default: break;
     }
     std::snprintf(extra, sizeof(extra), "cue=%s t=%.3f at=(%.2f,%.2f,%.2f)", kCueNames[static_cast<size_t>(cue)].data(),

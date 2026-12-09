@@ -19,7 +19,7 @@ struct Opening : HIKARI::Component {
     NOTE("舞台（stageObject）は、演出を始めた時のプレイヤーの体の中心に、プレイヤーの向きで置き、その後は動かしません。"
          "演出の資産のカメラはこの舞台に付けます。表のプレイヤーの位置・回りは舞台の空間です。資産のイベント区間："
          "PlayerAnim.<クリップ>（@始め-終わり、*回数も書けます）、Speed:<量>、Opening.FogEnd・Opening.Punch・"
-         "Opening.Land、Focus:・Blur:（レンズ）。")
+         "Opening.Land、Music（空島の曲を上げ始める所。着地の後）、Focus:・Blur:（レンズ）。")
     FIELD(HIKARI::Sequence, sequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をしない）")
     FIELD(HIKARI::Entity, stageObject, {}, "舞台の物体（始めた時に置く。資産のカメラはこれに付く。空なら演出をしない）")
     FIELD(std::string, tracksFile, "Opening/opening_tracks.csv",

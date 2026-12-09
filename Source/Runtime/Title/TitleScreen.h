@@ -121,8 +121,12 @@ struct TitleScreen : HIKARI::Component {
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
 
     FIELD(HIKARI::Sound, music, {}, "タイトルで流す曲（空なら流さない）", HIKARI::Group("音"))
-    FIELD(float, musicFadeSeconds, 2.0f, "…曲が上がるまでの時間 (秒。はじめる・やめるの後は、覆いきるまでで消える)",
+    FIELD(float, musicFadeSeconds, 2.0f, "…曲が上がるまでの時間 (秒。やめるの後は、覆いきるまでで消える)",
           HIKARI::Range(0.0f, 10.0f), HIKARI::Step(0.1f))
+    FIELD(float, startMusicOutSeconds, 1.5f,
+          "はじめるの後、煙で覆いきってから曲が消えきるまで (秒。その間は覆ったまま待ち、消えきってから場面を移る。"
+          "次の場面の空島の曲は、チュートリアルからは開幕の着地の後、ボス戦からは場面の始めに上がる)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.1f))
 
     void OnStart() override;
     void Update(float dt) override;
@@ -139,6 +143,7 @@ struct TitleScreen : HIKARI::Component {
     float leaveTime = 0.0f; // 押してから
     bool navigateHeld = false;
     bool left = false;
+    HIKARI::Audio::Handle musicHandle{}; // 流している曲（自分で音量を下げて消す）
 };
 
 } // namespace Project_TD2_2
