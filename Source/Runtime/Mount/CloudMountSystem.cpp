@@ -12,6 +12,7 @@
 #include "../Common/GameSession.h"
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
+#include "../Flow/ShowSkip.h"
 #include "../Player/Feedback.h"
 #include "../Player/FeedbackCamera.h"
 #include "../Common/PlayerMotion.h"
@@ -465,7 +466,8 @@ void CloudMountSystem::Update(HIKARI::WorldView& world, const HIKARI::FrameConte
         const auto move = ReadAction(input, "Gameplay.Move");
         mount.input.strafe = std::isfinite(move.x) ? move.x : 0.0f;
         mount.input.forward = std::isfinite(move.y) ? move.y : 0.0f;
-        mount.input.ascend = ReadAction(input, "Gameplay.Jump").down != 0u;
+        // 演出を飛ばした長押しは、離すまで上昇に使わない。
+        mount.input.ascend = ReadAction(input, "Gameplay.Jump").down != 0u && !ShowSkipRules::Swallowing();
         mount.input.descend = ReadAction(input, "Gameplay.Descend").down != 0u;
         mount.input.boost = ReadAction(input, "Gameplay.Sprint").down != 0u;
         if (held)

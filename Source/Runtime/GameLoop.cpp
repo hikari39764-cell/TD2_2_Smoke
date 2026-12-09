@@ -12,6 +12,7 @@
 #include "Flow/FlowComponent.h"
 #include "Flow/FlowSystem.h"
 #include "Flow/RetryMenu.h"
+#include "Flow/ShowSkip.h"
 #include "Gourd/GourdFeedbackSystem.h"
 #include "Gourd/GourdShotSystem.h"
 #include "Gourd/GourdSystem.h"
@@ -51,7 +52,7 @@
 //            → AfterPhysics（Boss → Serpent → BurnField → PlayerDebug → Player → Gourd）
 // PostUpdate：Player → CloudMount → GourdShot → Gourd → Boss、Opening（プレイヤーの模型の根とクリップ）
 // LateUpdate：Flow (80) → Tutorial (95) → GameLoop (100) → 物理の姿勢補間 (120) → Boss (125) → Opening (126)
-//             → PlayerLook (140)
+//             → PlayerLook (140) → 演出を飛ばす札 (200) → やり直しの選び (205) → 設定画面 (210)
 // PreRender：GameLoop (100) → Boss (125) → Opening (126。流体) → BurnField (130)
 // Player の要求は固定 tick の最初に消す。CloudMount・GourdShot・Gourd が入れた要求を物理の前に Player が読む。
 // フレームでは、CloudMount が PostUpdate で出したカメラの要求を Player が LateUpdate で読む。
@@ -289,6 +290,15 @@ struct SettingsLoop : HIKARI::System {
     HIKARI_USES(SettingsMenu)
 
     void LateUpdate(float) override { SettingsMenuSystem::LateUpdate(); }
+};
+
+// 演出を飛ばす長押しの札。戦いの HUD・チュートリアルの字の後、負けた後の選び（205）の前に重ねる。
+struct ShowSkipLoop : HIKARI::System {
+    HIKARI_SYSTEM(ShowSkipLoop)
+    HIKARI_LATE_ORDER(200)
+    HIKARI_USES(ShowSkip)
+
+    void LateUpdate(float) override { ShowSkipSystem::LateUpdate(); }
 };
 
 // 負けた後のやり直しの選び。戦いの HUD（負けの画面の色）の後、設定画面の前に重ねる。

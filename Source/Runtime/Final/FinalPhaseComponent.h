@@ -189,8 +189,7 @@ struct FinalPhase : HIKARI::Component {
     static constexpr float finalCameraFocusDistance = 30.0f;
     FIELD(bool, finalRefillSmoke, true, "第 3 段階へ入る時に、ひょうたんの霧を満たす（追跡戦を満杯から始める）")
     static constexpr float finalWinDelaySeconds = 1.2f; // 追跡戦：大蛇の頭に追い付いてから、撃破にするまでの秒
-    FIELD(bool, finalSkippable, true, "飛ばせる")
-    FIELD(std::string, finalSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
+    FIELD(bool, finalSkippable, true, "飛ばせる（跳ぶ入力の長押し。入力と長さは場面の「演出を飛ばす」）")
     FIELD(bool, finalGloomEnabled, true,
           "島の上の戦いの間、場を暗くし、低い所に黒い煙を立ち込めさせる（色調整の置き換えと、場の霞の箱）",
           HIKARI::Group("島の上の戦いの暗さ"),

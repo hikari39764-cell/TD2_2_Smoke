@@ -491,8 +491,8 @@ void SettingsMenuSystem::LateUpdate() {
         }
         if (!menu.open) {
             // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
-            // 飛ばせる演出の間は開かない（同じ入力が演出を飛ばすのに使われる）。負けた後のやり直しの選びが出ている間も
-            // 開かない。
+            // プレイヤーを止めて流す演出の間は開かない（演出は跳ぶ入力の長押しで飛ばす）。負けた後のやり直しの選びが
+            // 出ている間も開かない。
             const bool pressed = !menu.onTitle && HIKARI::Input::Pressed("Gameplay.Menu") &&
                                  !HIKARI::Input::Down("Gameplay.Sprint") && !FlowCutscene::Playing() &&
                                  !RetryMenuRules::Shown();

@@ -26,8 +26,7 @@ struct Opening : HIKARI::Component {
           "動きの表（Data/ からの場所。60 Hz、t,px,py,pz,qx,qy,qz,qw。舞台の空間のプレイヤーの体の中心と回り）")
     static constexpr float playbackRate = 1.0f;  // 資産を流す速さ（1 で等速）
     static constexpr float settleSeconds = 0.9f; // 渡し：最後のカメラからゲームのカメラへ混ぜる長さ (秒)
-    FIELD(bool, skippable, true, "飛ばせる")
-    FIELD(std::string, skipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
+    FIELD(bool, skippable, true, "飛ばせる（跳ぶ入力の長押し。入力と長さは場面の「演出を飛ばす」）")
 
     FIELD(HIKARI::Color, coverColor, (HIKARI::Color{0.92f, 0.90f, 0.87f, 1.0f}),
           "覆い：場面の始めに画面を覆う色（タイトルの leaveColor と同じにする）", HIKARI::Group("覆い", false))

@@ -18,6 +18,7 @@
 #include "../Final/FinalPhaseLens.h"
 #include "../Final/FinalPhaseRules.h"
 #include "../Final/FinalShowCamera.h"
+#include "../Flow/ShowSkip.h"
 #include "../Mount/CloudMountSpeedFx.h"
 #include "../Player/Player.h"
 #include "../Player/PlayerLook.h"
@@ -222,9 +223,8 @@ void UpdateOne(HIKARI::WorldView& world, Opening& opening, const HIKARI::FrameCo
     OpeningState& state = opening.state;
     if (!state.pending || state.beat == OpeningBeat::None || state.beat == OpeningBeat::Failed)
         return;
-    // 飛ばす入力を覚える（固定 tick の規則が使う）。
-    if (OpeningRules::HoldsPlayer(opening) && opening.skippable && !opening.skipAction.empty() &&
-        GameSession::ReadAction(world.GetInput(), opening.skipAction).pressed)
+    // 飛ばす入力（跳ぶ入力の長押し）を覚える（固定 tick の規則が使う）。
+    if (OpeningRules::HoldsPlayer(opening) && opening.skippable && ShowSkipRules::Ask(world, frame, SkipShow::Opening))
         state.skipRequested = true;
     const float dt = std::max(0.0f, frame.gameDt);
     const float rate = Rate(opening);

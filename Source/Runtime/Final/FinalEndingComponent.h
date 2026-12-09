@@ -63,8 +63,7 @@ struct FinalEnding : HIKARI::Component {
     static constexpr float endingCameraTakeoverMaxAngle = 70.0f;
     static constexpr float endingPlaybackRate = 1.0f;  // 資産を流す速さ（1 で等速）
     static constexpr float endingSettleSeconds = 1.4f; // 渡し：最後のカメラからゲームのカメラへ混ぜる長さ (秒)
-    FIELD(bool, endingSkippable, true, "飛ばせる")
-    FIELD(std::string, endingSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
+    FIELD(bool, endingSkippable, true, "飛ばせる（跳ぶ入力の長押し。入力と長さは場面の「演出を飛ばす」）")
     // レンズ：演技の間の上下の黒帯の横縦比（0 で出さない。2.39 が映画の横長）
     // ピントの距離・ぼかしの強さ・動きのぼかしの強い所は、演出の資産のイベント区間（Focus:…・Blur:…）
     // でカットごとに決めています。ここは、全体に掛かる倍率と、既定の値です。
