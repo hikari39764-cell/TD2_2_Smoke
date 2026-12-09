@@ -36,8 +36,9 @@ PlayerRef FindPlayer() {
 
 void LogTarget(const char* what, HIKARI::ObjectView object, const TutorialTarget& target, uint64_t tick) {
     const std::string_view name = object.GetName();
-    GameLog::InfoBounded<160>("Tutorial", "Target%s %.*s hits=%d tick=%llu", what, static_cast<int>(name.size()),
-                              name.data(), target.hits, static_cast<unsigned long long>(tick));
+    GameLog::InfoBounded<160>("Tutorial", "Target%s %.*s hits=%d tick=%llu fireHits=%d", what,
+                              static_cast<int>(name.size()), name.data(), target.hits,
+                              static_cast<unsigned long long>(tick), target.fireHits);
 }
 
 // 当たった数を数え、減った HP を満たし、当てた側から見て奥へ揺らし始める。
@@ -48,11 +49,14 @@ void CountHits(HIKARI::ObjectView object, TutorialTarget& target, const PlayerRe
         return;
     if (!target.started) {
         target.seenHitCount = damageable->hitCount;
+        target.seenFireHitCount = damageable->fireHitCount;
         return;
     }
     if (damageable->hitCount != target.seenHitCount) {
         target.hits += static_cast<int>(damageable->hitCount - target.seenHitCount);
         target.seenHitCount = damageable->hitCount;
+        target.fireHits += static_cast<int>(damageable->fireHitCount - target.seenFireHitCount);
+        target.seenFireHitCount = damageable->fireHitCount;
         const HIKARI::GameProjectFloat3 from = player.player != nullptr ? player.position : position;
         const HIKARI::GameProjectFloat3 axis =
             TutorialTargetRules::WobbleAxis(from, position, HIKARI::GameProjectFloat3{1.0f, 0.0f, 0.0f});

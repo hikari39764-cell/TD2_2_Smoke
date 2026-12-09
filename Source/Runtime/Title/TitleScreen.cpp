@@ -168,6 +168,19 @@ bool ControlRanking(const TitleScreen& title, const RankingBoard& board) {
 // 始め方を選んだ：Play の覚え書きを初めからにして、次の場面に始め方を頼み、煙を広げる効果を 1 度出す。
 // チュートリアルからは開幕の演出を頼む。ボス戦からは、チュートリアルを終えたことにして（開幕の演出も流れない）、
 // ボスの島の戻り場所へ移すことを頼む（TutorialFlowSystem が読む）。
+// 流している曲の音量を level（1 はそのまま、0 で止める）にする。エンジンの StopMusic に消える長さを渡しても、次の曲が
+// 無いとすぐ止まるので、手綱の音量を自分で下げていく。
+void FadeMusic(TitleScreen& title, float level) {
+    if (!title.musicHandle.IsPlaying())
+        return;
+    if (level > 0.0f) {
+        title.musicHandle.SetVolume(level * level);
+        return;
+    }
+    title.musicHandle.Stop();
+    title.musicHandle = {};
+}
+
 void BeginStart(const TitleScreen& title) {
     if (SessionMemory* memory = CurrentSessionMemory()) {
         *memory = SessionMemory{};
@@ -208,12 +221,19 @@ void TitleScreen::OnStart() {
     navigateHeld = false;
     left = false;
     SetUiInput(true);
-    if (music.IsSet() && !HIKARI::Audio::PlayMusic(music, musicFadeSeconds).IsPlaying())
-        GameLog::Warn("Title", "[TitleScreen] 曲を流せません");
+    musicHandle = {};
+    if (music.IsSet()) {
+        musicHandle = HIKARI::Audio::PlayMusic(music, musicFadeSeconds);
+        if (!musicHandle.IsPlaying())
+            GameLog::Warn("Title", "[TitleScreen] 曲を流せません");
+    }
     GameLog::Info("Title", "Start");
 }
 
-void TitleScreen::OnDestroy() { SetUiInput(false); }
+void TitleScreen::OnDestroy() {
+    SetUiInput(false);
+    FadeMusic(*this, 0.0f);
+}
 
 void TitleScreen::Update(float dt) {
     SpriteFont* font = Get<SpriteFont>();
@@ -285,8 +305,7 @@ void TitleScreen::Update(float dt) {
                 selected = pressed;
                 chosen = kStartButton;
                 fromBoss = pressed == kBossButton;
-                // 画面を覆っていく間に曲も消す。
-                HIKARI::Audio::StopMusic(startLeaveSeconds);
+                // 曲は煙で覆いきってから消す（Update の終わり）。
                 BeginStart(*this);
             }
         } else if (pressed >= 0) {
@@ -310,7 +329,6 @@ void TitleScreen::Update(float dt) {
                     settings->openRequested = true;
             } else {
                 chosen = kQuitButton;
-                HIKARI::Audio::StopMusic(fadeOutSeconds);
             }
         }
     } else if (chosen >= 0) {
@@ -392,7 +410,14 @@ void TitleScreen::Update(float dt) {
         if (smooth > 0.0f)
             Cover(*font, Faded(leaveColor, smooth));
     }
-    if (chosen < 0 || left || fadeOut < 1.0f)
+    // 曲：やめるは黒で覆っていく間に、はじめるは煙で覆いきってから startMusicOutSeconds で消し、消えきるまで覆ったまま
+    // 待つ。
+    float musicLeft = 0.0f;
+    if (chosen >= 0 && !left) {
+        musicLeft = starting ? 1.0f - Ramp(leaveTime - startLeaveSeconds, startMusicOutSeconds) : 1.0f - fadeOut;
+        FadeMusic(*this, musicLeft);
+    }
+    if (chosen < 0 || left || fadeOut < 1.0f || musicLeft > 0.0f)
         return;
     left = true;
     SetUiInput(false);

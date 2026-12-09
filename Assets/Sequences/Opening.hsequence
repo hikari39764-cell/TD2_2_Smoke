@@ -564,13 +564,16 @@
 {"id":19,"name":"PlayerAnim.LandHard@0-0.05","startSeconds":4.8133,"durationSeconds":0.12},
 {"id":20,"name":"PlayerAnim.LandHard@0.05-0.21","startSeconds":4.9333,"durationSeconds":0.42},
 {"id":21,"name":"Opening.Land","startSeconds":4.9333,"durationSeconds":0.1},
+{"id":29,"name":"Music","startSeconds":5.55,"durationSeconds":0.1},
 {"id":22,"name":"Blur:150:14","startSeconds":4.9333,"durationSeconds":4.05},
 {"id":23,"name":"Focus:4.7:4.7:0.9","startSeconds":4.9833,"durationSeconds":0.57},
 {"id":24,"name":"PlayerAnim.LandHard@0.21-0.47","startSeconds":5.3533,"durationSeconds":1.33},
 {"id":25,"name":"Focus:5.4:5.4:0.8","startSeconds":5.5533,"durationSeconds":1.43},
 {"id":26,"name":"PlayerAnim.LandHard@0.47-1","startSeconds":6.6833,"durationSeconds":1.55},
 {"id":27,"name":"Focus:4.0:5.8:1.0","startSeconds":6.9833,"durationSeconds":0.9},
-{"id":28,"name":"Focus:5.8:190:0.8","startSeconds":7.8833,"durationSeconds":0.9}]}],"screenEffects":[
+{"id":28,"name":"Focus:5.8:190:0.8","startSeconds":7.8833,"durationSeconds":0.9}]},{"type":"presentationCue","enabled":true,"clips":[
+{"id":1,"name":"雲を抜ける","kind":"audio","startSeconds":1.245,"durationSeconds":5.1,"targetBinding":0,"soundPath":"Assets/Audio/Opening/開幕_雲を抜ける.wav","volume":1.0,"bus":"Se","spatial":false},
+{"id":2,"name":"着地","kind":"audio","startSeconds":4.651,"durationSeconds":3.76,"targetBinding":0,"soundPath":"Assets/Audio/Opening/開幕_着地.wav","volume":1.0,"bus":"Se","spatial":false}]}],"screenEffects":[
 {"id":1,"name":"全片：暗角","kind":6,"enabled":true,"start":0.0,"duration":8.3833,"fadeIn":0.6,"fadeOut":0.6,"amount":0.26,"weight":1.0,"color":[1,1,1]},
 {"id":2,"name":"雾中：褪色","kind":3,"enabled":true,"start":0.0,"duration":2.65,"fadeIn":0.0,"fadeOut":0.12,"amount":0.8,"weight":1.0,"color":[1,1,1]},
 {"id":3,"name":"擦过：径向模糊","kind":13,"enabled":true,"start":1.97,"duration":0.5,"fadeIn":0.03,"fadeOut":0.4,"amount":0.13,"weight":1.0,"color":[1,1,1]},

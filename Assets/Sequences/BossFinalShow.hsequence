@@ -2178,6 +2178,7 @@
 {"id":16,"name":"Blur:340:56","startSeconds":4.8,"durationSeconds":0.7},
 {"id":17,"name":"Focus:23.93:41.27:0.55","startSeconds":5.472,"durationSeconds":0.711},
 {"id":18,"name":"Final.Gone","startSeconds":5.983,"durationSeconds":0.1},
+{"id":72,"name":"MusicOut","startSeconds":5.983,"durationSeconds":3.6},
 {"id":19,"name":"PlayerAnim.Sheathe","startSeconds":6.183,"durationSeconds":2.042},
 {"id":20,"name":"Focus:6.49:4.50:0.85","startSeconds":6.183,"durationSeconds":2.167},
 {"id":21,"name":"PlayerAnim.Idle","startSeconds":8.225,"durationSeconds":5.0},
@@ -2228,7 +2229,14 @@
 {"id":65,"name":"Focus:5.22:5.36:0.60","startSeconds":44.2372,"durationSeconds":0.52},
 {"id":66,"name":"Final.Mount","startSeconds":44.2572,"durationSeconds":0.1},
 {"id":67,"name":"Focus:5.36:245.20:0.50","startSeconds":44.7572,"durationSeconds":0.41},
-{"id":68,"name":"Final.Settle","startSeconds":45.1672,"durationSeconds":0.1}]}],"screenEffects":[
+{"id":68,"name":"Final.Settle","startSeconds":45.1672,"durationSeconds":0.1},
+{"id":70,"name":"Duck.Music:-8:0.15:1.3","startSeconds":14.05,"durationSeconds":6.25},
+{"id":71,"name":"Duck.Music:-7:0.1:0.8","startSeconds":24.55,"durationSeconds":2.55}]},{"type":"presentationCue","enabled":true,"clips":[
+{"id":5,"name":"黒い煙の噴き出し","kind":"audio","startSeconds":9.6,"durationSeconds":7.4,"targetBinding":0,"soundPath":"Assets/Audio/BossFinal/第三段階_黒い煙の噴き出し.wav","vfxAsset":"","volume":1.0,"bus":"Se","spatial":false,"maximumInstances":8,"priority":0,"minimumDistance":1.0,"maximumDistance":30.0,"fadeInSeconds":0.05,"fadeOutSeconds":0.4},
+{"id":1,"name":"雷の環境音_1","kind":"audio","startSeconds":9.95,"durationSeconds":7.2,"targetBinding":0,"soundPath":"Assets/Audio/BossFinal/第三段階_雷の環境音.wav","vfxAsset":"","volume":0.7,"bus":"Se","spatial":false,"maximumInstances":8,"priority":0,"minimumDistance":1.0,"maximumDistance":30.0,"fadeInSeconds":1.5,"fadeOutSeconds":0.4},
+{"id":2,"name":"咆哮","kind":"audio","startSeconds":14.13,"durationSeconds":3.47,"targetBinding":0,"soundPath":"Assets/Audio/BossFinal/第三段階_咆哮.wav","vfxAsset":"","volume":1.0,"bus":"Se","spatial":false,"maximumInstances":8,"priority":0,"minimumDistance":1.0,"maximumDistance":30.0,"fadeOutSeconds":0.8},
+{"id":3,"name":"落雷","kind":"audio","startSeconds":17.63,"durationSeconds":6.92,"targetBinding":0,"soundPath":"Assets/Audio/BossFinal/第三段階_落雷.wav","vfxAsset":"","volume":1.0,"bus":"Se","spatial":false,"maximumInstances":8,"priority":0,"minimumDistance":1.0,"maximumDistance":30.0,"fadeOutSeconds":1.2},
+{"id":4,"name":"雷の環境音_2","kind":"audio","startSeconds":19.0,"durationSeconds":5.55,"targetBinding":0,"soundPath":"Assets/Audio/BossFinal/第三段階_雷の環境音.wav","vfxAsset":"","volume":1.0,"bus":"Se","spatial":false,"maximumInstances":8,"priority":0,"minimumDistance":1.0,"maximumDistance":30.0,"sourceOffsetSeconds":8.6,"fadeInSeconds":1.5,"fadeOutSeconds":1.0}]}],"screenEffects":[
 {"id":1,"name":"中招：径向模糊","kind":13,"enabled":true,"start":0.0,"duration":0.34,"fadeIn":0.02,"fadeOut":0.3,"amount":0.11,"weight":1.0,"color":[1,1,1]},
 {"id":2,"name":"中招：色差","kind":11,"enabled":true,"start":0.0,"duration":0.4,"fadeIn":0.02,"fadeOut":0.36,"amount":28.0,"weight":1.0,"color":[1,1,1]},
 {"id":3,"name":"对峙：暗角","kind":6,"enabled":true,"start":1.0,"duration":2.233,"fadeIn":0.6,"fadeOut":0.05,"amount":0.34,"weight":1.0,"color":[1,1,1]},

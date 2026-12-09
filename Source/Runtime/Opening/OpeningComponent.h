@@ -19,15 +19,14 @@ struct Opening : HIKARI::Component {
     NOTE("舞台（stageObject）は、演出を始めた時のプレイヤーの体の中心に、プレイヤーの向きで置き、その後は動かしません。"
          "演出の資産のカメラはこの舞台に付けます。表のプレイヤーの位置・回りは舞台の空間です。資産のイベント区間："
          "PlayerAnim.<クリップ>（@始め-終わり、*回数も書けます）、Speed:<量>、Opening.FogEnd・Opening.Punch・"
-         "Opening.Land、Focus:・Blur:（レンズ）。")
+         "Opening.Land、Music（空島の曲を上げ始める所。着地の後）、Focus:・Blur:（レンズ）。")
     FIELD(HIKARI::Sequence, sequence, {}, "演出の資産（カメラ・イベント区間。空なら演出をしない）")
     FIELD(HIKARI::Entity, stageObject, {}, "舞台の物体（始めた時に置く。資産のカメラはこれに付く。空なら演出をしない）")
     FIELD(std::string, tracksFile, "Opening/opening_tracks.csv",
           "動きの表（Data/ からの場所。60 Hz、t,px,py,pz,qx,qy,qz,qw。舞台の空間のプレイヤーの体の中心と回り）")
     static constexpr float playbackRate = 1.0f;  // 資産を流す速さ（1 で等速）
     static constexpr float settleSeconds = 0.9f; // 渡し：最後のカメラからゲームのカメラへ混ぜる長さ (秒)
-    FIELD(bool, skippable, true, "飛ばせる")
-    FIELD(std::string, skipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
+    FIELD(bool, skippable, true, "飛ばせる（跳ぶ入力の長押し。入力と長さは場面の「演出を飛ばす」）")
 
     FIELD(HIKARI::Color, coverColor, (HIKARI::Color{0.92f, 0.90f, 0.87f, 1.0f}),
           "覆い：場面の始めに画面を覆う色（タイトルの leaveColor と同じにする）", HIKARI::Group("覆い", false))

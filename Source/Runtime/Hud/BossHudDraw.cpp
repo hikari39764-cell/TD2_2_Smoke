@@ -30,6 +30,17 @@ constexpr float kFillCenter = 0.688f;
 
 float Step(float seconds, float dt) { return seconds > 0.0f ? dt / seconds : 1.0f; }
 
+// 条に見せる割合：実際の [0, lowReal] を条の [0, lowShown] へ、[lowReal, 1] を [lowShown, 1] へ、それぞれ直線で写す
+// （終わり際は実際より少なく見え、その手前は少し速く減って見える。満ちた時と空の時は実際と同じ）。
+float ShownRatio(const BossHud& hud, float ratio) {
+    const float real = std::clamp(hud.lowReal, 0.01f, 0.99f);
+    const float shown = std::clamp(hud.lowShown, 0.0f, 0.99f);
+    const float r = std::clamp(ratio, 0.0f, 1.0f);
+    if (r <= real)
+        return shown * (r / real);
+    return shown + (1.0f - shown) * ((r - real) / (1.0f - real));
+}
+
 float FillU(const BossHud& hud, float ratio) {
     return hud.fillStart + (hud.fillEnd - hud.fillStart) * std::clamp(ratio, 0.0f, 1.0f);
 }
@@ -76,7 +87,7 @@ void StepBar(BossHud& hud, const HudInput& input) {
     timing.shrinkSeconds = hud.trailShrinkSeconds;
     timing.growSeconds = 0.0f;
     timing.trailLeadsGrowth = false;
-    const float ratio = HudDraw::Ratio(input.bossHealth, input.bossMaxHealth);
+    const float ratio = ShownRatio(hud, HudDraw::Ratio(input.bossHealth, input.bossMaxHealth));
     HudBar::Step(hud.motion, std::min(ratio, limit), timing, input.dt);
 }
 

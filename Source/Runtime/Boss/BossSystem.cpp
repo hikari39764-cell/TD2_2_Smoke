@@ -50,6 +50,7 @@
 #include "../Final/FinalPhaseShow.h"
 #include "../Final/SerpentComponent.h"
 #include "../Final/FinalShowCamera.h"
+#include "../Flow/ShowSkip.h"
 #include "../Player/PlayerRules.h"
 
 namespace Project_TD2_2 {
@@ -227,7 +228,10 @@ void PublishFlags(const BossFrame& frame) {
             boss.shownBar = cut ? 0.0f : 1.0f;
         });
     }
-    boss.shownName = BossIntroRules::NameShown(intro) ? 1.0f : 0.0f;
+    // 名前の札：1 は登場の演出（第一形態の名前）、2 は変わり目の演出（第二形態の名前）。
+    boss.shownName = BossIntroRules::NameShown(intro)              ? 1.0f
+                     : BossPhaseShiftRules::NameShown(frame.shift) ? 2.0f
+                                                                   : 0.0f;
     boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
                                   FinalPhaseRules::Cinematic(frame.final) || FinalEndingRules::Cinematic(frame.ending)
                               ? 1.0f
@@ -405,27 +409,28 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (!boss.initialized)
             return;
         // 登場の演出（同じ物体の登場の部品）。
+        // 飛ばすのは、どの演出も跳ぶ入力の長押し（ShowSkipRules::Ask。押し続けて満ちたフレームに true）。
         BossIntro* intro = ComponentLookup::GameOnObject<BossIntro>(object);
-        if (BossIntroRules::Cinematic(intro) && !intro->introSkipAction.empty() &&
-            GameSession::ReadAction(world.GetInput(), intro->introSkipAction).pressed)
+        if (BossIntroRules::Cinematic(intro) && intro->introSkippable &&
+            ShowSkipRules::Ask(world, frame, SkipShow::Intro))
             intro->state.skipRequested = true;
         // フェーズの変わり目の演出（同じ物体の変わり目の演出の部品。項目で飛ばせなくできる）。
         BossPhaseShift* shift = ComponentLookup::GameOnObject<BossPhaseShift>(object);
-        if (BossPhaseShiftRules::Cinematic(shift) && shift->shiftSkippable && !shift->shiftSkipAction.empty() &&
-            GameSession::ReadAction(world.GetInput(), shift->shiftSkipAction).pressed)
+        if (BossPhaseShiftRules::Cinematic(shift) && shift->shiftSkippable &&
+            ShowSkipRules::Ask(world, frame, SkipShow::Shift))
             shift->state.skipRequested = true;
         // 第 3 段階の入りの演出（演技の間だけ。項目で飛ばせなくできる）。
         FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
-        if (FinalPhaseRules::Skippable(final) && final->finalSkippable && !final->finalSkipAction.empty() &&
-            GameSession::ReadAction(world.GetInput(), final->finalSkipAction).pressed)
+        if (FinalPhaseRules::Skippable(final) && final->finalSkippable &&
+            ShowSkipRules::Ask(world, frame, SkipShow::Final))
             final->state.skipRequested = true;
         // 第 3 段階の締めの演出：飛ばす入力を覚え、見た目の時計とこのフレームの舞台・プレイヤー・雲・ひょうたんを置く
         // （雲の見た目・プレイヤーの見た目が、このフレームのうちに読む）。
         FinalEnding* ending = ComponentLookup::GameOnObject<FinalEnding>(object);
         if (ending == nullptr)
             return;
-        if (FinalEndingRules::HoldsPlayer(ending) && ending->endingSkippable && !ending->endingSkipAction.empty() &&
-            GameSession::ReadAction(world.GetInput(), ending->endingSkipAction).pressed)
+        if (FinalEndingRules::HoldsPlayer(ending) && ending->endingSkippable &&
+            ShowSkipRules::Ask(world, frame, SkipShow::Ending))
             ending->state.skipRequested = true;
         FinalEndingShow::Update(world, *ending, frame);
     });

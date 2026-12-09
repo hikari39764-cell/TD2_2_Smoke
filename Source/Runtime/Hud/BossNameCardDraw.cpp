@@ -50,6 +50,7 @@ void Step(BossNameCard& card, const HudInput& input) {
             // 消えていく途中でもう一度出す時（巻き戻し）は、初めから現れ直す。
             card.seconds = 0.0f;
             card.hideClock = 0.0f;
+            card.stage = input.bossNameStage;
         }
         card.active = true;
         card.hiding = false;
@@ -71,7 +72,12 @@ void Step(BossNameCard& card, const HudInput& input) {
 
 bool Draw(BossNameCard& card, const HudInput& input) {
     Step(card, input);
-    if (!card.active || !card.nameImage.IsSet())
+    // 第二形態の名前は、絵が入っていればそちらを出す（消えていく間も、出始めに決めた名前のまま）。
+    const bool second = card.stage == 2 && card.secondNameImage.IsSet();
+    const HIKARI::Texture& nameImage = second ? card.secondNameImage : card.nameImage;
+    const HIKARI::Texture& subImage = second ? card.secondSubImage : card.subImage;
+    const float subWidth = second ? card.secondSubWidth : card.subWidth;
+    if (!card.active || !nameImage.IsSet())
         return card.active;
     const float t = card.seconds;
     const float out = card.hiding ? HudDraw::Ease(HudDraw::Progress(card.hideClock, 0.0f, card.hideSeconds)) : 0.0f;
@@ -87,16 +93,15 @@ bool Draw(BossNameCard& card, const HudInput& input) {
     const HudDraw::Box name =
         HudDraw::Scaled(Centered(card.centerX, card.nameCenterY + lift, card.nameWidth, card.nameHeight), scale,
                         card.centerX, card.nameCenterY + lift);
-    Revealed(card.nameImage, name, edge, soft, card.tint, alpha * HudDraw::Ease(reveal * 1.6f));
+    Revealed(nameImage, name, edge, soft, card.tint, alpha * HudDraw::Ease(reveal * 1.6f));
 
-    if (card.subImage.IsSet()) {
+    if (subImage.IsSet()) {
         const float sub = HudDraw::Progress(t, card.subDelay, card.subSeconds);
         const float rise = card.subRise * (1.0f - HudDraw::EaseOut(sub));
         const HudDraw::Box box =
-            HudDraw::Scaled(Centered(card.centerX, card.subCenterY + rise + lift, card.subWidth, card.subHeight), scale,
+            HudDraw::Scaled(Centered(card.centerX, card.subCenterY + rise + lift, subWidth, card.subHeight), scale,
                             card.centerX, card.nameCenterY + lift);
-        Slice(card.subImage, box, 0.0f, 1.0f, card.tint,
-              alpha * std::clamp(card.subAlpha, 0.0f, 1.0f) * HudDraw::Ease(sub));
+        Slice(subImage, box, 0.0f, 1.0f, card.tint, alpha * std::clamp(card.subAlpha, 0.0f, 1.0f) * HudDraw::Ease(sub));
     }
     return true;
 }

@@ -1142,6 +1142,7 @@
 {"time":3.6,"position":[1.2082,1.686,13.3276],"rotation":[0.004869,0.994792,0.086686,-0.053401],"fov":40.0,"near":0.1,"far":3000,"interpolation":"linear"},
 {"time":3.61667,"position":[1.2075,1.6871,13.3333],"rotation":[0.004857,0.994801,0.086615,-0.053348],"fov":40.0,"near":0.1,"far":3000,"interpolation":"linear"}]}}]},{"type":"event","clips":[
 {"id":1,"name":"Shift.Hit","startSeconds":0.1753,"durationSeconds":0.1},
+{"id":16,"name":"MusicOut","startSeconds":1.4859,"durationSeconds":5.0},
 {"id":2,"name":"Shift.Leak","startSeconds":0.3253,"durationSeconds":2.6054},
 {"id":3,"name":"Shift.Fall","startSeconds":1.4859,"durationSeconds":0.1},
 {"id":4,"name":"Shift.Reach","startSeconds":4.2755,"durationSeconds":3.5519},
@@ -1155,6 +1156,7 @@
 {"id":11,"name":"Shift.Wall","startSeconds":13.3033,"durationSeconds":1.7038},
 {"id":12,"name":"Shift.Charge","startSeconds":13.9442,"durationSeconds":0.7862},
 {"id":13,"name":"Shift.Slash","startSeconds":14.9672,"durationSeconds":0.54},
+{"id":17,"name":"Shift.Name","startSeconds":15.4,"durationSeconds":0.1},
 {"id":14,"name":"Shift.Settle","startSeconds":18.1767,"durationSeconds":0.1}]},{"type":"animation","id":1,"name":"Boss","enabled":true,"targetBinding":1,"restoreOnStop":false,"clips":[
 {"id":1,"clipName":"Shift_Fire","startSeconds":0.0,"durationSeconds":18.9333,"clipStartSeconds":0.0,"playRate":1.0,"loop":false,"maskRoot":"Hips","weight":1.0,"blendInSeconds":0.0,"blendOutSeconds":0.0}]},{"type":"presentationCue","enabled":true,"clips":[
 {"id":1,"name":"反響する一撃","kind":"audio","startSeconds":0.0,"durationSeconds":3.06,"targetBinding":0,"soundPath":"Assets/Audio/Se/se_boss_phase2_blast.mp3","volume":1.0,"bus":"Se","spatial":false},

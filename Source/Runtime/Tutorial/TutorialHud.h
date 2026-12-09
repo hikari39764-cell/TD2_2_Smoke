@@ -21,7 +21,9 @@ struct TutorialHud : HIKARI::Component {
     FIELD(std::string, absorbGoal, "[LT／右クリック　長押し]　煙を吸う", "課題 4：土の煙を吸う")
     FIELD(std::string, dodgeGoal, "[B／Space]　斬撃を回避", "課題 5：斬撃を回避")
     FIELD(std::string, swallowGoal, "[LT／右クリック　長押し]　斬撃を吸う", "課題 6：斬撃を吸う")
-    FIELD(std::string, healGoal, "[X／R]　回復", "課題 7：回復")
+    FIELD(std::string, fireSwallowGoal, "[LT／右クリック　長押し]　炎の斬撃を吸う", "課題 7：炎の斬撃を吸う（上の行）")
+    FIELD(std::string, fireShotGoal, "[RT／左クリック]　火弾を放つ", "課題 7：火弾を当てる（下の行）")
+    FIELD(std::string, healGoal, "[X／R]　回復", "課題 8：回復")
     FIELD(std::string, doneText, "門が開いた", "全部終わった時の文")
 
     static constexpr float centerX = 960.0f;       // 文の真ん中の横の位置 (px。画面は 1920 × 1080)

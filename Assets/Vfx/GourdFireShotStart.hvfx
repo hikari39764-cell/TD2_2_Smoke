@@ -293,7 +293,7 @@
           "maxSubsteps": 3,
           "multipleScattering": 0.800000011920929,
           "prewarmSeconds": 0.0,
-          "priority": 75,
+          "priority": 81,
           "relativeWind": 0.0,
           "resolution": 52,
           "scatteringColor": [

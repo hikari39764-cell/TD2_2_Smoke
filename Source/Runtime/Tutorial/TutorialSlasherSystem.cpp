@@ -60,8 +60,9 @@ Scene FindScene() {
 }
 
 void LogSlash(const char* what, const TutorialSlasher& slasher, uint64_t tick) {
-    GameLog::InfoBounded<160>("Tutorial", "Slash%s dodged=%d caught=%d struck=%d tick=%llu", what, slasher.dodged,
-                              slasher.caught, slasher.struck, static_cast<unsigned long long>(tick));
+    GameLog::InfoBounded<192>("Tutorial", "Slash%s dodged=%d caught=%d struck=%d tick=%llu fire=%d fireCaught=%d", what,
+                              slasher.dodged, slasher.caught, slasher.struck, static_cast<unsigned long long>(tick),
+                              static_cast<int>(slasher.fireSlashes), slasher.fireCaught);
 }
 
 void BeginFade(TutorialSlash& slash, float seconds) {
@@ -89,6 +90,7 @@ void Spawn(TutorialSlasher& slasher, Vec3 root, const Scene& scene, uint64_t tic
     slash.position = Add(root, Scale(direction, slasher.spawnForward));
     slash.position.y = scene.playerPosition.y + slasher.aimHeight;
     slash.previousPosition = slash.position;
+    slash.fire = slasher.fireSlashes;
     slash.seed = ++slasher.fired;
     *slot = slash;
     LogSlash("Fire", slasher, tick);
@@ -109,7 +111,7 @@ bool TryCatch(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& scene
     slash.pullTime = 0.0f;
     slash.bite = slasher.biteGlow;
     slash.velocity = {};
-    GourdRules::NotifyBite(*scene.gourd, 1, false, closest);
+    GourdRules::NotifyBite(*scene.gourd, 1, slash.fire, closest);
     return true;
 }
 
@@ -167,8 +169,13 @@ void StepPulled(TutorialSlasher& slasher, TutorialSlash& slash, const Scene& sce
     if (t < 1.0f)
         return;
     (void)GourdRules::AddSmoke(gourd, slasher.absorbSmoke);
-    GourdRules::NotifyCatch(gourd, 1, false, false);
+    GourdRules::NotifyCatch(gourd, 1, slash.fire, false);
     ++slasher.caught;
+    // 炎の斬撃を吸い取った：ボスの炎の刃と同じく、ヒョウタンが火弾になる。
+    if (slash.fire) {
+        GourdRules::NotifyFireCatch(gourd, 1);
+        ++slasher.fireCaught;
+    }
     BeginFade(slash, slasher.fadeSeconds);
     LogSlash("Catch", slasher, tick);
 }
@@ -345,8 +352,14 @@ void StopEffect(HIKARI::WorldView& world, TutorialSlash& slash) {
     slash.handle = {};
 }
 
+// 斬撃のエフェクト：炎の斬撃は炎の刃（空なら煙の斬撃と同じ）。
+const HIKARI::VfxAsset& EffectOf(const TutorialSlasher& slasher, const TutorialSlash& slash) {
+    return slash.fire && slasher.fireSlashEffect.IsSet() ? slasher.fireSlashEffect : slasher.slashEffect;
+}
+
 void ShowSlash(HIKARI::WorldView& world, const TutorialSlasher& slasher, TutorialSlash& slash, float alpha) {
-    if (slash.phase == Phase::Idle || !slasher.slashEffect.IsSet()) {
+    const HIKARI::VfxAsset& effect = EffectOf(slasher, slash);
+    if (slash.phase == Phase::Idle || !effect.IsSet()) {
         StopEffect(world, slash);
         return;
     }
@@ -370,11 +383,11 @@ void ShowSlash(HIKARI::WorldView& world, const TutorialSlasher& slasher, Tutoria
     VfxParameters::SetFloat(parameters, kGlowInput, slash.glow * (1.0f + slash.bite));
     VfxParameters::SetColorAlpha(parameters, kFaceInput, {face, face, face}, face);
     if (slash.handle.IsValid()) {
-        (void)VfxPlayback::PlayOrUpdate(world, slash.handle, slasher.slashEffect, transform, parameters);
+        (void)VfxPlayback::PlayOrUpdate(world, slash.handle, effect, transform, parameters);
         return;
     }
     HIKARI::GameProjectVfxPlayRequest play{};
-    play.asset = VfxPlayback::Reference(slasher.slashEffect);
+    play.asset = VfxPlayback::Reference(effect);
     play.transform = transform;
     play.randomSeed = slash.seed;
     play.parameters = parameters;

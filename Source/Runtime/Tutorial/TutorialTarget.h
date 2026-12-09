@@ -21,8 +21,9 @@ struct TutorialTarget : HIKARI::Component {
     static constexpr float wobbleFrequency = 2.2f; // 揺れの速さ (往復/秒)
     static constexpr float wobbleDamping = 3.5f;   // 揺れが収まる速さ (1/秒。大きいほど早く止まる)
 
-    // 受けた命中の数（課題の流れが読む）。
+    // 受けた命中の数と、そのうち火弾の命中の数（課題の流れが読む）。
     STATE(int, hits, 0)
+    STATE(int, fireHits, 0)
     // いまプレイヤーが近くにいて、ロックオンと照準の相手になっているか。
     STATE(bool, active, false)
     // 揺れ始めてからの秒（揺れていない時は負）。
@@ -30,9 +31,10 @@ struct TutorialTarget : HIKARI::Component {
     // 揺れの軸（水平。当てた側から見て奥へ倒れる向き）。
     STATE(HIKARI::Vec3, wobbleAxis, {})
 
-    // 置いた時の向き（揺れはこれに足す）と、前の tick までに数えた命中の数。
+    // 置いた時の向き（揺れはこれに足す）と、前の tick までに数えた命中の数（火弾の命中の数）。
     HIKARI::GameProjectQuaternion homeRotation{0.0f, 0.0f, 0.0f, 1.0f};
     uint64_t seenHitCount = 0;
+    uint64_t seenFireHitCount = 0;
     bool started = false;
 };
 

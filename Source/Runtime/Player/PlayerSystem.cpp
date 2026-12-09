@@ -166,8 +166,9 @@ void StartBufferedAction(HIKARI::WorldView& world, HIKARI::ObjectView object, Pl
          player.actionLockFrames == 0) ||
         (player.external.rollGate == PlayerRollGate::Cancel && PlayerRules::IsAlive(player) &&
          player.state == PlayerState::Normal);
-    // 残量が 0 なら転がれない（1 でも残っていれば、消費に足りなくても出せる）。消費 0 の設定は制限なし。
-    const bool hasRollStamina = player.rollStamina <= 0.0f || player.stamina > 0.0f;
+    // 残量が 0 なら転がれない（1 でも残っていれば、消費に足りなくても出せる）。ただし 0 まで使い切った後は、
+    // staminaSpentRecover まで戻るまで転がれない。消費 0 の設定は制限なし。
+    const bool hasRollStamina = player.rollStamina <= 0.0f || (player.stamina > 0.0f && !player.staminaSpent);
     if (player.rollBuffer > 0 && canRoll && hasRollStamina) {
         const bool moving = std::hypot(player.moveInput.x, player.moveInput.z) > 0.0f;
         // 入力が無ければ、ロックオン中は対象から離れる向き、そうでなければ今の向きの後ろへ下がる。
@@ -211,7 +212,8 @@ float StaggerStep(const Player& player) {
 }
 
 // 走る：ふだんの歩き（外部の動作が歩きを変えていない・動作ロックが無い）で、入力があり、走る入力を押している間。
-// 走っている間はスタミナを使い、回復を止める（止めてから回復待ちの F を数え直す）。尽きたら入力を離すまで走らない。
+// 走っている間はスタミナを使い、回復を止める（止めてから回復待ちの F を数え直す）。尽きたら入力を離すまで走らない
+// （0 まで使い切った後は、staminaSpentRecover まで戻るまでも走らない）。
 // 向き（UpdateFacing）と歩き（StateVelocity）より先に、その固定 tick の分を決める。
 void StepSprint(Player& player, float dt, uint64_t tick) {
     const bool wasSprinting = player.sprinting;
@@ -222,7 +224,7 @@ void StepSprint(Player& player, float dt, uint64_t tick) {
                            !player.external.walkAllowed && player.external.moveScale >= 1.0f &&
                            player.external.turnSpeed <= 0.0f && !player.aimTurnPending;
     player.sprinting = PlayerRules::IsAlive(player) && player.sprintHeld && !player.sprintExhausted && hasInput &&
-                       plainWalk && player.stamina > 0.0f;
+                       plainWalk && player.stamina > 0.0f && !player.staminaSpent;
     if (player.sprinting) {
         player.stamina = std::max(0.0f, player.stamina - player.sprintStaminaPerSecond * dt);
         player.staminaAge = 0;
@@ -233,6 +235,23 @@ void StepSprint(Player& player, float dt, uint64_t tick) {
         GameLog::InfoBounded<128>("Player", "%s tick=%llu stamina=%.3f exhausted=%d",
                                   player.sprinting ? "SprintStart" : "SprintEnd", static_cast<unsigned long long>(tick),
                                   static_cast<double>(player.stamina), static_cast<int>(player.sprintExhausted));
+    }
+}
+
+// スタミナを 0 まで使い切ったら印を立て、staminaSpentRecover まで戻ったら下ろす。回復を足す前に見る（スタミナは
+// 回復でしか増えないので、尽きた tick を見逃さない）。
+void StepStaminaSpent(Player& player, uint64_t tick) {
+    if (!player.initialized)
+        return;
+    const bool was = player.staminaSpent;
+    if (player.stamina <= 0.0f)
+        player.staminaSpent = true;
+    else if (player.stamina >= std::min(player.staminaSpentRecover, player.maxStamina))
+        player.staminaSpent = false;
+    if (player.staminaSpent != was) {
+        GameLog::InfoBounded<128>("Player", "%s tick=%llu stamina=%.3f",
+                                  player.staminaSpent ? "StaminaSpent" : "StaminaBack",
+                                  static_cast<unsigned long long>(tick), static_cast<double>(player.stamina));
     }
 }
 
@@ -641,6 +660,7 @@ void StepPlayer(HIKARI::WorldView& world, HIKARI::ObjectView object, Player& pla
         PlayerRules::StepRide(player);
     else
         StepMovement(world, object, player, frame);
+    StepStaminaSpent(player, frame.fixedTickIndex);
     if (PlayerRules::IsAlive(player)) {
         if (player.state != PlayerState::Roll && player.staminaAge >= player.staminaDelayFrames) {
             player.stamina = std::min(player.maxStamina, player.stamina + player.staminaPerSecond * frame.fixedDt);

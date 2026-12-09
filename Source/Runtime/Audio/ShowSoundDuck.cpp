@@ -27,6 +27,9 @@ float g_musicDb = 0.0f;
 float g_ambientDb = 0.0f;
 // 曲の系統の音量を下げている（元へ戻すまで true）。コードを読み直した直後は、前に下げたままかもしれないので true。
 bool g_musicTouched = true;
+// このフレームに受けた求め（2 か所目の Apply は、これと深い方を取る）。
+uint64_t g_frame = ~0ull;
+Request g_frameRequest{};
 
 // 「a:b:c」を前から 3 つまで読む（読めない所は、渡された値のまま）。
 void ReadValues(std::string_view text, float (&values)[3]) {
@@ -80,9 +83,18 @@ void Add(Request& request, std::string_view name, float startSeconds, float dura
 }
 
 void Apply(const Request& request) {
-    const float real = std::max(0.0f, HIKARI::Time::Unscaled());
-    g_musicDb = Follow(g_musicDb, request.musicDb, real);
-    g_ambientDb = Follow(g_ambientDb, request.ambientDb, real);
+    const uint64_t frame = HIKARI::Time::Frame();
+    Request merged = request;
+    float real = std::max(0.0f, HIKARI::Time::Unscaled());
+    if (frame == g_frame) {
+        merged.musicDb = std::min(merged.musicDb, g_frameRequest.musicDb);
+        merged.ambientDb = std::min(merged.ambientDb, g_frameRequest.ambientDb);
+        real = 0.0f;
+    }
+    g_frame = frame;
+    g_frameRequest = merged;
+    g_musicDb = Follow(g_musicDb, merged.musicDb, real);
+    g_ambientDb = Follow(g_ambientDb, merged.ambientDb, real);
     if (g_musicDb < kQuietDb || g_musicTouched) {
         SetMusicBus(g_musicDb);
         g_musicTouched = g_musicDb < kQuietDb;
@@ -92,6 +104,7 @@ void Apply(const Request& request) {
 
 void Release() {
     g_musicDb = g_ambientDb = 0.0f;
+    g_frameRequest = {};
     if (g_musicTouched)
         SetMusicBus(0.0f);
     g_musicTouched = false;

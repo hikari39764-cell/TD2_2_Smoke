@@ -17,12 +17,13 @@ namespace Project_TD2_2 {
 // 始まりと同じ。もう始めない）。規則（OpeningRules）が固定 tick ごとに進め、見た目（OpeningShow）が読む。
 enum class OpeningBeat { None, Show, Settle, Done, Failed };
 
-// 演出の資産のイベント区間の名前で決まる拍（名前は「Opening.<拍>」）。
+// 演出の資産のイベント区間の名前で決まる拍（名前は「Opening.<拍>」。曲の拍だけは「Music」）。
 enum class OpeningCue {
     FogEnd, // 霧の塊を止める（区間の始まり）
     Punch,  // 霧を突き破る（区間の間、プレイヤーの模型の前の霧を吸って外へ押す）
     Land,   // 着地（瞬間。足元の効果と、場の霧を 1 度押す）
     Burst,  // 霧を抜ける（区間の間、抜けた所の霧を大きく消して外へ押し広げる。そこで初めて霧の向こうが見える）
+    Music,  // 空島の曲を上げ始める（瞬間。着地の後。BattleMusic が無音から上げる）
     Count
 };
 inline constexpr size_t kOpeningCueCount = static_cast<size_t>(OpeningCue::Count);

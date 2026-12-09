@@ -45,8 +45,7 @@ struct BossPhaseShift : HIKARI::Component {
     static constexpr float shiftCameraFocusHeight = 3.6f;    // 渡し：ゲームのカメラが見ておく、ボスの足元からの高さ (m)
     static constexpr float shiftClipBlendOutSeconds = 0.35f; // 渡し：クリップから待機の姿へ混ぜる長さ (秒)
     static constexpr int shiftCalmFrames = 45;               // 演出の後、技を選ばない間 (F)
-    FIELD(bool, shiftSkippable, true, "飛ばせる")
-    FIELD(std::string, shiftSkipAction, "Gameplay.Menu", "飛ばす入力（行動 id）")
+    FIELD(bool, shiftSkippable, true, "飛ばせる（跳ぶ入力の長押し。入力と長さは場面の「演出を飛ばす」）")
     // イベント区間 Shift.Hit：時間を止め、揺らし、胴の煙を弾く。
     FIELD(int, shiftHitStopFrames, 9, "打ち退け：時間を止める長さ (F)", HIKARI::Range(0, 60))
     static constexpr float shiftHitStopScale = 0.05f;  // 打ち退け：止める間の時間の速さ

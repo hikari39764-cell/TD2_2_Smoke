@@ -52,6 +52,10 @@ constexpr std::string_view kBossClipPrefix = "Anim.";
 constexpr std::string_view kPlayerClipPrefix = "PlayerAnim.";
 // 第三形態の曲を上げる所のイベント区間の名前（戦いの曲 BattleMusic へ合図する）。
 constexpr std::string_view kMusicCueName = "Music";
+// 前の曲を消し始める区間の名前（区間の長さで消えきる）。
+constexpr std::string_view kMusicOutCueName = "MusicOut";
+// 曲と環境の音を下げる区間の名前の頭（中身は ShowSoundDuck が読む）。
+constexpr std::string_view kDuckPrefix = "Duck.";
 
 void Log(const Boss& boss, const FinalPhase& final, const char* what, const char* extra) {
     GameLog::InfoBounded<320>("Boss", "Final%s tick=%llu beat=%s %s", what, static_cast<unsigned long long>(boss.tick),
@@ -216,6 +220,8 @@ void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& final) {
             FinalPhaseStage::PlaceAt(frame, state.blastLand, {-state.blastAway.x, 0.0f, -state.blastAway.z});
     }
     Enter(frame.boss, final, AfterSettle(final));
+    // 画面の色も、飛ばした先の色へすぐ切り替える（島の暗さを寄せずに合わせる）。
+    state.gloomSnap = true;
 }
 
 // 大蛇の決まった道筋の時刻を、資産の時刻（Final.Erupt から）に合わせる（大蛇が現れた後、演技の間の毎 tick）。
@@ -265,7 +271,29 @@ void BeginBlast(BossFrame& frame, FinalPhase& final) {
         return;
     state.settleClock = 0.0f;
     BossCinematicFx::Shake(frame.boss, final.finalBlastShake);
+    // 吠えた声（資産はもう止まっていて、資産の音は鳴らない）。
+    state.blastRoar = {};
+    if (final.finalBlastRoarSound.IsSet() && final.finalBlastRoarVolume > 0.0f)
+        state.blastRoar = HIKARI::Audio::Play(final.finalBlastRoarSound, final.finalBlastRoarVolume);
     Log(frame.boss, final, "Blast", "");
+}
+
+// 吹き飛ばす咆哮の声を、目覚めのカットへ切る所までに消す（目覚めの閃きを声で埋めない）。目覚めのカットが無ければ
+// 声の終わりまで鳴らす。
+void FadeBlastRoar(FinalPhase& final) {
+    FinalPhaseState& state = final.state;
+    if (!state.blastRoar.IsPlaying() || FinalPhaseRules::AwakenLength(final) <= 0.0f)
+        return;
+    const float left = FinalPhaseRules::AwakenStart(final) - static_cast<float>(state.frame) / FixedTick::kPerSecond;
+    const float fade = std::max(final.finalBlastRoarFadeSeconds, 0.0f);
+    if (left <= 0.0f) {
+        state.blastRoar.Stop();
+        return;
+    }
+    if (left < fade) {
+        const float gain = left / fade;
+        state.blastRoar.SetVolume(final.finalBlastRoarVolume * gain * gain);
+    }
 }
 
 // 渡しの段の毎 tick：にらむカットのまま吠えた後、プレイヤーを飛び始める所へ置き（切る瞬間。白黒の閃きで隠す）、次の tick に
@@ -338,6 +366,13 @@ void StepShow(BossFrame& frame, FinalPhase& final) {
     if (read)
         state.ruleSeconds = snapshot.timeSeconds;
     ActCues(frame, final, state.ruleSeconds);
+    // 第二形態の曲を消し始める所（ボスが崖から落ちきった所。区間の長さで消えきる）。「Music」を過ぎてから（一度押しで
+    // 飛ばした時）と締めの演出では頼まない。
+    if (!state.musicOutCued && state.musicOutSeconds >= 0.0f && state.ruleSeconds >= state.musicOutSeconds) {
+        state.musicOutCued = true;
+        if (!state.outro && (state.musicSeconds < 0.0f || state.ruleSeconds < state.musicSeconds))
+            FadeOutBattleMusic(state.musicOutLength);
+    }
     // 第三形態の曲へ入れ替える所（黒い煙が噴き上がる所）。飛ばした時は、戦いの曲が演出の終わりで入れ替える。
     if (!state.musicCued && state.musicSeconds >= 0.0f && state.ruleSeconds >= state.musicSeconds) {
         state.musicCued = true;
@@ -589,6 +624,7 @@ void FinalPhaseRules::Step(BossFrame& frame, HIKARI::ObjectView bossObject) {
         return;
     case FinalBeat::Show: StepShow(frame, *final); return;
     case FinalBeat::Settle:
+        FadeBlastRoar(*final);
         StepBlast(frame, *final);
         if (!AllActed(*final))
             ActCues(frame, *final, -1.0f);
@@ -677,6 +713,7 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
     state.bossClips = {};
     state.playerClips = {};
     state.lens.clips = {};
+    state.duckCount = 0;
     std::array<HIKARI::GameProjectSequenceEventClip, HIKARI::kGameProjectSequenceMaximumEventClips> clips{};
     const uint32_t total = world.GetSequence().GetEventClips(handle, clips.data(), static_cast<uint32_t>(clips.size()));
     const size_t count = std::min(static_cast<size_t>(total), clips.size());
@@ -692,6 +729,18 @@ void FinalPhaseRules::ReadCues(HIKARI::WorldView& world, HIKARI::GameProjectSequ
         }
         if (FinalPhaseLens::AddClip(state.lens, name, clips[k].startSeconds, clips[k].durationSeconds))
             continue;
+        if (name.starts_with(kDuckPrefix)) {
+            if (state.duckCount < state.duckClips.size())
+                state.duckClips[state.duckCount++] = clips[k];
+            continue;
+        }
+        if (name == kMusicOutCueName) {
+            if (state.musicOutSeconds < 0.0f) {
+                state.musicOutSeconds = clips[k].startSeconds;
+                state.musicOutLength = std::max(0.0f, clips[k].durationSeconds);
+            }
+            continue;
+        }
         if (name == kMusicCueName) {
             if (state.musicSeconds < 0.0f)
                 state.musicSeconds = clips[k].startSeconds;

@@ -152,6 +152,10 @@ struct BossBody : HIKARI::Component {
     static constexpr float bodyBladeMistSwingAmount = 2.0f; // …刀を振っている間の霧の量（倍率。振った跡に霧が残る）
     static constexpr float bodyBladeMistGlow = 1.0f;        // …刃口のそばの霧の光り方（倍率。0 で光らない）
     static constexpr float bodyBladeMistSeconds = 0.3f;     // …霧の量が変わる・消える時間 (秒)
+    // …プレイヤーが水平にこの距離 (m) より近づいたら霧を出し、bodyBladeMistFarMeters より離れたら止める（チュートリアル
+    // の場のように遠い間は、流体の域の枠を手前のエフェクトへ回す。境で出し入れを繰り返さないように 2 つの距離を分ける）
+    static constexpr float bodyBladeMistNearMeters = 90.0f;
+    static constexpr float bodyBladeMistFarMeters = 100.0f;
     // 目の光：兜に付くエフェクト（頭が動くと尾を引く光・暈・技を出すと決めた瞬間に横へ伸びる閃き）。空なら出さない。
     // 光の位置はエフェクト資産の中（面頬の真ん中の隙間の前の 1 点。make_kasumi.py が出す EYE_POINT と合わせる）。
     FIELD(HIKARI::VfxAsset, bodyEyesEffect, (HIKARI::VfxAsset{"a4f1c8e27b5d4390b61e2c9d3f7a0851"}),

@@ -166,9 +166,9 @@ void LogChange(const Flow& flow, FlowPhase from, const char* reason, const FlowO
         static_cast<double>(observation.bossHealth));
 }
 
-// いまのシーンを読み直す（scene が空の時）か、scene へ移る（シーンの切り替えの正式の手段）。受け付けられるまで
-// 毎 tick 頼む。
-void RequestRestart(HIKARI::WorldView& world, Flow& flow, std::string_view scene = {}) {
+// いまのシーンを読み直す（scene が空の時）か、scene へ移るのを頼む（シーンの切り替えの正式の手段）。受け付けられたら
+// ボスの演出を止めて true。
+bool RequestScene(HIKARI::WorldView& world, std::string_view scene, uint64_t tick) {
     char guid[64]{};
     uint32_t length = 0;
     const HIKARI::SceneFlowView sceneFlow = world.GetSceneFlow();
@@ -176,12 +176,18 @@ void RequestRestart(HIKARI::WorldView& world, Flow& flow, std::string_view scene
         length = static_cast<uint32_t>(std::min(scene.size(), sizeof(guid) - 1));
         std::copy_n(scene.data(), length, guid);
     }
-    if ((length > 0 || sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length)) &&
-        sceneFlow.RequestScene({guid, length}, {}, {}, 0, 0)) {
+    if (!((length > 0 || sceneFlow.GetCurrentSceneAssetGuid(guid, sizeof(guid), length)) &&
+          sceneFlow.RequestScene({guid, length}, {}, {}, 0, 0)))
+        return false;
+    StopBossShows(world);
+    GameLog::InfoBounded<128>("Flow", "Restart tick=%llu scene=%s", static_cast<unsigned long long>(tick), guid);
+    return true;
+}
+
+// 場面を読み直すか scene へ移る。受け付けられるまで毎 tick 頼む。
+void RequestRestart(HIKARI::WorldView& world, Flow& flow, std::string_view scene = {}) {
+    if (RequestScene(world, scene, flow.tick)) {
         flow.restartRequested = true;
-        StopBossShows(world);
-        GameLog::InfoBounded<128>("Flow", "Restart tick=%llu scene=%s", static_cast<unsigned long long>(flow.tick),
-                                  guid);
         return;
     }
     if (flow.restartRejectedLogged)
@@ -219,7 +225,9 @@ HudInput ReadHudInput(const Flow& flow, const HIKARI::FrameContext& frame, const
     const bool over = flow.phase == FlowPhase::Lost || flow.phase == FlowPhase::Won;
     input.playerShown = !over && cinematic < 0.5f && !OpeningRules::Blocking();
     input.bossShown = !over && flow.phase != FlowPhase::Waiting && bossBar >= 0.5f;
-    input.bossNameShown = !over && HIKARI::Params::GetFloat(kBossNameShownVariable, 0.0f) >= 0.5f;
+    const float bossName = over ? 0.0f : HIKARI::Params::GetFloat(kBossNameShownVariable, 0.0f);
+    input.bossNameShown = bossName >= 0.5f;
+    input.bossNameStage = bossName >= 1.5f ? 2 : 1;
     input.phase = flow.phase;
     input.restartSeconds = flow.phase == FlowPhase::Won ? flow.winRestartSeconds : flow.loseRestartSeconds;
     // やり直しの選びがある場面では、決着の画面は時刻で覆いへ沈まず、選びが出たら字を消し、選ばれたら覆う（勝ちも）。
@@ -251,6 +259,18 @@ void RememberChoice(RetryChoice choice) {
         memory->clockFromStage = 3;
     }
 }
+
+// 一時停止の画面の「やり直す」のやり直し方。負けた時の選びの、いまの戦いの段の所と同じ：戦いの前はいまの場面を
+// 読み直し（最後に渡った橋から）、第一形態はボス戦から、第二・第三形態はその形態から。
+RetryChoice PauseRetryChoice(FlowPhase phase, int stage) {
+    if (phase != FlowPhase::Fighting)
+        return RetryChoice::Retry;
+    if (stage >= 3)
+        return RetryChoice::StageThree;
+    return stage == 2 ? RetryChoice::StageTwo : RetryChoice::Boss;
+}
+
+FlowPhase PublishedPhase() { return static_cast<FlowPhase>(HIKARI::Params::GetInt(kFightStateVariable, 0)); }
 
 // やり直しの選びを出すまでの秒（負け・勝ちから）。決着の画面があれば、その項目から読む（負けは字が出きってから、
 // 勝ちは霧が字に決まってから選びへ替わる）。
@@ -372,6 +392,31 @@ void FixedUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Fl
     });
     if (!placed)
         StepFlow(world, frame, fallback);
+}
+
+bool CanLeaveFromPause() {
+    const FlowPhase phase = PublishedPhase();
+    return phase == FlowPhase::Waiting || phase == FlowPhase::Fighting;
+}
+
+bool LeaveFromPause(HIKARI::WorldView& world, bool toTitle) {
+    if (!CanLeaveFromPause())
+        return false;
+    std::string_view scene;
+    RetryChoice choice = RetryChoice::Title;
+    if (toTitle) {
+        const HIKARI::SceneAsset* title = RetryMenuRules::TitleScene();
+        if (title == nullptr)
+            return false;
+        scene = title->guid;
+    } else {
+        choice = PauseRetryChoice(PublishedPhase(), HIKARI::Params::GetInt(kFightStageVariable, 1));
+    }
+    if (!RequestScene(world, scene, 0))
+        return false;
+    RememberChoice(choice);
+    GameLog::InfoBounded<64>("Flow", "PauseLeave choice=%d", static_cast<int>(choice));
+    return true;
 }
 
 void LateUpdate(HIKARI::WorldView& world, const HIKARI::FrameContext& frame, Flow& fallback) {

@@ -6,7 +6,7 @@
 namespace Project_TD2_2::TutorialFlowRules {
 
 // 課題の数（step がこれに届くと全部終わり）。
-inline constexpr int kStepCount = 7;
+inline constexpr int kStepCount = 8;
 // 課題の番号。
 inline constexpr int kStepWalk = 0;
 inline constexpr int kStepLock = 1;
@@ -14,7 +14,8 @@ inline constexpr int kStepShoot = 2;
 inline constexpr int kStepAbsorb = 3;
 inline constexpr int kStepDodge = 4;
 inline constexpr int kStepSwallow = 5;
-inline constexpr int kStepHeal = 6;
+inline constexpr int kStepFire = 6; // 火を吸う：炎の斬撃を吸う（目標 0）・火弾を的に当てる（目標 1）
+inline constexpr int kStepHeal = 7;
 
 // 課題 step の目標の数（1 か 2）。
 int GoalCount(int step);
@@ -31,7 +32,8 @@ bool StepDone(const TutorialFlow& flow);
 float WalkedDistance(HIKARI::GameProjectFloat3 from, HIKARI::GameProjectFloat3 to, float maxStep);
 // 水平の向き from から to へ回った角度 (度、0..180)。向きが取れなければ 0。
 float TurnedDegrees(HIKARI::GameProjectFloat3 from, HIKARI::GameProjectFloat3 to);
-// 練習の斬撃を撃たせる課題か（回避・斬撃を吸う。回復は HP が満タンの間だけ撃たせる）。
+// 練習の斬撃を撃たせる課題か（回避・斬撃を吸う・火を吸う。火を吸う課題は炎の斬撃をまだ吸っていない間だけ、
+// 回復は HP が満タンの間だけ撃たせる）。
 bool StepUsesSlashes(int step);
 
 } // namespace Project_TD2_2::TutorialFlowRules

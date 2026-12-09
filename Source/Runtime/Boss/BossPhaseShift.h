@@ -30,6 +30,11 @@ public:
         const BossShiftBeat beat = shift->state.beat;
         return beat != BossShiftBeat::None && beat != BossShiftBeat::Done;
     }
+    // 第二形態の名前を出すか（演技の間、名前の拍「Shift.Name」に入ってから。演技が済む・飛ばすと下ろす）。
+    static bool NameShown(const BossPhaseShift* shift) {
+        return shift != nullptr && shift->state.beat == BossShiftBeat::Show && !shift->state.skipped &&
+               CueStarted(*shift, BossShiftCue::Name, shift->state.ruleSeconds);
+    }
     // 体の物体を舞台に止めておく間（資産のカメラは骨格の体の物体に付くので、浮遊のゆれを入れない）。
     static bool Pinned(const BossPhaseShift* shift) {
         return shift != nullptr &&

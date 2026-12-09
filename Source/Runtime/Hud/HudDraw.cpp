@@ -5,21 +5,23 @@
 
 namespace Project_TD2_2::HudDraw {
 
-void Image(const HIKARI::Texture& image, const Box& box, float u0, float u1, float alpha,
-           const HIKARI::Ui::Rect& clip) {
+void Image(const HIKARI::Texture& image, const Box& box, float u0, float u1, float alpha, const HIKARI::Ui::Rect& clip,
+           float brightness) {
     if (!image.IsSet() || !(alpha > 0.002f) || !(u1 > u0) || !(box.width > 0.0f) || !(box.height > 0.0f))
         return;
     HIKARI::Ui::ImageStyle style{};
-    style.tint = {1.0f, 1.0f, 1.0f, std::min(alpha, 1.0f)};
+    const float bright = std::isfinite(brightness) ? std::clamp(brightness, 0.0f, 4.0f) : 1.0f;
+    style.tint = {bright, bright, bright, std::min(alpha, 1.0f)};
     style.u0 = u0;
     style.u1 = u1;
     style.clip = clip;
     (void)HIKARI::Ui::Image(image, box.x, box.y, box.width, box.height, style);
 }
 
-void UpTo(const HIKARI::Texture& image, const Box& box, float u, float alpha, const HIKARI::Ui::Rect& clip) {
+void UpTo(const HIKARI::Texture& image, const Box& box, float u, float alpha, const HIKARI::Ui::Rect& clip,
+          float brightness) {
     const float end = std::clamp(u, 0.0f, 1.0f);
-    Image(image, {box.x, box.y, box.width * end, box.height}, 0.0f, end, alpha, clip);
+    Image(image, {box.x, box.y, box.width * end, box.height}, 0.0f, end, alpha, clip, brightness);
 }
 
 Box Scaled(const Box& box, float scale, float centerX, float centerY) {

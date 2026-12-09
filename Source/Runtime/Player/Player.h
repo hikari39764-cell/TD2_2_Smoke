@@ -138,13 +138,20 @@ struct Player : HIKARI::Component {
     FIELD(float, sprintSpeed, 5.2f, "走る速さ (m/s、Shift／RB を押している間)", HIKARI::Range(0.0f, 50.0f))
     // 走っている間に使う精力（/秒）。走っている間は回復せず、止めてから staminaDelayFrames 待って回復する。
     FIELD(float, sprintStaminaPerSecond, 12.0f, "走っている間のスタミナ消費 (/s)", HIKARI::Range(0.0f, 1000.0f),
-          HIKARI::Tip("走っている間はスタミナが回復しません。尽きたら、走る入力を離して押し直すまで歩きます。"
+          HIKARI::Tip("走っている間はスタミナが回復しません。尽きたら、staminaSpentRecover まで戻り、"
+                      "走る入力を離して押し直すまで歩きます。"
                       "ロックオン中に走ると、体は進む向きを向きます。砲撃・吸い込み・回復の間は走りません。"))
     // 通常・回復中に向きを変える速さ。試作の 12 rad/秒。
     FIELD(float, turnSpeed, 688.0f, "振り向きの速さ (度/s、688 ≒ 12 rad/s)", HIKARI::Range(1.0f, 5000.0f))
     FIELD(float, maxStamina, 100.0f, "最大スタミナ", HIKARI::Range(1.0f, 10000.0f))
     FIELD(int, staminaDelayFrames, 40, "スタミナ回復待ち (F)", HIKARI::Range(0, 600))
     FIELD(float, staminaPerSecond, 45.0f, "スタミナ回復 (/s)", HIKARI::Range(0.0f, 1000.0f))
+    // 0 まで使い切った後の息切れ。戻るまで（回復待ち＋この量÷回復の速さ。戦場の場面の値で約 1.1 秒）ローリングも走りも出ない。
+    FIELD(float, staminaSpentRecover, 25.0f, "尽きた後、ローリング・走りがまた出せる残量",
+          HIKARI::Range(0.0f, 10000.0f),
+          HIKARI::Tip("スタミナを 0 まで使うと、この量まで戻るまでローリングも走りも出せません。"
+                      "尽きていない時は、少しでも残っていれば（消費に足りなくても）ローリングできます。"
+                      "0 にすると、少しでも戻れば出せます。"))
     static constexpr float maximumFallSpeed = 55.0f; // 落下速度上限 (m/s)
     static constexpr int inputBufferFrames = 12;     // 先行入力 (F)
     // 歩き出し・止まる時に速さを変える時間（0 で一瞬）。回避・被弾などの動作には掛からない。
@@ -497,6 +504,8 @@ struct Player : HIKARI::Component {
     bool sprinting = false;
     // 精力が尽きて走れなくなった。走る入力を離すまで走らない（0 付近で走る・歩くを繰り返さない）。
     bool sprintExhausted = false;
+    // スタミナを 0 まで使い切った（staminaSpentRecover まで戻るまで、ローリングも走りも出ない）。
+    bool staminaSpent = false;
     int actionLockFrames = 0;
     int recoilFramesLeft = 0;
     int recoilFrames = 0;

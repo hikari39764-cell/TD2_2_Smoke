@@ -46,7 +46,7 @@ constexpr std::array<std::string_view, kBossShiftCueCount> kCueNames{
     "",           "Shift.Hit",    "Shift.Fall",   "Shift.Leak",   "Shift.Reach",
     "Shift.Grab", "Shift.Ignite", "Shift.Field",  "Shift.Spread", "Shift.Eyes",
     "Shift.Fuse", "Shift.Wall",   "Shift.Charge", "Shift.Slash",  "Shift.Settle",
-    "Music"};
+    "Music",      "MusicOut",     "Shift.Name"};
 
 const char* BeatName(BossShiftBeat beat) {
     switch (beat) {
@@ -303,6 +303,12 @@ void BossPhaseShiftRules::Step(HIKARI::WorldView& world, Boss& boss, BossPhaseSh
         // 一閃のイベント区間が来たら（段が無ければ渡しの時に）、フェーズ 2 の見た目と条。
         if (CueStarted(*shift, BossShiftCue::Slash, state.ruleSeconds))
             Slash(boss, *shift);
+        // 第一形態の曲を消し始める所（ボスが崩れ落ちた所。区間の長さで消えきる）。「Music」を過ぎてからは頼まない。
+        if (!state.musicOutCued && CueStarted(*shift, BossShiftCue::MusicOut, state.ruleSeconds)) {
+            state.musicOutCued = true;
+            if (!CueStarted(*shift, BossShiftCue::Music, state.ruleSeconds))
+                FadeOutBattleMusic(Cue(*shift, BossShiftCue::MusicOut).length);
+        }
         // 第二形態の曲へ入れ替える所（太陽を握りつぶした後）。飛ばした時は、戦いの曲が演出の終わりで入れ替える。
         if (!state.musicCued && CueStarted(*shift, BossShiftCue::Music, state.ruleSeconds)) {
             state.musicCued = true;

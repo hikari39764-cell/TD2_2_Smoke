@@ -33,11 +33,14 @@ HIKARI::GameProjectVfxParameterOverrides Parameters(const Boss& boss, float amou
     return parameters;
 }
 
-// 当たった斬撃は、当たった tick に終わる（active が落ちる）。砕けさせる見た目のために、当たって終わった斬撃も探す
-// （枠は次の斬撃が新しい id で使うまで、終わった時のデータを持っている）。
+// 通り抜けない時（wavePassThrough が偽）、当たった斬撃は当たった tick に終わる（active が落ちる）。砕けさせる見た目の
+// ために、当たって終わった斬撃も探す（枠は次の斬撃が新しい id で使うまで、終わった時のデータを持っている）。
+// 通り抜ける時は、当たった斬撃も飛距離の端まで飛んでから終わるので、終わったら探さない（struck は残ったままなので、
+// 探すと刃が飛距離の端に止まったまま、霧を出し続ける）。
 const BossWave* FindWave(const Boss& boss, uint64_t id) {
     for (const auto& wave : boss.waves) {
-        if ((wave.active || wave.struck) && !wave.knife && !wave.ring && wave.id == id)
+        const bool shown = wave.active || (wave.struck && !boss.wavePassThrough);
+        if (shown && !wave.knife && !wave.ring && wave.id == id)
             return &wave;
     }
     return nullptr;

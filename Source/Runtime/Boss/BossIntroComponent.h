@@ -100,8 +100,8 @@ struct BossIntro : HIKARI::Component {
     static constexpr float introHelmFlyBulge = 0.25f;   // 兜が持ち上がる道：途中で外へふくらむ幅 (m)
     // 演出の後、ゲームのカメラへ渡す間にカメラが向くボスの高さ (m)
     static constexpr float introCameraFocusHeight = 4.0f;
-    FIELD(std::string, introSkipAction, "Gameplay.Menu",
-          "飛ばす：登場の間にこの入力（行動 id）を押すと、構えへ進む（空なら飛ばせない）")
+    FIELD(bool, introSkippable, true,
+          "飛ばせる（登場の間に跳ぶ入力を長押しすると、構えへ進む。入力と長さは場面の「演出を飛ばす」）")
     // 確かめ用（正式シーンでは使わない）。
     FIELD(int, introTestStartFrames, -1, "確かめ用：この tick に登場を始める（-1 で使わない。戦いの流れに従う）",
           HIKARI::Range(-1, 100000))
