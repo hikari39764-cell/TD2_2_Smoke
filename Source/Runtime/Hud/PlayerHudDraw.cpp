@@ -86,7 +86,7 @@ void DrawHealth(const PlayerHud& hud, float alpha, float dx) {
     if (hud.hpMotion.trail > hud.hpMotion.shown)
         HudDraw::UpTo(hud.hpTrail, box, trail, alpha);
     if (hud.hpMotion.shown > 0.0f) {
-        HudDraw::UpTo(hud.hpFill, box, fill, alpha * LowHealthPulse(hud));
+        HudDraw::UpTo(hud.hpFill, box, fill, alpha * LowHealthPulse(hud), {}, hud.hpBrightness);
         HudDraw::UpTo(hud.hpBurn, box, fill, alpha * hud.burn);
     }
     HudDraw::Whole(hud.hpBurnEmbers, HudDraw::Moved(box, 0.0f, -drift), alpha * hud.burn * embers);
@@ -102,7 +102,7 @@ void DrawStamina(const PlayerHud& hud, float alpha, float dx) {
     if (hud.staminaMotion.trail > hud.staminaMotion.shown)
         HudDraw::UpTo(hud.staminaTrail, box, trail, alpha);
     if (hud.staminaMotion.shown > 0.0f)
-        HudDraw::UpTo(hud.staminaFill, box, fill, alpha);
+        HudDraw::UpTo(hud.staminaFill, box, fill, alpha, {}, hud.staminaBrightness);
     if (hud.dryFireStamina && hud.dryFlashSeconds > 0.0f && hud.dryFireSeconds < hud.dryFlashSeconds)
         HudDraw::Whole(hud.staminaDryFlash, box, alpha * (1.0f - hud.dryFireSeconds / hud.dryFlashSeconds));
 }

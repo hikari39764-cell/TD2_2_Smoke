@@ -13,15 +13,17 @@ struct Box {
     float height = 0.0f;
 };
 
-// 絵の横の範囲 [u0, u1] を、box 全体へ引き伸ばして描く。alpha は不透明度（0 以下なら描かない）。
+// 絵の横の範囲 [u0, u1] を、box 全体へ引き伸ばして描く。alpha は不透明度（0 以下なら描かない）。brightness は絵の色に
+// 掛ける倍率（1 で絵のまま。1 を超えると明るくなり、色ごとに 1 で頭打ち）。
 void Image(const HIKARI::Texture& image, const Box& box, float u0, float u1, float alpha,
-           const HIKARI::Ui::Rect& clip = {});
+           const HIKARI::Ui::Rect& clip = {}, float brightness = 1.0f);
 // 絵の全体を box に描く。
 inline void Whole(const HIKARI::Texture& image, const Box& box, float alpha, const HIKARI::Ui::Rect& clip = {}) {
     Image(image, box, 0.0f, 1.0f, alpha, clip);
 }
 // 条の中身：絵の左端から u までだけを、box の同じ所に描く（u は box の幅に対する割合）。
-void UpTo(const HIKARI::Texture& image, const Box& box, float u, float alpha, const HIKARI::Ui::Rect& clip = {});
+void UpTo(const HIKARI::Texture& image, const Box& box, float u, float alpha, const HIKARI::Ui::Rect& clip = {},
+          float brightness = 1.0f);
 
 // box を (centerX, centerY) を中心に scale 倍した矩形。縦だけを変える時は ScaledY。
 Box Scaled(const Box& box, float scale, float centerX, float centerY);

@@ -35,6 +35,8 @@ struct PlayerHud : HIKARI::Component {
           HIKARI::Step(0.0001f))
     FIELD(float, hpFillEnd, 0.94872f, "中身が満ちた時の右端（同じく割合）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Step(0.0001f))
+    FIELD(float, hpBrightness, 1.3f, "中身の明るさの倍率（絵の色に掛ける。1 で絵のまま。色ごとに 1 で頭打ち）",
+          HIKARI::Range(0.5f, 2.0f), HIKARI::Step(0.01f))
 
     FIELD(HIKARI::Texture, staminaWash, {}, "スタミナ：下に敷く墨のにじみ", HIKARI::Group("スタミナの絵"))
     FIELD(HIKARI::Texture, staminaGroove, {}, "スタミナ：空の溝")
@@ -50,6 +52,8 @@ struct PlayerHud : HIKARI::Component {
           HIKARI::Step(0.0001f))
     FIELD(float, staminaFillEnd, 0.96174f, "中身が満ちた時の右端（同じく割合）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Step(0.0001f))
+    FIELD(float, staminaBrightness, 1.3f, "中身の明るさの倍率（絵の色に掛ける。1 で絵のまま。色ごとに 1 で頭打ち）",
+          HIKARI::Range(0.5f, 2.0f), HIKARI::Step(0.01f))
 
     FIELD(HIKARI::Texture, gourdWash, {}, "ヒョウタン：下に敷く墨のにじみ", HIKARI::Group("ヒョウタンの絵"))
     FIELD(HIKARI::Texture, gourdFireGlow, {}, "ヒョウタン：火弾の間の外の火の光")

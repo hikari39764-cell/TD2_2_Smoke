@@ -8,6 +8,7 @@ namespace Project_TD2_2 {
 // 戦いの HUD のボスの側：画面の下の中央の HP の条（名前は書かない）と、その右上の、続けて当てた分の数字。条は
 // フェーズごとに 1 本で、既定はどのフェーズも灰白の細い条（plainWhite を切ると、フェーズ 2 から火の中身と、外の火の光・
 // 火の粉）。1 本目が空になると、同じ所で 2 本目が左から満ちて戻る。初めて出る時は、真ん中から左右へ開いてから中身が満ちる。
+// 条の終わり際は、実際の残りより少なく見せる（倒しきる寸前に見えて、まだ続く。lowReal・lowShown）。
 struct BossHud : HIKARI::Component {
     HIKARI_COMPONENT(BossHud, "戦いの HUD（ボス）")
     NOTE("画面は 1920 × 1080 の論理ピクセルで置きます（絵は 2 倍の大きさ）。値はゲーム全体の値（Boss.*）から読み、"
@@ -33,7 +34,7 @@ struct BossHud : HIKARI::Component {
     FIELD(bool, plainWhite, true,
           "どのフェーズでも灰白の中身で描く（切ると、フェーズ 2 から火の中身・外の火の光・火の粉を出す）",
           HIKARI::Group("条の見た目"))
-    FIELD(float, thickness, 0.55f, "条の太さの倍率（絵を縦に縮める。中身の中心の高さは変えない。1 で絵のまま）",
+    FIELD(float, thickness, 0.85f, "条の太さの倍率（絵を縦に縮める。中身の中心の高さは変えない。1 で絵のまま）",
           HIKARI::Range(0.1f, 2.0f), HIKARI::Step(0.01f))
     FIELD(float, washAlpha, 0.4f, "下に敷く墨のにじみの濃さの倍率（0 で敷かない）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Step(0.01f))
@@ -41,6 +42,14 @@ struct BossHud : HIKARI::Component {
           HIKARI::Step(0.0001f))
     FIELD(float, fillEnd, 0.97681f, "中身が満ちた時の右端（同じく割合）", HIKARI::Range(0.0f, 1.0f),
           HIKARI::Step(0.0001f))
+    FIELD(float, lowReal, 0.3f,
+          "終わり際の見せ方：実際の残り（その条の最大に対する割合）がこれを切ると、条を実際より少なく見せる",
+          HIKARI::Range(0.01f, 0.99f), HIKARI::Step(0.01f), HIKARI::Group("条の終わり際"),
+          HIKARI::Tip("条ごと（フェーズごと）に掛けます。当てた数字は実際の量のままです。"))
+    FIELD(float, lowShown, 0.12f,
+          "…その時に条に見せる残りの割合（ここから実際の残りが 0 になるまでで空になる。lowReal と同じにすると、"
+          "見せ方を変えない）",
+          HIKARI::Range(0.0f, 0.99f), HIKARI::Step(0.01f))
 
     FIELD(HIKARI::Texture, digits, {}, "数字の絵（0〜9 を同じ幅のマスに横に並べた 1 枚）", HIKARI::Group("数字"))
     FIELD(float, digitsRight, 1399.5f, "数字の右端 (px)", HIKARI::Range(0.0f, 1920.0f), HIKARI::Step(0.5f))
