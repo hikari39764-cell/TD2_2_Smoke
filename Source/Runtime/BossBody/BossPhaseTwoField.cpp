@@ -103,6 +103,11 @@ void BossPhaseTwoField::Update(HIKARI::WorldView& world, Boss& boss, BossBody& l
     const bool warm = BossBodyMath::PhaseTwoLook(boss) && boss.state != BossState::Dead;
     state.fieldWarm = BossBodyMath::MoveToward(state.fieldWarm, warm ? 1.0f : 0.0f,
                                                BossBodyMath::StepOver(seconds, look.bodyFieldWarmSeconds));
+    // 第 3 段階（第三形態からのやり直しも）は、場の色を満ちた所から始める。第 3 段階の暗さ（FinalGloom）がこの色の上に
+    // 重ねて置き換えるので、満ちる途中だと二つが毎フレーム交互に書き、画面の色が明滅する。ふつうに第 3 段階へ入った時は
+    // もう満ちている。
+    if (warm && boss.lastPhaseNumber >= 3)
+        state.fieldWarm = 1.0f;
     // 変わり目の演出：太陽を掴んでから、演出が決める下限まで場の色を進める（フェーズ 2 の見た目の前から）。
     state.fieldWarm = std::max(state.fieldWarm, BossPhaseShiftVisuals::FieldFloor(shift));
     UpdateGrade(world, look);

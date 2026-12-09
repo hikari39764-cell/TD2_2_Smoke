@@ -274,6 +274,8 @@ struct FinalPhaseState {
     // 島の上の戦いの暗さ：進み（0〜1）、色調整を送った時の進み（負は置き換えていない）、置き換える前の色調整、
     // 煙のむらが流れた量 (m)。
     float gloom = 0.0f;
+    // 演出を本当に飛ばした：次の見た目の更新で、暗さを飛ばした先の値へすぐ合わせる（3 秒かけて寄せない）。
+    bool gloomSnap = false;
     float gloomSent = -1.0f;
     bool gloomBaseSeen = false;
     HIKARI::GameProjectColorGrading gloomBase{};

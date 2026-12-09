@@ -102,6 +102,12 @@ void FinalGloom::Update(HIKARI::WorldView& world, FinalPhase& final, float dt) {
     FinalPhaseState& state = final.state;
     const float step = std::max(dt, 0.0f) / std::max(final.finalGloomSeconds, 0.05f);
     const float target = Wanted(final) ? 1.0f : 0.0f;
+    // 演出を本当に飛ばした時は、飛ばした先の暗さへすぐ合わせる（資産の嵐の色調は飛ばした所で消えるので、寄せると
+    // 明るく跳ねてから暗くなる）。
+    if (state.gloomSnap) {
+        state.gloomSnap = false;
+        state.gloom = target;
+    }
     state.gloom = state.gloom < target ? std::min(state.gloom + step, target) : std::max(state.gloom - step, target);
     if (state.gloom > 0.0f) {
         const Float3 wind = ToFloat3(final.finalHazeWind);

@@ -220,6 +220,8 @@ void Skip(BossFrame& frame, HIKARI::ObjectView bossObject, FinalPhase& final) {
             FinalPhaseStage::PlaceAt(frame, state.blastLand, {-state.blastAway.x, 0.0f, -state.blastAway.z});
     }
     Enter(frame.boss, final, AfterSettle(final));
+    // 画面の色も、飛ばした先の色へすぐ切り替える（島の暗さを寄せずに合わせる）。
+    state.gloomSnap = true;
 }
 
 // 大蛇の決まった道筋の時刻を、資産の時刻（Final.Erupt から）に合わせる（大蛇が現れた後、演技の間の毎 tick）。
