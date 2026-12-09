@@ -59,7 +59,8 @@ void Stop(BattleMusic& music, float fadeSeconds) {
     music.busySeconds = std::max(0.0f, fadeSeconds);
 }
 
-// 段の演出が始まった：前の曲をゆっくり消す（次の曲は、演出の「Music」から無音の所へ上げる）。
+// 段の演出が始まった（showKeepsMusic を切った時だけ）：前の曲をゆっくり消す（次の曲は、演出の「Music」から無音の所へ
+// 上げる）。
 void FadeOut(BattleMusic& music) {
     music.fadedOut = true;
     if (!Playing(music))
@@ -69,12 +70,13 @@ void FadeOut(BattleMusic& music) {
                              HIKARI::Time::Now(), static_cast<double>(music.waitSeconds));
 }
 
-// 待っている段の曲を上げる。前の曲が鳴っていれば（演出が無い・飛ばした）、前の曲を下げながら同じ長さで上げる（エンジン
-// の曲の入れ替わりは、前の曲と次の曲を重ねて入れ替える）。消してあれば、無音から musicInSeconds で上げる。
+// 待っている段の曲を上げる。前の曲が鳴っていれば、前の曲を下げながら同じ長さで上げる（エンジンの曲の入れ替わりは、前の
+// 曲と次の曲を重ねて入れ替える）。長さは、演出の「Music」が来た時と、消してあって無音から上げる時は musicInSeconds、
+// 演出が無い・飛ばした時は crossFadeSeconds。
 void Start(BattleMusic& music) {
     const int stage = music.pendingStage;
     const bool cross = Playing(music);
-    const float fade = cross ? music.crossFadeSeconds : music.musicInSeconds;
+    const float fade = cross && !music.cueRequested ? music.crossFadeSeconds : music.musicInSeconds;
     music.pendingStage = 0;
     music.islandPlaying = false;
     music.playingStage = stage;
@@ -182,8 +184,9 @@ void BattleMusic::Update(float) {
     const bool cinematic = HIKARI::Params::GetFloat(kBossCinematicVariable, 0.0f) >= 0.5f;
     if (cinematic)
         sawCinematic = true;
-    // 演出が始まった：前の曲を消し始める（上がっている最中なら、上がりきってから）。
-    if (sawCinematic && !fadedOut && busySeconds <= 0.0f)
+    // 演出が始まった：前の曲を流し続ける。showKeepsMusic を切った時だけ、前の曲を消し始める（上がっている最中なら、
+    // 上がりきってから）。
+    if (!showKeepsMusic && sawCinematic && !fadedOut && busySeconds <= 0.0f)
         FadeOut(*this);
     // 合図：演出の「Music」。演出が「Music」の前に終わった（飛ばした）時、演出が始まらなかった時は、すぐ上げる。
     const bool ready =
