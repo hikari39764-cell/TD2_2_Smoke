@@ -25,15 +25,16 @@ HIKARI::GameProjectQuaternion RotationToWorld(const FinalEndingStagePose& stage,
 FinalEndingTrackRow RowAt(const FinalEndingState& state, float seconds);
 
 // 時刻 seconds のプレイヤーの姿（世界）：体の中心、向き（ラジアン）、傾き（ラジアン。左が下がる向きが正）、加速の
-// 見た目。始めから blendSeconds の間は、始めた時の動きの続きから表の姿へ混ぜる。
+// 見た目、縦の傾き（ラジアン。頭を上げる向きが正）。始めから blendSeconds の間は、始めた時の動きの続きから表の姿へ混ぜる。
 struct PlayerPose {
     HIKARI::GameProjectFloat3 center{};
     float yaw = 0.0f;
     float bank = 0.0f;
     float boost = 0.0f;
+    float pitch = 0.0f;
 };
 PlayerPose PlayerAt(const FinalEndingState& state, float seconds, float blendSeconds);
-// プレイヤーの体の向きの回転（向きの後に、前の軸回りの傾き）。
+// プレイヤーの体の向きの回転（向きの後に、縦の傾き、前の軸回りの傾き）。
 HIKARI::GameProjectQuaternion PlayerRotation(const PlayerPose& pose);
 // 時刻 seconds の大蛇の頭（世界。始めから blendSeconds の間は、始めた時の動きの続きから表の位置へ混ぜる）。
 HIKARI::GameProjectFloat3 HeadAt(const FinalEndingState& state, float seconds, float blendSeconds);

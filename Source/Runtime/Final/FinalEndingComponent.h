@@ -36,6 +36,19 @@ struct FinalEnding : HIKARI::Component {
     FIELD(std::string, endingTracksFile, "Final/ending_tracks.csv",
           "動きの表（Data/ からの場所。60 Hz、舞台・プレイヤー・大蛇の頭・ひょうたん）")
     FIELD(std::string, endingBoltsFile, "Final/ending_bolts.csv", "雷の表（Data/ からの場所。見た目だけ）")
+    // 演出の弾：追う区間で大蛇が撃って来る、火と煙の弾（見た目だけ。当たりは無い）。道筋・出る時刻・終わり方は表で決め、
+    // 尾の煙は世界に残る（舞台は進んで行くので、残った尾の間を抜けて行く速さが見える）。
+    FIELD(std::string, endingShotsFile, "Final/ending_shots.csv",
+          "弾の表（Data/ からの場所。見た目だけ。空なら弾を出さない）", HIKARI::Group("演出の弾", false))
+    FIELD(HIKARI::VfxAsset, endingShotEffect, {}, "…弾のエフェクト（火の頭と煙の尾。空なら弾を出さない）")
+    FIELD(HIKARI::VfxAsset, endingShotBurstEffect, {}, "…弾が弾ける時のエフェクト（空なら出さない）")
+    FIELD(float, endingShotScale, 1.0f, "…弾の大きさ（倍率）", HIKARI::Range(0.1f, 10.0f), HIKARI::Step(0.05f))
+    FIELD(float, endingShotBurstScale, 1.0f, "…小さく弾ける時の大きさ（倍率）", HIKARI::Range(0.1f, 20.0f),
+          HIKARI::Step(0.05f))
+    FIELD(float, endingShotBigBurstScale, 2.2f, "…大きく弾ける時の大きさ（倍率）", HIKARI::Range(0.1f, 20.0f),
+          HIKARI::Step(0.05f))
+    FIELD(float, endingShotTrailSeconds, 4.0f, "…弾が飛び終えた後、尾の煙を残す長さ (秒)", HIKARI::Range(0.0f, 20.0f),
+          HIKARI::Step(0.1f))
     // 引き継ぎ：プレイヤーを、始めた時の動きの続きから表の位置へ混ぜる秒
     static constexpr float endingBlendPlayerSeconds = 0.8f;
     // 引き継ぎ：大蛇の頭を、始めた時の動きの続きから表の位置へ混ぜる秒
@@ -77,6 +90,12 @@ struct FinalEnding : HIKARI::Component {
     FIELD(float, endingChaseShutter, 360.0f, "…シャッター角（度。360 で 1 フレームの動きの分だけ流す）",
           HIKARI::Range(0.0f, 720.0f), HIKARI::Step(5.0f))
     FIELD(float, endingChaseMaxPixels, 40.0f, "…流れの長さの上限（1080p の画素）", HIKARI::Range(0.0f, 200.0f),
+          HIKARI::Step(1.0f))
+    FIELD(float, endingChaseDeckAltitude, 3382.0f,
+          "…雲海の上の面の高さ（世界の y。カメラの下の雲海を、この高さの面として流す。行動の後処理は画面の深さを読めない）",
+          HIKARI::Range(-100000.0f, 100000.0f), HIKARI::Step(1.0f))
+    FIELD(float, endingChaseAirRadius, 70.0f,
+          "…空を流す時にみなす距離 (m。小さいほど強く流れる。0 でカメラの向きの変化だけ)", HIKARI::Range(0.0f, 5000.0f),
           HIKARI::Step(1.0f))
     FIELD(float, endingChaseGuardRadius, 2.2f,
           "…プレイヤーと雲のまわりで流れを弱める球の半径 (m。0 で弱めない。体のすぐ外の雲の煙が流れすぎないように)",

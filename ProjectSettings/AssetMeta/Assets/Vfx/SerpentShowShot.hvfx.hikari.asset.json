@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentShowShot",
+  "guid": "a6e0cf345b7b7cba151e38f67cef3c29",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentShowShot.hvfx",
+  "type": "VfxEffect"
+}

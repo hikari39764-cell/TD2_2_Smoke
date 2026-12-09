@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "name": "ChaseBlur",
-  "inputs": ["SceneDepth", "SurfaceFeatureMask"],
+  "inputs": ["SurfaceFeatureMask"],
   "passes": [{"name": "Chase Blur", "shaderAssetGuid": "4f58b7d8d60242e6b4417ea9089e6bb1", "entryId": "Main"}],
   "params": [
     {"key": "flowScale", "label": "流れの倍率（シャッター × 基準のフレーム / このフレーム × 区間の強さ。FinalEnding が毎フレーム送る）", "type": "Float", "ref": {"slot": 0, "channel": 0}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [8.0, 0, 0, 0], "speed": 0.01},
@@ -17,6 +17,8 @@
     {"key": "guardFeather", "label": "守る楕円の縁のぼかし（半径に対する割合。FinalEnding が送る）", "type": "Float", "ref": {"slot": 5, "channel": 1}, "defaultValues": [0.6, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [3.0, 0, 0, 0], "speed": 0.01},
     {"key": "guardKeep", "label": "守る楕円の内で流れを弱める割合（FinalEnding が送る）", "type": "Float", "ref": {"slot": 5, "channel": 2}, "defaultValues": [0.7, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 0.01},
     {"key": "taps", "label": "取り出しの数（多いほど滑らかで重い）", "type": "Float", "ref": {"slot": 6, "channel": 0}, "defaultValues": [12.0, 0, 0, 0], "minValues": [4.0, 0, 0, 0], "maxValues": [24.0, 0, 0, 0], "speed": 1.0},
-    {"key": "skyDepth", "label": "空とみなす深さ（これより遠い所は向きの変化だけで流す）", "type": "Float", "ref": {"slot": 6, "channel": 1}, "defaultValues": [0.99999, 0, 0, 0], "minValues": [0.9, 0, 0, 0], "maxValues": [1.0, 0, 0, 0], "speed": 1e-05}
+    {"key": "deckHeight", "label": "カメラから雲海の面までの高さ (m。FinalEnding が送る)", "type": "Float", "ref": {"slot": 6, "channel": 2}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [100000.0, 0, 0, 0], "speed": 0.1},
+    {"key": "airRadius", "label": "空気の球の半径 (m。FinalEnding が送る)", "type": "Float", "ref": {"slot": 6, "channel": 3}, "defaultValues": [0.0, 0, 0, 0], "minValues": [0.0, 0, 0, 0], "maxValues": [100000.0, 0, 0, 0], "speed": 0.1},
+    {"key": "rowRise", "label": "今の視線の、世界の上向きの成分を出す行（FinalEnding が送る）", "type": "Float4", "ref": {"slot": 7, "channel": 0}, "defaultValues": [0.0, 1.0, 0.0, 0.0], "minValues": [-1000000.0, -1000000.0, -1000000.0, -1000000.0], "maxValues": [1000000.0, 1000000.0, 1000000.0, 1000000.0], "speed": 0.01}
   ]
 }

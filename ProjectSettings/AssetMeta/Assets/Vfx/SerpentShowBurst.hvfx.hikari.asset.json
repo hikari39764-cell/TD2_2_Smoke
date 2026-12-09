@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentShowBurst",
+  "guid": "b3688f5fbb511bd05881590a5f0affff",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 28,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentShowBurst.hvfx",
+  "type": "VfxEffect"
+}

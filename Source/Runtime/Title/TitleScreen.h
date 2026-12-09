@@ -93,22 +93,25 @@ struct TitleScreen : HIKARI::Component {
           HIKARI::Step(0.1f))
     FIELD(float, fadeOutSeconds, 0.8f, "やめるを押してから黒くなりきるまで (秒)", HIKARI::Range(0.0f, 10.0f),
           HIKARI::Step(0.1f))
-    FIELD(float, startLeaveSeconds, 4.6f,
+    FIELD(float, startLeaveSeconds, 1.8f,
           "はじめるを押してから覆いきって移るまで (秒。この間、カメラも物も動かさず、右の煙だけが画面いっぱいへ広がる)",
           HIKARI::Range(0.0f, 20.0f), HIKARI::Step(0.1f), HIKARI::Group("はじめるの後"))
     FIELD(HIKARI::Color, leaveColor, (HIKARI::Color{0.92f, 0.90f, 0.87f, 1.0f}),
           "はじめるを押した後に画面を覆う色（開幕の演出の覆いの色と同じにする）",
           HIKARI::Tip("やめるを押した後は、これまでどおり黒で覆います。"))
-    FIELD(float, leaveCoverStart, 0.7f, "…覆い始める所（覆いきるまでの時間に対する割合。それまでは煙だけが広がる）",
+    FIELD(float, leaveCoverStart, 0.55f, "…覆い始める所（覆いきるまでの時間に対する割合。それまでは煙だけが広がる）",
           HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.01f))
+    FIELD(float, titleFadeSeconds, 0.35f,
+          "…題字（漢字・英字）と吊るす線が消えるまで (秒。押してすぐ薄れ始め、煙が広がる前に消える。0 ですぐ消す)",
+          HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
     FIELD(
         HIKARI::VfxAsset, floodEffect, {},
         "はじめるを押した時に 1 度出す、煙を広げる効果（空なら出さない。場面に置いた空の域 Title Flood Domain へ注ぐ）")
     FIELD(HIKARI::Entity, floodAt, {}, "…効果を出す物体の位置（空ならこの物体の位置）")
-    FIELD(float, floodSweepSeconds, 2.6f,
+    FIELD(float, floodSweepSeconds, 1.2f,
           "…広がる煙が、画面の右の端から左の端まで届く時間 (秒。暗い色の物を、煙が届く頃に薄れさせるのに使う)",
           HIKARI::Range(0.1f, 20.0f), HIKARI::Step(0.1f))
-    FIELD(float, floodSoftSeconds, 0.6f,
+    FIELD(float, floodSoftSeconds, 0.4f,
           "…煙が届いた所の暗い色の物（吊るす線・ボタン）が薄れて消えるまで (秒。白い煙の上に暗く残さない)",
           HIKARI::Range(0.0f, 5.0f), HIKARI::Step(0.05f))
 

@@ -7,6 +7,7 @@
 
 #include "HIKARI/Project/SequenceTypes.h"
 #include "HIKARI/Project/ValueTypes.h"
+#include "HIKARI/Project/VfxTypes.h"
 #include "FinalPhaseSettings.h"
 
 namespace Project_TD2_2 {
@@ -50,12 +51,13 @@ struct FinalEndingTrackRow {
     float stageSpeed = 0.0f;
     float stageTurn = 0.0f;
     float stageY = 0.0f;
-    // プレイヤーの体の中心、舞台の前に対する向き（度。左が正）、前の軸回りの傾き（度。左が下がる向きが正）、
-    // 雲の加速の見た目（0.5 以上で入れる）。
+    // プレイヤーの体の中心、舞台の前に対する向き（度。左が正）、前の軸回りの傾き（度。左が下がる向きが正。横転は
+    // 360 を超えて続けて書く）、雲の加速の見た目（0.5 以上で入れる）、縦の傾き（度。頭を上げる向きが正）。
     HIKARI::GameProjectFloat3 player{};
     float playerYaw = 0.0f;
     float playerBank = 0.0f;
     float playerBoost = 0.0f;
+    float playerPitch = 0.0f;
     // 大蛇の頭（Ending.Absorb より前だけ使う）。
     HIKARI::GameProjectFloat3 head{};
     // ひょうたんの中心・向き（口が +Y）・大きさの倍率・置き方。
@@ -76,6 +78,29 @@ struct FinalEndingBolt {
     bool fired = false;
 };
 
+// 表 Data/Final/ending_shots.csv の弾 1 発（見た目だけ。火と煙の弾が道筋を飛び、尾の煙は世界に残る）。道筋の点は
+// 舞台の空間で、その時刻の舞台で世界へ移す。
+struct FinalEndingShotSample {
+    float t = 0.0f;
+    HIKARI::GameProjectFloat3 position{};
+};
+// 終わり方：そのまま消える・小さく弾ける・大きく弾ける。
+enum class FinalEndingShotEnd : int { Fade = 0, Burst = 1, BigBurst = 2 };
+struct FinalEndingShot {
+    // 表の番号、道筋の点（samples の first から count 個）、終わり方、大きさの倍率。
+    int id = 0;
+    size_t first = 0;
+    size_t count = 0;
+    FinalEndingShotEnd end = FinalEndingShotEnd::Fade;
+    float size = 1.0f;
+    // 出した・飛び終えた（尾の煙だけ残っている）・片付けた。飛び終えてからの秒。
+    bool launched = false;
+    bool landed = false;
+    bool cleared = false;
+    float landedAge = 0.0f;
+    HIKARI::GameProjectVfxPlaybackHandle effect{};
+};
+
 // 舞台の、ある時刻の原点（世界）と向き（ラジアン。+Z が 0、+X が正）。
 struct FinalEndingStagePose {
     HIKARI::GameProjectFloat3 origin{};
@@ -93,6 +118,8 @@ struct FinalEndingState {
     bool tablesLoaded = false;
     std::vector<FinalEndingTrackRow> rows;
     std::vector<FinalEndingBolt> bolts;
+    std::vector<FinalEndingShotSample> shotSamples;
+    std::vector<FinalEndingShot> shots;
     std::vector<HIKARI::GameProjectFloat3> stagePath;
     std::vector<float> stageYaw;
     // 始めた時：舞台の原点（プレイヤーの体の中心）、始めの向き、決めた向きまでの回し分（ラジアン）。

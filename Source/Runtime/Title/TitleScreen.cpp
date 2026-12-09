@@ -262,12 +262,14 @@ void TitleScreen::Update(float dt) {
 
     // はじめるを押した後は、カメラも物も動かさず、右の流れ落ちる煙の所から、煙だけが左へ広がって画面を覆って行く
     // （BeginStart で出した効果が、場面に置いてある空の流体の域 Title Flood Domain へ煙を注ぐ）。暗い色の物は、煙が届く頃に薄れて消える：題字の後ろの明るみは押してすぐ（黒い地の上では
-    // ほとんど見えず、煙の上では暗い染みになる）、吊るす線とボタンは、その横の位置へ煙が届く頃。題字は白いので、煙に溶ける
-    // ままにする。
+    // ほとんど見えず、煙の上では暗い染みになる）、ボタンは、その横の位置へ煙が届く頃。題字（漢字・英字）と吊るす線は、
+    // 押してすぐ薄れて、煙が広がる前に消える（titleFadeSeconds）。
     const bool starting = chosen == kStartButton;
     const float glowGone = starting ? Ramp(leaveTime, floodSoftSeconds) : 0.0f;
     const float glowAlpha = 1.0f - glowGone * glowGone * (3.0f - 2.0f * glowGone);
-    const float threadAlpha = FloodAlpha(*this, kanjiCenterX);
+    const float titleGone = starting ? Ramp(leaveTime, titleFadeSeconds) : 0.0f;
+    const float titleAlpha = 1.0f - titleGone * titleGone * (3.0f - 2.0f * titleGone);
+    const float threadAlpha = std::min(FloodAlpha(*this, kanjiCenterX), titleAlpha);
     const float buttonAlpha = FloodAlpha(*this, buttonLeftX + buttonWidth * 0.5f);
 
     // 地（a が 0 なら塗らず、後ろの 3D の場面を見せる）と、題字の後ろのぼけた明るみ。
@@ -294,13 +296,14 @@ void TitleScreen::Update(float dt) {
         SpriteText::Box(*font, kanjiCenterX - threadWidth * 0.5f, -kScreenHeight, threadWidth,
                         std::max(0.0f, threadBottom + kScreenHeight), Faded(threadColor, threadAlpha));
     }
-    DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanjiColor, 0.0f, split);
-    DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanjiColor, split, 1.0f);
+    const HIKARI::Color kanji = Faded(kanjiColor, titleAlpha);
+    DrawImage(kanjiImage, kanjiCenterX, upperMiddle, fullWidth * split, kanjiHeight, kanji, 0.0f, split);
+    DrawImage(kanjiImage, kanjiCenterX, lowerMiddle, fullWidth * (1.0f - split), kanjiHeight, kanji, split, 1.0f);
 
     // 英字の題字：真ん中を軸に回して縦向きにする。
     constexpr float kDegreesToRadians = 3.14159265f / 180.0f;
-    DrawImage(logoImage, logoCenterX, logoCenterY, logoLength, logoLength / std::max(logoAspect, 0.01f), logoColor,
-              0.0f, 1.0f, logoRotation * kDegreesToRadians);
+    DrawImage(logoImage, logoCenterX, logoCenterY, logoLength, logoLength / std::max(logoAspect, 0.01f),
+              Faded(logoColor, titleAlpha), 0.0f, 1.0f, logoRotation * kDegreesToRadians);
 
     // ボタンの字（左揃え）。選んでいるボタンは明るい字にし、字の左に縦の棒を立てる。
     const float spacing = textSize * letterSpacing;

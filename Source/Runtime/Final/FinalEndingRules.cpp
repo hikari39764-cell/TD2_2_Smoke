@@ -23,6 +23,7 @@
 #include "../Mount/CloudMountComponent.h"
 #include "../Player/PlayerLook.h"
 #include "../Player/PlayerRules.h"
+#include "FinalEndingShots.h"
 #include "FinalEndingShow.h"
 #include "FinalEndingStage.h"
 #include "FinalPhaseLens.h"
@@ -355,10 +356,13 @@ void Trace(const BossFrame& frame, const FinalEnding& ending, const Serpent* ser
 void Start(BossFrame& frame, FinalEnding& ending, Serpent& serpent, HIKARI::ObjectView serpentObject) {
     HIKARI::WorldView& world = frame.world;
     FinalEndingState& state = ending.state;
+    const bool firstLoad = !state.tablesTried;
     if (!FinalEndingStage::LoadTables(world, ending)) {
         Fail(frame, ending, "動きの表");
         return;
     }
+    if (firstLoad)
+        FinalEndingShots::Load(world, ending);
     if (!ending.endingSequence.IsSet()) {
         Fail(frame, ending, "演出の資産が空");
         return;
@@ -392,6 +396,7 @@ void Start(BossFrame& frame, FinalEnding& ending, Serpent& serpent, HIKARI::Obje
     state.settleClock = 0.0f;
     for (FinalEndingBolt& bolt : state.bolts)
         bolt.fired = false;
+    FinalEndingShots::Reset(world, ending);
     FinalEndingShow::PlaceStage(ending, 0.0f);
 
     HIKARI::GameProjectSequencePlayOptions options = BossShowPlayback::PlayOptions(ending.endingPlaybackRate);

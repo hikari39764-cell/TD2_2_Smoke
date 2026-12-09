@@ -32,6 +32,9 @@ struct Opening : HIKARI::Component {
     FIELD(HIKARI::Color, coverColor, (HIKARI::Color{0.92f, 0.90f, 0.87f, 1.0f}),
           "覆い：場面の始めに画面を覆う色（タイトルの leaveColor と同じにする）", HIKARI::Group("覆い", false))
     static constexpr float coverHoldSeconds = 0.5f; // 覆い：演出を始めてから覆ったままにする長さ (秒)
+    FIELD(HIKARI::Color, coverDeepColor, (HIKARI::Color{0.557f, 0.525f, 0.518f, 1.0f}),
+          "覆い：消える前に寄って行く色（霧の塊の中の色に合わせる。タイトルの明るい色から、濃い霧の中の色へ沈んで行く）")
+    FIELD(float, coverDeepSeconds, 0.9f, "覆い：その色へ寄りきるまでの長さ (秒。0 で寄らない)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, coverFadeSeconds, 1.2f, "覆い：その後、消えるまでの長さ (秒)", HIKARI::Range(0.0f, 10.0f))
 
     FIELD(HIKARI::VfxAsset, fogEffect, {}, "霧の塊の効果（流体。演出を始めた時に出す。空なら出さない）",
