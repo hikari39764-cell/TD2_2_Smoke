@@ -37,6 +37,7 @@ enum class BossShiftCue {
     Music,  // 第二形態の曲を上げる所（戦いの曲 BattleMusic へ合図する。名前は「Music」）
     // 第一形態の曲を消し始める所（区間の長さで消えきる。戦いの曲 BattleMusic へ頼む。名前は「MusicOut」）
     MusicOut,
+    Name, // 第二形態の名前の札を出す所（HUD の BossNameCard。名前は「Shift.Name」）
     Count
 };
 inline constexpr size_t kBossShiftCueCount = static_cast<size_t>(BossShiftCue::Count);

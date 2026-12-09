@@ -33,9 +33,11 @@ struct HudInput {
     // 出すか（戦いの間で、ボスが「出す」と書いている間）。
     bool playerShown = false;
     bool bossShown = false;
-    // ボスの名前を出すか（登場の演出で大剣を抜いてから、演技が済むまで。Boss.NameShown）。名前が出ている間と消えていく
-    // 間は、ボスの条を出さない（名前が消えきってから条が開く）。
+    // ボスの名前を出すか（登場の演出で大剣を抜いてから・変わり目の演出で一閃が爆ぜてから、演技が済むまで。
+    // Boss.NameShown）と、どの名前か（1：第一形態、2：第二形態）。名前が出ている間と消えていく間は、ボスの条を出さない
+    // （名前が消えきってから条が開く）。
     bool bossNameShown = false;
+    int bossNameStage = 1;
     // 戦いの流れの段階と、やり直すまでの秒（負け・勝ちの段階の時）。
     FlowPhase phase = FlowPhase::Waiting;
     float restartSeconds = 0.0f;

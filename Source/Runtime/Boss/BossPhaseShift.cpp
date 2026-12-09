@@ -46,7 +46,7 @@ constexpr std::array<std::string_view, kBossShiftCueCount> kCueNames{
     "",           "Shift.Hit",    "Shift.Fall",   "Shift.Leak",   "Shift.Reach",
     "Shift.Grab", "Shift.Ignite", "Shift.Field",  "Shift.Spread", "Shift.Eyes",
     "Shift.Fuse", "Shift.Wall",   "Shift.Charge", "Shift.Slash",  "Shift.Settle",
-    "Music",      "MusicOut"};
+    "Music",      "MusicOut",     "Shift.Name"};
 
 const char* BeatName(BossShiftBeat beat) {
     switch (beat) {

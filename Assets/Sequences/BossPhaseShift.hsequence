@@ -1156,6 +1156,7 @@
 {"id":11,"name":"Shift.Wall","startSeconds":13.3033,"durationSeconds":1.7038},
 {"id":12,"name":"Shift.Charge","startSeconds":13.9442,"durationSeconds":0.7862},
 {"id":13,"name":"Shift.Slash","startSeconds":14.9672,"durationSeconds":0.54},
+{"id":17,"name":"Shift.Name","startSeconds":15.4,"durationSeconds":0.1},
 {"id":14,"name":"Shift.Settle","startSeconds":18.1767,"durationSeconds":0.1}]},{"type":"animation","id":1,"name":"Boss","enabled":true,"targetBinding":1,"restoreOnStop":false,"clips":[
 {"id":1,"clipName":"Shift_Fire","startSeconds":0.0,"durationSeconds":18.9333,"clipStartSeconds":0.0,"playRate":1.0,"loop":false,"maskRoot":"Hips","weight":1.0,"blendInSeconds":0.0,"blendOutSeconds":0.0}]}],"screenEffects":[
 {"id":1,"name":"中招：径向模糊","kind":13,"enabled":true,"start":0.1753,"duration":0.34,"fadeIn":0.02,"fadeOut":0.3,"amount":0.11,"weight":1.0,"color":[1,1,1]},

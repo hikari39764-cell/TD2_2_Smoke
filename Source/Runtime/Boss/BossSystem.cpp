@@ -227,7 +227,10 @@ void PublishFlags(const BossFrame& frame) {
             boss.shownBar = cut ? 0.0f : 1.0f;
         });
     }
-    boss.shownName = BossIntroRules::NameShown(intro) ? 1.0f : 0.0f;
+    // 名前の札：1 は登場の演出（第一形態の名前）、2 は変わり目の演出（第二形態の名前）。
+    boss.shownName = BossIntroRules::NameShown(intro)              ? 1.0f
+                     : BossPhaseShiftRules::NameShown(frame.shift) ? 2.0f
+                                                                   : 0.0f;
     boss.shownCinematic = BossIntroRules::Cinematic(intro) || BossPhaseShiftRules::Cinematic(frame.shift) ||
                                   FinalPhaseRules::Cinematic(frame.final) || FinalEndingRules::Cinematic(frame.ending)
                               ? 1.0f

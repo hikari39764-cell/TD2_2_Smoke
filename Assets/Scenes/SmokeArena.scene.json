@@ -2371,6 +2371,12 @@
             "nameWidth": 880.0,
             "revealSeconds": 1.2999999523162842,
             "revealSoftness": 0.2800000011920929,
+            "secondNameImage": {
+              "$hikari.assetGuid": "9510248a466729a76c51a32a12b37652"
+            },
+            "secondSubImage": {
+              "$hikari.assetGuid": "fb22c549102559189f4294c84a1c3bc8"
+            },
             "startScale": 1.0499999523162842,
             "subAlpha": 0.8199999928474426,
             "subCenterY": 871.5,
