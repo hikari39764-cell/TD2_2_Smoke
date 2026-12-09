@@ -35,6 +35,8 @@ enum class BossShiftCue {
     Slash,
     Settle, // カメラをゲームのカメラへ渡し始める
     Music,  // 第二形態の曲を上げる所（戦いの曲 BattleMusic へ合図する。名前は「Music」）
+    // 第一形態の曲を消し始める所（区間の長さで消えきる。戦いの曲 BattleMusic へ頼む。名前は「MusicOut」）
+    MusicOut,
     Count
 };
 inline constexpr size_t kBossShiftCueCount = static_cast<size_t>(BossShiftCue::Count);
@@ -68,8 +70,9 @@ struct BossPhaseShiftState {
     bool sequenceStalled = false;
     // 規則が見た拍（一閃でフェーズ 2 の見た目へ）。プレイヤーを置き直す頼み（BossSystem が次に実行する）。
     bool slashed = false;
-    // 第二形態の曲を上げる合図を出したか。
+    // 第二形態の曲を上げる合図を出したか。第一形態の曲を消す頼みを出したか。
     bool musicCued = false;
+    bool musicOutCued = false;
     bool placePending = false;
     HIKARI::GameProjectFloat3 placeAt{};
     // 置いた次の tick に、足が地面より下に埋まっていないかを 1 度だけ見る頼み。

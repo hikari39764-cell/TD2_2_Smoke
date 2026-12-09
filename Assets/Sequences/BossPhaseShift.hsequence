@@ -1142,6 +1142,7 @@
 {"time":3.6,"position":[1.2082,1.686,13.3276],"rotation":[0.004869,0.994792,0.086686,-0.053401],"fov":40.0,"near":0.1,"far":3000,"interpolation":"linear"},
 {"time":3.61667,"position":[1.2075,1.6871,13.3333],"rotation":[0.004857,0.994801,0.086615,-0.053348],"fov":40.0,"near":0.1,"far":3000,"interpolation":"linear"}]}}]},{"type":"event","clips":[
 {"id":1,"name":"Shift.Hit","startSeconds":0.1753,"durationSeconds":0.1},
+{"id":16,"name":"MusicOut","startSeconds":1.4859,"durationSeconds":5.0},
 {"id":2,"name":"Shift.Leak","startSeconds":0.3253,"durationSeconds":2.6054},
 {"id":3,"name":"Shift.Fall","startSeconds":1.4859,"durationSeconds":0.1},
 {"id":4,"name":"Shift.Reach","startSeconds":4.2755,"durationSeconds":3.5519},

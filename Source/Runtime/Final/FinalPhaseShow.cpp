@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "HIKARI/Extend/World.h"
+#include "../Audio/ShowSoundDuck.h"
 #include "../Boss/BossComponent.h"
 #include "../Boss/BossMath.h"
 #include "../Boss/BossShowPlayback.h"
@@ -223,6 +224,15 @@ void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
                       state.settleClock < FinalPhaseRules::AwakenStart(final) + FinalPhaseRules::AwakenLength(final);
     FinalPhaseLens::Submit(world, FinalPhaseLens::SettingsOf(final), state.lens, state.showSeconds,
                            ((state.beat == FinalBeat::Show) || cuts) && !state.skipped, dt);
+    // 演技の間（咆哮で吹き飛ばす時は、目覚めのカットまで）だけ、曲と環境の音を下げる（イベント区間「Duck.Music」
+    // 「Duck.Ambient」。吹き飛ばしの間も演出の時刻は進むので、区間はその先へ置ける）。飛ばした・演技の外では元へ戻す。
+    ShowSoundDuck::Request duck{};
+    if ((state.beat == FinalBeat::Show || cuts) && !state.skipped)
+        for (size_t k = 0; k < state.duckCount; ++k) {
+            const HIKARI::GameProjectSequenceEventClip& clip = state.duckClips[k];
+            ShowSoundDuck::Add(duck, clip.name, clip.startSeconds, clip.durationSeconds, state.showSeconds);
+        }
+    ShowSoundDuck::Apply(duck);
     if (state.beat != FinalBeat::Done || final.testFaceSerpent)
         state.focus = Focus(final);
     // 姿の層はエンジンの動画の更新が次のフレームに読むので、もう 1 歩先の時刻を頼む（変わり目の演出と同じ）。

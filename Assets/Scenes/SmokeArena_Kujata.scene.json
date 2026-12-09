@@ -416,6 +416,9 @@
         {
           "id": 95,
           "properties": {
+            "finalBlastRoarSound": {
+              "$hikari.assetGuid": "7ebbe0772129d5cd56e1e8382e1bbf35"
+            },
             "finalSequence": {
               "$hikari.assetGuid": "255343d0af844504a4ee09c8976c4b66"
             },

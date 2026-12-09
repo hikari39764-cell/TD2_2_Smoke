@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 
+#include "HIKARI/Game.h"
 #include "HIKARI/Project/EnvironmentTypes.h"
 #include "HIKARI/Project/SequenceTypes.h"
 #include "HIKARI/Project/ValueTypes.h"
@@ -193,6 +194,13 @@ struct FinalPhaseState {
     // 島の上の戦いの入りで済ませる拍の区切り（Final.Fight まで）に関わらないようにするため。
     float musicSeconds = -1.0f;
     bool musicCued = false;
+    // 第二形態の曲を消し始める所（イベント区間「MusicOut」の始めと長さ。無ければ負）と、頼みを出したか。
+    float musicOutSeconds = -1.0f;
+    float musicOutLength = 0.0f;
+    bool musicOutCued = false;
+    // 曲と環境の音を下げる区間（イベント区間「Duck.Music:…」「Duck.Ambient:…」。ShowSoundDuck が読む）。
+    std::array<HIKARI::GameProjectSequenceEventClip, 8> duckClips{};
+    size_t duckCount = 0;
     // プレイヤーを置き直す頼み（舞台を決めた tick に立つ）と、置いた次の tick に足の埋まりを見る頼み。
     bool placePending = false;
     HIKARI::GameProjectFloat3 placeAt{};
@@ -251,6 +259,8 @@ struct FinalPhaseState {
     bool blastThrown = false;
     int blastThrownFrame = 0;
     bool blastLanded = false;
+    // 吹き飛ばす咆哮の声（目覚めのカットの前に消す）。
+    HIKARI::Audio::Handle blastRoar{};
     // ひょうたんの目覚めのカット：口から炎を噴かせたか、カメラの枠を決めたか（体の中心・前の向き）、このフレームのカメラ。
     bool awakenIgnited = false;
     bool awakenFramed = false;

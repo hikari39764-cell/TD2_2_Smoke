@@ -123,6 +123,13 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, finalBlastKnockMeters, 10.0f, "…カットの中で吹き飛ぶ長さ (m。着く所の、元いた側の手前から飛ぶ)",
           HIKARI::Range(2.0f, 40.0f))
     FIELD(float, finalBlastShake, 0.8f, "…吠えた瞬間の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
+    // 演出の資産は Final.Fight で止まり、資産の音もそこで切れるので、吹き飛ばす咆哮の声はここで鳴らす。
+    FIELD(HIKARI::Sound, finalBlastRoarSound, {}, "…吠えた声（空なら鳴らさない）",
+          HIKARI::Tip("演出の音として鳴らします（演出の間は止まる戦いの効果音とは別）。入りの咆哮のカット（14.25 秒）の"
+                      "声は、演出の資産の音のトラックにあります。"))
+    FIELD(float, finalBlastRoarVolume, 1.0f, "…その大きさ", HIKARI::Range(0.0f, 1.0f), HIKARI::Step(0.05f))
+    FIELD(float, finalBlastRoarFadeSeconds, 0.8f, "…目覚めのカットへ切るまでに声を消していく秒（0 で切る所で止める）",
+          HIKARI::Range(0.0f, 3.0f), HIKARI::Tip("目覚めのカットが無い時は、声の終わりまで鳴らします。"))
     FIELD(int, finalBlastFlyFrames, 54, "…吹き飛びの長さ (F。飛んで、着いて、転がって止まるまで)", HIKARI::Range(8, 240))
     FIELD(float, finalBlastFlyHeight, 2.2f, "…吹き飛びの放物線の高さ (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, finalBlastFlyEase, 1.35f, "…吹き飛びの速さの寄り方（1 で等速。大きいほど、出だしが速く終わりが遅い）", HIKARI::Range(1.0f, 4.0f))
