@@ -217,13 +217,17 @@ void TitleScreen::Update(float dt) {
     SettingsMenu* settings = Get<SettingsMenu>();
     const RankingBoard* board = Get<RankingBoard>();
     // 順位表を開いている間は、戻るだけを受ける。
+    bool rankingClosed = false;
     if (rankingOpen && (board == nullptr || ControlRanking(*this, *board))) {
         rankingOpen = false;
+        rankingClosed = true;
         navigateHeld = true;
         GameLog::Info("Title", "RankingClose");
     }
-    // 設定画面・順位表が開いている間は、後ろのボタンは受けない。
-    const bool covered = rankingOpen || (settings != nullptr && (settings->open || settings->openRequested));
+    // 設定画面・順位表が開いている間は、後ろのボタンは受けない。順位表を閉じたフレームも受けない（閉じた決定を
+    // 後ろのボタンがもう一度受けて、選んでいるランキングをまた開いてしまう）。
+    const bool covered =
+        rankingOpen || rankingClosed || (settings != nullptr && (settings->open || settings->openRequested));
     const int buttonCount = ButtonCount(*this);
     if (chosen < 0 && !waiting && !covered) {
         const float vertical = HIKARI::Input::Move(kNavigateAction).z;
