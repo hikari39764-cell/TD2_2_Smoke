@@ -544,43 +544,12 @@
         {
           "id": 1,
           "properties": {
-            "enabled": true,
-            "slots": [
-              {
-                "effectAssetGuid": "f338c3e53f8889949a416dd0f98ee306",
-                "enabled": true,
-                "fixedObjectId": 0,
-                "followTarget": true,
-                "id": 1,
-                "loopMode": "ForceLoop",
-                "name": "Arena Ground Fog",
-                "offset": {
-                  "position": [
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "rotationEulerDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                  ]
-                },
-                "playOnStart": true,
-                "randomSeed": 7,
-                "retriggerPolicy": "Restart",
-                "spawnTarget": "Owner",
-                "triggerEventId": "",
-                "variableBindings": []
-              }
-            ]
+            "effect": {
+              "$hikari.assetGuid": "f338c3e53f8889949a416dd0f98ee306"
+            },
+            "randomSeed": 7
           },
-          "type": "VfxPlayerComponent"
+          "type": "TD2_2.StageFieldVfx"
         }
       ],
       "editorLocked": false,
@@ -803,43 +772,12 @@
         {
           "id": 2,
           "properties": {
-            "enabled": true,
-            "slots": [
-              {
-                "effectAssetGuid": "966995f50f61b975c5796f0caa781ce3",
-                "enabled": true,
-                "fixedObjectId": 0,
-                "followTarget": true,
-                "id": 1,
-                "loopMode": "ForceLoop",
-                "name": "Arena Fire Field",
-                "offset": {
-                  "position": [
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "rotationEulerDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                  ]
-                },
-                "playOnStart": true,
-                "randomSeed": 11,
-                "retriggerPolicy": "Restart",
-                "spawnTarget": "Owner",
-                "triggerEventId": "",
-                "variableBindings": []
-              }
-            ]
+            "effect": {
+              "$hikari.assetGuid": "966995f50f61b975c5796f0caa781ce3"
+            },
+            "randomSeed": 11
           },
-          "type": "VfxPlayerComponent"
+          "type": "TD2_2.StageFieldVfx"
         }
       ],
       "editorLocked": false,

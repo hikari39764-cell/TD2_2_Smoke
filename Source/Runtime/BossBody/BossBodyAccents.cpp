@@ -287,12 +287,16 @@ void BladeLayers(const Boss& boss, BossBody& look, const BossBodyPose& pose, Tra
 
 // 刀にまとう霧：刀が燃えていない間、刃に付いて動く流体域から霧を出す。量は、霞の技（剣気を飛ばす）の前隙〜振りで
 // 濃くし、振っている間の倍率を掛ける。刀が燃え始めたら量を 0 へ下げ、下がり切ったら域ごと止める（出し続ける流体域の
-// 数を、フェーズ 2 で増やさない）。
+// 数を、フェーズ 2 で増やさない）。プレイヤーが遠い間（チュートリアルの場）も同じように止める。
 void BladeMist(HIKARI::WorldView& world, const Boss& boss, BossBody& look, const BossBodyPose& pose, float seconds) {
     const BossBody& s = look;
     BossBodyAccentState& a = look.state.accents;
-    const bool wanted = !!s.bodyBladeMistEffect.IsSet() && s.bodyBladeMistAmount > 0.0f && !pose.bladeHot &&
-                        !pose.bladeFireOpen && boss.state != BossState::Dead;
+    if (boss.lookTargetSeen) {
+        const float distance = FlatLength(Sub(boss.lookTarget, boss.ground));
+        a.bladeMistNear = distance < (a.bladeMistNear ? s.bodyBladeMistFarMeters : s.bodyBladeMistNearMeters);
+    }
+    const bool wanted = !!s.bodyBladeMistEffect.IsSet() && s.bodyBladeMistAmount > 0.0f && a.bladeMistNear &&
+                        !pose.bladeHot && !pose.bladeFireOpen && boss.state != BossState::Dead;
     const float stage = BossBodyAccents::Kind(boss) == BossBodyAccents::BladeKind::Haze ? s.bodyHazeBoost : 1.0f;
     // 刀を振る技の前隙は、進みにつれて霧が濃くなる（構えで霧が集まる）。振っている間は、その倍率。
     const BossMove* move = CurrentMove(boss);
