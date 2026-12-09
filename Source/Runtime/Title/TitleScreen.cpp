@@ -146,6 +146,14 @@ void BeginStart(const TitleScreen& title) {
         memory->openingPending = !title.fromBoss;
         memory->tutorialDone = title.fromBoss;
         memory->bossStartPending = title.fromBoss;
+        // 「ボス戦から」：次の場面は、読み込みの間とボスの島へ置き直す一瞬を、タイトルが沈んだ色で覆ったまま待ち、
+        // 置き直しが済んでから明ける（決着の画面の明けを使う）。「はじめる」は開幕の演出が自分で覆う。
+        if (title.fromBoss) {
+            memory->fightEndCover = kStartCover;
+            memory->startCoverColor[0] = title.leaveColor.r;
+            memory->startCoverColor[1] = title.leaveColor.g;
+            memory->startCoverColor[2] = title.leaveColor.b;
+        }
     }
     if (!title.floodEffect.IsSet())
         return;

@@ -23,6 +23,7 @@ constexpr int32_t kCoverOrder = 95;
 constexpr int kCoverNone = 0;
 constexpr int kCoverLose = 1;
 constexpr int kCoverWin = 2;
+constexpr int kCoverStart = kStartCover;
 // やり直した後の初めのフレームは読み込みで長くなるので、明けの秒に数える長さに上限を置く（明けを飛ばさない）。
 constexpr float kUncoverMaxStep = 1.0f / 30.0f;
 // やり直しの選びが出る時に、負けの横帯と字が消えきるまで (秒。選びが見えきるまで（RetryMenu の appearSeconds の既定）と
@@ -115,24 +116,36 @@ void DrawWin(const FightEndScreen& screen, float t) {
              screen.winWordDrift);
 }
 
-// やり直した後の場面の初めに、前の場面が沈んだ覆いの色を一度だけ受け取る。
+// やり直した後（とタイトルの「ボス戦から」の後）の場面の初めに、前の場面が沈んだ覆いの色を一度だけ受け取る。
 void ReadUncover(FightEndScreen& screen) {
     if (screen.uncoverRead)
         return;
     screen.uncoverRead = true;
-    if (SessionMemory* memory = CurrentSessionMemory()) {
-        screen.uncover = memory->fightEndCover;
-        memory->fightEndCover = kCoverNone;
+    SessionMemory* memory = CurrentSessionMemory();
+    if (memory == nullptr)
+        return;
+    screen.uncover = memory->fightEndCover;
+    memory->fightEndCover = kCoverNone;
+    if (screen.uncover == kCoverStart) {
+        const float* rgb = memory->startCoverColor;
+        screen.uncoverColor = {rgb[0], rgb[1], rgb[2]};
+    } else {
+        screen.uncoverColor = screen.uncover == kCoverWin ? screen.winCoverColor : screen.deathCoverColor;
     }
 }
 
-void DrawUncover(const HIKARI::UiView& ui, FightEndScreen& screen, float dt) {
+// 置き直しが済むまで（settling）は覆ったまま待ち、済んでから明ける。読み込みの間の場面（チュートリアルの始めの所）と、
+// 置き直しの一瞬を見せない。
+void DrawUncover(const HIKARI::UiView& ui, FightEndScreen& screen, bool settling, float dt) {
     if (screen.uncover == kCoverNone)
         return;
+    if (settling) {
+        Cover(ui, screen.uncoverColor, 1.0f);
+        return;
+    }
     screen.uncoverTime += std::min(dt, kUncoverMaxStep);
     const float k = HudDraw::Progress(screen.uncoverTime, 0.0f, screen.uncoverSeconds);
-    const HIKARI::Color3 color = screen.uncover == kCoverWin ? screen.winCoverColor : screen.deathCoverColor;
-    Cover(ui, color, 1.0f - HudDraw::Ease(k));
+    Cover(ui, screen.uncoverColor, 1.0f - HudDraw::Ease(k));
     if (k >= 1.0f)
         screen.uncover = kCoverNone;
 }
@@ -188,7 +201,7 @@ void Draw(HIKARI::WorldView& world, HIKARI::ObjectView object, FightEndScreen& s
         screen.uncover = kCoverNone;
         DrawCover(ui, screen, input);
     } else {
-        DrawUncover(ui, screen, input.dt);
+        DrawUncover(ui, screen, input.settling, input.dt);
     }
 }
 

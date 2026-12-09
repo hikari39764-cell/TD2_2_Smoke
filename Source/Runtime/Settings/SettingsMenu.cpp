@@ -26,6 +26,7 @@ constexpr float kScreenWidth = 1920.0f;
 constexpr float kScreenHeight = 1080.0f;
 constexpr std::string_view kSlot = "settings";
 constexpr std::string_view kUiContext = "UI";
+constexpr std::string_view kGameplayContext = "Gameplay";
 constexpr float kNavigatePress = 0.5f;
 constexpr float kNavigateRelease = 0.3f;
 constexpr int kScreenRow = 0;
@@ -110,25 +111,48 @@ bool CutscenePlaying() {
 void Open(SettingsMenu& menu) {
     menu.open = true;
     menu.openRequested = false;
+    menu.closeArmed = false;
     menu.selected = kScreenRow;
     menu.navigateHeld = true; // 開いた時に倒していた向きは数えない。
+    menu.pointerKnown = false;
     HIKARI::Input::SetContext(kUiContext, true);
-    if (!menu.onTitle)
+    if (!menu.onTitle) {
+        // 止めている間も描画のフレームは回り、戦いの入力（攻撃・回避・視点など）は読まれて溜まる。開いている間は切る。
+        HIKARI::Input::SetContext(kGameplayContext, false);
         HIKARI::Time::Pause(true);
+    }
     GameLog::InfoBounded<96>("Settings", "Open title=%d", menu.onTitle ? 1 : 0);
 }
 
+// 閉じて値を保存する。戦場では、閉じるのに押したボタン（決定・取り消しは戦いの回避・跳びなどにも付いている）が戦いへ
+// 漏れないよう、離されるまでゲームを止めたまま待つ（Release）。
 void Close(SettingsMenu& menu) {
     menu.open = false;
-    // タイトルは自分の間ずっと UI の入力を使うので、切らない。
-    if (!menu.onTitle) {
-        HIKARI::Input::SetContext(kUiContext, false);
-        HIKARI::Time::Pause(false);
-    }
+    menu.releasing = !menu.onTitle;
     const bool saved = HIKARI::Save::Write(kSlot, menu.data);
     GameLog::InfoBounded<160>("Settings", "Close fullscreen=%d performance=%d volume=%d saved=%d",
                               menu.data.fullscreen ? 1 : 0, menu.data.performance ? 1 : 0, menu.data.volume,
                               saved ? 1 : 0);
+}
+
+// 閉じるのに使える入力（決定・取り消しと、マウスのボタン）が全部離れたか。
+bool InputReleased() {
+    if (HIKARI::Input::Down("UI.Submit") || HIKARI::Input::Down("UI.Cancel"))
+        return false;
+    HIKARI::GameProjectPointerState pointer{};
+    if (!HIKARI::Extend::CurrentWorld().GetInput().GetPointerState(pointer))
+        return true;
+    return pointer.primaryDown == 0u && pointer.secondaryDown == 0u;
+}
+
+// 戦場で閉じた後、入力が離れた：入力を戦いへ戻し、ゲームを動かす（タイトルは自分の間ずっと UI の入力を使うので、
+// ここへは来ない）。
+void Release(SettingsMenu& menu) {
+    menu.releasing = false;
+    HIKARI::Input::SetContext(kUiContext, false);
+    HIKARI::Input::SetContext(kGameplayContext, true);
+    HIKARI::Time::Pause(false);
+    GameLog::Info("Settings", "Release");
 }
 
 void Change(SettingsMenu& menu, int row, int step) {
@@ -165,17 +189,23 @@ bool Control(SettingsMenu& menu) {
         menu.navigateHeld = false;
     }
 
-    // マウス：重ねた項目を選ぶ。値の項目は、値の左側を押すと下げ、右側を押すと上げる。
+    // マウス：動いた時だけ、重ねた項目を選ぶ（止まったマウスの下の項目へ、キーやスティックの選びを毎フレーム引き戻さない）。
+    // 値の項目は、値の左側を押すと下げ、右側を押すと上げる。
     HIKARI::GameProjectPointerState pointer{};
     const bool hasPointer =
         HIKARI::Extend::CurrentWorld().GetInput().GetPointerState(pointer) && pointer.valid != 0u;
+    const float pointerX = pointer.normalizedX * kScreenWidth;
+    const float pointerY = pointer.normalizedY * kScreenHeight;
+    const bool pointerMoved =
+        hasPointer && menu.pointerKnown && (pointerX != menu.pointerX || pointerY != menu.pointerY);
+    menu.pointerKnown = hasPointer;
+    menu.pointerX = pointerX;
+    menu.pointerY = pointerY;
     const float left = menu.labelX;
     const float right = menu.valueX + menu.arrowGap + menu.textSize;
     for (int row = 0; row < kRowCount; ++row) {
         const float top = RowY(menu, row) - menu.rowGap * 0.5f;
-        const float pointerY = pointer.normalizedY * kScreenHeight;
-        const float pointerX = pointer.normalizedX * kScreenWidth;
-        if (hasPointer && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap)
+        if (pointerMoved && pointerX >= left && pointerX <= right && pointerY >= top && pointerY < top + menu.rowGap)
             menu.selected = row;
         if (HIKARI::Ui::Button("", left, top, right - left, menu.rowGap)) {
             if (row == kBackRow)
@@ -191,7 +221,14 @@ bool Control(SettingsMenu& menu) {
         if (menu.selected != kVolumeRow)
             Change(menu, menu.selected, 1);
     }
-    return !HIKARI::Input::Pressed("UI.Cancel") && !HIKARI::Input::Pressed("Gameplay.Menu");
+    // 取り消しで閉じる（メニューの P / Start も取り消しに付けてある。戦場では開いている間、戦いの入力は切ってある）。
+    // 開いた後に取り消しを一度離すまでは読まない：UI の入力は開いた次のフレームから効くので、開くのに押したままの
+    // P / Start が、その時に取り消しの「押した」と読まれる。
+    if (!menu.closeArmed) {
+        menu.closeArmed = !HIKARI::Input::Down("UI.Cancel");
+        return true;
+    }
+    return !HIKARI::Input::Pressed("UI.Cancel");
 }
 
 void Centered(SpriteFont& font, std::string_view text, float x, float middle, float size, HIKARI::Color color) {
@@ -239,6 +276,8 @@ void SettingsMenu::OnStart() {
 void SettingsMenu::OnDestroy() {
     if (open)
         Close(*this);
+    if (releasing)
+        Release(*this);
 }
 
 void SettingsMenuSystem::LateUpdate() {
@@ -246,6 +285,11 @@ void SettingsMenuSystem::LateUpdate() {
         SpriteFont* font = entity.Get<SpriteFont>();
         if (font == nullptr)
             return;
+        if (menu.releasing) {
+            if (InputReleased())
+                Release(menu);
+            return;
+        }
         if (!menu.open) {
             // 戦場ではメニューの入力で開く（Shift と一緒の時は、チュートリアルを飛ばす確かめ用の入力）。
             // 負けた後のやり直しの選びが出ている間も開かない。

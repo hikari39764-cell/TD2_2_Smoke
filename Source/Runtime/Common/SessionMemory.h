@@ -6,6 +6,9 @@
 // シーンをまたぐシステム（HIKARI_PERSIST。SessionMemory.cpp）が持つ。
 namespace Project_TD2_2 {
 
+// SessionMemory::fightEndCover の、タイトルの「ボス戦から」の値。
+inline constexpr int kStartCover = 3;
+
 struct SessionMemory {
     // ボスの登場を、この Play でもう始めたか（やり直しでは、初めから組み上がって立っている）。
     bool bossIntroSeen = false;
@@ -17,9 +20,10 @@ struct SessionMemory {
     bool openingPending = false;
     // 開幕の演出を、この Play でもう流したか（やり直しでは流さない）。
     bool openingSeen = false;
-    // 決着の画面がやり直す前に沈んだ覆いの色（0 なし、1 負け、2 勝ち）。やり直した後の場面の決着の画面が、同じ色から
-    // 明けて 0 へ戻す。
+    // 決着の画面がやり直す前に沈んだ覆いの色（0 なし、1 負け、2 勝ち、3 タイトルの「ボス戦から」）。やり直した後の
+    // 場面の決着の画面が、同じ色から明けて 0 へ戻す。3 の時の色は startCoverColor（タイトルが沈んだ色。RGB）。
     int fightEndCover = 0;
+    float startCoverColor[3] = {0.0f, 0.0f, 0.0f};
     // タイトルで「ボス戦から」を選んだ（次の場面のチュートリアルが 1 度だけ読んで消し、ボスの島の戻り場所へ移す）。
     bool bossStartPending = false;
     // 負けた後に「第 n 形態から」を選んだ時の段（2 以上。0 は頼みなし）。次の場面のボスが 1 度だけ読んで消す。

@@ -627,6 +627,13 @@ struct Player : HIKARI::Component {
     float cameraResetFromYaw = 0.0f;
     float cameraResetFromPitch = 0.0f;
     float cameraResetToYaw = 0.0f;
+    // 置き直し（やり直し・ボス戦から。StageSystem が立てる）：体が cameraSnapAt に着いたら、カメラを体の後ろへ一度に
+    // 据え直す（置き直しを追いかけない）。着くのを待ったフレーム数と、据え直した後、エンジンの追従カメラが追いつくのを
+    // 待つ残りの秒（PlayerCamera の kSnapSettleSeconds から減る。0 より大きい間は、やり直しの明けを覆ったまま待つ）。
+    bool cameraSnapRequested = false;
+    HIKARI::GameProjectFloat3 cameraSnapAt{};
+    int cameraSnapWaitFrames = 0;
+    float cameraSnapSettleSeconds = 0.0f;
     // 壁・岩・地形へ潜らない：軸のずらし（肩越し・ロックの上げ）と、軸から視点までの距離を、当たりで縮めている
     // いまの長さ (m) とならしの速さ。何も無い所では 0。確かめの記録（cameraTrace）用に、このフレームに当たった物（無け
     // れば 0）と、

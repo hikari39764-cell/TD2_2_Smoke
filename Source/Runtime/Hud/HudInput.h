@@ -41,6 +41,9 @@ struct HudInput {
     bool retryMenu = false;
     bool retryChosen = false;
     bool retryToTitle = false;
+    // 場面の始めの置き直しが済んでいない（固定 tick が kSettleTicks 進むまでと、プレイヤーのカメラが置き直した体の後ろへ
+    // 据わって落ち着くまで）。やり直し・「ボス戦から」の後の明けは、これが下りるまで覆ったまま待つ。
+    bool settling = false;
     // 前のフレームからの実時間の秒（ヒットストップ・遅回しに引っ張られない）。
     float dt = 0.0f;
 };

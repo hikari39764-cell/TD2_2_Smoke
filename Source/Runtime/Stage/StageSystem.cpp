@@ -8,7 +8,9 @@
 #include "../Common/SessionMemory.h"
 #include "../Common/GameLog.h"
 #include "../Common/GameSession.h"
+#include "../Common/VectorMath.h"
 #include "../Player/Player.h"
+#include "../Player/PlayerRules.h"
 #include "StageBarrier.h"
 #include "StageCrossing.h"
 #include "StageRules.h"
@@ -80,7 +82,8 @@ void CloseBackWall(HIKARI::WorldView& world, const StageCrossing& crossing) {
         barrier->closed = true;
 }
 
-// プレイヤーを戻り場所（物体の位置と向き）へ移し、カメラを背中側へ戻す。
+// プレイヤーを戻り場所（物体の位置と向き）へ移し、体の向きも戻り場所の前（+Z）へそろえ、体が着いたらカメラを背中側へ
+// 一度に据える（置き直しを追いかけない）。
 void PlaceAtRespawn(HIKARI::WorldView& world, const StageCrossing& crossing) {
     if (!crossing.respawnPoint.IsAlive())
         return;
@@ -100,7 +103,11 @@ void PlaceAtRespawn(HIKARI::WorldView& world, const StageCrossing& crossing) {
         teleport.rotation = point.rotation;
         teleport.clearVelocity = 1u;
         placed = world.GetMotion().RequestTeleport(teleport);
-        player.cameraResetRequested = true;
+        // 体の向き（移動の向き・物理へ渡す回転のもと）も戻り場所の向きにする。変えないと、次の tick で前の向きへ回り戻る。
+        PlayerRules::FaceDirection(player, VectorMath::Rotate(point.rotation, {0.0f, 0.0f, 1.0f}));
+        player.cameraSnapRequested = true;
+        player.cameraSnapAt = point.position;
+        player.cameraSnapWaitFrames = 0;
     });
     GameLog::InfoBounded<160>("Stage", "Respawn placed=%d at=%.2f,%.2f,%.2f", placed ? 1 : 0,
                               static_cast<double>(point.position.x), static_cast<double>(point.position.y),
