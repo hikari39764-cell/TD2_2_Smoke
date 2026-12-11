@@ -518,19 +518,20 @@ struct Boss : BossRuntime {
           HIKARI::Range(-2.0f, 5.0f))
     FIELD(int, fireRainLeadFrames, 170, "空へ放つ所：叩き落とす何 F 前に、掲げた火の玉を空へ放つか",
           HIKARI::Range(1, 600),
-          HIKARI::Tip(
-              "放ってから叩き落とすまでの間に、小さい火球が降ります。"
-              "上る F ＋ 間隔 × 数 ＋ 着弾までの F より長くすると、小さい火球が降りきってから火の玉が落ち始めます。"))
+          HIKARI::Tip("放ってから叩き落とすまでの間に、小さい火球が降ります。"
+                      "上る F ＋ 間隔 × 数 ＋ 着弾までの F より長くすると、振り下ろしまでに小さい火球が降りきります"
+                      "（火の玉そのものが落ち始めるのは、さらに fireOrbPlungeDelayFrames の後）。"))
     FIELD(float, fireRainRise, 14.0f, "放った火の玉が空へ上る高さ（放した所から上へ m。上りきると見えなくなる）",
           HIKARI::Range(0.0f, 60.0f))
     FIELD(int, fireRainRiseFrames, 18, "…上りきるまで (F)", HIKARI::Range(1, 120))
-    FIELD(int, fireRainCount, 6, "降らせる小さい火球の数（0 で火の玉そのものだけ）", HIKARI::Range(0, 12))
-    FIELD(
-        int, fireRainIntervalFrames, 18, "小さい火球が空に現れる間隔 (F)", HIKARI::Range(1, 120),
-        HIKARI::Tip("火の玉は 1 つ目の当たりの窓（生まれる所）から叩き落とすまでしか空に放てないので、放つ所"
-                    "（fireRainLeadFrames）は約 200F までです。間隔を広げる時は、上る F ＋ 間隔 × 数 ＋ 着弾までの F が"
-                    "それより短いかを見ます。"))
-    FIELD(int, fireRainFallFrames, 44, "小さい火球が空に現れてから着弾するまで (F)", HIKARI::Range(4, 240))
+    FIELD(int, fireRainCount, 5, "降らせる小さい火球の数（0 で火の玉そのものだけ）", HIKARI::Range(0, 12))
+    FIELD(int, fireRainIntervalFrames, 22, "小さい火球が空に現れる間隔 (F)", HIKARI::Range(1, 120),
+          HIKARI::Tip(
+              "火の玉は 1 つ目の当たりの窓（生まれる所）から叩き落とすまでしか空に放てないので、放つ所"
+              "（fireRainLeadFrames）は約 200F までです。間隔を広げる時は、上る F ＋ 間隔 × 数 ＋ 着弾までの F が、"
+              "放つ所と fireOrbPlungeDelayFrames の和より短いかを見ます（短ければ、火の玉そのものが落ち始める前に"
+              "降りきります）。火の玉そのものが落ち始めた後に現れるはずの火球は出ません。"))
+    FIELD(int, fireRainFallFrames, 62, "小さい火球が空に現れてから着弾するまで (F)", HIKARI::Range(4, 240))
     FIELD(float, fireRainHeight, 15.0f, "火球が空に現れる高さ（着弾する所から上へ m。火の玉そのものも同じ）",
           HIKARI::Range(1.0f, 60.0f))
     FIELD(float, fireRainSlant, 28.0f, "落ちる線の傾き（真上から、ボスの側へ度。火の玉そのものも同じ）",
@@ -545,7 +546,7 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 1.5f))
     FIELD(float, fireRainBallRadius, 0.55f, "小さい火球の半径 (m)", HIKARI::Range(0.05f, 5.0f))
     FIELD(float, fireRainBlastRadius, 1.8f, "小さい火球の着弾が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, fireRainDamageShare, 0.5f, "小さい火球の威力（技の表の威力に掛ける倍）", HIKARI::Range(0.0f, 2.0f))
+    FIELD(float, fireRainDamageShare, 0.34f, "小さい火球の威力（技の表の威力に掛ける倍）", HIKARI::Range(0.0f, 2.0f))
     FIELD(int, fireRainMaxHits, 1, "1 回の炎爆で小さい火球が当たる回数の上限（0 で上限なし）", HIKARI::Range(0, 12),
           HIKARI::Tip("上限に達した後の小さい火球は、爆ぜて火を残すだけで当たりません（のけぞっている間に続けて当たる"
                       "のを防ぎます）。転がりで抜けた分は数えません。火の玉そのものは別に当たります。"))
@@ -570,7 +571,7 @@ struct Boss : BossRuntime {
           "火の玉そのものが着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, fireOrbMaxDistance, 16.0f, "…遠さの上限 (m。プレイヤーが遠ければここに落ちる)",
           HIKARI::Range(0.0f, 60.0f))
-    FIELD(int, fireOrbFlightFrames, 36, "火の玉そのものが落ち始めてから着弾するまで (F)", HIKARI::Range(1, 240))
+    FIELD(int, fireOrbFlightFrames, 48, "火の玉そのものが落ち始めてから着弾するまで (F)", HIKARI::Range(1, 240))
     FIELD(int, fireOrbPlungeDelayFrames, 30, "火の玉そのものが落ち始めるのを、叩き落とす所から遅らせる (F)",
           HIKARI::Range(0, 240),
           HIKARI::Tip("遅らせた分だけ、プレイヤーへ向き直る間と、空へ放ってから落ちて来るまでの間も延びます。"
