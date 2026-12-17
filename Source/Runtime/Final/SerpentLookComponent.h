@@ -184,6 +184,8 @@ struct SerpentLookState {
     // 島の上の戦いの手応えの揺れと、最後に揺らした手応えの番号。
     Feedback::CameraShake feelShake{};
     uint32_t feelSerial = 0;
+    // コントローラーの振動の段取り（SerpentBoltEffects が衝撃で始め、SerpentStrikeFx が毎フレーム出す）。
+    Feedback::RumblePulse rumble{};
     // 頭が地面に刺さった所の効果（土くれ）を出した番号。
     uint32_t slamDebrisSerial = 0;
     uint32_t biteBlastSerial = 0;

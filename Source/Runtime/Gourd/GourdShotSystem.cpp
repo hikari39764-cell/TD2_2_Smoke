@@ -516,6 +516,9 @@ void LogProjectile(const GourdShot& shot, const GourdProjectile& projectile, con
         static_cast<double>(projectile.position.z));
 }
 
+// 目覚めた弾が大蛇に当たった時、飛んだ長さがこれより短ければ、弾の炎をその場で消す (m)。
+constexpr float kCometClearMeters = 14.0f;
+
 // 目覚めた弾：狙った相手の今の所へ、awakenHomingDegrees (度/秒) まで向きを変える。相手が後ろへ回ったら追わない
 // （通り過ぎた弾が引き返して回り続けない）。
 void Home(HIKARI::WorldView& world, const GourdShot& shot, GourdProjectile& projectile, float dt) {
@@ -616,6 +619,13 @@ void StepProjectile(HIKARI::WorldView& world, HIKARI::ObjectView owner, GourdSho
         // 目覚めた弾の火の玉は、尾の粒子が消えるまで資産を残す（発するのは止める）。
         projectile.fadeFramesLeft = special ? std::max(shot.awakenCometFadeFrames, shot.shellFlashFrames)
                                             : std::max(shot.shellFadeFrames, shot.shellFlashFrames);
+        // 大蛇に当てた時は、弾の域で閃きを弾かない（命中は全画面の効果・止め・カメラ・振動で見せる）。すぐそばで当てた時は、
+        // 弾の炎もその場で消す（撃ったばかりの炎が、当たった所に塊で残る）。
+        if (special && targetHit) {
+            projectile.flashFramesLeft = 0;
+            if (projectile.distance < kCometClearMeters)
+                projectile.fadeFramesLeft = 0;
+        }
         AddGroundPush(world, shot, projectile.position, hitObject);
         GourdShotFogReturn::Queue(world, shot, projectile, hitObject);
     } else if (projectile.distance >= range) {

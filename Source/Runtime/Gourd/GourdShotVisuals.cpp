@@ -246,6 +246,11 @@ void PlayBurst(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot& s
         shot.awakenImpactAt = burst.position;
         shot.awakenImpactHead = burst.head;
         ++shot.awakenImpactSerial;
+        // 大蛇に当たった瞬間に、砲口の炎を消す（すぐそばで当てると、砲口の炎が止めの間ずっと塊で残り、当たった所を隠す。
+        // 遠くで当てた時は、もう消えている）。
+        if (!burst.domain)
+            for (auto& handle : shot.muzzleLive)
+                StopHandle(world, shot, handle);
     }
     // 目覚めた砲撃の砲口の炎を出す時は、溜めの炎の域をすぐ止める（砲口・弾の域と重ねると、描ける域の数を超える）。
     if (burst.awakened && burst.kind == GourdBurstKind::Muzzle) {

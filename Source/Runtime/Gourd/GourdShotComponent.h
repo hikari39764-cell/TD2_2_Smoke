@@ -303,7 +303,21 @@ struct GourdShot : HIKARI::Component {
     FIELD(float, awakenFxPulseRadius, 1.25f, "…輪が広がり切る半径（画面の高さを 1）", HIKARI::Range(0.1f, 3.0f))
     FIELD(float, awakenFxFlash, 0.5f, "…閃きの強さ（一拍 1 で）", HIKARI::Range(0.0f, 4.0f))
     FIELD(float, awakenFxFlow, 0.7f, "…放射状の流れの強さ（一拍 1 で）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, awakenFxImpactRing, 0.9f, "…命中した所から広がる屈折の輪の強さ（0 で出さない）", HIKARI::Range(0.0f, 4.0f))
+    FIELD(
+        float, awakenFxHitFrame, 1.0f,
+        "…頭に当てた瞬間の一枚：画を明暗 2 つに割る強さ（止めと重なって、静止画のように打撃を刻む。胴への命中では出さない。"
+        "0 で出さない）",
+        HIKARI::Range(0.0f, 1.0f))
+    FIELD(int, awakenFxHitFrameFrames, 3, "…その一枚を見せる長さ (F)", HIKARI::Range(0, 30))
+    FIELD(float, awakenFxHitFlow, 1.0f, "…命中した所から外へ、画が弾ける強さ（放射状のぼかし。0 で出さない）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, awakenFxHitZoom, 0.09f, "…命中した所へ、画が一瞬寄る割合（0 で寄らない）", HIKARI::Range(0.0f, 0.4f))
+    FIELD(float, awakenFxHitChroma, 22.0f, "…命中の色ずれ（1080p の画素。0 で出さない）", HIKARI::Range(0.0f, 48.0f))
+    FIELD(float, awakenFxHitSeconds, 0.45f, "…弾け・寄り・色ずれが引くまでの秒", HIKARI::Range(0.05f, 2.0f))
+    FIELD(float, awakenFxHitBodyShare, 0.6f, "…胴への命中の時の、弾け・寄り・色ずれの割合（頭が 1）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, awakenFxImpactRing, 1.4f, "…命中した所から広がる屈折の輪の強さ（0 で出さない）",
+          HIKARI::Range(0.0f, 4.0f))
     FIELD(float, awakenFxImpactMeters, 22.0f, "…その輪が広がり切る半径 (m。画面の上の大きさは距離で変わる)",
           HIKARI::Range(1.0f, 200.0f))
     FIELD(float, awakenFxImpactSeconds, 0.5f, "…その輪の秒", HIKARI::Range(0.05f, 3.0f))
@@ -313,10 +327,10 @@ struct GourdShot : HIKARI::Component {
     FIELD(float, awakenFxHitFlashHead, 1.3f, "…頭への命中の時の、その強さ",
           HIKARI::Range(0.0f, 8.0f))
     FIELD(float, awakenFxHitFlashSeconds, 0.22f, "…その明るみが引くまでの秒", HIKARI::Range(0.02f, 2.0f))
-    FIELD(float, awakenFxHitPunch, 0.5f,
+    FIELD(float, awakenFxHitPunch, 0.85f,
           "…命中の瞬間、当たった所から離れた画を暗く沈める強さ（爆発が浮いて、重く見える。0 で出さない）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, awakenFxHitPunchSeconds, 0.3f, "…その沈みが戻るまでの秒", HIKARI::Range(0.02f, 2.0f))
+    FIELD(float, awakenFxHitPunchSeconds, 0.5f, "…その沈みが戻るまでの秒", HIKARI::Range(0.02f, 2.0f))
     FIELD(float, awakenFxAura, 0.4f,
           "…目覚めている間、ひょうたんが内から灯る強さ（ひょうたんの画素だけを青緑に明るくする。0 で出さない）",
           HIKARI::Range(0.0f, 8.0f))
@@ -336,7 +350,7 @@ struct GourdShot : HIKARI::Component {
     FIELD(HIKARI::VfxAsset, awakenFireCometEffect, {}, "…飛んでいる弾（空なら、ふだんの目覚めた弾の資産）")
     FIELD(HIKARI::VfxAsset, awakenFireImpactEffect, {}, "…命中の爆発（空なら、ふだんの目覚めた命中の資産）")
     FIELD(HIKARI::VfxAsset, awakenFireImpactBlastEffect, {}, "…命中の煙の柱と押しの波（空なら、ふだんの資産）")
-    FIELD(float, awakenFireImpactBlastScale, 5.5f, "…その大きさの倍率", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, awakenFireImpactBlastScale, 2.0f, "…その大きさの倍率", HIKARI::Range(0.0f, 8.0f))
     FIELD(float, awakenFireFxScale, 1.3f, "…全画面の効果（内の光・陽炎・閃き・押し）の倍率（屈折の輪には掛けない）",
           HIKARI::Range(1.0f, 4.0f))
     FIELD(float, awakenFireFeelScale, 1.35f, "…発射のカメラの押しと揺れの倍率（目覚めた砲撃の値に掛ける）",
@@ -363,10 +377,13 @@ struct GourdShot : HIKARI::Component {
           "…命中の爆発（流体の炎と黒煙。大蛇への命中では出さない。空なら火弾の命中の資産）")
     FIELD(float, awakenImpactScale, 1.0f, "…その源の大きさ倍率", HIKARI::Range(0.0f, 8.0f))
     FIELD(HIKARI::VfxAsset, awakenImpactBlastEffect, {}, "…命中の大きな爆発（粒子：炎・爆炎・煙の柱・火の粉。空なら出さない）")
-    FIELD(float, awakenImpactBlastScale, 4.5f, "…その大きさの倍率", HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, awakenImpactBlastScale, 1.6f, "…その大きさの倍率（大きいと煙が画面を覆って、当たった所が見えない）",
+          HIKARI::Range(0.0f, 8.0f))
     FIELD(float, awakenImpactStandoff, 6.5f, "…爆発を出す位置を命中点から撃った側へ戻す距離 (m)", HIKARI::Range(0.0f, 10.0f))
-    FIELD(bool, awakenImpactOnTarget, true,
-          "…大蛇への命中でも、流体の爆発を出す（切ると、粒子の爆風と、大蛇の煙の域の中の炎だけ）")
+    FIELD(
+        bool, awakenImpactOnTarget, false,
+        "…大蛇への命中でも、流体の爆発を出す（入れると、近くで当てた時に青白い煙が画面を 1 秒ほど覆い、当たった手応えの"
+        "止め・輪・閃きが見えない。ふだんは切り、命中は全画面の効果・止め・カメラ・振動で見せる）")
     FIELD(float, awakenChargeLingerSeconds, 0.05f,
           "…溜めが終わった後、溜めの炎の域を残す秒（撃った時は、砲口の炎を出す時にすぐ止める）", HIKARI::Range(0.0f, 3.0f))
     static constexpr float muzzleRadius = 0.65f;      // 砲口の押し広げ半径 (m)

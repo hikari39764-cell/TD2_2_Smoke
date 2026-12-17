@@ -192,9 +192,11 @@ void SerpentBoltEffects::Step(HIKARI::WorldView& world, const SerpentState* serp
             Feedback::StartCameraShake(state.feelShake, params);
         // コントローラーの振動（強い手応えほど、強く長く）。
         const float rumble = Clamp01(look.feelRumble) * power;
-        if (rumble > 0.0f)
-            (void)Feedback::Rumble(world, rumble, rumble * 0.7f,
-                                   std::max(1, static_cast<int>(std::lround(look.feelRumbleFrames * (0.5f + 0.5f * trauma)))));
+        if (rumble > 0.0f) {
+            const int frames =
+                std::max(1, static_cast<int>(std::lround(look.feelRumbleFrames * (0.5f + 0.5f * trauma))));
+            Feedback::StartRumblePulse(state.rumble, {rumble, rumble * 0.7f, frames, rumble * 0.4f, 0.0f, frames / 2});
+        }
     }
     if (!state.boltShake.active && !state.feelShake.active)
         return;

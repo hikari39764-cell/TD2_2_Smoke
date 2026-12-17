@@ -57,6 +57,63 @@ void SustainCameraShake(CameraShake& shake, float period, float amplitude, float
 bool SubmitCameraShake(HIKARI::WorldView& world, CameraShake& shake, HIKARI::Entity preferredCamera, float unscaledDt,
                        HIKARI::GameProjectFloat3* offsetOut = nullptr);
 
+// 打撃のカメラの一撃：カメラごと弾かれ（世界の向き）、首が振れ（上下・左右・傾き）、画角が詰まり、ばねのように行き過ぎて
+// 戻る。揺れ（CameraShake。円を描く細かい揺れ）と違い、どちらから・どれだけ重く打たれたかが向きで伝わる。
+struct CameraPunchParams {
+    uint64_t sourceId = 0;
+    int priority = 0;
+    // 収まるまでの秒と、ばねの揺り戻しの速さ（回/秒。0 で揺り戻さない）。
+    float seconds = 0.0f;
+    float springFrequency = 5.0f;
+    // 山の所の、カメラごと動く量（世界。m）と、首の振れ（度。上・右・右回りが正）、画角（度。負で寄る）。
+    HIKARI::GameProjectFloat3 push{};
+    float pitchDegrees = 0.0f;
+    float yawDegrees = 0.0f;
+    float rollDegrees = 0.0f;
+    float fovDegrees = 0.0f;
+    // 重ねる細かい震え（度）と、その速さ（回/秒）。
+    float rattleDegrees = 0.0f;
+    float rattleFrequency = 30.0f;
+};
+
+struct CameraPunch {
+    bool active = false;
+    float ageSeconds = 0.0f;
+    CameraPunchParams params{};
+};
+
+// 一撃を始める。いま残っている一撃の方が強ければ、そのまま（弱い当たりで、強い当たりの余韻を切らない）。
+void StartCameraPunch(CameraPunch& punch, const CameraPunchParams& params);
+
+// 一撃が続いている間、このフレームの分をカメラへ出して時間を進める（実時間。止めの間も動く）。出せたら true。
+bool SubmitCameraPunch(HIKARI::WorldView& world, CameraPunch& punch, HIKARI::Entity preferredCamera, float unscaledDt);
+
+// 続く地鳴り：強さ（0〜1）の間だけ、首を細かく震わせる（度）。clock は呼ぶ側が持つ（秒）。出せたら true。
+bool SubmitCameraTremor(HIKARI::WorldView& world, uint64_t sourceId, int priority, HIKARI::Entity preferredCamera,
+                        float degrees, float frequency, float& clock, float unscaledDt);
+
+// コントローラーの振動の段取り：打った瞬間の強い振動（hit）のあと、弱い余韻（tail）を残して消える。
+struct RumblePulseParams {
+    float low = 0.0f;
+    float high = 0.0f;
+    int hitFrames = 0;
+    float tailLow = 0.0f;
+    float tailHigh = 0.0f;
+    int tailFrames = 0;
+};
+
+struct RumblePulse {
+    bool active = false;
+    float ageSeconds = 0.0f;
+    RumblePulseParams params{};
+};
+
+// 振動を始める。いま残っている振動の方が強ければ、そのまま。
+void StartRumblePulse(RumblePulse& pulse, const RumblePulseParams& params);
+
+// 振動の段取りのいまの強さに、続く振動（低い・高い。0 で無し）を重ねて、このフレームの分を出す。出す物が無ければ false。
+bool SubmitRumble(HIKARI::WorldView& world, RumblePulse& pulse, float steadyLow, float steadyHigh, float unscaledDt);
+
 struct BlurPulseParams {
     int frames = 0;
     float shutterDegrees = 0.0f;

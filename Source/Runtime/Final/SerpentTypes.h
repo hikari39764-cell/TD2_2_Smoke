@@ -74,6 +74,16 @@ enum class SerpentMistPhase : uint8_t {
 };
 
 // 煙の塊の見た目の種類。
+// プレイヤーが受けた技の種類（受けた時の画面・カメラ・振動を、技ごとに変える）。
+enum class SerpentBlow : uint8_t {
+    Bite,   // 噛みつき（逆吸いの噛みつきも）
+    Dash,   // 突進する頭
+    Bolt,   // 雷（落雷・追う雷・壁の雷・地を走る雷）
+    Bomb,   // 煙火弾
+    Breath, // 吐く火（当たり続ける間、繰り返す）
+    Body,   // 体・壁に触れた
+};
+
 enum class SerpentMistLook : uint8_t {
     Ball, // 吐く煙弾：火を包んだ煙の玉（尾を引く）
     Wisp, // 細い煙の筋（噛みつきの刺さった所から漏れる煙、逆吸いで口へ引かれる煙）
@@ -194,8 +204,21 @@ struct SerpentState {
     HIKARI::GameProjectFloat3 hitAt{};
     bool hitExposed = false;
     bool hitStrong = false;
+    // 頭への命中か（偽は胴）。
+    bool hitHead = false;
     // 強い弾を受けた直後の燃え上がり（1 → 0。体のかすかな火・中の稲光・頭の火が強まる）。
     float hitFlare = 0.0f;
+    // プレイヤーが大蛇の技を受けた：出すたびに増える番号、技、打った所（世界）、押された向き（世界。長さ 1）。
+    uint32_t blowSerial = 0;
+    SerpentBlow blowKind = SerpentBlow::Bite;
+    HIKARI::GameProjectFloat3 blowAt{};
+    HIKARI::GameProjectFloat3 blowPush{0.0f, 0.0f, 1.0f};
+    // 当たらずに、すぐそばへ叩きつけられた・横を突き抜けられた：番号、近さの強さ（0〜1）、その所（世界）。
+    uint32_t nearSerial = 0;
+    float nearPower = 0.0f;
+    HIKARI::GameProjectFloat3 nearAt{};
+    // 続く地鳴りの強さ（0〜1。咆哮を浴びる間・突進の体がそばを通る間）。
+    float tremor = 0.0f;
     size_t spineCount = 0;
     SerpentSpinePoint spine[kSerpentSpineCapacity]{};
     SerpentBolt bolts[kSerpentBoltCapacity]{};

@@ -1,0 +1,10 @@
+{
+  "displayName": "SerpentStrike",
+  "guid": "0dc90464c38580c254f77049183bef8a",
+  "importSettings": {},
+  "importerId": "ShaderImporter",
+  "importerVersion": 3,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Shaders/SerpentStrike.hshader",
+  "type": "Shader"
+}

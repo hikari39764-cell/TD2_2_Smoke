@@ -10,6 +10,7 @@
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Common/GameSound.h"
+#include "../Player/Feedback.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentAttacks.h"
 #include "SerpentGround.h"
@@ -77,6 +78,13 @@ constexpr float kWindupInSeconds = 0.25f;
 constexpr float kWindupOutSeconds = 0.3f;
 constexpr float kRushInSeconds = 0.06f;
 constexpr float kRushOutSeconds = 0.25f;
+// 続く地鳴りが追い付く秒。
+constexpr float kTremorSeconds = 0.08f;
+// 強い弾を当てた後のゆっくりの出どころと優先度（SerpentGround の止め 322 より下、プレイヤーの食らい 300 より上）と、
+// 胴に当たった時の長さの割合。
+constexpr uint64_t kSlowSource = 0x5444325318ull;
+constexpr int kSlowPriority = 318;
+constexpr float kBodySlowShare = 0.6f;
 // 落雷を呼ぶ間に、頭が空を仰ぐ傾き（水平 1 に対する上）。
 constexpr float kCallSkyTilt = 0.9f;
 
@@ -277,8 +285,24 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
                           (headHit ? serpent.feelStrongRecoilScale : serpent.feelStrongBodyRecoilScale) * boost);
         const float trauma = headHit ? serpent.feelStrongHitTrauma : serpent.feelStrongBodyTrauma;
         const int stop = headHit ? serpent.feelStrongHitStopFrames : serpent.feelStrongBodyStopFrames;
-        SerpentGround::Impact(world, serpent, std::min(trauma * boost, 1.0f),
-                              std::max(0, static_cast<int>(std::lround(static_cast<float>(stop) * boost))));
+        const int stopFrames = std::max(0, static_cast<int>(std::lround(static_cast<float>(stop) * boost)));
+        SerpentGround::Impact(world, serpent, std::min(trauma * boost, 1.0f), stopFrames);
+        // 止めが明けたあと、少しの間ゆっくり動かす（大蛇がのけぞる所を見せる。止めより優先度が低いので、止めの間は効かない）。
+        const float slowShare = headHit ? 1.0f : kBodySlowShare;
+        const int slowFrames = static_cast<int>(
+            std::lround(static_cast<float>(std::max(serpent.feelStrongSlowFrames, 0)) * slowShare * boost));
+        uint64_t slow = 0;
+        if (slowFrames > 0)
+            slow = Feedback::RequestHitStop(world, kSlowSource, kSlowPriority, stopFrames + slowFrames,
+                                            std::clamp(serpent.feelStrongSlowScale, 0.05f, 1.0f));
+        GameLog::InfoBounded<128>("Serpent", "ArenaFeel tick=%llu head=%d stop=%d slow=%d accepted=%d",
+                                  static_cast<unsigned long long>(tick), static_cast<int>(headHit), stopFrames,
+                                  slowFrames, static_cast<int>(slow != 0));
+        // 当たった音：爆ぜる音に、頭ならうめきを重ねる。
+        const Vec3 heard = headHit ? FaceCenter(serpent) : received.lastAt;
+        GameSound::PlayAt(Se::BossFireballMediumImpact, {heard.x, heard.y, heard.z});
+        if (headHit)
+            GameSound::PlayAt(Se::BossMoan, {heard.x, heard.y, heard.z});
         arena.flinchSeconds = std::max(serpent.feelFlinchSeconds, 0.0f);
         serpent.state.hitFlare = 1.0f;
     } else if (headHit && exposed) {
@@ -295,6 +319,7 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
                               : received.lastAt;
         state.hitExposed = exposed && headHit;
         state.hitStrong = received.strong;
+        state.hitHead = headHit;
     }
     // 逆吸いで吸っている間に頭（口）へ当てると、威力が増え、崩れの数えが多く進む。
     const bool mouth = arena.move == SerpentArenaMove::ReverseInhale && received.headHits > 0;
@@ -559,6 +584,8 @@ void StepDown(HIKARI::WorldView& world, Serpent& serpent, Vec3 player, bool hasP
                           : 0.0f;
             if (near > 0.0f)
                 SerpentGround::Impact(world, serpent, serpent.feelDownTrauma * near, serpent.feelDownStopFrames);
+            GameSound::PlayAt(Se::BossHeavyBodyfall,
+                              {state.headPosition.x, state.headPosition.y, state.headPosition.z});
             Log(serpent, "DownLanded", tick);
         }
     }
@@ -768,9 +795,11 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
                          (arena.move == SerpentArenaMove::RoarFace && !serpent.ground.roared);
     state.windup =
         VectorMath::Clamp01(state.windup + (winding ? dt / kWindupInSeconds : -dt / kWindupOutSeconds));
-    // 突きの勢い：飛びかかる間と、突進で地面すれすれを突き進む間。
-    const bool rushing = arena.move == SerpentArenaMove::BiteLunge ||
-                         (arena.move == SerpentArenaMove::DashCross && !serpent.ground.dashOut);
+    // 突きの勢い：飛びかかる間と、突進で地面すれすれをプレイヤーへ突き進む間（頭が通り過ぎたら引く。通り過ぎた後も画が
+    // 流れ続けると、はねられた・よけた瞬間がぼやける）。
+    const bool rushing =
+        arena.move == SerpentArenaMove::BiteLunge ||
+        (arena.move == SerpentArenaMove::DashCross && !serpent.ground.dashOut && !serpent.ground.dashPassed);
     state.rush = VectorMath::Clamp01(state.rush + (rushing ? dt / kRushInSeconds : -dt / kRushOutSeconds));
     state.headFocus = serpent.neck.active || arena.move == SerpentArenaMove::BiteApproach ||
                       arena.move == SerpentArenaMove::ReverseMove || arena.move == SerpentArenaMove::ReverseOpen ||
@@ -802,6 +831,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     }
     SerpentSway::Apply(serpent, travel, watch, lookAt, dt);
     SerpentGround::StepContact(serpent, view, dt, tick);
+    state.tremor = VectorMath::Approach(state.tremor, serpent.ground.tremor, kTremorSeconds, dt);
     PublishTargets(object, serpent, tick);
     PlaceObject(object, serpent);
     Trace(serpent, tick);

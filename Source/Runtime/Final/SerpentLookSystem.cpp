@@ -18,6 +18,7 @@
 #include "SerpentFluid.h"
 #include "SerpentMistFluid.h"
 #include "SerpentLookComponent.h"
+#include "SerpentStrikeFeel.h"
 
 namespace Project_TD2_2 {
 namespace {
@@ -98,7 +99,7 @@ void Blend(const Serpent& rules, float alpha, SerpentState& out) {
 struct SerpentLookLate : HIKARI::System {
     HIKARI_SYSTEM(SerpentLookLate)
     HIKARI_LATE_ORDER(128)
-    HIKARI_USES(SerpentLook, Serpent, FinalPhase)
+    HIKARI_USES(SerpentLook, Serpent, SerpentStrikeFeel, FinalPhase)
 
     void OnStart() override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
@@ -157,7 +158,10 @@ struct SerpentLookLate : HIKARI::System {
             SerpentFluid::Step(world, object, rulesPart, serpent, look, dt);
             // 霧の塊の流体の煙（プレイヤーに付いて動く域）。
             SerpentMistFluid::Step(world, object, serpent, look, dt);
-            SerpentBoltEffects::Step(world, serpent, look, dt);
+            // 手応え（カメラの揺れ・全画面の効果・振動）は、止めの間も実時間で動かす（止まった画の中で、揺れだけが打撃を伝える）。
+            const float unscaledDt = std::max(0.0f, HIKARI::Extend::CurrentFrame().unscaledDt);
+            SerpentBoltEffects::Step(world, serpent, look, unscaledDt);
+            SerpentStrikeFx::Step(world, serpent, look, unscaledDt);
         });
         if (found && !shaderSearched_) {
             // 大蛇のいる場面でだけ、シェーダーを探して先に作っておく（初めて描くフレームで止まらないように）。

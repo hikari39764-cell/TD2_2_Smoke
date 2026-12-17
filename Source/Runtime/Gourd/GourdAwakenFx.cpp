@@ -7,6 +7,7 @@
 #include "HIKARI/Project/ActionViews.h"
 #include "HIKARI/Project/CameraViewSnapshot.h"
 #include "../Common/FieldValues.h"
+#include "../Common/FixedTick.h"
 #include "../Common/VectorMath.h"
 #include "GourdRules.h"
 #include "GourdShotRules.h"
@@ -22,6 +23,7 @@ constexpr int32_t kActivePriority = 7;
 // これより弱ければ送らない。
 constexpr float kFloor = 0.004f;
 // 毎フレーム送る値の置き場所（GourdAwaken.hposteffect の params と同じ）。
+constexpr uint32_t kHitFeelSlot = 0u;
 constexpr uint32_t kPunchSlot = 4u;
 constexpr uint32_t kAuraColorSlot = 5u;
 constexpr uint32_t kFlashColorSlot = 14u;
@@ -55,6 +57,8 @@ constexpr float kGatherStartRadius = 0.75f;
 constexpr float kGatherFadeInShare = 0.2f;
 // 目覚めた合図の一拍の、撃った時の一拍に対する強さ。
 constexpr float kIgniteScale = 2.0f;
+// 命中の一枚を見せ終わってから、元の画へ戻る秒。
+constexpr float kHitFrameFade = 0.02f;
 // 閃きは、一拍の始めのこの割合の間だけ。
 constexpr float kFlashShare = 0.34f;
 // 撃った後に陽炎が強まる分（陽炎の強さへ足す量）と、引くまでの秒。演出が頼んだ吸い込みに対する陽炎の割合。
@@ -217,6 +221,10 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     float hitStrength = 0.0f;
     float punch = 0.0f;
     float hitFlash = 0.0f;
+    float hitFrame = 0.0f;
+    float hitFlow = 0.0f;
+    float hitChroma = 0.0f;
+    float hitZoom = 0.0f;
     if (fx.impactAge >= 0.0f) {
         // 閃き：当たった瞬間がいちばん明るく、すぐ引く。頭への命中は強く、胴への命中は弱く。
         const float flashLeft =
@@ -224,12 +232,23 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
         const float flashPeak = shot.awakenImpactHead ? shot.awakenFxHitFlashHead : shot.awakenFxHitFlash;
         // 押し：当たった瞬間がいちばん強く、すぐ戻る。
         const float punchLeft = 1.0f - VectorMath::Clamp01(fx.impactAge / std::max(shot.awakenFxHitPunchSeconds, 0.02f));
-        const float t = fx.impactAge / std::max(shot.awakenFxImpactSeconds, 0.05f);
-        if (t >= 1.0f) {
+        const float t = VectorMath::Clamp01(fx.impactAge / std::max(shot.awakenFxImpactSeconds, 0.05f));
+        // 弾け・寄り・色ずれ：当たった瞬間がいちばん強く、始めに速く引く。一枚：決めた F の間だけ（実時間。止めの間に見せる）。
+        const float share = shot.awakenImpactHead ? 1.0f : VectorMath::Clamp01(shot.awakenFxHitBodyShare);
+        const float feelLeft = 1.0f - VectorMath::Clamp01(fx.impactAge / std::max(shot.awakenFxHitSeconds, 0.05f));
+        const float frameSeconds = FixedTick::Seconds(shot.awakenFxHitFrameFrames);
+        if (t >= 1.0f && feelLeft <= 0.0f) {
             fx.impactAge = -1.0f;
         } else {
             const float left = 1.0f - t;
             if (Project(world, shot.awakenImpactAt, fx.hitU, fx.hitV)) {
+                // 一枚は、頭への命中だけ（胴にも出すと、撃つたびに画が途切れて見えにくい）。
+                if (shot.awakenImpactHead)
+                    hitFrame = VectorMath::Clamp01(shot.awakenFxHitFrame) *
+                               (1.0f - VectorMath::Clamp01((fx.impactAge - frameSeconds) / kHitFrameFade));
+                hitFlow = VectorMath::Clamp01(shot.awakenFxHitFlow) * share * feelLeft * feelLeft;
+                hitChroma = std::max(shot.awakenFxHitChroma, 0.0f) * share * feelLeft * feelLeft;
+                hitZoom = std::max(shot.awakenFxHitZoom, 0.0f) * share * feelLeft * feelLeft * feelLeft;
                 hitRadius = shot.awakenFxImpactMeters * ScreenPerMeter(world, shot.awakenImpactAt) * (1.0f - left * left);
                 hitStrength = shot.awakenFxImpactRing * left * std::sqrt(left);
                 punch = VectorMath::Clamp01(shot.awakenFxHitPunch) * punchLeft * punchLeft;
@@ -254,7 +273,8 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     hitFlash *= boost;
     punch = VectorMath::Clamp01(punch * boost);
     const bool active = fx.pull > kFloor || std::fabs(ringStrength) > kFloor || flash > kFloor || flow > kFloor ||
-                        hitStrength > kFloor || punch > kFloor || hitFlash > kFloor;
+                        hitStrength > kFloor || punch > kFloor || hitFlash > kFloor || hitFrame > kFloor ||
+                        hitFlow > kFloor || hitZoom > kFloor;
     if (!active && haze <= kFloor && aura <= kFloor)
         return;
     HIKARI::GameProjectActionPostFrameRequest request{};
@@ -268,6 +288,8 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     request.channelMasks[kHitSlot] = kAllChannels;
     request.values[kAuraSlot] = {aura, fx.gourdU, fx.gourdV, gourdRadius};
     request.channelMasks[kAuraSlot] = kAllChannels;
+    request.values[kHitFeelSlot] = {hitFrame, hitFlow, hitChroma, hitZoom};
+    request.channelMasks[kHitFeelSlot] = kAllChannels;
     request.values[kPunchSlot] = {punch, 0.0f, 0.0f, hitFlash};
     request.channelMasks[kPunchSlot] = kPunchChannels;
     const auto auraColor = VectorMath::Lerp(ToGP(shot.awakenFxAuraColor), ToGP(shot.awakenFireAuraColor), fx.fire);

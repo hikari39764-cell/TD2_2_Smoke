@@ -148,6 +148,7 @@ struct BurnField : HIKARI::Component {
     static constexpr float blastPush = 8.0f;         // 爆発が火と霧を外へ押す速さ (m/s)
     static constexpr float hitFuelScale = 0.3f;      // 炎の刃が当たった所・刀の点火の火球の燃料 (blastFuel に対する倍)
     static constexpr float smokeBlastStrength = 150.0f; // 煙の塊へ 1 フレームに入れる煙の強さ
+    static constexpr float hazeStrength = 40.0f;        // 地を這う煙（Haze）へ 1 フレームに入れる煙の強さ
     static constexpr float smokeBlastFuelShare = 0.0f;  // 煙の塊に混ぜる燃料の割合（煙の中の炎のひらめき）
     static constexpr float smokeBlastPush = 4.0f;       // 煙の塊が外へ押す速さ (m/s)
     // 火の刃がプレイヤーに当たった所：体を突き抜ける炎へ 1 フレームに入れる燃料の強さ

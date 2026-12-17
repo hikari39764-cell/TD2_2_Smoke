@@ -348,11 +348,13 @@ struct SerpentGroundMistPlan {
 struct SerpentGroundFireSpot {
     bool active = false;
     HIKARI::GameProjectFloat3 position{};
-    // 火球の半径と、煙の塊を散らす半径、残した火の半径 (m。0 は残していない)。大きな火球か（頭の叩きつけ）。
+    // 火球の半径と、残した火の半径 (m。0 は残していない)。大きな火球か（頭の叩きつけ）、煙の輪を広げるか。
     float radius = 0.0f;
-    float spread = 0.0f;
     float pool = 0.0f;
     bool big = false;
+    bool smoke = false;
+    // 輪の上へ足した煙の塊の数（次に置く角を決める）。
+    uint32_t puffs = 0;
     // 始めてからの秒と、次の煙の塊までの秒。
     float age = 0.0f;
     float clock = 0.0f;
@@ -360,6 +362,8 @@ struct SerpentGroundFireSpot {
 inline constexpr size_t kSerpentFireSpotCapacity = 8;
 
 struct SerpentGroundRuntime {
+    // この tick の、続く地鳴りの強さ（0〜1。技が毎 tick 入れる）。
+    float tremor = 0.0f;
     // 今出している技（終わるまで次を出さず、崩れも待つ）と、その技に入ってからの秒。
     SerpentGroundAttack attack = SerpentGroundAttack::None;
     float attackSeconds = 0.0f;

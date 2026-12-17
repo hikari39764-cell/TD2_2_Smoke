@@ -43,12 +43,26 @@ constexpr float kCloudFlashCharge = 0.04f;
 constexpr float kChargeFallSeconds = 0.5f;
 // 場に足す火球と煙の塊を出す高さ（地面から m。場の火の域は地面の上 3 m、霧の域は 4 m までしか無いので、低く出す）。
 constexpr float kFireBlastLift = 0.3f;
-constexpr float kSmokeBlastLift = 0.8f;
+constexpr float kSmokeBlastLift = 0.45f;
+// 弾けた所から、煙が地を這って外へ広がる輪：始めの半径 (m)、広がり切るまでの秒、一度に足す塊の間の角（黄金角。順に
+// 置くと、輪のどこも同じくらい濃くなる）。止まった所へ重ねて足すと、つるりとした白い球になって体を覆う。
+constexpr float kSmokeRingStart = 0.8f;
+constexpr float kSmokeRingSeconds = 0.9f;
+constexpr float kSmokeRingTurn = 2.39996f;
 // 突進の通り道の火球の大きさ（火球の半径に対する割合）。
-constexpr float kDashBlastShare = 0.7f;
-// 落雷が落ちた所の、土くれ・揺らぎの大きさ（頭の叩きつけを 1 として）と、火球の半径（火球の半径に対する割合）。
+constexpr float kDashBlastShare = 1.2f;
+// 残した火の上へ始めに撒く燃料の塊の半径（火の半径に対する割合と、下限 m）。大きいと、つるりとした火の球になる。
+constexpr float kKindleShare = 0.2f;
+constexpr float kKindleMinimum = 0.4f;
+// 落雷が落ちた所の、土くれ・揺らぎの大きさ（頭の叩きつけを 1 として）。
 constexpr float kBoltSlamScale = 0.4f;
-constexpr float kBoltBlastShare = 0.75f;
+// 吹き飛ばされた時の飛び方（PlayerBlowShape：長さ F・高さ m・前の速さの寄り方・頂点と着地の時）。巨体に飛ばされた重さを、
+// 地を滑る速さではなく、宙に浮く高さと長さで見せる。
+constexpr PlayerBlowShape kBiteBlow{42, 1.7f, 1.7f, 0.34f, 0.72f};
+constexpr PlayerBlowShape kDashBlow{48, 2.5f, 1.6f, 0.38f, 0.76f};
+// 突進の体がそばを通る間の地鳴り：この距離で消える (m)。咆哮の地鳴りが消える距離 (m)。
+constexpr float kDashTremorMeters = 26.0f;
+constexpr float kRoarTremorMeters = 90.0f;
 // 叩きつけの土くれ・煙・揺らぎの大きさ（頭の叩きつけを 1 として）：突進の通り道と、煙火弾の着弾。
 constexpr float kDashSlamScale = 0.7f;
 constexpr float kBombSlamScale = 0.35f;
@@ -57,6 +71,8 @@ constexpr float kRoarThrustSeconds = 0.25f;
 constexpr float kRoarThrustOver = 0.6f;
 constexpr float kRoarShakeMeters = 0.12f;
 constexpr float kRoarShakeRate = 7.0f;
+// 落雷が外れた時に、風圧を感じる距離（当たる半径に対する倍率）。
+constexpr float kBoltNearShare = 4.0f;
 // 煙の玉が現れて濃くなる秒（見た目と同じ）。
 constexpr float kMistGrowSeconds = 0.25f;
 // 噛みつきの構え：引き切る時に行き過ぎて戻る量（0 で行き過ぎない）、構えたまま止まる間にゆっくり引き続ける速さ
@@ -227,6 +243,35 @@ bool Hurt(const SerpentPlayerView& view, float damage, Vec3 from, PlayerDamageKi
     return PlayerRules::ApplyDamage(*view.player, damage, push, kind, knockback);
 }
 
+// 技が当たったことを、見た目（画面・カメラ・振動）へ知らせる。at は打った所、push は押された向き。
+void NoteBlow(Serpent& serpent, SerpentBlow kind, Vec3 at, Vec3 push) {
+    SerpentState& state = serpent.state;
+    ++state.blowSerial;
+    state.blowKind = kind;
+    state.blowAt = at;
+    state.blowPush = Normalize(push, Vec3{0.0f, 0.0f, 1.0f});
+}
+
+// 打った所 at から、プレイヤーを押す水平の向き。
+Vec3 PushFrom(const SerpentPlayerView& view, Vec3 at) {
+    return Normalize(Flat(Difference(view.center, at)), Vec3{0.0f, 0.0f, 1.0f});
+}
+
+// 当たらずに、at をかすめた（近いほど強い。reach m で 0）。
+void NoteNear(Serpent& serpent, const SerpentPlayerView& view, Vec3 at, float reach) {
+    if (view.player == nullptr)
+        return;
+    const float near = 1.0f - Clamp01(Length(Flat(Difference(view.center, at))) / std::max(reach, 1.0f));
+    if (near <= 0.0f)
+        return;
+    SerpentState& state = serpent.state;
+    ++state.nearSerial;
+    state.nearPower = near;
+    state.nearAt = at;
+}
+
+HIKARI::Vec3 SoundAt(Vec3 at) { return {at.x, at.y, at.z}; }
+
 // 吸い込みの扇の中か（追跡戦と同じ広さ）。ひょうたんが満ちていれば吸えない。
 bool CanCatch(const Serpent& serpent, const SerpentPlayerView& view, Vec3 position) {
     if (view.gourd == nullptr || !GourdRules::IsAbsorbing(*view.gourd) || !GourdRules::HasRoomToAbsorb(*view.gourd))
@@ -257,19 +302,21 @@ void ImpactAt(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerVie
         Impact(world, serpent, trauma * near, 0);
 }
 
-// 煙の塊を 1 つ、その所のまわりへ足す（場の霧が濃くなる）。
-void AddHaze(HIKARI::WorldView& world, Serpent& serpent, const SerpentGroundFireSpot& spot) {
-    SerpentGroundRuntime& ground = serpent.ground;
-    const float angle = RandomRange(ground, 0.0f, VectorMath::kTau);
-    const float out = spot.spread * std::sqrt(Random01(ground));
+// 煙の塊を 1 つ、弾けた所から外へ広がる輪の上へ足す（地を這う煙。場の霧が濃くなる）。
+void AddHaze(HIKARI::WorldView& world, Serpent& serpent, SerpentGroundFireSpot& spot) {
+    const float u = Clamp01(spot.age / kSmokeRingSeconds);
+    const float out =
+        Lerp(kSmokeRingStart, std::max(serpent.groundSmokeReach, kSmokeRingStart), VectorMath::EaseOut(u));
+    const float angle = kSmokeRingTurn * static_cast<float>(spot.puffs++);
     BurnFieldAccess::AddBlast(world,
                               Add(spot.position, Vec3{std::cos(angle) * out, kSmokeBlastLift, std::sin(angle) * out}),
                               std::max(serpent.groundSmokeRadius, 0.3f), BurnBlastKind::Haze);
 }
 
 // at の地面に火を残し（poolRadius が 0 なら残さない）、火球と煙の塊を出す所を始める。big は大きな火球（頭の叩きつけ）。
+// smoke なら、煙の輪も広げる。
 void Ignite(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, Vec3 at, float poolRadius,
-            float poolSeconds, float blastRadius, bool big) {
+            float poolSeconds, float blastRadius, bool big, bool smoke) {
     // 火球と煙は、本当の地面の高さから出す（場の火の域は、地面の上 3 m までしか無い。高い所から出すと、域の天井で切れる）。
     at.y = GroundAt(world, view, at.x, at.z, at.y, at.y);
     if (poolRadius > 0.0f && poolSeconds > 0.0f)
@@ -290,11 +337,8 @@ void Ignite(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView&
     spot->position = at;
     spot->radius = std::max(blastRadius, 0.3f);
     spot->pool = poolRadius > 0.0f && poolSeconds > 0.0f ? poolRadius : 0.0f;
-    spot->spread = std::max(poolRadius, blastRadius);
+    spot->smoke = smoke;
     spot->big = big;
-    // 煙は、弾けた瞬間にまとめて足す（すぐ濃くなる）。続きは StepFireSpots。
-    for (int k = 0; k < std::clamp(serpent.groundSmokeBurst, 0, 8); ++k)
-        AddHaze(world, serpent, *spot);
 }
 
 // 火球と煙の塊を出し続ける：始めの短い間は毎 tick 燃料を足し（火球）、残した火の上へも燃料を撒き（火がすぐ立つ）、
@@ -315,12 +359,12 @@ void StepFireSpots(HIKARI::WorldView& world, Serpent& serpent, float dt) {
         if (spot.pool > 0.0f && spot.age <= fillSeconds) {
             const float angle = RandomRange(ground, 0.0f, VectorMath::kTau);
             const float out = spot.pool * 0.8f * std::sqrt(Random01(ground));
-            BurnFieldAccess::AddBlast(world,
-                                      Add(Add(spot.position, lift), Vec3{std::cos(angle) * out, 0.0f, std::sin(angle) * out}),
-                                      std::max(spot.pool * 0.4f, 0.6f), BurnBlastKind::Kindle);
+            BurnFieldAccess::AddBlast(
+                world, Add(Add(spot.position, lift), Vec3{std::cos(angle) * out, 0.0f, std::sin(angle) * out}),
+                std::max(spot.pool * kKindleShare, kKindleMinimum), BurnBlastKind::Kindle);
         }
         spot.clock -= dt;
-        if (spot.age <= smokeSeconds && spot.clock <= 0.0f) {
+        if (spot.smoke && spot.age <= smokeSeconds && spot.clock <= 0.0f) {
             spot.clock += gap;
             AddHaze(world, serpent, spot);
         }
@@ -330,14 +374,19 @@ void StepFireSpots(HIKARI::WorldView& world, Serpent& serpent, float dt) {
     }
 }
 
-// 煙火弾が弾けた所：火球と煙を上げ、土くれと揺らぎを出し、近くなら揺らす。pool なら、地面に火を残す。
-void LandBomb(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, Vec3 at, bool pool) {
+// 煙火弾が地面で弾けた所：火を残し、火球を上げ、煙を地に這わせ、土くれと揺らぎを出し、近くなら揺らす。体に当たって弾けた
+// 時（direct）は、揺らすだけ：足もとへ火球と煙を足すと、のけぞっている体が煙の球に埋もれて、何を受けたか見えない
+// （弾ける炎は、玉の見た目の側が、当たった所に出す）。
+void LandBomb(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, Vec3 at, bool direct) {
     SerpentState& state = serpent.state;
-    Ignite(world, serpent, view, at, pool ? serpent.groundMistPoolRadius : 0.0f, serpent.groundMistPoolSeconds,
-           serpent.groundFireBlastRadius, false);
-    ++state.slamSerial;
-    state.slamAt = {at.x, GroundAt(world, view, at.x, at.z, at.y, at.y), at.z};
-    state.slamScale = kBombSlamScale;
+    GameSound::PlayAt(Se::BossBombardmentImpact, SoundAt(at));
+    if (!direct) {
+        Ignite(world, serpent, view, at, serpent.groundMistPoolRadius, serpent.groundMistPoolSeconds,
+               serpent.groundFireBlastRadius, false, true);
+        ++state.slamSerial;
+        state.slamAt = {at.x, GroundAt(world, view, at.x, at.z, at.y, at.y), at.z};
+        state.slamScale = kBombSlamScale;
+    }
     ImpactAt(world, serpent, view, at, serpent.groundMistTrauma, serpent.groundMistTraumaMeters);
 }
 
@@ -475,15 +524,20 @@ void StepStrikes(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayer
             serpent.state.slamAt = struck;
             serpent.state.slamScale = kBoltSlamScale;
             ImpactAt(world, serpent, view, struck, serpent.chaseTrauma, serpent.chaseTraumaMeters);
+            // 火球は上げない（雷の足もとに橙の球が残ると、雷に見えない）。小さい火だけを残す。
             if (serpent.chasePoolRadius > 0.0f)
                 BurnFieldAccess::PaintDisc(world, struck, serpent.chasePoolRadius, serpent.chasePoolSeconds);
-            BurnFieldAccess::AddBlast(world, Add(struck, Vec3{0.0f, kFireBlastLift, 0.0f}),
-                                      serpent.groundFireBlastRadius * kBoltBlastShare, BurnBlastKind::Hit);
         }
         const float radius = StrikeRadius(serpent, strike);
         const float miss = view.player != nullptr ? Length(Flat(Difference(view.center, strike.target))) : -1.0f;
         const bool hit = view.player != nullptr && miss <= radius &&
                          Hurt(view, StrikeDamage(serpent, strike), strike.target, PlayerDamageKind::Stagger, 0.0f);
+        if (hit) {
+            NoteBlow(serpent, SerpentBlow::Bolt, BodyOf(view), Vec3{0.0f, -1.0f, 0.0f});
+            Impact(world, serpent, 0.0f, serpent.feelBoltStopFrames);
+        } else {
+            NoteNear(serpent, view, strike.target, radius * kBoltNearShare);
+        }
         const char* name = "BoltStrike";
         if (strike.source == SerpentStrikeSource::Row && hit)
             ++ground.boltsHit;
@@ -607,6 +661,7 @@ void Throw(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& 
     std::snprintf(extra, sizeof(extra), "slot=%d to=(%.2f,%.2f,%.2f) flight=%.2f", slot, static_cast<double>(to.x),
                   static_cast<double>(to.y), static_cast<double>(to.z), static_cast<double>(flight));
     Log("MistThrow", tick, plan.from, extra);
+    GameSound::PlayAt(Se::BossBombardmentShot, SoundAt(plan.from));
 }
 
 void StepMistAttack(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, float dt,
@@ -691,15 +746,17 @@ void StepMistSlot(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
         return;
     }
     // 吸わずに体へ当たる。
-    if (view.player != nullptr &&
-        Length(Difference(BodyOf(view), mist.position)) <= mist.radius + serpent.mistPlayerRadius) {
+    if (view.player != nullptr && Length(Difference(BodyOf(view), mist.position)) <=
+                                      std::max(serpent.groundMistHitRadius, 0.1f) + serpent.mistPlayerRadius) {
         const bool hit = Hurt(view, serpent.groundMistDamage, mist.position, PlayerDamageKind::Stagger, 0.0f);
-        if (hit)
+        if (hit) {
             ++ground.mistsHit;
+            NoteBlow(serpent, SerpentBlow::Bomb, mist.position, PushFrom(view, plan.from));
+            Impact(world, serpent, 0.0f, serpent.feelBombStopFrames);
+        }
         EnterMist(mist, SerpentMistPhase::Burst);
         mist.velocity = Scale(mist.velocity, 0.15f);
-        // 体に当たって弾けた時は、火球と煙だけ（足もとに火は残さない。のけぞっている所を続けて焼かない）。
-        LandBomb(world, serpent, view, Vec3{mist.position.x, Feet(world, view).y, mist.position.z}, false);
+        LandBomb(world, serpent, view, mist.position, true);
         char extra[64]{};
         std::snprintf(extra, sizeof(extra), "hit=%d direct=1", static_cast<int>(hit));
         Log("MistBurst", tick, mist.position, extra);
@@ -710,12 +767,17 @@ void StepMistSlot(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
         const float miss = view.player != nullptr ? Length(Difference(BodyOf(view), mist.position)) : -1.0f;
         const bool hit = view.player != nullptr && miss <= serpent.groundMistSplashRadius + mist.radius * 0.5f &&
                          Hurt(view, serpent.groundMistDamage, mist.position, PlayerDamageKind::Stagger, 0.0f);
-        if (hit)
+        if (hit) {
             ++ground.mistsHit;
+            NoteBlow(serpent, SerpentBlow::Bomb, mist.position, PushFrom(view, mist.position));
+            Impact(world, serpent, 0.0f, serpent.feelBombStopFrames);
+        } else {
+            NoteNear(serpent, view, mist.position, serpent.groundMistTraumaMeters * 0.5f);
+        }
         EnterMist(mist, SerpentMistPhase::Burst);
         mist.velocity = {};
         // 地面で弾けた所に火を残し、火球と煙を上げる（場に煙と火が溜まって行く。吸える）。
-        LandBomb(world, serpent, view, mist.position, true);
+        LandBomb(world, serpent, view, mist.position, false);
         char extra[96]{};
         std::snprintf(extra, sizeof(extra), "hit=%d direct=0 miss=%.2f", static_cast<int>(hit), static_cast<double>(miss));
         Log("MistBurst", tick, mist.position, extra);
@@ -1126,8 +1188,10 @@ MoveResult StepBreath(HIKARI::WorldView& world, Serpent& serpent, const SerpentP
                     if (ground.breathHitClock <= 0.0f) {
                         ground.breathHitClock += std::max(serpent.breathHitSeconds, 0.05f);
                         const bool hit = Hurt(view, serpent.breathDamage, mouth, PlayerDamageKind::Stagger, 0.0f);
-                        if (hit)
+                        if (hit) {
                             ++ground.breathHits;
+                            NoteBlow(serpent, SerpentBlow::Breath, mouth, flat);
+                        }
                         char extra[64]{};
                         std::snprintf(extra, sizeof(extra), "hit=%d distance=%.1f", static_cast<int>(hit),
                                       static_cast<double>(distance));
@@ -1264,6 +1328,7 @@ MoveResult StepDash(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
         ground.dashBurning = false;
         ground.dashNow = 0.0f;
         ImpactNear(world, serpent, view, kDashLaunchTrauma, 2.0f * serpent.feelBiteImpactMeters);
+        GameSound::PlayAt(Se::BossDash, SoundAt(state.headPosition));
         char extra[96]{};
         std::snprintf(extra, sizeof(extra), "direction=(%.2f,%.2f) run=%.1f", static_cast<double>(ground.dashDirection.x),
                       static_cast<double>(ground.dashDirection.z),
@@ -1343,7 +1408,10 @@ MoveResult StepDash(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
             if (ground.dashHit) {
                 ++ground.dashHits;
                 ground.contactGuard = std::max(serpent.groundContactGuardSeconds, 0.0f);
-                Impact(world, serpent, serpent.feelBittenTrauma, serpent.feelBittenStopFrames);
+                PlayerRules::ShapeKnockback(*view.player, kDashBlow);
+                NoteBlow(serpent, SerpentBlow::Dash, SerpentArena::FaceCenter(serpent), push);
+                Impact(world, serpent, serpent.feelBittenTrauma, serpent.feelDashStopFrames);
+                GameSound::PlayAt(Se::BossHeavyBodyfall, SoundAt(state.headPosition));
                 Log("DashHit", tick, state.headPosition, "");
             }
         }
@@ -1351,8 +1419,17 @@ MoveResult StepDash(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
         if (hasPlayer && !ground.dashPassed &&
             Dot(Flat(Difference(view.center, SerpentArena::FaceCenter(serpent))), ground.dashDirection) <= 0.0f) {
             ground.dashPassed = true;
-            if (!ground.dashHit)
+            if (!ground.dashHit) {
                 ImpactNear(world, serpent, view, serpent.feelBiteImpactTrauma, serpent.feelBiteImpactMeters);
+                NoteNear(serpent, view, SerpentArena::FaceCenter(serpent), serpent.feelBiteImpactMeters);
+            }
+        }
+        // 長い体がそばを通っている間、地鳴りが続く（いちばん近い体の節との距離で強まる）。
+        if (hasPlayer && ground.dashPassed) {
+            float nearest = kDashTremorMeters;
+            for (size_t index = 0; index < state.spineCount; ++index)
+                nearest = std::min(nearest, Length(Difference(view.center, state.spine[index].position)));
+            ground.tremor = std::max(ground.tremor, 1.0f - Clamp01(nearest / kDashTremorMeters));
         }
         const bool done = (ground.dashOut && at.y >= cruise - 2.0f) || arena.moveSeconds >= serpent.dashSeconds;
         return done ? MoveResult::Done : MoveResult::Continue;
@@ -1421,6 +1498,8 @@ void StepRunners(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayer
                 runner.hit = Hurt(view, serpent.runnerDamage, closest, PlayerDamageKind::Stagger, 0.0f);
                 if (runner.hit) {
                     ++ground.runnersHit;
+                    NoteBlow(serpent, SerpentBlow::Bolt, BodyOf(view), Vec3{0.0f, -1.0f, 0.0f});
+                    Impact(world, serpent, 0.0f, serpent.feelBoltStopFrames);
                     Log("RunnerHit", tick, closest, "");
                 }
             }
@@ -1527,10 +1606,15 @@ MoveResult StepRoar(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
     SerpentMotion::PoseHead(serpent, at, look, std::max(serpent.groundBiteNeckLift, 0.0f) * shape,
                             std::max(serpent.groundBiteNeckSide, 0.0f) * ground.biteSide * shape, dt);
     travel = look;
+    // 吠えている間、声の圧で画が震え続ける（近いほど強い。終わりへ向けて弱まる）。
+    if (roaring >= 0.0f && hasPlayer)
+        ground.tremor = std::max(ground.tremor,
+                                 std::sqrt(shake) * (1.0f - Clamp01(HeadDistance(serpent, view) / kRoarTremorMeters)));
     if (!ground.roared && roaring >= 0.0f) {
         ground.roared = true;
         state.roarSeconds = 0.0f;
         Impact(world, serpent, serpent.roarTrauma, 0);
+        GameSound::PlayAt(Se::BossRoar, SoundAt(state.headPosition));
         Log("Roar", tick, state.headPosition, "");
     }
     if (t + kTiny < face + hold)
@@ -1569,6 +1653,7 @@ void StepWall(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerVie
             const bool hit = Hurt(view, serpent.coilWallDamage, from, PlayerDamageKind::Knockback,
                                   serpent.coilWallKnockback);
             if (hit) {
+                NoteBlow(serpent, SerpentBlow::Body, from, inward);
                 ground.wallGuard = std::max(serpent.coilWallGuardSeconds, 0.0f);
                 ground.contactGuard = std::max(ground.contactGuard, ground.wallGuard);
                 ++ground.wallHits;
@@ -1736,6 +1821,9 @@ MoveResult StepReverse(HIKARI::WorldView& world, Serpent& serpent, const Serpent
                                              serpent.reverseBiteKnockback);
                     if (ground.reverseBit) {
                         ++ground.reverseBites;
+                        PlayerRules::ShapeKnockback(*view.player, kBiteBlow);
+                        NoteBlow(serpent, SerpentBlow::Bite, mouth, PushFrom(view, mouth));
+                        GameSound::PlayAt(Se::BossSlashImpact, SoundAt(mouth));
                         Impact(world, serpent, serpent.feelBittenTrauma, serpent.feelBittenStopFrames);
                         Log("ReverseBite", tick, view.center, "");
                         EnterMove(serpent, SerpentArenaMove::ReverseRecover, tick);
@@ -1852,6 +1940,7 @@ SerpentArenaMove Step(HIKARI::WorldView& world, Serpent& serpent, const SerpentP
                       uint64_t tick) {
     SerpentGroundRuntime& ground = serpent.ground;
     SerpentArenaRuntime& arena = serpent.arena;
+    ground.tremor = 0.0f;
     // 演出が止めている間は、戦いの時計を進めない（最初の技までの間は、プレイヤーが動けるようになってから数える）。
     if (ground.holdTicks > 0)
         --ground.holdTicks;
@@ -2084,6 +2173,7 @@ MoveResult StepMove(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
                       static_cast<double>(target.y), static_cast<double>(target.z),
                       static_cast<double>(Length(Difference(target, state.headPosition))));
         Log("BiteLunge", tick, state.headPosition, extra);
+        GameSound::PlayAt(Se::BossDash, SoundAt(state.headPosition));
         EnterMove(serpent, SerpentArenaMove::BiteLunge, tick);
         return MoveResult::Continue;
     }
@@ -2107,7 +2197,10 @@ MoveResult StepMove(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
                 ++ground.biteHits;
                 // 噛まれて飛んだ所へ、刺さった頭がすぐ重ねて当たらない。
                 ground.contactGuard = std::max(ground.contactGuard, serpent.groundBiteStuckSeconds + kBittenContactGrace);
+                PlayerRules::ShapeKnockback(*view.player, kBiteBlow);
+                NoteBlow(serpent, SerpentBlow::Bite, SerpentArena::Snout(serpent), ground.biteSlide);
                 Impact(world, serpent, serpent.feelBittenTrauma, serpent.feelBittenStopFrames);
+                GameSound::PlayAt(Se::BossSlashImpact, SoundAt(state.headPosition));
                 Log("BiteHit", tick, state.headPosition, "");
             }
         }
@@ -2129,7 +2222,9 @@ MoveResult StepMove(HIKARI::WorldView& world, Serpent& serpent, const SerpentPla
                                            serpent.groundBitePoolSeconds);
             ++state.blastSerial;
             state.blastAt = ground.biteGround;
+            GameSound::PlayAt(Se::BossHeavyBodyfall, SoundAt(ground.biteGround));
             if (!ground.biteHit) {
+                NoteNear(serpent, view, ground.biteGround, serpent.feelBiteImpactMeters * kSlamStopShare);
                 ImpactNear(world, serpent, view, serpent.feelBiteImpactTrauma, serpent.feelBiteImpactMeters);
                 // すぐそばに叩きつけた時は、当たらなくても短く止める（重さ）。
                 if (hasPlayer && HeadDistance(serpent, view) <= serpent.feelBiteImpactMeters * kSlamStopShare)
@@ -2260,6 +2355,7 @@ void StepContact(Serpent& serpent, const SerpentPlayerView& view, float dt, uint
         const bool hit = Hurt(view, serpent.groundContactDamage, point, PlayerDamageKind::Knockback,
                               serpent.groundContactKnockback);
         if (hit) {
+            NoteBlow(serpent, SerpentBlow::Body, point, PushFrom(view, point));
             ++ground.contactHits;
             ground.contactGuard = std::max(serpent.groundContactGuardSeconds, 0.0f);
             ground.wallGuard = std::max(ground.wallGuard, ground.contactGuard);

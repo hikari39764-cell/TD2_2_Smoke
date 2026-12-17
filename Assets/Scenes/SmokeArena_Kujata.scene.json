@@ -2095,6 +2095,15 @@
             }
           },
           "type": "TD2_2.SerpentLook"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "strikeProfile": {
+              "$hikari.assetGuid": "a9c8eda0f2b9606ee99325ef19b92997"
+            }
+          },
+          "type": "TD2_2.SerpentStrikeFeel"
         }
       ],
       "editorLocked": false,
