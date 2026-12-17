@@ -53,10 +53,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -995,10 +993,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -1961,10 +1957,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {
@@ -2903,10 +2897,8 @@
         "sourceOnly": false
       },
       "meshOutput": {
-        "castShadows": false,
         "enabled": false,
-        "meshAssetGuid": "",
-        "receiveShadow": false
+        "meshAssetGuid": ""
       },
       "modules": {
         "attachment": {

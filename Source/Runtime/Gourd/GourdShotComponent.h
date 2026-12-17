@@ -179,16 +179,15 @@ struct GourdShot : HIKARI::Component {
     static constexpr float gourdRecoilDistance = 0.62f; // ヒョウタン反動距離 (m)
     static constexpr int gourdRecoilFrames = 8;         // ヒョウタン反動時間 (F)
     static constexpr float gourdWindupPull = 0.22f;     // 構え中にヒョウタンを引く距離 (m、0 は無効)
-    // 発射の手応え（カメラ・色ずれ）。押し続けの連射の 2 発目からは弱める（画面が震え続けない）。振動と、火弾の倍率は
+    // 発射の手応え（カメラ）。押し続けの連射の 2 発目からは弱める（画面が震え続けない）。振動と、火弾の倍率は
     // GourdFeedback の値。
     static constexpr float feelKickDistance = 0.16f;   // 発射でカメラが後ろへ押される幅 (m、0 は無効)
     static constexpr float feelFovDegrees = 1.4f;      // 発射で広がる視野角 (度、0 は無効)
     static constexpr float feelShakeAmplitude = 0.03f; // 発射のカメラの揺れ幅 (m、0 は無効)
     static constexpr int feelCameraFrames = 10;        // …カメラが戻るまで (F)
-    static constexpr float feelChromaPixels = 1.8f;    // 発射の瞬間の色ずれの幅 (画素、0 は無効)
     // 押し続けの連射の 2 発目からの割合 (0〜1)
     // 1 発目（押して最初の 1 発）は上の値のまま、押し続けて出る 2 発目からは、この割合に弱めます。火弾は、
-    // 後退と視野角が 1.6 倍・色ずれが 1.5 倍になります。
+    // 後退と視野角が 1.6 倍になります。
     static constexpr float feelChainScale = 0.5f;
     // 押して最初の 1 発：命中の止め (F。相手の止めより長い時だけ効く)
     // 押して最初の 1 発が当たった時だけ、止めを長く・カメラの押しを強くします（単発なら毎回）。連射（rapidFire）の 2
@@ -245,7 +244,7 @@ struct GourdShot : HIKARI::Component {
     // 火弾の命中の止め (F。相手の止めより長い時だけ効く)
     // 火弾（火を吸った後の弾）は、ふだんの弾と同じ枠で、火弾用の資産に替えて出します（流体の域の数は増えません）。
     // 色・明るさ・太さ・消える速さは各資産で調整します。始まりの合図は、火弾の状態が始まった時に 1
-    // 回だけ出ます（吸い続けて残りを延ばした時は出ません）。火弾の発射のカメラ・色ずれ・振動の倍率は、項目ではなく
+    // 回だけ出ます（吸い続けて残りを延ばした時は出ません）。火弾の発射のカメラ・振動の倍率は、項目ではなく
     // GourdFeedback の値です。命中の倍率は、相手の Damageable の命中のカメラの値に掛けます（揺れ幅には掛けません）。
     static constexpr int fireHitStopFrames = 9;
     // 最終段階（第 3 段階の島の上の戦い）の間だけ、規則の側が「目覚めた」にする（GourdShotRules::SetAwakened）。
@@ -280,7 +279,6 @@ struct GourdShot : HIKARI::Component {
     FIELD(float, awakenFeelScale, 2.4f, "…発射のカメラの押しと視野角の広がりの倍率", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, awakenShakeScale, 3.0f, "…発射のカメラの揺れ幅の倍率", HIKARI::Range(0.0f, 10.0f))
     FIELD(int, awakenFeelFrames, 18, "…発射のカメラが戻るまで (F)", HIKARI::Range(1, 120))
-    FIELD(float, awakenChromaScale, 2.0f, "…発射の瞬間の色ずれの倍率", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, awakenBlurStrength, 0.55f, "…発射の瞬間の放射状のぼかしの強さ（0 で出さない。awakenBlurProfile が要る）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, awakenBlurSeconds, 0.22f, "…ぼかしが消えるまでの秒", HIKARI::Range(0.02f, 2.0f))

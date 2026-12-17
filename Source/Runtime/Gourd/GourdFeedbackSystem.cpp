@@ -30,9 +30,6 @@ using VectorMath::kRadiansPerDegree;
 using VectorMath::kTau;
 constexpr uint64_t kCameraSource = 0x5444324701ull;
 constexpr int kCameraPriority = 310;
-// 発射時の色ずれを識別する番号と優先度。
-constexpr uint64_t kChromaSource = 0x5444324702ull;
-constexpr int kChromaPriority = 310;
 // 目覚めた砲撃の発射の瞬間の、放射状のぼかし（速度感の全画面の効果を、筋なしで短く出す）：識別する番号と優先度、
 // はっきり見える真ん中の半径・ぼかし切る半径・ぼかしの長さ（画面の高さを 1 として）。
 constexpr uint64_t kBlurSource = 0x5444324703ull;
@@ -122,19 +119,16 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
         feedback.cameraKickDistance = std::max(0.0f, shot.feelKickDistance) * chain;
         feedback.cameraFovDegrees = std::max(0.0f, shot.feelFovDegrees) * chain;
         feedback.cameraShakeAmplitude = std::max(0.0f, shot.feelShakeAmplitude) * chain;
-        feedback.chromaPixels = std::max(0.0f, shot.feelChromaPixels) * chain;
         feedback.active = feedback.cameraKickDistance > 0.0f || feedback.cameraShakeAmplitude > 0.0f ||
                           feedback.cameraFovDegrees > 0.0f;
-        // 火弾の発射は、カメラ・色ずれ・振動を倍率の分だけ強める。
+        // 火弾の発射は、カメラ・振動を倍率の分だけ強める。
         const bool fire = shot.lastShotFire;
         feedback.cameraScale = fire ? std::max(0.0f, feedback.fireCameraScale) : 1.0f;
-        feedback.chromaScale = fire ? std::max(0.0f, feedback.fireChromaScale) : 1.0f;
         float rumbleScale = fire ? std::max(0.0f, feedback.fireRumbleScale) : 1.0f;
         // 目覚めた砲撃の発射は、さらに強く・長く（揺れ幅も強める）。
         if (shot.lastShotAwakened) {
             feedback.cameraFrames = std::max(feedback.cameraFrames, shot.awakenFeelFrames);
             feedback.cameraScale = std::max(feedback.cameraScale, shot.awakenFeelScale);
-            feedback.chromaScale = std::max(feedback.chromaScale, shot.awakenChromaScale);
             feedback.cameraShakeAmplitude *= std::max(0.0f, shot.awakenShakeScale);
             rumbleScale = std::max(rumbleScale, 2.0f);
             // 火を吸った後の目覚めた砲撃は、さらに強く。
@@ -176,18 +170,6 @@ void StepFeedback(HIKARI::WorldView& world, HIKARI::ObjectView object, GourdShot
     }
     HIKARI::GameProjectCameraModifier modifier{};
     const bool accepted = SubmitCamera(world, object, feedback, modifier);
-    // 発射の瞬間だけ、画面の色をずらして砲の圧を伝える。毎フレーム出し直す種類の効果で、時間が過ぎれば自然に消える。
-    const float chromaSeconds = FixedTick::Seconds(feedback.chromaFrames);
-    if (chromaSeconds > 0.0f && feedback.ageSeconds < chromaSeconds && feedback.chromaPixels > 0.0f) {
-        const float fade = 1.0f - feedback.ageSeconds / chromaSeconds;
-        HIKARI::GameProjectActionCinematicGradeRequest grade{};
-        grade.sourceId = kChromaSource ^ object.GetHandle().value;
-        grade.priority = kChromaPriority;
-        grade.weight = fade;
-        grade.chromaticSeparationPixels = feedback.chromaPixels * feedback.chromaScale * fade;
-        grade.contrastStrength = feedback.chromaContrast * feedback.chromaScale * fade;
-        world.GetPresentationVfx().SubmitActionCinematicGrade(grade);
-    }
     if (shot.traceEveryFrames > 0) {
         GameLog::InfoBounded<384>(
             "GourdFeedback",
