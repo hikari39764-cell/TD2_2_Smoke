@@ -29,6 +29,8 @@ void Steer(Serpent& serpent, HIKARI::GameProjectFloat3 desired, float targetSpee
 // 見えている頭（煙の頭）の真ん中と口先：頭の位置（首の付け根）から、見る向きへ arenaFaceMeters・arenaSnoutMeters。
 HIKARI::GameProjectFloat3 FaceCenter(const Serpent& serpent);
 HIKARI::GameProjectFloat3 Snout(const Serpent& serpent);
+// 巻き付きの螺旋を降り切って、頭が叩きつけられる所（螺旋に入った後だけ）。
+HIKARI::GameProjectFloat3 CoilLanding(const Serpent& serpent);
 // HP の残り（0〜1。戦いの前は 1）。
 float HealthFraction(const Serpent& serpent);
 // 巻き付きの動き（天へ伸びる・螺旋・叩きつけ）の間か。

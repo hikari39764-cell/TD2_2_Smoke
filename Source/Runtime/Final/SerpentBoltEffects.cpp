@@ -117,6 +117,13 @@ void SerpentBoltEffects::Step(HIKARI::WorldView& world, const SerpentState* serp
             VfxPlayback::PlayOneShot(world, look.slamDebrisEffect, serpent->slamAt,
                                      std::max(look.slamDebrisScale * serpent->slamScale, 0.1f));
     }
+    // 島に巻き付く演出で、体が叩きつけられた・地を滑った：大きな土煙。
+    if (serpent != nullptr && serpent->coilDustSerial != state.coilDustSerial) {
+        state.coilDustSerial = serpent->coilDustSerial;
+        if (look.lookEnabled && look.coilDustEffect.IsSet())
+            VfxPlayback::PlayOneShot(world, look.coilDustEffect, serpent->coilDustAt,
+                                     std::max(look.coilDustScale * serpent->coilDustScale, 0.1f));
+    }
     // 頭を叩きつけた衝撃：衝撃の輪（画面のゆがみ）を 1 度出す（爆発は出さない。伏せた頭が隠れる）。
     if (serpent != nullptr && serpent->blastSerial != state.biteBlastSerial) {
         state.biteBlastSerial = serpent->blastSerial;

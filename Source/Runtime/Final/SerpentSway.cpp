@@ -49,6 +49,11 @@ constexpr float kWaveRampMeters = 12.0f;
 constexpr float kPoseNeckInSeconds = 0.3f;
 constexpr float kPoseNeckOutSeconds = 1.2f;
 constexpr float kPoseFaceSeconds = 0.06f;
+// 頭の傾き（見る向きの周りの回り）が変わる速さの上限（度/秒）。動きが替わる時や、頭が真上を越える時に、傾きの狙いが急に
+// 変わっても、頭が 1 tick で回らない。
+constexpr float kRollDegreesPerSecond = 120.0f;
+// …巻き付きの間（天へ伸びる時に、額を島の内へ向け切る。演出のカメラは額の側から見る）。
+constexpr float kCoilRollDegreesPerSecond = 260.0f;
 
 // 単位方向 from を、to の方へ angle（rad）だけ回す（間の角を超えない）。
 Vec3 Tilt(Vec3 from, Vec3 to, float angle) {
@@ -122,8 +127,14 @@ void Face(Serpent& serpent, Vec3 travel, bool watch, Vec3 lookAt, float fade, fl
         face = Tilt(face, back,
                     serpent.swayRecoilDegrees * std::max(sway.recoilScale, 0.0f) * VectorMath::kRadiansPerDegree * recoil);
     }
+    const Vec3 carried = Upright(FaceUp(state), face);
+    const Vec3 wanted = Upright(BankedUp(serpent, Scale(sway.lean, fade)), face);
     state.faceForward = face;
-    state.faceUp = Upright(BankedUp(serpent, Scale(sway.lean, fade)), face);
+    state.faceUp = Upright(VectorMath::TurnAtMost(carried, wanted,
+                                                  (state.coiling ? kCoilRollDegreesPerSecond : kRollDegreesPerSecond) *
+                                                      VectorMath::kRadiansPerDegree * dt,
+                                                  kTiny),
+                           face);
     state.faceOwn = true;
 }
 
@@ -299,6 +310,15 @@ void Trace(const Serpent& serpent, uint64_t tick) {
         static_cast<double>(sway.cruiseSpeed), static_cast<double>(sway.wavePhase), static_cast<double>(faceOff),
         static_cast<double>(bank), static_cast<double>(Length(sway.lean)), static_cast<double>(sway.widest),
         static_cast<double>(sway.recoilSeconds));
+    // 頭の所・見る向き・上の向き（頭が 1 tick で跳んでいないかを、記録の数字で確かめる）。
+    const Vec3 head = state.headPosition;
+    const Vec3 up = FaceUp(state);
+    GameLog::InfoBounded<256>(
+        "Serpent", "HeadTrace tick=%llu at=(%.3f,%.3f,%.3f) face=(%.4f,%.4f,%.4f) up=(%.4f,%.4f,%.4f) neck=%d",
+        static_cast<unsigned long long>(tick), static_cast<double>(head.x), static_cast<double>(head.y),
+        static_cast<double>(head.z), static_cast<double>(face.x), static_cast<double>(face.y),
+        static_cast<double>(face.z), static_cast<double>(up.x), static_cast<double>(up.y), static_cast<double>(up.z),
+        static_cast<int>(serpent.neck.active));
 }
 
 } // namespace Project_TD2_2::SerpentSway

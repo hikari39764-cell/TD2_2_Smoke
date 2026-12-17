@@ -230,6 +230,16 @@ enum class SerpentArenaMove : uint8_t {
     RoarFace,     // 咆哮：プレイヤーへ向き直って首をもたげ、吠える（そのあと、足もとへ雷が続けて落ちる）
 };
 
+// 頭の道の、なめらかな区間：始めの位置と速度から、終わりの位置と速度へ、seconds 秒でつなぐ（3 次のエルミート曲線。
+// どちらの端でも速度が跳ばない）。
+struct SerpentGlide {
+    HIKARI::GameProjectFloat3 from{};
+    HIKARI::GameProjectFloat3 fromVelocity{};
+    HIKARI::GameProjectFloat3 to{};
+    HIKARI::GameProjectFloat3 toVelocity{};
+    float seconds = 1.0f;
+};
+
 // 島の上の戦いの途中（HP・体勢・外周を回る向き）。
 struct SerpentArenaRuntime {
     SerpentArenaMove move = SerpentArenaMove::Circle;
@@ -262,14 +272,21 @@ struct SerpentArenaRuntime {
     // 巻き付きに入ってからの秒（体を長くする）と、天へ伸びる時の撃った側から離れる向き（水平。長さ 1）。
     float coilSeconds = 0.0f;
     HIKARI::GameProjectFloat3 coilAway{1.0f, 0.0f, 0.0f};
-    // 螺旋：降り始めの頭の位置と速度、外周の角度、回る角（rad。回る向きを掛ける前）、始めの中心からの距離。
+    // 螺旋：降り始めの頭の位置、降り切る所の高さ、外周の角度、回る角（rad。回る向きを掛ける前）、始めの中心からの距離と、
+    // 天へ伸びた勢いから螺旋へ入る区間。
     HIKARI::GameProjectFloat3 coilFrom{};
-    HIKARI::GameProjectFloat3 coilVelocity{};
+    float coilFloor = 0.0f;
+    SerpentGlide coilEntry;
     float coilAngle = 0.0f;
     float coilSweep = 0.0f;
     float coilStartRadius = 0.0f;
-    // 吠える所（世界）と、吠えたか。
+    // 叩きつけた後：地を滑る速さと落ちる速さ (m/秒)、首をもたげて吠える所までの区間、吠える所（世界）、首をもたげ始めたか、
+    // 吠えたか。
+    float coilSlideSpeed = 0.0f;
+    float coilSlideFall = 0.0f;
+    SerpentGlide coilRear;
     HIKARI::GameProjectFloat3 coilRoarAt{};
+    bool coilReared = false;
     bool coilRoared = false;
     // ひるみ：強い弾を受けた後、動きを遅くする残りの秒。
     float flinchSeconds = 0.0f;

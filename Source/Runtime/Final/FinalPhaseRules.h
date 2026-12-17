@@ -27,7 +27,7 @@ public:
         const FinalBeat beat = final->state.beat;
         if (beat == FinalBeat::Fight) {
             const FinalCoilShot shot = final->coilShow.shot;
-            return shot == FinalCoilShot::Rise || shot == FinalCoilShot::Wrap || shot == FinalCoilShot::Slam;
+            return shot != FinalCoilShot::None && shot != FinalCoilShot::Return;
         }
         return beat != FinalBeat::None && beat != FinalBeat::Done;
     }

@@ -23,6 +23,7 @@
 #include "../Player/PlayerLook.h"
 #include "../Player/PlayerRules.h"
 #include "FinalPhaseRules.h"
+#include "FinalCoilShow.h"
 #include "SerpentComponent.h"
 
 namespace Project_TD2_2::FinalPhaseShow {
@@ -222,8 +223,10 @@ void Update(HIKARI::WorldView& world, FinalPhase& final, float seconds) {
     // カットと目覚めのカットが終わるまで出しておく）。
     const bool cuts = state.beat == FinalBeat::Settle && state.blast &&
                       state.settleClock < FinalPhaseRules::AwakenStart(final) + FinalPhaseRules::AwakenLength(final);
-    FinalPhaseLens::Submit(world, FinalPhaseLens::SettingsOf(final), state.lens, state.showSeconds,
-                           ((state.beat == FinalBeat::Show) || cuts) && !state.skipped, dt);
+    // 島の上の戦いの半ばの、巻き付きの見せ方の間は、黒帯だけを出す（演出の時計は止まっているので、区間は読まない）。
+    const bool coil = state.beat == FinalBeat::Fight && FinalCoilShow::Holding(final);
+    FinalPhaseLens::Submit(world, FinalPhaseLens::SettingsOf(final), state.lens, coil ? -1.0f : state.showSeconds,
+                           coil || ((state.beat == FinalBeat::Show || cuts) && !state.skipped), dt);
     // 演技の間（咆哮で吹き飛ばす時は、目覚めのカットまで）だけ、曲と環境の音を下げる（イベント区間「Duck.Music」
     // 「Duck.Ambient」。吹き飛ばしの間も演出の時刻は進むので、区間はその先へ置ける）。飛ばした・演技の外では元へ戻す。
     ShowSoundDuck::Request duck{};

@@ -1434,6 +1434,9 @@
             "breathGroundEffect": {
               "$hikari.assetGuid": "09d03e5888a6c05af450e8a25b567ffa"
             },
+            "coilDustEffect": {
+              "$hikari.assetGuid": "6779b26cccc57b289f91ac5019a42014"
+            },
             "coreBodyFrontModel": {
               "$hikari.assetGuid": "30c6dbd47374dc0c53c891e3761a3eb6"
             },

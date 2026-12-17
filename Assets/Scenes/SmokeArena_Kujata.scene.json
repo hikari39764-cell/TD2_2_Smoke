@@ -2084,6 +2084,9 @@
             "biteShockEffect": {
               "$hikari.assetGuid": "afc35b427698914262eddc1311815e3e"
             },
+            "coilDustEffect": {
+              "$hikari.assetGuid": "6779b26cccc57b289f91ac5019a42014"
+            },
             "slamDebrisEffect": {
               "$hikari.assetGuid": "0ccebd3df5fd05f7eea59b99ec223fef"
             },

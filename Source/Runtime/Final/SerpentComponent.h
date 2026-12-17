@@ -490,21 +490,23 @@ struct Serpent : HIKARI::Component {
     FIELD(float, coilWeaveMeters, 1.5f, "…輪の上の内外へのうねりの幅 (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, coilBobMeters, 0.6f, "…輪の上の上下のうねりの幅 (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, coilLength, 160.0f, "…巻き付いた後の体の長さ (m)", HIKARI::Range(5.0f, 400.0f))
-    FIELD(float, coilRiseSeconds, 2.4f, "…天へ伸びる秒", HIKARI::Range(0.3f, 10.0f))
-    FIELD(float, coilRiseSpeed, 48.0f, "…天へ伸びる速さ (m/秒)", HIKARI::Range(1.0f, 60.0f),
+    FIELD(float, coilRiseSeconds, 2.2f, "…天へ伸びる秒", HIKARI::Range(0.3f, 10.0f))
+    FIELD(float, coilRiseSpeed, 40.0f, "…天へ伸びる速さ (m/秒)", HIKARI::Range(1.0f, 60.0f),
           HIKARI::Tip("swayMaxSpeed を超える分は出ません。"))
     FIELD(float, coilRiseAcceleration, 45.0f, "…天へ伸びる時の速さの上げ方 (m/秒²)", HIKARI::Range(1.0f, 400.0f))
     FIELD(float, coilWrapSeconds, 3.0f, "…螺旋を描いて降り、輪に収まるまでの秒", HIKARI::Range(0.5f, 12.0f))
-    FIELD(float, coilWrapSpeed, 54.0f, "…降りる頭の速さの目安 (m/秒。螺旋の回る角をこれで決める)", HIKARI::Range(5.0f, 60.0f),
-          HIKARI::Tip("流体の煙は頭が 57〜60 m/秒を超えると玉になります。"))
+    FIELD(float, coilWrapSpeed, 46.0f, "…降りる頭の速さの目安 (m/秒。螺旋の回る角をこれで決める)",
+          HIKARI::Range(5.0f, 60.0f), HIKARI::Tip("流体の煙は頭が 57〜60 m/秒を超えると玉になります。"))
     FIELD(float, coilWrapStartRadius, 20.0f,
           "…降り始めの、中心からの距離の下限 (m。天へ伸びた頭の真下がこれより中心に近い時だけ、ここまで外へ出て降りる。"
           "大きくすると、降り始めに頭がそこまで一気に横へ飛ぶ)",
           HIKARI::Range(10.0f, 300.0f))
-    FIELD(float, coilSlamSeconds, 2.1f, "…輪に叩きつけてから外周を回り始めるまでの秒（吠えて静まる間）", HIKARI::Range(0.3f, 8.0f))
+    FIELD(float, coilSlamSeconds, 2.8f,
+          "…輪に叩きつけてから外周を回り始めるまでの秒（滑って、首をもたげて吠え、静まる間）",
+          HIKARI::Range(0.3f, 8.0f))
     FIELD(float, coilSlamTrauma, 0.8f, "…叩きつけた時の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, coilSlamStopFrames, 8, "…叩きつけた時のヒットストップ (F)", HIKARI::Range(0, 60))
-    FIELD(float, coilRoarAt, 1.0f, "…叩きつけてから吠えるまでの秒", HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, coilRoarAt, 1.45f, "…叩きつけてから吠えるまでの秒", HIKARI::Range(0.0f, 6.0f))
     FIELD(float, coilRoarHeight, 14.0f, "…吠える頭の、地面からの高さ (m)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, coilRoarInside, 10.0f, "…吠える頭の、輪から内への距離 (m)", HIKARI::Range(0.0f, 40.0f))
     FIELD(bool, coilWallEnabled, false,

@@ -217,8 +217,14 @@ struct SerpentState {
     uint32_t nearSerial = 0;
     float nearPower = 0.0f;
     HIKARI::GameProjectFloat3 nearAt{};
+    // 巻き付きの螺旋を降りて、もうすぐ叩きつけられる（見た目が、島の真ん中の煙の域を置く合図）。
+    bool coilLanding = false;
     // 続く地鳴りの強さ（0〜1。咆哮を浴びる間・突進の体がそばを通る間）。
     float tremor = 0.0f;
+    // 巻き付きの叩きつけ：体が島へ落ちた所（地面の上）と、その数（見た目が、大きな土煙を 1 度出す）。
+    uint32_t coilDustSerial = 0u;
+    HIKARI::GameProjectFloat3 coilDustAt{};
+    float coilDustScale = 1.0f;
     size_t spineCount = 0;
     SerpentSpinePoint spine[kSerpentSpineCapacity]{};
     SerpentBolt bolts[kSerpentBoltCapacity]{};

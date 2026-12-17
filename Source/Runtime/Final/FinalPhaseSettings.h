@@ -124,9 +124,10 @@ struct FinalArenaCameraState {
     int traceTick = 0;
 };
 
-// 島の上の戦いの巻き付きの見せ方のカット：天へ伸びる（プレイヤーの肩越しに見上げる）→ 螺旋で降りる（空の高い所から
-// 島ごと）→ 叩きつけと咆哮（プレイヤーの後ろの低い所から）→ ゲームのカメラへ戻す。
-enum class FinalCoilShot { None, Rise, Wrap, Slam, Return };
+// 島の上の戦いの巻き付きの見せ方のカット：天へ伸びる（プレイヤーの肩越しに見上げる）→ 螺旋で降りる（頭の前を飛びながら、
+// 迫る顔を見る）→ 叩きつけ（輪の内の低い所から、地を滑って首をもたげる体を追う）→ 咆哮（プレイヤーの後ろの離れた所から、長い
+// レンズで）→ ゲームのカメラへ戻す。
+enum class FinalCoilShot { None, Rise, Wrap, Slam, Roar, Return };
 
 // 巻き付きの見せ方の実行時の状態（FinalCoilShow。保存しない）。カットと置く所は規則の tick が決め、カメラの姿勢は
 // 描画のフレームが決める。
@@ -141,24 +142,30 @@ struct FinalCoilShowState {
     // プレイヤーの所（毎 tick）と、見せ始めのプレイヤーから頭への水平の向き（長さ 1）。
     HIKARI::GameProjectFloat3 player{};
     HIKARI::GameProjectFloat3 axis{0.0f, 0.0f, 1.0f};
-    // 島の中心（高さはプレイヤーの所）、螺旋の回る向き（+1 が上から見て反時計回り）、螺旋を降り切る輪の上の点
-    // （高さはプレイヤーの所）。
+    // 島の中心（高さはプレイヤーの所）、螺旋の回る向き（+1 が上から見て反時計回り）。
     HIKARI::GameProjectFloat3 center{};
     int direction = 1;
-    HIKARI::GameProjectFloat3 wrapLand{};
     // 1・2 カット目のカメラの高さの下限（カメラを置く所の下の地面から少し上。地面が見つからなければ下限なし）。
     float riseFloor = -1.0e30f;
     float wrapFloor = -1.0e30f;
+    // 2 カット目の終わりの所（叩きつけの所と、高さの下限）を決めたか（大蛇が螺旋に入った後に決まる）。
+    bool wrapPlanned = false;
     // 叩きつけの頭の所と、吠える所、3 カット目のカメラの所（輪の内の地面の上）。
     HIKARI::GameProjectFloat3 slamHead{};
     HIKARI::GameProjectFloat3 roarAt{};
     HIKARI::GameProjectFloat3 slamEye{};
+    // 4 カット目（咆哮）のカメラの所と、そこからプレイヤーまでの水平の距離 (m)。
+    HIKARI::GameProjectFloat3 roarEye{};
+    float roarDistance = 25.0f;
     // 描画の側：前のフレームのカット（変わったら置き直す）、カットに入ってからの秒（描画の時計）、ならした見る点と
     // プレイヤーの所、最後に出した姿勢（戻しの元）。
     FinalCoilShot drawnShot = FinalCoilShot::None;
     float drawClock = 0.0f;
     HIKARI::GameProjectFloat3 aim{};
     HIKARI::GameProjectFloat3 anchor{};
+    // 2 カット目：ならした、頭の進む向き（カメラが前を飛ぶ向き）と、額の向き。
+    HIKARI::GameProjectFloat3 heading{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 brow{0.0f, 1.0f, 0.0f};
     bool lastValid = false;
     HIKARI::GameProjectFloat3 lastEye{};
     HIKARI::GameProjectFloat3 lastTarget{0.0f, 0.0f, 1.0f};

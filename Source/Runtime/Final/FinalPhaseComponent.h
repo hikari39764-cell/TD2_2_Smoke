@@ -287,56 +287,77 @@ struct FinalPhase : HIKARI::Component {
           HIKARI::Range(0.0f, 180.0f))
     FIELD(
         bool, coilShowEnabled, true,
-        "島の上の戦い：大蛇が島に巻き付く間（天へ伸びる → 螺旋で降りる → 叩きつけて吠える）を、3 つのカットで見せる"
+        "島の上の戦い：大蛇が島に巻き付く間（天へ伸びる → 螺旋で降りる → 叩きつける → 吠える）を、4 つのカットで見せる"
         "（プレイヤーは止まり、当たらない）",
         HIKARI::Group("島の上の戦いの巻き付きの見せ方", false),
-        HIKARI::Tip("1 カット目はプレイヤーの右肩の後ろから天へ伸びる頭を見上げ、2 カット目はプレイヤーの後ろから、"
-                    "空から降りて来る頭を追って見下ろしていき、3 カット目は輪の内の低い所から、叩きつけた体と内で吠える頭を見る。"
-                    "終わるとゲームのカメラへ混ぜて戻す"))
+        HIKARI::Tip(
+            "1 カット目はプレイヤーの右肩の後ろから天へ伸びる頭を見上げ、2 カット目は頭の前を飛びながら、空から"
+            "降りて迫る顔を見る。3 カット目は叩きつける少し前に切り、輪の内の低い所から、地を滑って首をもたげる体を追う。"
+            "4 カット目は、プレイヤーの後ろの離れた所から長いレンズで、小さなプレイヤーの向こうに、大きく迫って吠える頭を"
+            "見る。終わるとゲームのカメラへ混ぜて戻す。演出の間は、上下に黒帯を出す"))
     FIELD(int, coilShowStopFrames, 8, "巻き付きに入る命中：止める長さ (F。0 で止めない)", HIKARI::Range(0, 60))
     FIELD(float, coilShowMonoSeconds, 0.035f, "…白黒の閃きの長さ（実時間の秒。0 で出さない）",
           HIKARI::Range(0.0f, 2.0f))
     FIELD(float, coilShowShake, 0.6f, "…カメラの揺れの強さ（0〜1。0 で揺らさない）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, coilShowReturnSeconds, 0.7f, "叩きつけが終わってから、ゲームのカメラへ混ぜて戻す秒",
           HIKARI::Range(0.05f, 5.0f))
-    FIELD(float, coilRiseBack, 4.6f, "1 カット目（天へ伸びる）：プレイヤーの後ろへ下がる距離 (m。頭への向きの逆)",
+    FIELD(float, coilRiseBack, 4.2f, "1 カット目（天へ伸びる）：プレイヤーの後ろへ下がる距離 (m。頭への向きの逆)",
           HIKARI::Range(0.0f, 30.0f))
-    FIELD(float, coilRiseSide, 2.0f, "…右へずらす距離 (m。負は左)", HIKARI::Range(-10.0f, 10.0f))
-    FIELD(float, coilRiseHeight, 1.3f,
+    FIELD(float, coilRiseSide, 1.7f, "…右へずらす距離 (m。負は左)", HIKARI::Range(-10.0f, 10.0f))
+    FIELD(float, coilRiseHeight, 0.8f,
           "…プレイヤーの体の中心からの高さ (m。低すぎると、足もとの火と霧の中にカメラが入り、画面が火の色に染まる)",
           HIKARI::Range(-2.0f, 20.0f))
     FIELD(float, coilRisePush, 1.0f, "…カットの間に前へ寄る距離 (m)", HIKARI::Range(-10.0f, 10.0f))
-    FIELD(float, coilRiseFov, 60.0f, "…縦の画角（始め。度）", HIKARI::Range(10.0f, 110.0f))
-    FIELD(float, coilRiseFovEnd, 54.0f, "…縦の画角（終わり。度）", HIKARI::Range(10.0f, 110.0f))
+    FIELD(float, coilRiseFov, 56.0f, "…縦の画角（始め。度）", HIKARI::Range(10.0f, 110.0f))
+    FIELD(float, coilRiseFovEnd, 38.0f, "…縦の画角（終わり。度）", HIKARI::Range(10.0f, 110.0f))
     FIELD(float, coilRiseAimSeconds, 0.3f, "…見る点が頭を追う遅れ（秒。長いと頭が画面の上へ抜けていく）",
           HIKARI::Range(0.0f, 3.0f))
-    FIELD(float, coilWrapBack, 12.0f,
-          "2 カット目（螺旋で降りる）：プレイヤーの後ろ（叩きつける所の逆）へ下がる距離 (m)", HIKARI::Range(2.0f, 60.0f),
-          HIKARI::Tip("空から降りて来る頭を追って見下ろしていき、叩きつける時には、手前のプレイヤー越しに、輪へ落ちる体を"
-                      "長いレンズで見ます（人を手前に置いて、大きさを比べさせる）。"))
-    FIELD(float, coilWrapSide, 3.4f, "…横へずらす距離（m。頭の回る向きの先へ。プレイヤーが、頭の降りて来る側の端に寄る）",
-          HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, coilWrapHeight, 1.5f, "…プレイヤーの体の中心からの高さ (m)", HIKARI::Range(-2.0f, 20.0f))
-    FIELD(float, coilWrapFov, 52.0f, "…縦の画角（始め。度）", HIKARI::Range(5.0f, 110.0f))
-    FIELD(float, coilWrapFovEnd, 36.0f, "…縦の画角（終わり。度。狭いほど、叩きつける体が大きく写る）",
-          HIKARI::Range(5.0f, 110.0f))
-    FIELD(float, coilWrapLandShare, 0.3f,
-          "…見る点を、頭から叩きつける所へ寄せる割合（0〜1。大きいほど、降りて来る頭が画面の上に寄る）",
-          HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, coilWrapPlayerShare, 0.3f,
-          "…終わりに、見る点をプレイヤーへ寄せる割合（0〜1。0 はプレイヤーを画面に入れない）", HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, coilWrapAimSeconds, 0.22f, "…見る点が追う遅れ (秒)", HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, coilWrapEarlySeconds, 0.85f,
+          "2 カット目（螺旋で降りる）：天へ伸び切るこの秒前に切る（上から、昇って来る顔を見下ろして始まる）",
+          HIKARI::Range(0.0f, 3.0f))
+    FIELD(
+        float, coilWrapAhead, 28.0f, "…見えている頭から、進む向きの先へ離す距離 (m。始め)", HIKARI::Range(5.0f, 120.0f),
+        HIKARI::Tip(
+            "カメラは頭の前を、輪の内の側から顔を振り返りながら一緒に飛ぶ。終わりへ向けて頭が追い付き、画いっぱいに迫る。"))
+    FIELD(float, coilWrapAheadEnd, 22.0f, "…その距離 (m。終わり。近いほど大きく迫る)", HIKARI::Range(3.0f, 120.0f))
+    FIELD(float, coilWrapInside, 13.0f, "…輪の内の側へずらす距離 (m。0 で真正面、大きいほど横顔)",
+          HIKARI::Range(0.0f, 60.0f))
+    FIELD(float, coilWrapHeight, -2.0f, "…頭からの高さ (m。始め。負で見上げる)", HIKARI::Range(-30.0f, 30.0f))
+    FIELD(float, coilWrapHeightEnd, -1.0f, "…頭からの高さ (m。終わり)", HIKARI::Range(-30.0f, 30.0f))
+    FIELD(float, coilWrapLead, -1.5f, "…見る点を、頭から進む向きへ出す距離 (m。進む先に間を空ける)",
+          HIKARI::Range(-20.0f, 20.0f))
+    FIELD(float, coilWrapTurnSeconds, 0.35f, "…カメラの向きが、頭の進む向きの変わりに付いて行く遅れ (秒)",
+          HIKARI::Range(0.0f, 3.0f))
+    FIELD(float, coilWrapFov, 44.0f, "…縦の画角（始め。度）", HIKARI::Range(5.0f, 110.0f))
+    FIELD(float, coilWrapFovEnd, 40.0f, "…縦の画角（終わり。度）", HIKARI::Range(5.0f, 110.0f))
+    FIELD(float, coilSlamLeadSeconds, 0.4f,
+          "3 カット目（叩きつけ）：叩きつけるこの秒前に切る（頭が上から画へ飛び込んで来る所を見せる）",
+          HIKARI::Range(0.0f, 1.5f))
     FIELD(float, coilSlamInside, 34.0f,
-          "3 カット目（叩きつけと咆哮）：叩きつける頭の所から、輪の内へカメラを置く距離 (m。近いと、吠える頭が画面からはみ出す)",
+          "…叩きつける頭の所から、輪の内へカメラを置く距離 (m。近いと、吠える頭が画面からはみ出す)",
           HIKARI::Range(0.0f, 60.0f))
     FIELD(float, coilSlamSide, 8.0f, "…輪に沿ってずらす距離（m。正は頭が滑っていく側）", HIKARI::Range(-40.0f, 40.0f))
-    FIELD(float, coilSlamHeight, 2.8f, "…高さ（m。カメラから頭までの手前の半分の、いちばん高い地面から）",
+    FIELD(float, coilSlamHeight, 3.8f, "…高さ（m。カメラから頭までの手前の半分の、いちばん高い地面から）",
           HIKARI::Range(0.1f, 20.0f))
     FIELD(float, coilSlamPushBack, 0.6f, "…叩きつけの気流で後ろへ押される距離 (m)", HIKARI::Range(0.0f, 10.0f))
     FIELD(float, coilSlamPushSeconds, 0.3f, "…押される秒", HIKARI::Range(0.02f, 3.0f))
     FIELD(float, coilSlamFov, 64.0f, "…縦の画角（始め。度）", HIKARI::Range(10.0f, 110.0f))
     FIELD(float, coilSlamFovEnd, 58.0f, "…縦の画角（終わり。度）", HIKARI::Range(10.0f, 110.0f))
-    FIELD(float, coilSlamBodyShare, 0.2f,
+    FIELD(float, coilRoarCutSeconds, 1.15f, "4 カット目（咆哮）：叩きつけてからこの秒で切る（首をもたげている途中）",
+          HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, coilRoarBack, 25.0f,
+          "…プレイヤーの後ろへ下がる距離（m。大蛇の逆の側。島の縁に近い時は、その手前まで）",
+          HIKARI::Range(2.0f, 80.0f))
+    FIELD(float, coilRoarSide, 3.2f, "…横へずらす距離 (m。正はカメラが右へ寄り、プレイヤーが画の左に立つ)",
+          HIKARI::Range(-20.0f, 20.0f))
+    FIELD(float, coilRoarEyeHeight, 2.0f, "…高さ（m。カメラからプレイヤーまでの地面のいちばん高い所から）",
+          HIKARI::Range(0.2f, 30.0f))
+    FIELD(float, coilRoarFov, 31.0f, "…縦の画角（始め。度。狭いほど、奥の大蛇が大きく迫って見える）",
+          HIKARI::Range(5.0f, 110.0f))
+    FIELD(float, coilRoarFovEnd, 27.0f, "…縦の画角（終わり。度）", HIKARI::Range(5.0f, 110.0f))
+    FIELD(float, coilRoarHeadShare, 0.56f, "…見る所を、プレイヤーから大蛇の頭へ寄せる割合（0〜1）",
+          HIKARI::Range(0.0f, 1.0f))
+    FIELD(float, coilSlamBodyShare, 0.06f,
           "…見る点を、頭から叩きつけた所（地面の体）へ寄せる割合（0〜1。地面の体を画面の下に残す）",
           HIKARI::Range(0.0f, 1.0f))
     FIELD(float, coilSlamAimSeconds, 0.25f, "…見る点が頭を追う遅れ（秒。輪の内で吠える頭へ振り上げる）",
@@ -348,6 +369,9 @@ struct FinalPhase : HIKARI::Component {
     FIELD(float, testFightWinSeconds, 0.0f,
           "確かめ用：島の上の戦いに入ってからこの秒で、大蛇の HP を空にする（0 は使わない）",
           HIKARI::Range(0.0f, 600.0f))
+    FIELD(float, coilSlamAimLift, 2.5f,
+          "…見る点を、見えている頭の真ん中から上げる高さ (m。黒帯に頭の上が隠れないように)",
+          HIKARI::Range(-10.0f, 20.0f))
     FIELD(bool, testStartFinal, false,
           "確かめ用：ボスの登場が始まったら（登場を飛ばすと早い）、1・2 本目の条をすぐ空にして第 3 段階へ入る"
           "（変わり目の演出も飛ばす）")
