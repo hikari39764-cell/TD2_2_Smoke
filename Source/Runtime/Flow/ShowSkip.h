@@ -13,11 +13,12 @@ namespace Project_TD2_2 {
 inline constexpr const char* kShowSkipAction = "Gameplay.Jump";
 
 // 飛ばす長押しを数えている演出（演出が替わったら、数え直す）。
-enum class SkipShow : uint8_t { Opening, Intro, Shift, Final, Ending };
+// FinalRoar は、第 3 段階の入りを一度飛ばした後に流し直す、咆哮の吹き飛ばしとひょうたんの目覚め。
+enum class SkipShow : uint8_t { Opening, Intro, Shift, Final, FinalRoar, Ending };
 
 // 演出を飛ばす長押しと、押している間に画面の右下へ出す札（文と、満ちていく条）。同じ物体の SpriteFont で字を描く。
 // 飛ばせる演出は、飛ばせる間に毎フレーム ShowSkipRules::Ask を呼ぶ。演出が始まる前から押していた入力は、一度離すまで
-// 数えない。短く押しただけなら飛ばず、札が出て、離すと条が空へ戻る。
+// 数えない（Final を飛ばして FinalRoar へ移った時だけは、押し続けていれば、そのまま次の分を数える）。短く押しただけなら飛ばず、札が出て、離すと条が空へ戻る。
 struct ShowSkip : HIKARI::Component {
     HIKARI_COMPONENT(ShowSkip, "演出を飛ばす")
     NOTE("どの演出（開幕・登場・変わり目・第三段階の入り・締め）も、跳ぶ入力（Space／A）の長押しで飛ばします。"

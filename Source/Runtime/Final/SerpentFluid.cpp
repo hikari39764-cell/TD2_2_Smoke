@@ -231,7 +231,7 @@ constexpr float kCoilAnchorSeconds = 0.4f;
 constexpr float kCoilHeadShare = 0.25f;
 constexpr float kCoilFollowSeconds = 0.25f;
 constexpr float kCoilLeadSeconds = 0.2f;
-// 巻き付きの間、胴の煙の量を速さに合わせる：この速さ (m/秒。外周を回る速さ) の時を 1 とし、上限はこの倍。煙の源は時間で
+// 演出の動き（巻き付き・入りの終わりの構え）の間、胴の煙の量を速さに合わせる：この速さ (m/秒。外周を回る速さ) の時を 1 とし、上限はこの倍。煙の源は時間で
 // 煙を入れるので、速く飛ぶほど 1 か所に置く煙が減り、頭のすぐ後ろの首が透けて、頭と体が離れて見える。
 constexpr float kCoilSmokeSpeed = 18.0f;
 constexpr float kCoilSmokeMax = 3.5f;
@@ -1468,7 +1468,8 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     float chunkFront = 0.0f;
     float chunkWalked = 0.0f;
     Vec3 chunkPrevious = serpent->headPosition;
-    const float hurry = serpent->coiling ? std::clamp(serpent->bodySpeed / kCoilSmokeSpeed, 1.0f, kCoilSmokeMax) : 1.0f;
+    const float hurry =
+        serpent->presenting ? std::clamp(serpent->bodySpeed / kCoilSmokeSpeed, 1.0f, kCoilSmokeMax) : 1.0f;
     if (chunked) {
         const float jump = std::max(serpent->speed * dt * kChunkJumpScale, kChunkJumpMeters);
         for (int index = 0; index < placed; ++index) {

@@ -415,6 +415,10 @@
         {
           "id": 95,
           "properties": {
+            "finalAwakenLightObject": {
+              "$hikariRef": "SceneObject",
+              "id": 1001
+            },
             "finalBlastRoarSound": {
               "$hikari.assetGuid": "7ebbe0772129d5cd56e1e8382e1bbf35"
             },
@@ -2585,6 +2589,54 @@
           0.0,
           0.0,
           0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "castsShadows": false,
+            "color": [
+              0.28,
+              0.86,
+              1.0
+            ],
+            "enabled": false,
+            "intensity": 800.0,
+            "intensityUnit": "SceneRelative",
+            "priority": 80,
+            "range": 9.0,
+            "sceneRelativeIntensity": 1.0,
+            "sourceRadius": 0.12,
+            "type": "Point"
+          },
+          "type": "LightComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 1001,
+      "name": "Gourd Awaken Light",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3405.0,
+          6.0
         ],
         "rotationEulerDeg": [
           0.0,

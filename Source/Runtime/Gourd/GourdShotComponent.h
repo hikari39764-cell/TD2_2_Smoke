@@ -103,6 +103,8 @@ struct GourdAwakenFxState {
     float heat = 0.0f;
     float pull = 0.0f;
     float gatherClock = 0.0f;
+    // まわりを暗く沈めている強さ（0〜1。演出が頼む。なめらかに追う）。
+    float hush = 0.0f;
     // 口と、命中した所の、最後に写せた UV。
     float mouthU = 0.5f;
     float mouthV = 0.6f;
@@ -446,6 +448,7 @@ struct GourdShot : HIKARI::Component {
     // 全画面の効果の側が、それぞれ読んで消す。
     float showGather = 0.0f;
     float showPull = 0.0f;
+    float showHush = 0.0f;
     // 溜めが終わってから、口の霧の筋の域を残している秒（負は、出していない）と、いま出しているのが炎の色の資産か。
     float chargeLinger = -1.0f;
     bool chargeFire = false;

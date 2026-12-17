@@ -228,8 +228,6 @@ struct FinalPhaseState {
     bool skipped = false;
     // 入りを飛ばした時に、にらむ所の手前から流し直した（咆哮の吹き飛ばしと目覚めのカットは見せる。もう一度押すと全部飛ばす）。
     bool softSkipped = false;
-    // 咆哮に押されて、にらむカットの終わりに足が浮いた。
-    bool blastLifted = false;
     // 吹き飛んで着いた tick と、ひょうたんが目覚めた tick（渡しの段に入ってからの数。−1 はまだ。場の霧を押す時刻に使う）。
     int blastLandedFrame = -1;
     int awakenIgnitedFrame = -1;
@@ -253,23 +251,34 @@ struct FinalPhaseState {
     float filmFov = 1.0f;
     float settleClock = 0.0f;
     HIKARI::GameProjectFloat3 focus{};
-    // 入りの最後の咆哮で吹き飛ばす（島の上の戦いの入りの渡しの段）：するか、飛び始める所・着く所・飛ぶ向き（水平。
-    // 長さ 1）、着いた所を見せるカメラ（目・狙う所）、プレイヤーを置いたか、飛ばしたか（その時の段の F）、着いた所の
-    // 土ぼこりを出したか。
+    // 入りの最後の咆哮で吹き飛ばす（島の上の戦いの入りの渡しの段）：するか、飛び始める所（いま立っている所）・着く所・飛ぶ向き
+    // （水平。長さ 1）、戦いを始める所（目覚めのカットへ切る時に置き直す）と、そこで大蛇の頭が向き合う所。
     bool blast = false;
     HIKARI::GameProjectFloat3 blastFrom{};
     HIKARI::GameProjectFloat3 blastLand{};
     HIKARI::GameProjectFloat3 blastAway{1.0f, 0.0f, 0.0f};
-    HIKARI::GameProjectFloat3 blastEye{};
-    HIKARI::GameProjectFloat3 blastTarget{};
-    bool blastPlaced = false;
+    HIKARI::GameProjectFloat3 fightAt{};
+    HIKARI::GameProjectFloat3 faceOffAt{};
+    // 飛ばしたか（その時の段の F）、着いた所の土ぼこりを出したか、戦いを始める所へ置き直したか。
     bool blastThrown = false;
     int blastThrownFrame = 0;
     bool blastLanded = false;
+    bool blastPlaced = false;
+    // 吹き飛ぶカットのカメラ：目（規則が決める）と、描画の側がならして追う見る向き・このフレームの狙う所と画角（ラジアン）。
+    HIKARI::GameProjectFloat3 blastEye{};
+    HIKARI::GameProjectFloat3 blastLook{0.0f, 0.0f, 1.0f};
+    HIKARI::GameProjectFloat3 blastTarget{};
+    float blastFov = 0.5f;
+    bool blastFramed = false;
     // 吹き飛ばす咆哮の声（目覚めのカットの前に消す）。
     HIKARI::Audio::Handle blastRoar{};
-    // ひょうたんの目覚めのカット：口から炎を噴かせたか、カメラの枠を決めたか（体の中心・前の向き）、このフレームのカメラ。
+    // ひょうたんの目覚めのカット：目覚めたか、このカットのカメラを出し始めたか、ひょうたんの寄りの枠を決めたか（体の中心・
+    // 前の向き）、目覚めた後のカメラの高さの下限、このフレームのカメラ、ひょうたんの灯の強さ（0〜。描画の側がならす）。
     bool awakenIgnited = false;
+    bool awakenCut = false;
+    float awakenFloor = -1.0e30f;
+    float awakenLight = 0.0f;
+    bool awakenLit = false;
     bool awakenFramed = false;
     HIKARI::GameProjectFloat3 awakenCenter{};
     HIKARI::GameProjectFloat3 awakenFront{0.0f, 0.0f, 1.0f};

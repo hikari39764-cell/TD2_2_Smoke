@@ -24,6 +24,7 @@ constexpr int32_t kActivePriority = 7;
 constexpr float kFloor = 0.004f;
 // 毎フレーム送る値の置き場所（GourdAwaken.hposteffect の params と同じ）。
 constexpr uint32_t kHitFeelSlot = 0u;
+constexpr uint32_t kHushSlot = 3u;
 constexpr uint32_t kPunchSlot = 4u;
 constexpr uint32_t kAuraColorSlot = 5u;
 constexpr uint32_t kFlashColorSlot = 14u;
@@ -52,6 +53,9 @@ constexpr float kUvMaximum = 3.0f;
 // 寄りを立ち上げる・引く速さ（1/秒）。
 constexpr float kPullRise = 9.0f;
 constexpr float kPullFall = 14.0f;
+// まわりの沈みを立ち上げる・引く速さ（1/秒。目覚めた瞬間に、光と一緒に戻る）。
+constexpr float kHushRise = 5.0f;
+constexpr float kHushFall = 5.0f;
 // すぼまる輪：始めの半径（画面の高さを 1）と、現れる時に強さを立ち上げる割合。
 constexpr float kGatherStartRadius = 0.75f;
 constexpr float kGatherFadeInShare = 0.2f;
@@ -106,6 +110,7 @@ void Reset(GourdShot& shot) {
     fx.gatherClock = 0.0f;
     fx.aura = 0.0f;
     fx.fire = 0.0f;
+    fx.hush = 0.0f;
 }
 
 // 当たった所の 1 m が、画面の高さを 1 としていくつに写るか。
@@ -125,9 +130,12 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     GourdAwakenFxState& fx = shot.awakenFx;
     const float show = shot.showPull;
     shot.showPull = 0.0f;
+    const float hush = shot.showHush;
+    shot.showHush = 0.0f;
     const bool awakened = GourdShotRules::IsAwakened(shot);
-    if (!shot.awakenFxProfile.IsSet() || (!awakened && show <= 0.0f && fx.pulseAge < 0.0f && fx.impactAge < 0.0f &&
-                                          fx.pull <= kFloor && fx.heat <= 0.0f && fx.aura <= kFloor)) {
+    if (!shot.awakenFxProfile.IsSet() ||
+        (!awakened && show <= 0.0f && fx.pulseAge < 0.0f && fx.impactAge < 0.0f && fx.pull <= kFloor &&
+         fx.heat <= 0.0f && fx.aura <= kFloor && hush <= 0.0f && fx.hush <= kFloor)) {
         Reset(shot);
         return;
     }
@@ -162,6 +170,7 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
         charging ? VectorMath::Clamp01(static_cast<float>(shot.processedTick - shot.beginTick) / frames) : 0.0f;
     const float wanted = std::max(charging ? shot.awakenFxChargePull * VectorMath::Smoothstep(progress) : 0.0f, show);
     fx.pull += std::clamp(wanted - fx.pull, -kPullFall * dt, kPullRise * dt);
+    fx.hush += std::clamp(VectorMath::Clamp01(hush) - fx.hush, -kHushFall * dt, kHushRise * dt);
 
     // 口の輪：寄っている間は、外から口へすぼまる輪を繰り返す。一拍の間は、口から広がる輪（こちらを先に見る）。
     float ringRadius = 0.0f;
@@ -274,7 +283,7 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     punch = VectorMath::Clamp01(punch * boost);
     const bool active = fx.pull > kFloor || std::fabs(ringStrength) > kFloor || flash > kFloor || flow > kFloor ||
                         hitStrength > kFloor || punch > kFloor || hitFlash > kFloor || hitFrame > kFloor ||
-                        hitFlow > kFloor || hitZoom > kFloor;
+                        hitFlow > kFloor || hitZoom > kFloor || fx.hush > kFloor;
     if (!active && haze <= kFloor && aura <= kFloor)
         return;
     HIKARI::GameProjectActionPostFrameRequest request{};
@@ -290,6 +299,8 @@ void Update(HIKARI::WorldView& world, HIKARI::ObjectView object, const Gourd& go
     request.channelMasks[kAuraSlot] = kAllChannels;
     request.values[kHitFeelSlot] = {hitFrame, hitFlow, hitChroma, hitZoom};
     request.channelMasks[kHitFeelSlot] = kAllChannels;
+    request.values[kHushSlot] = {fx.hush, 0.0f, 0.0f, 0.0f};
+    request.channelMasks[kHushSlot] = 1u;
     request.values[kPunchSlot] = {punch, 0.0f, 0.0f, hitFlash};
     request.channelMasks[kPunchSlot] = kPunchChannels;
     const auto auraColor = VectorMath::Lerp(ToGP(shot.awakenFxAuraColor), ToGP(shot.awakenFireAuraColor), fx.fire);

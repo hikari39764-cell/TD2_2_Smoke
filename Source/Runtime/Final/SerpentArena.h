@@ -19,6 +19,11 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
           float dt, uint64_t tick);
 // 戦いを離れる時に、当たりの球を引っ込める。
 void Leave(HIKARI::ObjectView object);
+// 入りの演出の終わり：頭を to へ seconds 秒で運び（いまの速さからなめらかに）、プレイヤーを見据えて構える。skyward は頭を
+// 反らす傾き（水平 1 に対する上。0 でプレイヤーを見る）。続けて呼ぶと、そこから次の所へ運ぶ。EndStare まで続く。
+void Stare(Serpent& serpent, HIKARI::GameProjectFloat3 to, float seconds, float skyward, uint64_t tick);
+// 見据える構えを終えて、外周を回る動きへ戻す（構えていなければ何もしない）。
+void EndStare(Serpent& serpent, uint64_t tick);
 // HP が空になった（空へ逃げている）。
 bool Defeated(const Serpent& serpent);
 // HP を空にする（確かめ用）。

@@ -13,6 +13,10 @@ public:
                            HIKARI::GameProjectFloat3 direction, float scale, bool awakened = false, bool domain = true,
                            bool head = false);
     // 演出から：このフレーム、口へ amount の強さで吸い込ませる（霧の筋と、全画面の寄り。目覚める前でも出る。毎フレーム頼む）。
+    // 演出：ひょうたんから離れた所を暗く沈める強さ（0〜1。毎フレーム頼む。いちばん強い物を使う）。
+    static void RequestHush(GourdShot& shot, float amount) {
+        shot.showHush = amount > shot.showHush ? amount : shot.showHush;
+    }
     static void RequestGather(GourdShot& shot, float amount) {
         shot.showGather = amount > shot.showGather ? amount : shot.showGather;
         shot.showPull = amount > shot.showPull ? amount : shot.showPull;

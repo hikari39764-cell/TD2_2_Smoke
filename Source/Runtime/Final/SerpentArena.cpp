@@ -303,6 +303,7 @@ float FireTarget(const Serpent& serpent) {
     case SerpentArenaMove::ReverseOpen: return ramp(serpent.reverseOpenSeconds);
     case SerpentArenaMove::BiteLunge:
     case SerpentArenaMove::RoarFace:
+    case SerpentArenaMove::Stare:
     case SerpentArenaMove::BreathSweep:
     case SerpentArenaMove::DashCross:
     case SerpentArenaMove::ReverseInhale:
@@ -720,6 +721,31 @@ void StepCoilSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
     arena.direction = direction;
 }
 
+// 入りの演出の終わりに、見据えて構える 1 tick：決めた所へ頭を運び、着いた後はゆっくり揺れながら、プレイヤーを見続ける。
+void StepStare(Serpent& serpent, const SerpentPlayerView& view, float dt, Vec3& travel, bool& watch) {
+    SerpentArenaRuntime& arena = serpent.arena;
+    const SerpentState& state = serpent.state;
+    const float t = arena.moveSeconds;
+    const Vec3 base = GlideAt(arena.stareGlide, t);
+    const Vec3 toPlayer =
+        view.player != nullptr ? Normalize(Difference(view.center, base), state.headForward) : state.headForward;
+    const Vec3 look =
+        arena.stareSkyward > kTiny
+            ? Normalize(Add(Normalize(Flat(toPlayer), state.headForward), Scale(kUp, arena.stareSkyward)), kUp)
+            : toPlayer;
+    const Vec3 side = Normalize({-toPlayer.z, 0.0f, toPlayer.x}, Vec3{1.0f, 0.0f, 0.0f});
+    const float settled = std::max(t - arena.stareGlide.seconds, 0.0f);
+    const float sway = VectorMath::Smoothstep(settled / kCoilSwayInSeconds);
+    const float phase = VectorMath::kTau * settled / kCoilSwaySeconds;
+    const Vec3 at = Add(base, Add(Scale(side, kCoilSwaySide * sway * std::sin(phase)),
+                                  Vec3{0.0f, kCoilSwayUp * sway * std::sin(2.0f * phase), 0.0f}));
+    const float turn =
+        kCoilRearTurnDegrees * VectorMath::kRadiansPerDegree * VectorMath::Smoothstep(t / kCoilRearTurnInSeconds) * dt;
+    travel = VectorMath::TurnAtMost(state.headForward, look, turn, kTiny);
+    watch = false;
+    SerpentMotion::PoseHead(serpent, at, travel, kCoilNeckLift, 0.0f, dt);
+}
+
 void StepDown(HIKARI::WorldView& world, Serpent& serpent, Vec3 player, bool hasPlayer, float dt, uint64_t tick) {
     SerpentArenaRuntime& arena = serpent.arena;
     SerpentState& state = serpent.state;
@@ -907,6 +933,10 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     case SerpentArenaMove::Flee: StepFlee(serpent, dt); break;
     case SerpentArenaMove::CoilRise: StepCoilRise(world, serpent, view.object.value, dt, tick); break;
     case SerpentArenaMove::CoilWrap: StepCoilWrap(world, serpent, view, dt, tick); break;
+    case SerpentArenaMove::Stare:
+        biting = true;
+        StepStare(serpent, view, dt, travel, biteWatch);
+        break;
     case SerpentArenaMove::CoilSlam:
         biting = true;
         StepCoilSlam(world, serpent, view, dt, tick, travel, biteWatch);
@@ -942,6 +972,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     state.coiling = Coiling(arena.move);
     state.coilLanding =
         arena.move == SerpentArenaMove::CoilWrap && arena.moveSeconds >= serpent.coilWrapSeconds - kCoilLandingSeconds;
+    state.presenting = state.coiling || arena.move == SerpentArenaMove::Stare;
     state.coiled = arena.coiled;
     state.health = arena.maxHealth > 0.0f ? std::clamp(arena.health / arena.maxHealth, 0.0f, 1.0f) : 1.0f;
     state.fire = VectorMath::Approach(state.fire, FireTarget(serpent), kFireSeconds, dt);
@@ -993,6 +1024,29 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     PlaceObject(object, serpent);
     Trace(serpent, tick);
     SerpentSway::Trace(serpent, tick);
+}
+
+void Stare(Serpent& serpent, Vec3 to, float seconds, float skyward, uint64_t tick) {
+    if (serpent.state.mode != SerpentMode::Arena || serpent.arena.move == SerpentArenaMove::Flee)
+        return;
+    SerpentArenaRuntime& arena = serpent.arena;
+    const SerpentState& state = serpent.state;
+    const bool posing = arena.move == SerpentArenaMove::Stare;
+    // 構えて止まっている所からは、速さ 0 から運ぶ（首の姿勢の間、頭の向きは進む向きではない）。
+    const Vec3 velocity = posing ? Vec3{} : Scale(Normalize(state.headForward, kUp), state.speed);
+    arena.stareGlide = {state.headPosition, velocity, to, Vec3{}, std::max(seconds, 0.1f)};
+    arena.stareSkyward = std::max(skyward, 0.0f);
+    if (!posing)
+        (void)SerpentMotion::BeginNeck(serpent, kCoilNeckMeters);
+    Enter(serpent, SerpentArenaMove::Stare, tick);
+}
+
+void EndStare(Serpent& serpent, uint64_t tick) {
+    if (serpent.state.mode != SerpentMode::Arena || serpent.arena.move != SerpentArenaMove::Stare)
+        return;
+    const int direction = serpent.arena.direction;
+    ReturnToCircle(serpent, tick);
+    serpent.arena.direction = direction;
 }
 
 void Leave(HIKARI::ObjectView object) { ShotTargets::Withdraw(object.GetHandle().value); }
@@ -1058,6 +1112,7 @@ const char* MoveName(SerpentArenaMove move) {
     case SerpentArenaMove::ReverseInhale: return "ReverseInhale";
     case SerpentArenaMove::ReverseRecover: return "ReverseRecover";
     case SerpentArenaMove::RoarFace: return "RoarFace";
+    case SerpentArenaMove::Stare: return "Stare";
     }
     return "Unknown";
 }

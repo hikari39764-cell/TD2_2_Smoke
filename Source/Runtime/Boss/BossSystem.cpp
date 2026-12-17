@@ -419,10 +419,11 @@ void Update(HIKARI::WorldView& world, const HIKARI::FrameContext& frame) {
         if (BossPhaseShiftRules::Cinematic(shift) && shift->shiftSkippable &&
             ShowSkipRules::Ask(world, frame, SkipShow::Shift))
             shift->state.skipRequested = true;
-        // 第 3 段階の入りの演出（演技の間だけ。項目で飛ばせなくできる）。
+        // 第 3 段階の入りの演出（咆哮で吹き飛ばす所と、ひょうたんの目覚めも。項目で飛ばせなくできる）。
         FinalPhase* final = ComponentLookup::GameOnObject<FinalPhase>(object);
         if (FinalPhaseRules::Skippable(final) && final->finalSkippable &&
-            ShowSkipRules::Ask(world, frame, SkipShow::Final))
+            ShowSkipRules::Ask(world, frame,
+                               FinalPhaseRules::SkippedToRoar(final) ? SkipShow::FinalRoar : SkipShow::Final))
             final->state.skipRequested = true;
         // 第 3 段階の締めの演出：飛ばす入力を覚え、見た目の時計とこのフレームの舞台・プレイヤー・雲・ひょうたんを置く
         // （雲の見た目・プレイヤーの見た目が、このフレームのうちに読む）。

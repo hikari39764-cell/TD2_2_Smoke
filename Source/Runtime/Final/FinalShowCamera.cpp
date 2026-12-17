@@ -21,9 +21,9 @@ void FinalShowCamera::Submit(const Handoff& handoff, Player& player) {
             request.fovRadians = handoff.filmFov;
             request.gameWeight = 0.0f;
         } else {
-            // 吹き飛んだ先のカット → （あれば）ひょうたんの目覚めのカット → ゲームのカメラへ混ぜる。
+            // 吹き飛ぶカット → （あれば）ひょうたんの目覚めのカット → ゲームのカメラへ混ぜる。
             const float shown = handoff.settleClock - handoff.blastCut - handoff.blastShot;
-            const bool awaken = handoff.awakenShot > 0.0f && shown >= 0.0f;
+            const bool awaken = handoff.awakenShot > 0.0f && handoff.awakenCut;
             const float after = shown - handoff.awakenShot;
             const float blend = handoff.blastBlend > 1.0e-3f ? handoff.blastBlend : 1.0e-3f;
             request.eye = awaken ? handoff.awakenEye : handoff.blastEye;
@@ -76,8 +76,9 @@ void FinalShowCamera::Update(const FinalPhase& final, Player& player) {
     handoff.blastBlend = FinalPhaseRules::BlastBlend(final);
     handoff.blastEye = state.blastEye;
     handoff.blastTarget = state.blastTarget;
-    handoff.blastFov = final.finalBlastCameraFov * VectorMath::kRadiansPerDegree;
-    handoff.awakenShot = state.awakenFramed ? FinalPhaseRules::AwakenLength(final) : 0.0f;
+    handoff.blastFov = state.blastFov;
+    handoff.awakenShot = FinalPhaseRules::AwakenLength(final);
+    handoff.awakenCut = state.awakenCut;
     handoff.awakenEye = state.awakenEye;
     handoff.awakenTarget = state.awakenTarget;
     handoff.awakenFov = state.awakenFov;
