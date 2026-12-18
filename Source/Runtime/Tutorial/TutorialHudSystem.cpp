@@ -30,6 +30,7 @@ float Ramp(float time, float seconds) { return seconds > 0.0f ? std::clamp(time 
 const std::string& GoalText(const TutorialHud& hud, int step, int goal) {
     switch (step) {
     case kStepWalk: return goal == 0 ? hud.walkGoal : hud.lookGoal;
+    case kStepDash: return hud.dashGoal;
     case kStepLock: return hud.lockGoal;
     case kStepShoot: return hud.shotGoal;
     case kStepAbsorb: return hud.absorbGoal;

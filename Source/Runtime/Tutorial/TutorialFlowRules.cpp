@@ -14,6 +14,7 @@ int GoalCount(int step) { return step == kStepWalk || step == kStepFire ? 2 : 1;
 float GoalTarget(const TutorialFlow& flow, int step, int goal) {
     switch (step) {
     case kStepWalk: return goal == 0 ? flow.walkMeters : flow.lookDegrees;
+    case kStepDash: return flow.dashMeters;
     case kStepShoot: return static_cast<float>(flow.shotHits);
     case kStepAbsorb: return flow.absorbSmoke;
     case kStepDodge: return static_cast<float>(flow.dodgeCount);

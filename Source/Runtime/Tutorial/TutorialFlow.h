@@ -6,14 +6,16 @@
 
 namespace Project_TD2_2 {
 
-// チュートリアルの課題の流れ。歩く・見回す → ロックオン → 撃つ → 土の煙を吸う → 斬撃を回避 → 斬撃を吸う →
-// 火を吸う（炎の斬撃を吸う・火弾を当てる）→ 回復 の順に、実際にやると次へ進む。回避・吸い込み・火を吸う・回復の課題の
-// 間は、練習の的の「練習の斬撃」に撃たせる（火を吸う課題では炎の斬撃）。全部終わると壁（StageBarrier）を開ける。
-// 土の場の煙（流体）もここで出し、終わって離れたら止める。画面の文は同じ物体の TutorialHud が描く。
+// チュートリアルの課題の流れ。歩く・見回す → ダッシュ → ロックオン → 撃つ → 土の煙を吸う → 斬撃を回避 →
+// 斬撃を吸う → 火を吸う（炎の斬撃を吸う・火弾を当てる）→ 回復 の順に、実際にやると次へ進む。回避・吸い込み・
+// 火を吸う・回復の課題の間は、練習の的の「練習の斬撃」に撃たせる（火を吸う課題では炎の斬撃）。全部終わると壁
+// （StageBarrier）を開ける。土の場の煙（流体）もここで出し、終わって離れたら止める。画面の文は同じ物体の
+// TutorialHud が描く。
 struct TutorialFlow : HIKARI::Component {
     HIKARI_COMPONENT(TutorialFlow, "チュートリアルの流れ")
     NOTE(
-        "課題は 歩く・見回す → ロックオン → 撃つ → 土の煙を吸う → 斬撃を回避 → 斬撃を吸う → 火を吸う → 回復 の順で、"
+        "課題は 歩く・見回す → ダッシュ → ロックオン → 撃つ → 土の煙を吸う → 斬撃を回避 → 斬撃を吸う → 火を吸う → "
+        "回復 の順で、"
         "実際にやると次へ進みます。斬撃は練習の的に付けた「練習の斬撃」が撃ちます（当たると HP が本当に減ります）。"
         "火を吸う課題では炎の斬撃を撃ち、吸うと火弾になります。火弾を的に当てるとできます（切れたらもう一度吸わせます）。"
         "全部終わると「終わると開く壁」の通れない壁を開けます。画面の文は同じ物体の「チュートリアルの画面」が描きます。")
@@ -29,6 +31,7 @@ struct TutorialFlow : HIKARI::Component {
     static constexpr float fieldFogStopDistance = 50.0f;
     static constexpr float walkMeters = 8.0f;    // 歩く課題：歩く距離 (m)
     static constexpr float lookDegrees = 180.0f; // 見回す課題：カメラを回す角度の合計 (度)
+    static constexpr float dashMeters = 10.0f;   // ダッシュの課題：走る入力を押して走る距離 (m)
     static constexpr int shotHits = 1;           // 撃つ課題：的に当てる数
     static constexpr float absorbSmoke = 20.0f;  // 土の煙を吸う課題：ひょうたんに溜める煙の量（容量は 100）
     static constexpr int dodgeCount = 1;         // 斬撃を回避する課題：回避の無敵で斬撃を抜ける数
@@ -52,7 +55,7 @@ struct TutorialFlow : HIKARI::Component {
     FIELD(std::string, debugSkipAction, "Gameplay.Menu", "…飛ばす入力（行動 id。押した瞬間）")
     FIELD(std::string, debugSkipHoldAction, "Gameplay.Sprint", "…押さえる入力（行動 id。空なら飛ばす入力だけで飛ぶ）")
 
-    // いまの課題（0 から。8 で全部終わり）。
+    // いまの課題（0 から。9 で全部終わり）。
     STATE(int, step, 0)
     // 課題の中の 2 つまでの目標の、いまの量（目標の量に届くとできた）。
     STATE(float, goalA, 0.0f)

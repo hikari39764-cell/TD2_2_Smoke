@@ -129,6 +129,10 @@ void Measure(TutorialFlow& flow, const PlayerRef& ref, float dt, uint64_t tick) 
             flow.goalA += WalkedDistance(flow.lastPosition, ref.position, flow.moveTeleportMeters);
         flow.goalB += TurnedDegrees(flow.lastForward, player.moveForward);
         break;
+    case kStepDash:
+        if (player.sprinting)
+            flow.goalA += WalkedDistance(flow.lastPosition, ref.position, flow.moveTeleportMeters);
+        break;
     case kStepLock:
         if (LockedOnTarget(flow, player))
             flow.goalA = 1.0f;
