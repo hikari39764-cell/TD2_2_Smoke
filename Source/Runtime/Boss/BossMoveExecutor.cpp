@@ -42,6 +42,8 @@ constexpr int kFloatRetargetMin = 50;
 constexpr int kFloatRetargetSpread = 80;
 // 上段：前隙の最後の 15% で踏み込む。
 constexpr float kOverheadLungeStart = 0.85f;
+// Smooth（3 次の曲線）で動く時の、中ほどの最大の速さが平均の何倍か。
+constexpr float kSmoothPeak = 1.5f;
 
 // 構え：剣が止まって霞が剣先に集まる → kamaeFrames F 後に振る。
 void Glint(Boss& boss) {
@@ -112,32 +114,47 @@ void SideMove(BossFrame& frame, const BossMove& move) {
     boss.ground = Add(boss.ground, Mul(VectorMath::FlatLeft(toPlayer), d * sign));
 }
 
+// 長さ length m を滑る長さ (F)。最短は base で、最大の速さ（Smooth は中ほどで平均の 1.5 倍）が slideMaxSpeed を
+// 超えないように延ばす。前隙より長くはしない。
+int SlideFrames(const Boss& boss, const BossMove& move, float length, int base, float dt) {
+    const int longest = std::max(1, move.pre - 1);
+    int frames = base;
+    // 溜めの揺らぎで止まる技は、止まり終えてから滑る（滑る途中で止まらない）。
+    if (boss.slideMaxSpeed > 0.0f && boss.windupHold == 0)
+        frames = std::max(frames, static_cast<int>(std::ceil(kSmoothPeak * length / (boss.slideMaxSpeed * dt))));
+    return std::clamp(frames, 1, longest);
+}
+
 // 滑り出す tick に行き先を決める。プレイヤーより手前に止まり、滑り始めと終わりで速さを 0 にする。
 float Slide(BossFrame& frame, const BossMove& move, Vec3 toPlayer, float distance, bool dash) {
     Boss& boss = frame.boss;
-    const int slide = std::clamp(dash ? boss.dashSlideFrames : boss.slideInFrames, 1, std::max(1, move.pre - 1));
-    const int start = move.pre - slide;
-    if (boss.stateFrame < start || frame.player == nullptr)
+    if (frame.player == nullptr)
         return -1.0f;
     if (!boss.dashStarted) {
+        float length = std::max(0.0f, distance - (dash ? boss.dashStopDistance : boss.slideInStopDistance));
+        if (!dash)
+            length = std::min(length, move.slideIn);
+        const int base = dash ? boss.dashSlideFrames : boss.slideInFrames;
+        if (boss.stateFrame < move.pre - SlideFrames(boss, move, length, base, frame.dt))
+            return -1.0f;
+        const int slide = std::max(1, move.pre - boss.stateFrame);
+        // 前隙を全部使っても速すぎる距離は、最大の速さで行ける所まで（プレイヤーの手前で止まる）。
+        if (boss.slideMaxSpeed > 0.0f)
+            length = std::min(length, boss.slideMaxSpeed * frame.dt * static_cast<float>(slide) / kSmoothPeak);
         boss.dashStarted = true;
+        boss.slideStart = boss.stateFrame;
         boss.dashFrom = boss.ground;
+        boss.dashTo = Add(boss.ground, Mul(toPlayer, length));
+        BossMoveExecutor::ClampToArena(boss, boss.dashTo);
         if (dash) {
-            boss.dashTo = distance > boss.dashStopDistance
-                              ? Sub(PlayerGround(frame), Mul(toPlayer, boss.dashStopDistance))
-                              : boss.ground;
-            BossMoveExecutor::ClampToArena(boss, boss.dashTo);
             GameSound::PlayAt(Se::BossDash, {boss.dashFrom.x, boss.dashFrom.y, boss.dashFrom.z});
             LogExtra<96>(boss, "DashSlide", "distance=%.3f frames=%d",
                          static_cast<double>(FlatLength(Sub(boss.dashTo, boss.dashFrom))), slide);
         } else {
-            const float length = std::clamp(distance - boss.slideInStopDistance, 0.0f, move.slideIn);
-            boss.dashTo = Add(boss.ground, Mul(toPlayer, length));
-            BossMoveExecutor::ClampToArena(boss, boss.dashTo);
             LogExtra<96>(boss, "SlideIn", "distance=%.3f frames=%d", static_cast<double>(length), slide);
         }
     }
-    const float share = Share(boss.stateFrame - start, slide);
+    const float share = Share(boss.stateFrame - boss.slideStart, std::max(1, move.pre - boss.slideStart));
     boss.ground = Lerp(boss.dashFrom, boss.dashTo, Smooth(share));
     return share;
 }

@@ -87,6 +87,8 @@ struct BossRuntime : HIKARI::Component {
     BossSwordPose swordPose;
     HIKARI::GameProjectFloat3 stepFrom{};
     bool dashStarted = false;
+    // 滑って詰め始めた F（前隙の F。滑り終えるのは前隙の終わり）。
+    int slideStart = 0;
     // 瞬間突進の瞬間移動を終えた（跡の火を 1 回だけ塗る）。
     bool dashLanded = false;
     HIKARI::GameProjectFloat3 dashFrom{};

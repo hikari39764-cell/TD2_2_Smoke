@@ -213,6 +213,9 @@ struct BossMove {
     // 読めなかった項目は入れない（burnMarkCount は読めた数）。
     std::array<BossBurnMark, kBossBurnMarkCapacity> burnMarks{};
     int burnMarkCount = 0;
+    // 駆ける速さ（表の「駆ける速さ 倍」）：貫通の型が、向きを決めてから駆け終えるまで技の時計を進める倍。
+    // 0 は空欄（ボスの pierceDashRate）。
+    float dashRate = 0.0f;
     // 追尾を止める F：一撃を放つこの F 前から放つまで、ボスはプレイヤーの方へ向き直らない（0 は放つまで追う）。
     // 放つ直前に横へよければ外れる、という読み合いを作る。
     int trackStopFrames = 0;

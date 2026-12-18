@@ -202,14 +202,23 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 30.0f))
     FIELD(float, overheadLeapMax, 6.0f, "上段溜め：跳び込みの最長 (m)", HIKARI::Range(0.0f, 30.0f))
     FIELD(float, overheadLeapBack, 2.0f, "上段溜め：近すぎる時に後ろへ跳び退く最長 (m)", HIKARI::Range(0.0f, 30.0f))
-    FIELD(int, dashSlideFrames, 20, "突進横なぎ：前隙の終わりに、低く滑って詰める長さ (F。短いほど速い)",
+    FIELD(int, dashSlideFrames, 20,
+          "突進横なぎ：前隙の終わりに、低く滑って詰める最短の長さ (F。遠い時は slideMaxSpeed に合わせて早く滑り出す)",
           HIKARI::Range(1, 120))
+    // 滑って詰める技（突進横なぎと、表の「滑って入る m」がある技）に共通の速さの上限。滑り終える F は変えずに、
+    // 遠いほど早く滑り出す。前隙を全部使っても足りない時は、滑る距離を縮めて手前で止まる。
+    FIELD(float, slideMaxSpeed, 25.0f,
+          "滑って詰める最大の速さ (m/秒。小さいほど見切りやすい。遠い時は早く滑り出し、前隙で足りなければ手前で"
+          "止まる。0 で上限なし)",
+          HIKARI::Range(0.0f, 200.0f))
     FIELD(float, slashApproachSpeed, 1.2f, "横斬り・縦斬り：前隙に歩く速さ (m/秒)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, stringApproachSpeed, 1.6f, "連撃：前隙に近づく速さ (m/秒)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, stringApproachStop, 3.942f, "連撃：これより近いと近づかない (m)", HIKARI::Range(0.0f, 30.0f))
     // 滑って入る：表の「滑って入る m」がある斬りの技は、前隙の終わりのこの F で、プレイヤーからこの距離 (m)
     // の所へ低く滑って詰める（突進と同じ滑らかな速さ。もう近ければ動かない）。
-    FIELD(int, slideInFrames, 16, "滑って入る：前隙の終わりに滑る長さ (F。表の「滑って入る m」がある斬りの技)",
+    FIELD(int, slideInFrames, 16,
+          "滑って入る：前隙の終わりに滑る最短の長さ (F。表の「滑って入る m」がある斬りの技。遠い時は slideMaxSpeed に"
+          "合わせて早く滑り出す)",
           HIKARI::Range(1, 120))
     FIELD(float, slideInStopDistance, 4.0f, "滑って入る：プレイヤーの手前で止まる距離 (m)", HIKARI::Range(0.0f, 30.0f))
     FIELD(float, overheadLungeDistance, 2.43f, "上段：前隙の終わりの踏み込み (m)", HIKARI::Range(0.0f, 20.0f))
@@ -242,9 +251,10 @@ struct Boss : BossRuntime {
           HIKARI::Range(0.0f, 10.0f))
     FIELD(float, kickResidueRadiusShare, 0.7f, "回し蹴り：残り煙を置く円（最大半径の何倍）", HIKARI::Range(0.0f, 2.0f))
     // 範囲爆発の跳び込み（クリップの範囲爆発だけ）：霞の輪を放つ（叩きつける）burstLeapFrames F 前（2 回目からは
-    // burstLeapFramesLater F 前。モーションの 2 回目は溜めて伸び上がるのが早い）に飛び上がる。初めの
-    // burstLeapRiseShare の間（溜め）はその場で真上へ上がり、残りの間に、降り始めた時のプレイヤーの所（burstLeapStop m
-    // 手前。burstLeapMax m まで）へ加速しながら降りて、輪を放つ tick に着地する。叩きつけごと（二連撃なら 2 回）に跳ぶ。
+    // burstLeapFramesLater F 前。モーションの 2 回目は溜めて伸び上がるのが早い）に飛び上がる。終わりの
+    // burstLeapDropFrames F より前（溜め）はその場で真上へ上がり、終わりの間に、降り始めた時のプレイヤーの所
+    // （burstLeapStop m 手前。burstLeapMax m まで）へ加速しながら降りて、輪を放つ tick に着地する。叩きつけごと
+    // （二連撃なら 2 回）に跳ぶ。
     // 着地点は降り始めに決めるので、降り始めたのを見て引けば外せる。
     // 着地の瞬間に、半径＝表の判定サイズの円の中へ 1 回だけ当て、広がる霞の輪は見た目だけにする。
     FIELD(bool, burstLeap, true,
@@ -254,9 +264,10 @@ struct Boss : BossRuntime {
     FIELD(int, burstLeapFramesLater, 90, "…飛び上がってから着地するまで：2 回目から (F)", HIKARI::Range(1, 240),
           HIKARI::Tip("着地は輪を放つ tick のまま、飛び上がるのを早める。範囲爆発二連撃のモーションは、2 回目の溜めで"
                       "伸び上がるのが叩きつけの約 90F 前（クリップの 146F 目ごろ）。"))
-    FIELD(float, burstLeapRiseShare, 0.6f,
-          "…そのうち、その場で真上へ上がる割合（残りでプレイヤーの所へ降りる。着地点は降り始めに決める）",
-          HIKARI::Range(0.0f, 0.95f), HIKARI::Step(0.05f))
+    FIELD(int, burstLeapDropFrames, 36,
+          "…そのうち、プレイヤーの所へ降りる長さ (F。1 回目も 2 回目も同じ。長いほど見切りやすい。残りはその場で真上へ"
+          "上がる。着地点は降り始めに決める)",
+          HIKARI::Range(1, 240))
     FIELD(float, burstLeapHeight, 6.0f, "…跳ぶ高さ (m)", HIKARI::Range(0.0f, 30.0f))
     FIELD(float, burstLeapStop, 0.0f, "…着地する所：プレイヤーの何 m 手前か (m。0 で真上から)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, burstLeapMax, 18.0f, "…跳ぶ距離の最長 (m)", HIKARI::Range(0.0f, 60.0f))
@@ -408,7 +419,7 @@ struct Boss : BossRuntime {
     FIELD(float, pierceMaxDistance, 20.0f, "駆ける長さの最長 (m。戦場の縁ではさらに縮める)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, pierceDashRate, 1.5f,
           "駆ける速さ：向きを決める F から駆け終える F まで、クリップ（姿・振り）と進みをこの倍で流す（倍。"
-          "大きいほど速く駆け抜ける。1 でクリップどおり。同じ長さを短い時間で駆ける）",
+          "大きいほど速く駆け抜ける。1 でクリップどおり。技の表の「駆ける速さ 倍」に書いた技はそちらを使う）",
           HIKARI::Range(0.5f, 4.0f))
     FIELD(
         bool, pierceAlignTravel, true,
@@ -542,7 +553,7 @@ struct Boss : BossRuntime {
           HIKARI::Tip("1 つ目は狙いそのもの、後の火球ほど外へ、向きを変えながら散らします。"))
     FIELD(float, fireRainFollow, 1.0f, "狙いの基準（0＝放った時のプレイヤーの足元、1＝それぞれが空に現れる時の足元）",
           HIKARI::Range(0.0f, 1.0f))
-    FIELD(float, fireRainLead, 0.3f, "プレイヤーの進む先を狙う割合（0＝いまの所、1＝着弾の時に居るはずの所）",
+    FIELD(float, fireRainLead, 0.0f, "プレイヤーの進む先を狙う割合（0＝いまの所、1＝着弾の時に居るはずの所）",
           HIKARI::Range(0.0f, 1.5f))
     FIELD(float, fireRainBallRadius, 0.55f, "小さい火球の半径 (m)", HIKARI::Range(0.05f, 5.0f))
     FIELD(float, fireRainBlastRadius, 1.8f, "小さい火球の着弾が当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
@@ -571,7 +582,7 @@ struct Boss : BossRuntime {
           "火の玉そのものが着弾する所：ボスからの近さの下限 (m。プレイヤーが近くてもここ)", HIKARI::Range(0.0f, 40.0f))
     FIELD(float, fireOrbMaxDistance, 16.0f, "…遠さの上限 (m。プレイヤーが遠ければここに落ちる)",
           HIKARI::Range(0.0f, 60.0f))
-    FIELD(int, fireOrbFlightFrames, 48, "火の玉そのものが落ち始めてから着弾するまで (F)", HIKARI::Range(1, 240))
+    FIELD(int, fireOrbFlightFrames, 60, "火の玉そのものが落ち始めてから着弾するまで (F)", HIKARI::Range(1, 240))
     FIELD(int, fireOrbPlungeDelayFrames, 30, "火の玉そのものが落ち始めるのを、叩き落とす所から遅らせる (F)",
           HIKARI::Range(0, 240),
           HIKARI::Tip("遅らせた分だけ、プレイヤーへ向き直る間と、空へ放ってから落ちて来るまでの間も延びます。"

@@ -417,7 +417,6 @@
       },
       "children": [
         55,
-        59,
         61,
         65,
         67,
@@ -442,26 +441,6 @@
       "name": "横二連撃",
       "params": {
         "move": "横二連撃",
-        "pick": "rotate"
-      }
-    },
-    {
-      "id": 59,
-      "type": "Score",
-      "name": "三連撃（1）",
-      "params": {
-        "score": 1
-      },
-      "children": [
-        60
-      ]
-    },
-    {
-      "id": 60,
-      "type": "Project_TD2_2.BossMove",
-      "name": "三連撃",
-      "params": {
-        "move": "三連撃",
         "pick": "rotate"
       }
     },

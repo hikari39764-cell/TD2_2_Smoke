@@ -53,8 +53,8 @@ int FramesToRing(const Boss& boss, const BossMove& move) {
     return -1;
 }
 
-// 範囲爆発の跳び込み：輪を放つ（叩きつける）burstLeapFrames F 前（2 回目からは burstLeapFramesLater F 前）に飛び上がる。初めの burstLeapRiseShare の間は
-// （溜め）その場で真上へ上がり、頂上で止まる。残りの間に、降り始めた時のプレイヤーの所（burstLeapStop m 手前、
+// 範囲爆発の跳び込み：輪を放つ（叩きつける）burstLeapFrames F 前（2 回目からは burstLeapFramesLater F 前）に飛び上がる。終わりの burstLeapDropFrames F
+// より前は（溜め）その場で真上へ上がり、頂上で止まる。終わりの間に、降り始めた時のプレイヤーの所（burstLeapStop m 手前、
 // burstLeapMax m まで）へ加速しながら降り、輪を放つ tick（ringCountdown が 0）に着地する。着地した所で SpinAct が
 // 輪を放つ。輪ごと（二連撃なら 2 回）に跳ぶ。跳んでいる間は向きをプレイヤーへ寄せる。
 // 降り始めた時のプレイヤーの所（着地点）。
@@ -90,8 +90,7 @@ void BurstLeap(BossFrame& frame, const BossMove& move) {
     }
     // 上がる長さ (F)。少なくとも 1 F は降りる。
     const int total = std::max(1, boss.leapTotal);
-    const int rise =
-        std::clamp(static_cast<int>(std::lround(boss.burstLeapRiseShare * static_cast<float>(total))), 0, total - 1);
+    const int rise = total - std::clamp(boss.burstLeapDropFrames, 1, total);
     const int elapsed = total - std::max(0, left);
     if (elapsed < rise) {
         // 溜め：その場で真上へ。頂上で上がる速さが 0 になる。

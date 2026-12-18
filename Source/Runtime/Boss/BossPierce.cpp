@@ -90,10 +90,10 @@ float DashProgress(const BossPierceState& state, const BossMove& move, float now
     return end > start ? std::clamp((at - start) / (end - start), 0.0f, 1.0f) : 1.0f;
 }
 
-void Lock(BossFrame& frame) {
+void Lock(BossFrame& frame, const BossMove& move) {
     Boss& boss = frame.boss;
     BossPierceState& state = boss.pierce;
-    state.rate = std::clamp(boss.pierceDashRate, kMinDashRate, kMaxDashRate);
+    state.rate = std::clamp(move.dashRate > 0.0f ? move.dashRate : boss.pierceDashRate, kMinDashRate, kMaxDashRate);
     state.clock = 0.0f;
     const Vec3 forward = Forward(boss.yaw);
     const Vec3 offset = frame.player != nullptr ? Sub(PlayerGround(frame), boss.ground) : Vec3{};
@@ -255,7 +255,7 @@ void BossPierce::Step(BossFrame& frame, const BossMove& move) {
         boss.spin = state.spin;
         if (now < state.lockFrame)
             return;
-        Lock(frame);
+        Lock(frame, move);
     }
     const Vec3 before = boss.ground;
     state.progress = DashProgress(state, move, static_cast<float>(now) + state.clock);

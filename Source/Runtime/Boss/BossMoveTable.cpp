@@ -90,6 +90,7 @@ enum class Column {
     Animation,
     Delivery,
     ActSpin,
+    DashRate,
     Count
 };
 // 連撃の一撃の前に書いた間 (F) の最小（振り終わりから次の振りへ、これより速くは返せない）。
@@ -111,6 +112,7 @@ constexpr HeaderKey kHeaders[] = {
     {"跳ぶ高さ", Column::StepHeight},
     {"前隙の移動", Column::PreShift},
     {"滑って入る", Column::SlideIn},
+    {"駆ける速さ", Column::DashRate},
     {"アニメーション", Column::Animation},
     {"当て方", Column::Delivery},
     {"変化の前隙", Column::SwitchPre},
@@ -650,6 +652,12 @@ void ReadMoveDetails(const RawMove& raw, const BossTypeDefaults& defaults, BossM
     const std::optional<double> slideIn = NumberOf(raw[Column::SlideIn]);
     move.slideIn = static_cast<float>(std::max(0.0, slideIn.value_or(0.0)));
     move.holdPre = slideIn.has_value() && *slideIn <= 0.0;
+    const std::string& dashRate = raw[Column::DashRate];
+    move.dashRate = static_cast<float>(std::max(0.0, NumberOf(dashRate).value_or(0.0)));
+    if (!dashRate.empty() && !(move.dashRate > 0.0f))
+        move.warnings.push_back("駆ける速さ「" + dashRate + "」が読めないのでボスの項目にしました（0 より大きい倍）");
+    else if (move.dashRate > 0.0f && move.type != BossMoveType::Pierce)
+        move.warnings.push_back("駆ける速さは、貫通の型の行だけが使います");
     move.clip = Trim(raw[Column::Animation]);
     move.actSpin = static_cast<float>(NumberOf(raw[Column::ActSpin]).value_or(0.0) * std::numbers::pi / 180.0);
     {

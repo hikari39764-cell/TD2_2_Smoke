@@ -30,7 +30,7 @@ struct BossPierceState {
     int lockFrame = 0;
     int endFrame = 0;
     bool curve = false;
-    // 駆ける間に技の時計を進める速さ（倍。ボスの pierceDashRate を決めた F で写す）と、進めきれていない F の端数。
+    // 駆ける間に技の時計を進める速さ（倍。表の「駆ける速さ 倍」かボスの pierceDashRate を、決めた F で写す）と、進めきれていない F の端数。
     float rate = 1.0f;
     float clock = 0.0f;
     // 体の当たりをもう見たか（当たっても転がりで抜けられても 1 回だけ）と、当たったか。

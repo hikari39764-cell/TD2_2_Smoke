@@ -299,7 +299,6 @@
             "kasumiStepDodgeMax": 3,
             "knifeMistBullet": true,
             "movesPath": "Boss/kasumi_bushi_moves_kujata.csv",
-            "pierceDashRate": 3.0,
             "poiseFlinchCooldownSeconds": 5.0,
             "poiseFlinchShare": 0.4,
             "raiseFrames": 12,
