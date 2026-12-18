@@ -184,8 +184,11 @@ struct SerpentLookState {
     // 島の上の戦いの手応えの揺れと、最後に揺らした手応えの番号。
     Feedback::CameraShake feelShake{};
     uint32_t feelSerial = 0;
+    // コントローラーの振動の段取り（SerpentBoltEffects が衝撃で始め、SerpentStrikeFx が毎フレーム出す）。
+    Feedback::RumblePulse rumble{};
     // 頭が地面に刺さった所の効果（土くれ）を出した番号。
     uint32_t slamDebrisSerial = 0;
+    uint32_t coilDustSerial = 0;
     uint32_t biteBlastSerial = 0;
     uint32_t warnSerial = 0;
     // 入りの演出で吠えた時・拍 Final.Bolt の雷のうち、このフレームに落ちている物と、その太さと明るさの倍率
@@ -649,6 +652,9 @@ struct SerpentLook : HIKARI::Component {
     FIELD(HIKARI::VfxAsset, slamDebrisEffect, {},
           "噛みつきが地面に刺さった時：刺さった所に 1 度出す効果（土くれ・砂の輪。空なら出さない）")
     FIELD(float, slamDebrisScale, 4.0f, "…その効果の大きさ（倍率）", HIKARI::Range(0.1f, 20.0f))
+    FIELD(HIKARI::VfxAsset, coilDustEffect, {},
+          "島に巻き付く演出で、体が叩きつけられた時：落ちた所に出す大きな土煙（SerpentCoilDust。空なら出さない）")
+    FIELD(float, coilDustScale, 1.0f, "…その大きさ（倍率）", HIKARI::Range(0.1f, 6.0f))
     FIELD(HIKARI::VfxAsset, biteShockEffect, {},
           "頭を叩きつけた時：叩きつけた所に 1 度出す、衝撃の輪のエフェクト（SerpentSlamShock。画面のゆがみだけ。空なら出さない）")
     FIELD(float, biteShockScale, 1.0f, "…その大きさ（倍率）", HIKARI::Range(0.1f, 10.0f))

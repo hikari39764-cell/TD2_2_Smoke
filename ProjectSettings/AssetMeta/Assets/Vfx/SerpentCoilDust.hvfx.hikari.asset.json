@@ -1,0 +1,14 @@
+{
+  "displayName": "SerpentCoilDust",
+  "guid": "6779b26cccc57b289f91ac5019a42014",
+  "importSettings": {
+    "cookVfx": true,
+    "outputFormat": "HVFXC",
+    "sourceFormat": ".hvfx"
+  },
+  "importerId": "VfxAssetImporter",
+  "importerVersion": 29,
+  "metaVersion": 1,
+  "sourcePath": "Assets/Vfx/SerpentCoilDust.hvfx",
+  "type": "VfxEffect"
+}

@@ -31,6 +31,11 @@ constexpr float kRayReach = 40.0f;
 constexpr float kFaceMinDistance = 0.5f;
 // 置いた次の tick に、足がこれより深く地面の下にあれば中心を持ち上げる (m)。
 constexpr float kStandTolerance = 0.02f;
+// 吹き飛ぶカット・目覚めた後のカットのカメラの高さを決める地面の点の数、遠い高まりを軽く見る割合（カメラを引いた距離に対する）、
+// 目覚めた後のカットのカメラを地面から離す高さ (m)。
+constexpr int kBlastGroundSamples = 5;
+constexpr float kBlastFarSlope = 0.12f;
+constexpr float kHeroClear = 1.0f;
 
 bool FindGround(HIKARI::WorldView& world, Vec3 at, uint64_t ignored, float& outY) {
     HIKARI::GameProjectPhysicsRaycastQuery down{};
@@ -219,40 +224,56 @@ bool PlanBlast(BossFrame& frame, FinalPhase& final, float centerX, float centerZ
     const float dx = here.x - centerX;
     const float dz = here.z - centerZ;
     const float flat = std::hypot(dx, dz);
-    const float land = std::max(final.finalBlastLandMeters, 0.0f);
-    const float knock = std::min(std::max(final.finalBlastKnockMeters, 0.0f), flat - land);
-    // 着く所の近くにもういる（真ん中にいる）なら、飛ばさない。
-    if (knock < 2.0f)
+    const float start = std::max(final.finalBlastLandMeters, 0.0f);
+    const float knock = std::max(final.finalBlastKnockMeters, 2.0f);
+    // 戦いを始める所の近くにもういる（真ん中にいる）なら、飛ばさない。
+    if (flat < start + knock)
         return false;
+    // 地面の高さ（高低があるので、上から何段か探す）。
+    const auto groundAt = [&](Vec3 at, float& ground) {
+        for (float above = 30.0f; above >= -30.0f; above -= 15.0f)
+            if (FindGround(frame.world, {at.x, here.y + above, at.z}, frame.playerObject.value, ground))
+                return true;
+        return false;
+    };
     const Vec3 out{dx / flat, 0.0f, dz / flat};
-    Vec3 landAt{centerX + out.x * land, here.y, centerZ + out.z * land};
-    // 着く所の地面（高低があるので、上から何段か探す）。
-    float ground = here.y;
-    bool found = false;
-    for (float above = 30.0f; above >= -30.0f && !found; above -= 15.0f)
-        found = FindGround(frame.world, {landAt.x, here.y + above, landAt.z}, frame.playerObject.value, ground);
-    if (!found)
+    Vec3 land{here.x - out.x * knock, here.y, here.z - out.z * knock};
+    Vec3 fight{centerX + out.x * start, here.y, centerZ + out.z * start};
+    if (!groundAt(land, land.y) || !groundAt(fight, fight.y))
         return false;
-    landAt.y = ground;
-    state.blastLand = landAt;
-    state.blastFrom = {landAt.x + out.x * knock, ground, landAt.z + out.z * knock};
+    state.blastFrom = here;
+    state.blastLand = land;
     state.blastAway = {-out.x, 0.0f, -out.z};
-    // カメラ：着く所の奥（場の真ん中の向こう側）の低い所から、飛んで来るプレイヤー越しに、奥の大蛇を見上げる。
+    state.fightAt = fight;
+    state.faceOffAt = {fight.x + out.x * final.finalFaceOffMeters, fight.y + final.finalFaceOffHeight,
+                       fight.z + out.z * final.finalFaceOffMeters};
+    // 吹き飛ぶカットのカメラ：着く所のさらに内の、低い所。長いレンズで、こちらへ飛んで来るプレイヤーの向こうに、吠える頭を
+    // 大きく見る。横へずらすのは、プレイヤーの背の右（画では、手前のプレイヤーが左、奥の頭が右）。高さは、プレイヤーが飛ぶ
+    // 間の地面のいちばん高い所から（手前の草や土手に隠れない）。
     const Vec3 side{-out.z, 0.0f, out.x};
     const float back = std::max(final.finalBlastCameraBack, 1.0f);
-    state.blastEye = {landAt.x - out.x * back + side.x * final.finalBlastCameraSide,
-                      ground + std::max(final.finalBlastCameraHeight, 0.2f),
-                      landAt.z - out.z * back + side.z * final.finalBlastCameraSide};
-    // カメラの下の地面が着く所より高い時（起伏の上）は、その地面からも同じだけ上げる（土手や草の中に埋まらない）。
-    float eyeGround = ground;
-    bool eyeFound = false;
-    for (float above = 30.0f; above >= -30.0f && !eyeFound; above -= 15.0f)
-        eyeFound = FindGround(frame.world, {state.blastEye.x, here.y + above, state.blastEye.z},
-                              frame.playerObject.value, eyeGround);
-    if (eyeFound)
-        state.blastEye.y = std::max(state.blastEye.y, eyeGround + std::max(final.finalBlastCameraHeight, 0.2f));
-    state.blastTarget = {landAt.x + out.x * knock, state.blastEye.y + final.finalBlastCameraLookUp,
-                         landAt.z + out.z * knock};
+    state.blastEye = {land.x - out.x * back + side.x * final.finalBlastCameraSide, land.y,
+                      land.z - out.z * back + side.z * final.finalBlastCameraSide};
+    float highest = land.y;
+    for (int k = 0; k < kBlastGroundSamples; ++k) {
+        const float t = static_cast<float>(k) / static_cast<float>(kBlastGroundSamples - 1);
+        float ground = land.y;
+        if (groundAt({state.blastEye.x + (here.x - state.blastEye.x) * t, 0.0f,
+                      state.blastEye.z + (here.z - state.blastEye.z) * t},
+                     ground))
+            // 遠い所の高まりは、足元を少し隠すだけなので、近い所ほど重く見る。
+            highest = std::max(highest, ground - kBlastFarSlope * back * t);
+    }
+    state.blastEye.y = highest + std::max(final.finalBlastCameraHeight, 0.2f);
+    // 目覚めた後のカット（戦いを始める所の、プレイヤーの後ろ）のカメラの高さの下限。
+    state.awakenFloor = -1.0e30f;
+    for (int k = 1; k < kBlastGroundSamples; ++k) {
+        const float behind = (final.finalAwakenHeroBack + final.finalAwakenHeroPull) * static_cast<float>(k) /
+                             static_cast<float>(kBlastGroundSamples - 1);
+        float ground = fight.y;
+        if (groundAt({fight.x - out.x * behind, 0.0f, fight.z - out.z * behind}, ground))
+            state.awakenFloor = std::max(state.awakenFloor, ground + kHeroClear);
+    }
     return true;
 }
 

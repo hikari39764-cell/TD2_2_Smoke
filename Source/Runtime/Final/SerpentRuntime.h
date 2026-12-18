@@ -206,28 +206,39 @@ struct SerpentAttackRuntime {
 
 // 島の上の戦いの動き。動きの途中で崩れ・逃げを決めない（決めるのは、いまの動きが終わった時）。
 enum class SerpentArenaMove : uint8_t {
-    Circle,       // 島の外周を回る（いつでも次の動きへ移れる）
-    Down,         // 崩れ：頭が島の縁へ落ちて伏せる（決めた秒の後、外周へ戻る）
-    Flee,         // HP が空：空へ逃げる（戻らない）
-    BiteApproach, // 噛みつき：プレイヤーの手前の、構える所へ寄る
-    BiteCoil,     // …首をもたげて頭を引き、構えたまま止まる（予備）
-    BiteLunge,    // …プレイヤーのいた所へ一気に飛びかかる
-    BiteStuck,    // …地面に刺さり、抜こうとしてもがく（隙。漏れる煙を吸える）
-    BiteSlide,    // …頭を引き抜いて振り、立て直す（隙）
-    BreathMove,   // ブレス：プレイヤーに近い縁の外へ寄る
-    BreathRear,   // …首をもたげて体の煙を口へ吸い寄せる（予備）
-    BreathSweep,  // …黒煙を吐きながら、島の半分を横に払う
-    BreathRecover,// …吐き終えて首を戻す
-    DashCoil,     // 突進：外周を回る空で首を引き、プレイヤーを見据えて溜める（予備）
-    DashCross,    // …地面すれすれへ降りながら一直線に突き抜け、通り過ぎたら空へ上がる（体が後から通る）
-    CoilRise,     // 巻き付き（HP が決めた割合を切った時。無敵）：打たれてのけぞり、天へまっすぐ伸びる
-    CoilWrap,     // …螺旋を描いて降り、島を巻く輪に収まる
-    CoilSlam,     // …体が輪に叩きつけられて煙の壁が立ち、頭が輪の内で吠える
-    ReverseMove,  // 逆吸い：プレイヤーの正面の、吸う所へ寄る
-    ReverseOpen,  // …首を引いて口を開ける（予備）
-    ReverseInhale,// …吸い込む（プレイヤーを引き寄せ、ひょうたんの煙を奪う。口へ撃つと強く効く。途中で打ち切らない）
-    ReverseRecover,// …口を閉じて首を戻す
-    RoarFace,     // 咆哮：プレイヤーへ向き直って首をもたげ、吠える（そのあと、足もとへ雷が続けて落ちる）
+    Circle,         // 島の外周を回る（いつでも次の動きへ移れる）
+    Down,           // 崩れ：頭が島の縁へ落ちて伏せる（決めた秒の後、外周へ戻る）
+    Flee,           // HP が空：空へ逃げる（戻らない）
+    BiteApproach,   // 噛みつき：プレイヤーの手前の、構える所へ寄る
+    BiteCoil,       // …首をもたげて頭を引き、構えたまま止まる（予備）
+    BiteLunge,      // …プレイヤーのいた所へ一気に飛びかかる
+    BiteStuck,      // …地面に刺さり、抜こうとしてもがく（隙。漏れる煙を吸える）
+    BiteSlide,      // …頭を引き抜いて振り、立て直す（隙）
+    BreathMove,     // ブレス：プレイヤーに近い縁の外へ寄る
+    BreathRear,     // …首をもたげて体の煙を口へ吸い寄せる（予備）
+    BreathSweep,    // …黒煙を吐きながら、島の半分を横に払う
+    BreathRecover,  // …吐き終えて首を戻す
+    DashCoil,       // 突進：外周を回る空で首を引き、プレイヤーを見据えて溜める（予備）
+    DashCross,      // …地面すれすれへ降りながら一直線に突き抜け、通り過ぎたら空へ上がる（体が後から通る）
+    CoilRise,       // 巻き付き（HP が決めた割合を切った時。無敵）：打たれてのけぞり、天へまっすぐ伸びる
+    CoilWrap,       // …螺旋を描いて降り、島を巻く輪に収まる
+    CoilSlam,       // …体が輪に叩きつけられて煙の壁が立ち、頭が輪の内で吠える
+    ReverseMove,    // 逆吸い：プレイヤーの正面の、吸う所へ寄る
+    ReverseOpen,    // …首を引いて口を開ける（予備）
+    ReverseInhale,  // …吸い込む（プレイヤーを引き寄せ、ひょうたんの煙を奪う。口へ撃つと強く効く。途中で打ち切らない）
+    ReverseRecover, // …口を閉じて首を戻す
+    RoarFace,       // 咆哮：プレイヤーへ向き直って首をもたげ、吠える（そのあと、足もとへ雷が続けて落ちる）
+    Stare,          // 入りの演出の終わり：決めた所へ頭を運び、プレイヤーを見据えて構える（演出が終わらせる）
+};
+
+// 頭の道の、なめらかな区間：始めの位置と速度から、終わりの位置と速度へ、seconds 秒でつなぐ（3 次のエルミート曲線。
+// どちらの端でも速度が跳ばない）。
+struct SerpentGlide {
+    HIKARI::GameProjectFloat3 from{};
+    HIKARI::GameProjectFloat3 fromVelocity{};
+    HIKARI::GameProjectFloat3 to{};
+    HIKARI::GameProjectFloat3 toVelocity{};
+    float seconds = 1.0f;
 };
 
 // 島の上の戦いの途中（HP・体勢・外周を回る向き）。
@@ -262,14 +273,24 @@ struct SerpentArenaRuntime {
     // 巻き付きに入ってからの秒（体を長くする）と、天へ伸びる時の撃った側から離れる向き（水平。長さ 1）。
     float coilSeconds = 0.0f;
     HIKARI::GameProjectFloat3 coilAway{1.0f, 0.0f, 0.0f};
-    // 螺旋：降り始めの頭の位置と速度、外周の角度、回る角（rad。回る向きを掛ける前）、始めの中心からの距離。
+    // 螺旋：降り始めの頭の位置、降り切る所の高さ、外周の角度、回る角（rad。回る向きを掛ける前）、始めの中心からの距離と、
+    // 天へ伸びた勢いから螺旋へ入る区間。
     HIKARI::GameProjectFloat3 coilFrom{};
-    HIKARI::GameProjectFloat3 coilVelocity{};
+    float coilFloor = 0.0f;
+    SerpentGlide coilEntry;
     float coilAngle = 0.0f;
     float coilSweep = 0.0f;
     float coilStartRadius = 0.0f;
-    // 吠える所（世界）と、吠えたか。
+    // 見据えて構える（Stare）：頭を運ぶ区間と、頭を反らす傾き（水平 1 に対する上。0 でプレイヤーを見る）。
+    SerpentGlide stareGlide;
+    float stareSkyward = 0.0f;
+    // 叩きつけた後：地を滑る速さと落ちる速さ (m/秒)、首をもたげて吠える所までの区間、吠える所（世界）、首をもたげ始めたか、
+    // 吠えたか。
+    float coilSlideSpeed = 0.0f;
+    float coilSlideFall = 0.0f;
+    SerpentGlide coilRear;
     HIKARI::GameProjectFloat3 coilRoarAt{};
+    bool coilReared = false;
     bool coilRoared = false;
     // ひるみ：強い弾を受けた後、動きを遅くする残りの秒。
     float flinchSeconds = 0.0f;
@@ -348,11 +369,13 @@ struct SerpentGroundMistPlan {
 struct SerpentGroundFireSpot {
     bool active = false;
     HIKARI::GameProjectFloat3 position{};
-    // 火球の半径と、煙の塊を散らす半径、残した火の半径 (m。0 は残していない)。大きな火球か（頭の叩きつけ）。
+    // 火球の半径と、残した火の半径 (m。0 は残していない)。大きな火球か（頭の叩きつけ）、煙の輪を広げるか。
     float radius = 0.0f;
-    float spread = 0.0f;
     float pool = 0.0f;
     bool big = false;
+    bool smoke = false;
+    // 輪の上へ足した煙の塊の数（次に置く角を決める）。
+    uint32_t puffs = 0;
     // 始めてからの秒と、次の煙の塊までの秒。
     float age = 0.0f;
     float clock = 0.0f;
@@ -360,6 +383,8 @@ struct SerpentGroundFireSpot {
 inline constexpr size_t kSerpentFireSpotCapacity = 8;
 
 struct SerpentGroundRuntime {
+    // この tick の、続く地鳴りの強さ（0〜1。技が毎 tick 入れる）。
+    float tremor = 0.0f;
     // 今出している技（終わるまで次を出さず、崩れも待つ）と、その技に入ってからの秒。
     SerpentGroundAttack attack = SerpentGroundAttack::None;
     float attackSeconds = 0.0f;

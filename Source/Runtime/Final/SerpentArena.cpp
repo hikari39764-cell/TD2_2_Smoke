@@ -10,6 +10,7 @@
 #include "../Common/TraceInterval.h"
 #include "../Common/VectorMath.h"
 #include "../Common/GameSound.h"
+#include "../Player/Feedback.h"
 #include "../Player/PlayerRules.h"
 #include "SerpentAttacks.h"
 #include "SerpentGround.h"
@@ -29,19 +30,60 @@ using VectorMath::Scale;
 
 constexpr float kTiny = 1e-4f;
 const Vec3 kUp{0.0f, 1.0f, 0.0f};
-// 巻き付き：天へ伸びる時に向きを変える速さの倍率、螺旋の始めに伸びていた勢いを曲げて入る秒、
-// 螺旋の距離と高さの寄せ方（0 で一定の速さ、1 でなめらかに出入り）、叩きつけてから輪に沿って滑る秒、
-// 吠える所へ寄せる時定数（秒）。
+// 巻き付き。頭の道は、始めから終わりまで速さと向きが跳ばないようにつなぐ：
+// 天へ伸びる間に向きを変える速さの倍率と、変え始めの立ち上がり (秒)。伸び切る前のこの秒は、回る向きへ弧を描いて倒れ込む
+// （その時の下向きの割合）。伸びる速さの上限より速い時に、落としていく強さ (m/秒²)。
 constexpr float kCoilTurnScale = 3.0f;
-constexpr float kCoilBlendSeconds = 0.45f;
-constexpr float kCoilEaseShare = 0.5f;
-constexpr float kCoilSlideSeconds = 0.7f;
-constexpr float kRoarApproachSeconds = 0.3f;
+constexpr float kCoilTurnInSeconds = 0.35f;
+constexpr float kCoilCrestSeconds = 0.65f;
+constexpr float kCoilCrestDown = 0.25f;
+constexpr float kCoilRiseBrake = 120.0f;
+// 螺旋：倒れ込んだ勢いから螺旋へ入る秒と、距離・高さの寄せ方（0 で一定の速さ、1 でなめらかに出入り）。
+constexpr float kCoilEntrySeconds = 1.2f;
+constexpr float kCoilEaseShare = 1.0f;
+constexpr float kCoilDropEaseShare = 0.75f;
+// 叩きつけるこの秒前から、見た目へ、もうすぐ叩きつけると知らせる。
+constexpr float kCoilLandingSeconds = 1.3f;
+// 叩きつけた後：輪に沿って地を滑る秒、滑りの行き着く速さ (m/秒) とそこへ寄る時定数 (秒)、落ちてきた勢いが消える時定数、
+// 頭を載せる高さ（coilSlamHeight より沈める m）とそこへ寄る時定数、地面の高さを追う時定数。
+constexpr float kCoilSlideSeconds = 0.5f;
+constexpr float kCoilSlideSpeed = 22.0f;
+constexpr float kCoilSlideSpeedSeconds = 0.5f;
+constexpr float kCoilSlideFallSeconds = 0.06f;
+constexpr float kCoilSlideSink = 0.6f;
+constexpr float kCoilSlideHeightSeconds = 0.2f;
+constexpr float kCoilSlideGroundSeconds = 0.25f;
+// 叩きつけた瞬間に巻き上げる土煙の大きさ（1 で実寸）と、地を滑る間に頭の下から巻き上げる間の秒・
+// 大きさ。
+constexpr float kCoilSlamDustScale = 1.0f;
+constexpr float kCoilSlideDustSeconds = 0.17f;
+constexpr float kCoilSlideDustScale = 0.55f;
+// 首をもたげて吠える所へ着くまでの秒と、その所（滑り終えた所から、滑る向きへ m）。頭がプレイヤーへ向き直る速さ（度/秒）と、
+// その立ち上がり (秒)。
+constexpr float kCoilRearSeconds = 1.0f;
+constexpr float kCoilRearAhead = 9.0f;
+constexpr float kCoilRearTurnDegrees = 150.0f;
+constexpr float kCoilRearTurnInSeconds = 0.35f;
+// 吠える間の顔の向き：プレイヤーの方（水平 1）に対する、上への傾き。頭を反らすので、プレイヤーの側からは、喉と、口の線の火が
+// 見上げる形で見える（見下ろす向きのまま正面から見ると、燃える目が頭の上の 2 つの玉に見えて、怖くない）。吠えてからこの秒が
+// 経ったら、プレイヤーを見下ろす。
+constexpr float kCoilRoarSkyward = 0.3f;
+constexpr float kCoilRoarHoldSeconds = 0.7f;
+// 吠える時に頭を突き出す長さ (m) と秒、引いて収まる割合と秒。
+constexpr float kCoilRoarThrust = 3.2f;
+constexpr float kCoilRoarThrustSeconds = 0.22f;
+constexpr float kCoilRoarSettle = 0.45f;
+constexpr float kCoilRoarSettleSeconds = 1.1f;
+// 吠えた後、頭がゆっくり揺れる幅（横・縦 m）と 1 往復の秒、揺れが入り切る秒。
+constexpr float kCoilSwaySide = 1.3f;
+constexpr float kCoilSwayUp = 0.5f;
+constexpr float kCoilSwaySeconds = 2.8f;
+constexpr float kCoilSwayInSeconds = 1.2f;
 // 叩きつけの後に首をもたげる時：首にする長さ (m)、首を上へ起こす量（頭の後ろの取っ手。SerpentMotion::PoseHead の lift）、
 // 起こし切るまでの秒。
 constexpr float kCoilNeckMeters = 30.0f;
 constexpr float kCoilNeckLift = 0.6f;
-constexpr float kCoilNeckSeconds = 0.5f;
+constexpr float kCoilNeckSeconds = 0.7f;
 // 叩きつけた時、輪の外にいるプレイヤーを押し込む速さ（m/s）と、その時間の下限・上限（フレーム）。一瞬で飛ばさず、
 // 気流に流されて見える速さにする。
 constexpr float kSlamPushSpeed = 20.0f;
@@ -77,6 +119,13 @@ constexpr float kWindupInSeconds = 0.25f;
 constexpr float kWindupOutSeconds = 0.3f;
 constexpr float kRushInSeconds = 0.06f;
 constexpr float kRushOutSeconds = 0.25f;
+// 続く地鳴りが追い付く秒。
+constexpr float kTremorSeconds = 0.08f;
+// 強い弾を当てた後のゆっくりの出どころと優先度（SerpentGround の止め 322 より下、プレイヤーの食らい 300 より上）と、
+// 胴に当たった時の長さの割合。
+constexpr uint64_t kSlowSource = 0x5444325318ull;
+constexpr int kSlowPriority = 318;
+constexpr float kBodySlowShare = 0.6f;
 // 落雷を呼ぶ間に、頭が空を仰ぐ傾き（水平 1 に対する上）。
 constexpr float kCallSkyTilt = 0.9f;
 
@@ -127,6 +176,36 @@ float RingOffset(const Serpent& serpent, Vec3 head, float height) {
 void HeadTo(Serpent& serpent, Vec3 position, float dt) {
     const Vec3 velocity = dt > 0.0f ? Scale(Difference(position, serpent.state.headPosition), 1.0f / dt) : Vec3{};
     SerpentMotion::SetHead(serpent, position, velocity, dt);
+}
+
+// なめらかな区間の、始まりから t 秒の所の位置。
+Vec3 GlideAt(const SerpentGlide& glide, float t) {
+    const float seconds = std::max(glide.seconds, 0.05f);
+    const float u = VectorMath::Clamp01(t / seconds);
+    const float uu = u * u;
+    const float uuu = uu * u;
+    return Add(Add(Scale(glide.from, 2.0f * uuu - 3.0f * uu + 1.0f),
+                   Scale(glide.fromVelocity, (uuu - 2.0f * uu + u) * seconds)),
+               Add(Scale(glide.to, 3.0f * uu - 2.0f * uuu), Scale(glide.toVelocity, (uuu - uu) * seconds)));
+}
+
+// 輪（外周）の上を回る向き（水平。長さ 1）。
+Vec3 RingTangent(const Serpent& serpent, Vec3 at) {
+    const float angle = AngleOf(serpent, at);
+    const float direction = static_cast<float>(serpent.arena.direction);
+    return {-std::sin(angle) * direction, 0.0f, std::cos(angle) * direction};
+}
+
+// 螺旋の上の、降り始めから t 秒の所。
+Vec3 SpiralAt(const Serpent& serpent, float t) {
+    const SerpentArenaRuntime& arena = serpent.arena;
+    const float u = VectorMath::Clamp01(t / std::max(serpent.coilWrapSeconds, 0.1f));
+    const float out = VectorMath::Lerp(u, VectorMath::Smoothstep(u), kCoilEaseShare);
+    const float down = VectorMath::Lerp(u, VectorMath::Smoothstep(u), kCoilDropEaseShare);
+    const float angle = arena.coilAngle + static_cast<float>(arena.direction) * arena.coilSweep * u;
+    const float radius = VectorMath::Lerp(arena.coilStartRadius, serpent.coilRadius, out);
+    return {serpent.arenaCenterX + radius * std::cos(angle), VectorMath::Lerp(arena.coilFrom.y, arena.coilFloor, down),
+            serpent.arenaCenterZ + radius * std::sin(angle)};
 }
 
 // 頭を desired（長さ 1）へ回しながら、速さ speed（swayMaxSpeed まで）で 1 tick 進める。
@@ -224,6 +303,7 @@ float FireTarget(const Serpent& serpent) {
     case SerpentArenaMove::ReverseOpen: return ramp(serpent.reverseOpenSeconds);
     case SerpentArenaMove::BiteLunge:
     case SerpentArenaMove::RoarFace:
+    case SerpentArenaMove::Stare:
     case SerpentArenaMove::BreathSweep:
     case SerpentArenaMove::DashCross:
     case SerpentArenaMove::ReverseInhale:
@@ -277,8 +357,24 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
                           (headHit ? serpent.feelStrongRecoilScale : serpent.feelStrongBodyRecoilScale) * boost);
         const float trauma = headHit ? serpent.feelStrongHitTrauma : serpent.feelStrongBodyTrauma;
         const int stop = headHit ? serpent.feelStrongHitStopFrames : serpent.feelStrongBodyStopFrames;
-        SerpentGround::Impact(world, serpent, std::min(trauma * boost, 1.0f),
-                              std::max(0, static_cast<int>(std::lround(static_cast<float>(stop) * boost))));
+        const int stopFrames = std::max(0, static_cast<int>(std::lround(static_cast<float>(stop) * boost)));
+        SerpentGround::Impact(world, serpent, std::min(trauma * boost, 1.0f), stopFrames);
+        // 止めが明けたあと、少しの間ゆっくり動かす（大蛇がのけぞる所を見せる。止めより優先度が低いので、止めの間は効かない）。
+        const float slowShare = headHit ? 1.0f : kBodySlowShare;
+        const int slowFrames = static_cast<int>(
+            std::lround(static_cast<float>(std::max(serpent.feelStrongSlowFrames, 0)) * slowShare * boost));
+        uint64_t slow = 0;
+        if (slowFrames > 0)
+            slow = Feedback::RequestHitStop(world, kSlowSource, kSlowPriority, stopFrames + slowFrames,
+                                            std::clamp(serpent.feelStrongSlowScale, 0.05f, 1.0f));
+        GameLog::InfoBounded<128>("Serpent", "ArenaFeel tick=%llu head=%d stop=%d slow=%d accepted=%d",
+                                  static_cast<unsigned long long>(tick), static_cast<int>(headHit), stopFrames,
+                                  slowFrames, static_cast<int>(slow != 0));
+        // 当たった音：爆ぜる音に、頭ならうめきを重ねる。
+        const Vec3 heard = headHit ? FaceCenter(serpent) : received.lastAt;
+        GameSound::PlayAt(Se::BossFireballMediumImpact, {heard.x, heard.y, heard.z});
+        if (headHit)
+            GameSound::PlayAt(Se::BossMoan, {heard.x, heard.y, heard.z});
         arena.flinchSeconds = std::max(serpent.feelFlinchSeconds, 0.0f);
         serpent.state.hitFlare = 1.0f;
     } else if (headHit && exposed) {
@@ -295,6 +391,7 @@ void TakeHits(HIKARI::WorldView& world, Serpent& serpent, HIKARI::ObjectView obj
                               : received.lastAt;
         state.hitExposed = exposed && headHit;
         state.hitStrong = received.strong;
+        state.hitHead = headHit;
     }
     // 逆吸いで吸っている間に頭（口）へ当てると、威力が増え、崩れの数えが多く進む。
     const bool mouth = arena.move == SerpentArenaMove::ReverseInhale && received.headHits > 0;
@@ -400,12 +497,11 @@ void StartCoil(Serpent& serpent, Vec3 shooter, uint64_t tick) {
     Enter(serpent, SerpentArenaMove::CoilRise, tick);
 }
 
-void BeginWrap(Serpent& serpent, uint64_t tick) {
+void BeginWrap(HIKARI::WorldView& world, Serpent& serpent, uint64_t ignore, uint64_t tick) {
     SerpentArenaRuntime& arena = serpent.arena;
     const SerpentState& state = serpent.state;
     const Vec3 head = state.headPosition;
     arena.coilFrom = head;
-    arena.coilVelocity = Scale(state.headForward, state.speed);
     arena.coilAngle = AngleOf(serpent, head);
     const float flat = std::hypot(head.x - serpent.arenaCenterX, head.z - serpent.arenaCenterZ);
     // 降り始めの距離は、頭の真下のまま（輪より内から、外へ広がりながら降りて輪に載る）。輪の距離まで広げてから降りると、
@@ -413,39 +509,65 @@ void BeginWrap(Serpent& serpent, uint64_t tick) {
     arena.coilStartRadius = std::max(flat, serpent.coilWrapStartRadius);
     // 回る角：降りる頭の速さが、いちばん速い半ばで coilWrapSpeed ほどになる角。
     const float seconds = std::max(serpent.coilWrapSeconds, 0.1f);
-    const float slope = 1.0f + 0.5f * kCoilEaseShare;
     const float speed = std::max(serpent.coilWrapSpeed, 1.0f);
-    const float radial = slope * (arena.coilStartRadius - serpent.coilRadius) / seconds;
+    const float radial = (1.0f + 0.5f * kCoilEaseShare) * (arena.coilStartRadius - serpent.coilRadius) / seconds;
     const float drop = std::max(head.y - (serpent.arenaDownFallbackHeight + serpent.coilSlamHeight), 0.0f);
-    const float vertical = slope * drop / seconds;
+    const float vertical = (1.0f + 0.5f * kCoilDropEaseShare) * drop / seconds;
     const float tangential =
         std::sqrt(std::max(speed * speed - radial * radial - vertical * vertical, 0.09f * speed * speed));
     const float middle = 0.5f * (arena.coilStartRadius + serpent.coilRadius);
     arena.coilSweep = tangential * seconds / std::max(middle, 1.0f);
+    // 降り切る所の地面を、ここで 1 度だけ測る（降りながら真下を測り直すと、起伏のたびに頭が上下へ跳ねる）。
+    const float end = arena.coilAngle + static_cast<float>(arena.direction) * arena.coilSweep;
+    arena.coilFloor = ProbeGround(world, serpent.arenaCenterX + std::cos(end) * serpent.coilRadius,
+                                  serpent.arenaCenterZ + std::sin(end) * serpent.coilRadius, serpent.arenaHeight,
+                                  serpent.arenaDownFallbackHeight, ignore) +
+                      serpent.coilSlamHeight;
+    // 倒れ込んだ勢いのまま螺旋へ入る区間。
+    const float entry = std::min(kCoilEntrySeconds, 0.6f * seconds);
+    const float step = 0.5f / 60.0f;
+    const Vec3 toward =
+        Scale(Difference(SpiralAt(serpent, entry + step), SpiralAt(serpent, entry - step)), 0.5f / step);
+    arena.coilEntry = {head, Scale(state.headForward, state.speed), SpiralAt(serpent, entry), toward, entry};
     Enter(serpent, SerpentArenaMove::CoilWrap, tick);
-    GameLog::InfoBounded<200>("Serpent", "ArenaCoilWrap tick=%llu from=(%.2f,%.2f,%.2f) radius=%.1f sweep=%.1f drop=%.1f",
-                              static_cast<unsigned long long>(tick), static_cast<double>(head.x),
-                              static_cast<double>(head.y), static_cast<double>(head.z),
-                              static_cast<double>(arena.coilStartRadius),
-                              static_cast<double>(arena.coilSweep / VectorMath::kRadiansPerDegree),
-                              static_cast<double>(drop));
+    GameLog::InfoBounded<200>(
+        "Serpent", "ArenaCoilWrap tick=%llu from=(%.2f,%.2f,%.2f) radius=%.1f sweep=%.1f drop=%.1f floor=%.2f",
+        static_cast<unsigned long long>(tick), static_cast<double>(head.x), static_cast<double>(head.y),
+        static_cast<double>(head.z), static_cast<double>(arena.coilStartRadius),
+        static_cast<double>(arena.coilSweep / VectorMath::kRadiansPerDegree), static_cast<double>(drop),
+        static_cast<double>(arena.coilFloor));
 }
 
-void StepCoilRise(Serpent& serpent, float dt, uint64_t tick) {
+void StepCoilRise(HIKARI::WorldView& world, Serpent& serpent, uint64_t ignore, float dt, uint64_t tick) {
     SerpentArenaRuntime& arena = serpent.arena;
     SerpentState& state = serpent.state;
-    // 撃った側から少し離れながら、天へまっすぐ。
-    const Vec3 desired = Normalize(Add(Scale(arena.coilAway, 0.3f), kUp), kUp);
+    // 撃った側から少し離れながら、天へまっすぐ。伸び切る手前で、回る向きへ弧を描いて倒れ込む（螺旋へ、折れ曲がらずに入る）。
+    const bool crest = arena.moveSeconds > serpent.coilRiseSeconds - kCoilCrestSeconds;
+    const Vec3 desired =
+        crest ? Normalize(Add(RingTangent(serpent, state.headPosition), {0.0f, -kCoilCrestDown, 0.0f}), kUp)
+              : Normalize(Add(Scale(arena.coilAway, 0.3f), kUp), kUp);
     const float speed =
-        std::min(serpent.coilRiseSpeed, state.speed + std::max(serpent.coilRiseAcceleration, 0.0f) * dt);
-    SteerAt(serpent, desired, speed, kCoilTurnScale, dt);
+        std::max(std::min(serpent.coilRiseSpeed, state.speed + std::max(serpent.coilRiseAcceleration, 0.0f) * dt),
+                 state.speed - kCoilRiseBrake * dt);
+    const float turn = kCoilTurnScale * VectorMath::Smoothstep(arena.moveSeconds / kCoilTurnInSeconds);
+    SteerAt(serpent, desired, speed, turn, dt);
     if (arena.moveSeconds + kTiny >= serpent.coilRiseSeconds)
-        BeginWrap(serpent, tick);
+        BeginWrap(world, serpent, ignore, tick);
+}
+
+// 頭の下の地面から、大きな土煙と土くれを上げる（scale は大きさ。1 が叩きつけた瞬間）。
+void CoilDust(Serpent& serpent, float scale) {
+    const SerpentArenaRuntime& arena = serpent.arena;
+    SerpentState& state = serpent.state;
+    state.coilDustAt = {state.headPosition.x, arena.coilFloor - serpent.coilSlamHeight, state.headPosition.z};
+    state.coilDustScale = scale;
+    ++state.coilDustSerial;
 }
 
 void BeginSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, uint64_t tick) {
     SerpentArenaRuntime& arena = serpent.arena;
-    const Vec3 head = serpent.state.headPosition;
+    const SerpentState& state = serpent.state;
+    const Vec3 head = state.headPosition;
     arena.coiled = true;
     arena.wallRise = 0.0f;
     arena.travelled = 0.0f;
@@ -466,65 +588,121 @@ void BeginSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerVi
             PlayerRules::AddRecoil(*view.player, Scale(out, -1.0f / flat), pushed, frames, 2.0f);
         }
     }
-    // 吠える所：頭のいる所から内へ coilRoarInside、地面から coilRoarHeight。
-    const Vec3 inward = Normalize(Flat(Difference(center, head)), Vec3{1.0f, 0.0f, 0.0f});
-    Vec3 roar = Add(head, Scale(inward, std::max(serpent.coilRoarInside, 0.0f)));
-    roar.y = ProbeGround(world, roar.x, roar.z, head.y, serpent.arenaDownFallbackHeight, view.object.value) +
-             serpent.coilRoarHeight;
-    arena.coilRoarAt = roar;
+    // 落ちてきた勢いのまま、輪に沿って地を滑り始める。
+    const Vec3 velocity = Scale(state.headForward, state.speed);
+    arena.coilSlideSpeed = std::max(Dot(velocity, RingTangent(serpent, head)), 0.0f);
+    arena.coilSlideFall = velocity.y;
+    arena.coilReared = false;
     arena.coilRoared = false;
+    // 叩きつけた所：大きな土煙、地を這って広がる体の煙、衝撃のゆがみ、重い落下の音。
+    CoilDust(serpent, kCoilSlamDustScale);
+    ++serpent.state.slamSerial;
+    serpent.state.slamScale = 1.0f;
+    serpent.state.slamAt = serpent.state.coilDustAt;
+    ++serpent.state.blastSerial;
+    serpent.state.blastAt = serpent.state.coilDustAt;
+    GameSound::PlayAt(Se::BossHeavyBodyfall, {head.x, head.y, head.z});
+    // 吠える所の見当（首をもたげ始める時に、滑り終えた所から決め直す）：滑る先の、内へ coilRoarInside、地面から
+    // coilRoarHeight。演出のカメラが、叩きつけの時に構図を決めるのに使う。
+    const Vec3 inward = Normalize(Flat(Difference(center, head)), Vec3{1.0f, 0.0f, 0.0f});
+    const float slide = 0.5f * (arena.coilSlideSpeed + kCoilSlideSpeed) * kCoilSlideSeconds + kCoilRearAhead;
+    arena.coilRoarAt =
+        Add(Add(head, Scale(RingTangent(serpent, head), slide)), Scale(inward, std::max(serpent.coilRoarInside, 0.0f)));
+    arena.coilRoarAt.y = arena.coilFloor - serpent.coilSlamHeight + serpent.coilRoarHeight;
     Enter(serpent, SerpentArenaMove::CoilSlam, tick);
-    GameLog::InfoBounded<200>("Serpent", "ArenaCoilSlam tick=%llu head=(%.2f,%.2f,%.2f) pushed=%.2f roar=(%.2f,%.2f,%.2f)",
-                              static_cast<unsigned long long>(tick), static_cast<double>(head.x),
-                              static_cast<double>(head.y), static_cast<double>(head.z), static_cast<double>(pushed),
-                              static_cast<double>(roar.x), static_cast<double>(roar.y), static_cast<double>(roar.z));
+    GameLog::InfoBounded<200>(
+        "Serpent", "ArenaCoilSlam tick=%llu head=(%.2f,%.2f,%.2f) pushed=%.2f roar=(%.2f,%.2f,%.2f)",
+        static_cast<unsigned long long>(tick), static_cast<double>(head.x), static_cast<double>(head.y),
+        static_cast<double>(head.z), static_cast<double>(pushed), static_cast<double>(arena.coilRoarAt.x),
+        static_cast<double>(arena.coilRoarAt.y), static_cast<double>(arena.coilRoarAt.z));
 }
 
 void StepCoilWrap(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, float dt,
                   uint64_t tick) {
-    SerpentArenaRuntime& arena = serpent.arena;
-    const float seconds = std::max(serpent.coilWrapSeconds, 0.1f);
+    const SerpentArenaRuntime& arena = serpent.arena;
     const float t = arena.moveSeconds;
-    const float u = VectorMath::Clamp01(t / seconds);
-    const float e = VectorMath::Lerp(u, VectorMath::Smoothstep(u), kCoilEaseShare);
-    const float angle = arena.coilAngle + static_cast<float>(arena.direction) * arena.coilSweep * u;
-    const float radius = VectorMath::Lerp(arena.coilStartRadius, serpent.coilRadius, e);
-    const float x = serpent.arenaCenterX + radius * std::cos(angle);
-    const float z = serpent.arenaCenterZ + radius * std::sin(angle);
-    const float floor =
-        ProbeGround(world, x, z, arena.coilFrom.y, serpent.arenaDownFallbackHeight, view.object.value) +
-        serpent.coilSlamHeight;
-    Vec3 point{x, VectorMath::Lerp(arena.coilFrom.y, floor, e), z};
-    // 始めは、伸びていた勢いを止めながら螺旋へ曲げて入る（折れ曲がらない）。
-    if (t < kCoilBlendSeconds) {
-        const Vec3 carry =
-            Add(arena.coilFrom, Scale(arena.coilVelocity, t * (1.0f - 0.5f * t / kCoilBlendSeconds)));
-        point = VectorMath::Lerp(carry, point, VectorMath::Smoothstep(t / kCoilBlendSeconds));
-    }
-    HeadTo(serpent, point, dt);
-    if (t + kTiny >= seconds)
+    HeadTo(serpent, t < arena.coilEntry.seconds ? GlideAt(arena.coilEntry, t) : SpiralAt(serpent, t), dt);
+    if (t + kTiny >= std::max(serpent.coilWrapSeconds, 0.1f))
         BeginSlam(world, serpent, view, tick);
 }
 
-// 叩きつけ：勢いで輪に沿って滑り、内へ首をもたげて吠え、静まってから輪を回り始める。
+// 叩きつけた勢いで、輪に沿って地を滑る 1 tick：速さを落としながら、地面の起伏をならして頭を地に載せる（地の下へ潜らない）。
+void StepCoilSlide(HIKARI::WorldView& world, Serpent& serpent, uint64_t ignore, float dt) {
+    SerpentArenaRuntime& arena = serpent.arena;
+    const Vec3 head = serpent.state.headPosition;
+    arena.coilSlideSpeed = VectorMath::Approach(arena.coilSlideSpeed, kCoilSlideSpeed, kCoilSlideSpeedSeconds, dt);
+    Vec3 next = Add(head, Scale(RingTangent(serpent, head), arena.coilSlideSpeed * dt));
+    const float ground =
+        ProbeGround(world, next.x, next.z, serpent.arenaHeight, serpent.arenaDownFallbackHeight, ignore);
+    arena.coilFloor =
+        VectorMath::Approach(arena.coilFloor, ground + serpent.coilSlamHeight, kCoilSlideGroundSeconds, dt);
+    next.y = VectorMath::Approach(head.y + arena.coilSlideFall * dt, arena.coilFloor - kCoilSlideSink,
+                                  kCoilSlideHeightSeconds, dt);
+    arena.coilSlideFall = VectorMath::Approach(arena.coilSlideFall, 0.0f, kCoilSlideFallSeconds, dt);
+    HeadTo(serpent, next, dt);
+}
+
+// 首をもたげ始める：滑り終えた勢いのまま、滑る向きの先の輪の内の高い所（吠える所）へ上がる。
+void BeginCoilRear(HIKARI::WorldView& world, Serpent& serpent, uint64_t ignore) {
+    SerpentArenaRuntime& arena = serpent.arena;
+    const SerpentState& state = serpent.state;
+    const Vec3 head = state.headPosition;
+    const Vec3 inward =
+        Normalize({serpent.arenaCenterX - head.x, 0.0f, serpent.arenaCenterZ - head.z}, Vec3{1.0f, 0.0f, 0.0f});
+    Vec3 roar = Add(Add(head, Scale(RingTangent(serpent, head), kCoilRearAhead)),
+                    Scale(inward, std::max(serpent.coilRoarInside, 0.0f)));
+    roar.y = ProbeGround(world, roar.x, roar.z, serpent.arenaHeight, serpent.arenaDownFallbackHeight, ignore) +
+             serpent.coilRoarHeight;
+    arena.coilRear = {head, Scale(state.headForward, state.speed), roar, Vec3{}, kCoilRearSeconds};
+    arena.coilRoarAt = roar;
+    arena.coilReared = true;
+    // 頭のすぐ後ろを首にして（胸は輪の上に残る）、首の姿勢で持ち上げる。頭の通った跡を胴がそのままたどると、輪から頭まで
+    // 角のある棒になり、首が胴とつながって見えない。体が短くて構えられない時は、ふつうに動かす。
+    (void)SerpentMotion::BeginNeck(serpent, kCoilNeckMeters);
+}
+
+// 叩きつけ：勢いで輪に沿って滑り、そのまま首をもたげてプレイヤーへ向き直り、頭を反らして吠えてから輪を回り始める。
 void StepCoilSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlayerView& view, float dt, uint64_t tick,
                   Vec3& travel, bool& watch) {
     SerpentArenaRuntime& arena = serpent.arena;
     SerpentState& state = serpent.state;
     const float t = arena.moveSeconds;
+    watch = false;
     if (t < kCoilSlideSeconds) {
-        travel = StepCircle(world, serpent, view.object.value, dt);
-        watch = false;
+        StepCoilSlide(world, serpent, view.object.value, dt);
+        if (std::floor(t / kCoilSlideDustSeconds) > std::floor((t - dt) / kCoilSlideDustSeconds) && t > dt)
+            CoilDust(serpent, kCoilSlideDustScale);
+        travel = state.headForward;
     } else {
-        // 首をもたげる：頭のすぐ後ろを首にして（胸は輪の上に残る）、首の姿勢で内へ持ち上げる。頭の通った跡を胴がそのまま
-        // たどると、輪から頭まで角のある棒になり、首が胴とつながって見えない。体が短くて構えられない時は、ふつうに動かす。
-        if (!serpent.neck.active)
-            (void)SerpentMotion::BeginNeck(serpent, kCoilNeckMeters);
-        const float share = 1.0f - std::exp(-dt / kRoarApproachSeconds);
-        const Vec3 at = VectorMath::Lerp(state.headPosition, arena.coilRoarAt, share);
-        watch = view.player != nullptr;
-        travel = watch ? Normalize(Difference(view.center, at), state.headForward) : state.headForward;
-        const float raised = VectorMath::Smoothstep((t - kCoilSlideSeconds) / kCoilNeckSeconds);
+        if (!arena.coilReared)
+            BeginCoilRear(world, serpent, view.object.value);
+        // 区間は、前の tick の所から始まる（この tick にも 1 歩進む）。
+        const float rear = t - kCoilSlideSeconds + dt;
+        const float roaring = t - serpent.coilRoarAt;
+        const Vec3 base = GlideAt(arena.coilRear, rear);
+        // プレイヤーの方へ向き直りながら頭を反らして吠え、吠え終えてから見下ろす。
+        const Vec3 toPlayer =
+            view.player != nullptr ? Normalize(Difference(view.center, base), state.headForward) : state.headForward;
+        const Vec3 skyward =
+            Normalize(Add(Normalize(Flat(toPlayer), state.headForward), Scale(kUp, kCoilRoarSkyward)), kUp);
+        const Vec3 look = roaring > kCoilRoarHoldSeconds ? toPlayer : skyward;
+        // 吠える瞬間に頭を突き出し、少し引いて収まる。
+        const float thrust = VectorMath::Smoothstep(roaring / kCoilRoarThrustSeconds) *
+                             (1.0f - kCoilRoarSettle * VectorMath::Smoothstep((roaring - kCoilRoarThrustSeconds) /
+                                                                              kCoilRoarSettleSeconds));
+        // 吠えた後は、体ごとゆっくり揺れて、生きて構えている（止まった像に見せない）。
+        const float swaying = std::max(roaring - kCoilRoarThrustSeconds, 0.0f);
+        const float sway = VectorMath::Smoothstep(swaying / kCoilSwayInSeconds);
+        const float phase = VectorMath::kTau * swaying / kCoilSwaySeconds;
+        const Vec3 side = Normalize({-toPlayer.z, 0.0f, toPlayer.x}, Vec3{1.0f, 0.0f, 0.0f});
+        const Vec3 at = Add(Add(base, Scale(skyward, kCoilRoarThrust * thrust)),
+                            Add(Scale(side, kCoilSwaySide * sway * std::sin(phase)),
+                                Vec3{0.0f, kCoilSwayUp * sway * std::sin(2.0f * phase), 0.0f}));
+        // 頭は、決めた速さの上限で向きを変える（1 tick で向きを替えると、頭が跳んで見える）。
+        const float turn = kCoilRearTurnDegrees * VectorMath::kRadiansPerDegree *
+                           VectorMath::Smoothstep(rear / kCoilRearTurnInSeconds) * dt;
+        travel = VectorMath::TurnAtMost(state.headForward, look, turn, kTiny);
+        const float raised = VectorMath::Smoothstep(rear / kCoilNeckSeconds);
         SerpentMotion::PoseHead(serpent, at, travel, kCoilNeckLift * raised, 0.0f, dt);
     }
     if (!arena.coilRoared && t + kTiny >= serpent.coilRoarAt) {
@@ -537,7 +715,35 @@ void StepCoilSlam(HIKARI::WorldView& world, Serpent& serpent, const SerpentPlaye
     if (t + kTiny < serpent.coilSlamSeconds)
         return;
     SerpentGround::Finish(serpent, serpent.groundFirstSeconds, false);
+    // 回る向きは、巻いた向きのまま（頭はプレイヤーを向いていて、いまの向きから決めると逆へ折り返すことがある）。
+    const int direction = arena.direction;
     ReturnToCircle(serpent, tick);
+    arena.direction = direction;
+}
+
+// 入りの演出の終わりに、見据えて構える 1 tick：決めた所へ頭を運び、着いた後はゆっくり揺れながら、プレイヤーを見続ける。
+void StepStare(Serpent& serpent, const SerpentPlayerView& view, float dt, Vec3& travel, bool& watch) {
+    SerpentArenaRuntime& arena = serpent.arena;
+    const SerpentState& state = serpent.state;
+    const float t = arena.moveSeconds;
+    const Vec3 base = GlideAt(arena.stareGlide, t);
+    const Vec3 toPlayer =
+        view.player != nullptr ? Normalize(Difference(view.center, base), state.headForward) : state.headForward;
+    const Vec3 look =
+        arena.stareSkyward > kTiny
+            ? Normalize(Add(Normalize(Flat(toPlayer), state.headForward), Scale(kUp, arena.stareSkyward)), kUp)
+            : toPlayer;
+    const Vec3 side = Normalize({-toPlayer.z, 0.0f, toPlayer.x}, Vec3{1.0f, 0.0f, 0.0f});
+    const float settled = std::max(t - arena.stareGlide.seconds, 0.0f);
+    const float sway = VectorMath::Smoothstep(settled / kCoilSwayInSeconds);
+    const float phase = VectorMath::kTau * settled / kCoilSwaySeconds;
+    const Vec3 at = Add(base, Add(Scale(side, kCoilSwaySide * sway * std::sin(phase)),
+                                  Vec3{0.0f, kCoilSwayUp * sway * std::sin(2.0f * phase), 0.0f}));
+    const float turn =
+        kCoilRearTurnDegrees * VectorMath::kRadiansPerDegree * VectorMath::Smoothstep(t / kCoilRearTurnInSeconds) * dt;
+    travel = VectorMath::TurnAtMost(state.headForward, look, turn, kTiny);
+    watch = false;
+    SerpentMotion::PoseHead(serpent, at, travel, kCoilNeckLift, 0.0f, dt);
 }
 
 void StepDown(HIKARI::WorldView& world, Serpent& serpent, Vec3 player, bool hasPlayer, float dt, uint64_t tick) {
@@ -559,6 +765,8 @@ void StepDown(HIKARI::WorldView& world, Serpent& serpent, Vec3 player, bool hasP
                           : 0.0f;
             if (near > 0.0f)
                 SerpentGround::Impact(world, serpent, serpent.feelDownTrauma * near, serpent.feelDownStopFrames);
+            GameSound::PlayAt(Se::BossHeavyBodyfall,
+                              {state.headPosition.x, state.headPosition.y, state.headPosition.z});
             Log(serpent, "DownLanded", tick);
         }
     }
@@ -723,8 +931,12 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     case SerpentArenaMove::Circle: travel = StepCircle(world, serpent, view.object.value, dt); break;
     case SerpentArenaMove::Down: StepDown(world, serpent, view.center, hasPlayer, dt, tick); break;
     case SerpentArenaMove::Flee: StepFlee(serpent, dt); break;
-    case SerpentArenaMove::CoilRise: StepCoilRise(serpent, dt, tick); break;
+    case SerpentArenaMove::CoilRise: StepCoilRise(world, serpent, view.object.value, dt, tick); break;
     case SerpentArenaMove::CoilWrap: StepCoilWrap(world, serpent, view, dt, tick); break;
+    case SerpentArenaMove::Stare:
+        biting = true;
+        StepStare(serpent, view, dt, travel, biteWatch);
+        break;
     case SerpentArenaMove::CoilSlam:
         biting = true;
         StepCoilSlam(world, serpent, view, dt, tick, travel, biteWatch);
@@ -747,7 +959,7 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
         break;
     }
     }
-    if (arena.move != SerpentArenaMove::Circle && arena.move != SerpentArenaMove::CoilSlam) {
+    if (arena.move != SerpentArenaMove::Circle) {
         SerpentSway::Follow(serpent);
         if (!biting)
             travel = serpent.state.headForward;
@@ -758,6 +970,9 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     state.wallRadius = serpent.coilRadius;
     state.wallCenter = {serpent.arenaCenterX, serpent.arenaDownFallbackHeight, serpent.arenaCenterZ};
     state.coiling = Coiling(arena.move);
+    state.coilLanding =
+        arena.move == SerpentArenaMove::CoilWrap && arena.moveSeconds >= serpent.coilWrapSeconds - kCoilLandingSeconds;
+    state.presenting = state.coiling || arena.move == SerpentArenaMove::Stare;
     state.coiled = arena.coiled;
     state.health = arena.maxHealth > 0.0f ? std::clamp(arena.health / arena.maxHealth, 0.0f, 1.0f) : 1.0f;
     state.fire = VectorMath::Approach(state.fire, FireTarget(serpent), kFireSeconds, dt);
@@ -768,9 +983,11 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
                          (arena.move == SerpentArenaMove::RoarFace && !serpent.ground.roared);
     state.windup =
         VectorMath::Clamp01(state.windup + (winding ? dt / kWindupInSeconds : -dt / kWindupOutSeconds));
-    // 突きの勢い：飛びかかる間と、突進で地面すれすれを突き進む間。
-    const bool rushing = arena.move == SerpentArenaMove::BiteLunge ||
-                         (arena.move == SerpentArenaMove::DashCross && !serpent.ground.dashOut);
+    // 突きの勢い：飛びかかる間と、突進で地面すれすれをプレイヤーへ突き進む間（頭が通り過ぎたら引く。通り過ぎた後も画が
+    // 流れ続けると、はねられた・よけた瞬間がぼやける）。
+    const bool rushing =
+        arena.move == SerpentArenaMove::BiteLunge ||
+        (arena.move == SerpentArenaMove::DashCross && !serpent.ground.dashOut && !serpent.ground.dashPassed);
     state.rush = VectorMath::Clamp01(state.rush + (rushing ? dt / kRushInSeconds : -dt / kRushOutSeconds));
     state.headFocus = serpent.neck.active || arena.move == SerpentArenaMove::BiteApproach ||
                       arena.move == SerpentArenaMove::ReverseMove || arena.move == SerpentArenaMove::ReverseOpen ||
@@ -802,10 +1019,34 @@ void Step(HIKARI::WorldView& world, HIKARI::ObjectView object, Serpent& serpent,
     }
     SerpentSway::Apply(serpent, travel, watch, lookAt, dt);
     SerpentGround::StepContact(serpent, view, dt, tick);
+    state.tremor = VectorMath::Approach(state.tremor, serpent.ground.tremor, kTremorSeconds, dt);
     PublishTargets(object, serpent, tick);
     PlaceObject(object, serpent);
     Trace(serpent, tick);
     SerpentSway::Trace(serpent, tick);
+}
+
+void Stare(Serpent& serpent, Vec3 to, float seconds, float skyward, uint64_t tick) {
+    if (serpent.state.mode != SerpentMode::Arena || serpent.arena.move == SerpentArenaMove::Flee)
+        return;
+    SerpentArenaRuntime& arena = serpent.arena;
+    const SerpentState& state = serpent.state;
+    const bool posing = arena.move == SerpentArenaMove::Stare;
+    // 構えて止まっている所からは、速さ 0 から運ぶ（首の姿勢の間、頭の向きは進む向きではない）。
+    const Vec3 velocity = posing ? Vec3{} : Scale(Normalize(state.headForward, kUp), state.speed);
+    arena.stareGlide = {state.headPosition, velocity, to, Vec3{}, std::max(seconds, 0.1f)};
+    arena.stareSkyward = std::max(skyward, 0.0f);
+    if (!posing)
+        (void)SerpentMotion::BeginNeck(serpent, kCoilNeckMeters);
+    Enter(serpent, SerpentArenaMove::Stare, tick);
+}
+
+void EndStare(Serpent& serpent, uint64_t tick) {
+    if (serpent.state.mode != SerpentMode::Arena || serpent.arena.move != SerpentArenaMove::Stare)
+        return;
+    const int direction = serpent.arena.direction;
+    ReturnToCircle(serpent, tick);
+    serpent.arena.direction = direction;
 }
 
 void Leave(HIKARI::ObjectView object) { ShotTargets::Withdraw(object.GetHandle().value); }
@@ -815,6 +1056,8 @@ Vec3 FaceCenter(const Serpent& serpent) {
     return Add(state.headPosition, Scale(Normalize(FaceForward(state), state.headForward),
                                          std::max(serpent.arenaFaceMeters, 0.0f)));
 }
+
+Vec3 CoilLanding(const Serpent& serpent) { return SpiralAt(serpent, serpent.coilWrapSeconds); }
 
 Vec3 Snout(const Serpent& serpent) {
     const SerpentState& state = serpent.state;
@@ -869,6 +1112,7 @@ const char* MoveName(SerpentArenaMove move) {
     case SerpentArenaMove::ReverseInhale: return "ReverseInhale";
     case SerpentArenaMove::ReverseRecover: return "ReverseRecover";
     case SerpentArenaMove::RoarFace: return "RoarFace";
+    case SerpentArenaMove::Stare: return "Stare";
     }
     return "Unknown";
 }

@@ -18,9 +18,16 @@
 #include "SerpentFluid.h"
 #include "SerpentMistFluid.h"
 #include "SerpentLookComponent.h"
+#include "SerpentStrikeFeel.h"
 
 namespace Project_TD2_2 {
 namespace {
+
+// 使っていない間の大蛇の描画の面（モジュールが読み込まれている間、場面をまたいで一つだけ持つ）。
+std::unique_ptr<SerpentBodyRender>& KeptRender() {
+    static std::unique_ptr<SerpentBodyRender> kept;
+    return kept;
+}
 
 // シェーダーの置き場（プロジェクトのフォルダから）：煙の管と、雷の帯。
 constexpr std::u8string_view kSmokeShader = u8"Data/Final/Shaders/SerpentBody.hlsl";
@@ -92,11 +99,13 @@ void Blend(const Serpent& rules, float alpha, SerpentState& out) {
 struct SerpentLookLate : HIKARI::System {
     HIKARI_SYSTEM(SerpentLookLate)
     HIKARI_LATE_ORDER(128)
-    HIKARI_USES(SerpentLook, Serpent, FinalPhase)
+    HIKARI_USES(SerpentLook, Serpent, SerpentStrikeFeel, FinalPhase)
 
     void OnStart() override {
         HIKARI::WorldView world = HIKARI::Extend::CurrentWorld();
-        render_ = std::make_unique<SerpentBodyRender>();
+        // やり直しで場面を読み直しても、前に使った描画の面をそのまま使う（作り直すとシェーダーと雑音の絵の準備で
+        // 画が止まり、前の資源もエンジンに残って増えていく）。
+        render_ = KeptRender() ? std::move(KeptRender()) : std::make_unique<SerpentBodyRender>();
         frame_ = std::make_unique<SerpentBodyFrame>();
         drawn_ = std::make_unique<SerpentState>();
         registered_ = world.AddRenderSurfaceExtension(*render_);
@@ -149,7 +158,10 @@ struct SerpentLookLate : HIKARI::System {
             SerpentFluid::Step(world, object, rulesPart, serpent, look, dt);
             // 霧の塊の流体の煙（プレイヤーに付いて動く域）。
             SerpentMistFluid::Step(world, object, serpent, look, dt);
-            SerpentBoltEffects::Step(world, serpent, look, dt);
+            // 手応え（カメラの揺れ・全画面の効果・振動）は、止めの間も実時間で動かす（止まった画の中で、揺れだけが打撃を伝える）。
+            const float unscaledDt = std::max(0.0f, HIKARI::Extend::CurrentFrame().unscaledDt);
+            SerpentBoltEffects::Step(world, serpent, look, unscaledDt);
+            SerpentStrikeFx::Step(world, serpent, look, unscaledDt);
         });
         if (found && !shaderSearched_) {
             // 大蛇のいる場面でだけ、シェーダーを探して先に作っておく（初めて描くフレームで止まらないように）。
@@ -175,6 +187,12 @@ struct SerpentLookLate : HIKARI::System {
             world.RemoveRenderSurfaceExtension(*render_);
         }
         registered_ = false;
+        // 描画の面は捨てずに取っておき、次の場面で使う（前の場面の大蛇は描かないように消しておく）。
+        if (render_) {
+            render_->Hide();
+            if (!KeptRender())
+                KeptRender() = std::move(render_);
+        }
         render_.reset();
         frame_.reset();
         drawn_.reset();

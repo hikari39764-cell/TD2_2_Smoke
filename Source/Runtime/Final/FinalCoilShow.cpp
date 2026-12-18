@@ -37,8 +37,19 @@ constexpr float kProbeReach = 200.0f;
 // 3 カット目のカメラの高さを決める地面の点の数と、頭までのうち調べる割合（手前のこの割合の間を等間隔に）。
 constexpr int kSlamGroundSamples = 4;
 constexpr float kSlamGroundReach = 0.5f;
-// 2 カット目の見る点：螺旋を降り切る所の、地面に載った体の真ん中の高さ（プレイヤーの体の中心から。m）。
-constexpr float kWrapLandLift = 2.0f;
+// 2 カット目のカメラが、終わりに地面へ近づく所を調べる点の数と間 (m)、そのいちばん高い所から上に置く高さ（丈の高い草に
+// 埋まらない。m）。高さの下限に着く前から、この幅 (m) でなめらかに止める。
+constexpr int kWrapGroundSamples = 7;
+constexpr float kWrapGroundGap = 7.0f;
+constexpr float kWrapClear = 8.0f;
+constexpr float kFloorSoftness = 4.0f;
+// 3 カット目：叩きつける前に、見る点を落ちてくる頭の方へ寄せる割合と、叩きつけた後に頭を追い始めるまでの秒。
+constexpr float kSlamFallShare = 0.3f;
+constexpr float kSlamFollowSeconds = 0.3f;
+// 4 カット目のカメラを置いてよい、島の真ん中からの距離の上限 (m。島の縁の外へ出さない)。
+constexpr float kRoarEyeRadius = 66.0f;
+// プレイヤーが大蛇の頭の方へ向き直る速さ（度/秒）。
+constexpr float kPlayerTurnDegrees = 240.0f;
 // 1・2 カット目のカメラを、置く所の下の地面からこれだけは上に置く (m。起伏の上や土手の中に埋まらない)。
 constexpr float kEyeClear = 1.2f;
 
@@ -46,11 +57,19 @@ Vec3 Flat(Vec3 v) { return {v.x, 0.0f, v.z}; }
 // 水平の前の向きに対する、画面の右（PlayerSystem の入力と同じ向き）。
 Vec3 RightOf(Vec3 forward) { return {-forward.z, 0.0f, forward.x}; }
 
-FinalCoilShot ShotOf(SerpentArenaMove move) {
-    switch (move) {
-    case SerpentArenaMove::CoilRise: return FinalCoilShot::Rise;
-    case SerpentArenaMove::CoilWrap: return FinalCoilShot::Wrap;
-    case SerpentArenaMove::CoilSlam: return FinalCoilShot::Slam;
+// 大蛇のいまの動きのカット。伸び切る coilWrapEarlySeconds 前から 2 カット目、叩きつける coilSlamLeadSeconds 前から
+// 3 カット目にする。
+FinalCoilShot ShotOf(const FinalPhase& final, const Serpent& serpent) {
+    switch (serpent.arena.move) {
+    case SerpentArenaMove::CoilRise:
+        return serpent.arena.moveSeconds >= serpent.coilRiseSeconds - final.coilWrapEarlySeconds ? FinalCoilShot::Wrap
+                                                                                                 : FinalCoilShot::Rise;
+    case SerpentArenaMove::CoilWrap:
+        return serpent.arena.moveSeconds >= serpent.coilWrapSeconds - final.coilSlamLeadSeconds ? FinalCoilShot::Slam
+                                                                                                : FinalCoilShot::Wrap;
+    case SerpentArenaMove::CoilSlam:
+        return serpent.arena.coilReared && serpent.arena.moveSeconds >= final.coilRoarCutSeconds ? FinalCoilShot::Roar
+                                                                                                 : FinalCoilShot::Slam;
     default: return FinalCoilShot::Return;
     }
 }
@@ -61,6 +80,7 @@ const char* ShotName(FinalCoilShot shot) {
     case FinalCoilShot::Rise: return "Rise";
     case FinalCoilShot::Wrap: return "Wrap";
     case FinalCoilShot::Slam: return "Slam";
+    case FinalCoilShot::Roar: return "Roar";
     case FinalCoilShot::Return: return "Return";
     }
     return "?";
@@ -76,18 +96,20 @@ void Enter(const FinalPhase& final, FinalCoilShowState& show, FinalCoilShot shot
         const SerpentArenaRuntime& arena = serpent->arena;
         show.direction = arena.direction >= 0 ? 1 : -1;
         switch (shot) {
-        case FinalCoilShot::Rise: show.shotLength = std::max(serpent->coilRiseSeconds, 0.1f); break;
-        case FinalCoilShot::Wrap: {
-            show.shotLength = std::max(serpent->coilWrapSeconds, 0.1f);
-            // 螺旋を降り切る所：輪の上の、降り始めの角から回り切った角の点。
-            const float end = arena.coilAngle + static_cast<float>(show.direction) * arena.coilSweep;
-            show.wrapLand = {serpent->arenaCenterX + std::cos(end) * serpent->coilRadius, show.center.y,
-                             serpent->arenaCenterZ + std::sin(end) * serpent->coilRadius};
+        case FinalCoilShot::Rise:
+            show.shotLength = std::max(serpent->coilRiseSeconds - final.coilWrapEarlySeconds, 0.1f);
             break;
-        }
+        case FinalCoilShot::Wrap:
+            show.shotLength =
+                std::max(final.coilWrapEarlySeconds + serpent->coilWrapSeconds - final.coilSlamLeadSeconds, 0.1f);
+            break;
         case FinalCoilShot::Slam:
-            show.shotLength = std::max(serpent->coilSlamSeconds, 0.1f);
-            show.slamHead = serpent->state.headPosition;
+            show.shotLength = std::max(final.coilRoarCutSeconds + final.coilSlamLeadSeconds, 0.1f);
+            show.slamHead = SerpentArena::CoilLanding(*serpent);
+            show.roarAt = show.slamHead;
+            break;
+        case FinalCoilShot::Roar:
+            show.shotLength = std::max(serpent->coilSlamSeconds - final.coilRoarCutSeconds, 0.1f);
             show.roarAt = arena.coilRoarAt;
             break;
         default: break;
@@ -99,16 +121,32 @@ void Enter(const FinalPhase& final, FinalCoilShowState& show, FinalCoilShot shot
                               static_cast<double>(show.player.y), static_cast<double>(show.player.z));
 }
 
-// 描く頭の所：大蛇の見た目（SerpentLookSystem の Blend）と同じ決まりで、前の tick の終わりと今の間を補う。
-Vec3 DrawnHead(const Serpent& serpent, float alpha) {
+// 描く頭（見えている頭の真ん中）と、頭の進む向き。大蛇の見た目（SerpentLookSystem の Blend）と同じ決まりで、前の tick の
+// 終わりと今の間を補う。カメラが見るのは、規則の頭（首の付け根）ではなく、こちら。
+struct DrawnHead {
+    Vec3 face{};
+    Vec3 forward{0.0f, 0.0f, 1.0f};
+    // 額の向き（頭の上の向き）。
+    Vec3 up{0.0f, 1.0f, 0.0f};
+};
+
+DrawnHead DrawnHeadOf(const Serpent& serpent, float alpha) {
     const SerpentState& now = serpent.state;
-    if (!serpent.drawBetweenTicks || !serpent.drawnFromValid)
-        return now.headPosition;
+    const auto faceOf = [&serpent](const SerpentState& state) {
+        return Add(state.headPosition,
+                   Scale(Normalize(FaceForward(state), state.headForward), serpent.arenaFaceMeters));
+    };
+    DrawnHead drawn{faceOf(now), Normalize(now.headForward, Vec3{0.0f, 0.0f, 1.0f}), Normalize(FaceUp(now), kUp)};
     const SerpentState& from = serpent.drawnFrom;
-    if (from.mode != now.mode || from.mode == SerpentMode::Hidden ||
+    if (!serpent.drawBetweenTicks || !serpent.drawnFromValid || from.mode != now.mode ||
+        from.mode == SerpentMode::Hidden ||
         VectorMath::Length(Difference(now.headPosition, from.headPosition)) > serpent.drawJumpMeters)
-        return now.headPosition;
-    return Lerp(from.headPosition, now.headPosition, Clamp01(alpha));
+        return drawn;
+    const float t = Clamp01(alpha);
+    drawn.face = Lerp(faceOf(from), drawn.face, t);
+    drawn.forward = Normalize(Lerp(from.headForward, now.headForward, t), drawn.forward);
+    drawn.up = Normalize(Lerp(FaceUp(from), FaceUp(now), t), drawn.up);
+    return drawn;
 }
 
 struct Pose {
@@ -116,11 +154,6 @@ struct Pose {
     Vec3 target{};
     float fovDegrees = 60.0f;
 };
-
-// 描く頭の真ん中（見えている頭。規則の頭＝首の付け根から、顔の向きへ出た所）。カメラが見るのはこちら。
-Vec3 DrawnFace(const Serpent& serpent, float alpha) {
-    return Add(DrawnHead(serpent, alpha), Difference(SerpentArena::FaceCenter(serpent), serpent.state.headPosition));
-}
 
 // 1 カット目のカメラの所：プレイヤー（anchor）の右肩の後ろ（s は前へ寄る進み 0〜1）。
 Vec3 RiseEye(const FinalPhase& f, const FinalCoilShowState& show, Vec3 anchor, float s) {
@@ -130,13 +163,23 @@ Vec3 RiseEye(const FinalPhase& f, const FinalCoilShowState& show, Vec3 anchor, f
                Scale(RightOf(forward), f.coilRiseSide));
 }
 
-// 2 カット目のカメラの所：プレイヤー（anchor）の、螺旋を降り切る所の逆の後ろ。頭は回る向きの手前の側から降りて来るので、
-// 回る向きの先へずらし、プレイヤーを頭の来る側の端に置く。
-Vec3 WrapEye(const FinalPhase& f, const FinalCoilShowState& show, Vec3 anchor) {
-    const Vec3 toward = Normalize(Flat(Difference(show.wrapLand, anchor)), show.axis);
-    const Vec3 side = Scale(RightOf(toward), static_cast<float>(show.direction));
-    return Add(Add(Add(anchor, Scale(kUp, f.coilWrapHeight)), Scale(toward, -f.coilWrapBack)),
-               Scale(side, f.coilWrapSide));
+// 2 カット目のカメラの所：見えている頭の前（進む向き heading の先。昇る間は頭の上）の、輪の内の側。昇っている間は、額
+// brow の側（顎の側から見ると、燃える目が頭の上の 2 つの玉に見える）。u はカットの進み（0〜1）。
+Vec3 WrapEye(const FinalPhase& f, const FinalCoilShowState& show, Vec3 face, Vec3 heading, Vec3 brow, float u) {
+    const float s = Smoothstep(u);
+    const Vec3 inward = Normalize(Flat(Difference(show.center, face)), Scale(show.axis, -1.0f));
+    const Vec3 beside = Lerp(inward, brow, Smoothstep(heading.y));
+    return Add(
+        Add(Add(face, Scale(heading, Lerp(f.coilWrapAhead, f.coilWrapAheadEnd, s))), Scale(beside, f.coilWrapInside)),
+        Scale(kUp, Lerp(f.coilWrapHeight, f.coilWrapHeightEnd, s)));
+}
+
+// 高さ y を、下限 floor より下げない（着く前からなめらかに止まる）。
+float SoftFloor(float y, float floor) {
+    if (floor < -1.0e6f)
+        return y;
+    const float d = y - floor;
+    return floor + 0.5f * (d + std::sqrt(d * d + kFloorSoftness * kFloorSoftness));
 }
 
 // 1 カット目：プレイヤーの肩越しに、天へ伸びる頭を見上げる（遅れて追うので、頭が画面の上へ抜けていく）。
@@ -150,49 +193,54 @@ Pose RisePose(const FinalPhase& f, FinalCoilShowState& show, Vec3 face, float u,
     return pose;
 }
 
-// 2 カット目の見る点：頭と、螺旋を降り切る所の間（頭は画面の上に寄り、降りるにつれて真ん中へ来る）。終わりへ向けて
-// プレイヤーへ少し寄せ、叩きつける時に、手前のプレイヤーと奥の体を 1 つの画に入れる。
-Vec3 WrapGoal(const FinalPhase& f, const FinalCoilShowState& show, Vec3 face, float s) {
-    const Vec3 land = Add(show.wrapLand, Scale(kUp, kWrapLandLift));
-    const Vec3 falling = Lerp(face, land, Clamp01(f.coilWrapLandShare));
-    return Lerp(falling, show.anchor, Clamp01(f.coilWrapPlayerShare) * s);
-}
-
-// 2 カット目：プレイヤーの後ろの少し高い所から、空から螺旋で降りて来る頭を追って見下ろしていく（1 カット目で画面の
-// 上へ抜けた頭が、画面の上から降りて来る）。画角を狭めながら追い、叩きつける時には、手前のプレイヤー越しに、輪へ
-// 落ちる体を長いレンズで見る（人を手前に置いて、大きさを比べさせる）。
-Pose WrapPose(const FinalPhase& f, FinalCoilShowState& show, Vec3 face, float u, float dt) {
-    const float s = Smoothstep(u);
+// 2 カット目：頭の前を、輪の内の側から顔を振り返りながら一緒に飛ぶ。頭は画の外へ出ず、終わりへ向けて追い付いて、
+// 画いっぱいに迫る。
+Pose WrapPose(const FinalPhase& f, FinalCoilShowState& show, const DrawnHead& head, float u, float dt) {
+    const float follow = ExpFollow(dt, f.coilWrapTurnSeconds);
+    show.heading = Normalize(Lerp(show.heading, head.forward, follow), head.forward);
+    show.brow = Normalize(Lerp(show.brow, head.up, follow), head.up);
     Pose pose;
-    pose.eye = WrapEye(f, show, show.anchor);
-    pose.eye.y = std::max(pose.eye.y, show.wrapFloor);
-    show.aim = Lerp(show.aim, WrapGoal(f, show, face, s), ExpFollow(dt, f.coilWrapAimSeconds));
-    pose.target = show.aim;
-    pose.fovDegrees = Lerp(f.coilWrapFov, f.coilWrapFovEnd, s);
+    pose.eye = WrapEye(f, show, head.face, show.heading, show.brow, u);
+    pose.eye.y = SoftFloor(pose.eye.y, show.wrapFloor);
+    pose.target = Add(head.face, Scale(show.heading, f.coilWrapLead));
+    pose.fovDegrees = Lerp(f.coilWrapFov, f.coilWrapFovEnd, Smoothstep(u));
     return pose;
 }
 
-// 3 カット目：輪の内の低い所から、輪に叩きつけた体を見て、気流で半歩押し下げられ、輪の内で首をもたげて吠える頭へ
-// 振り上げる（地面の体を画面の下に残す）。
+// 3 カット目：輪の内の低い所から、上から飛び込んで来る頭が輪に叩きつけられるのを見て、気流で半歩押し下げられ、地を滑って
+// 輪の内で首をもたげて吠える頭を追う（地面の体を画面の下に残す）。
 Pose SlamPose(const FinalPhase& f, FinalCoilShowState& show, Vec3 face, float u, float dt) {
     const Vec3 look = Normalize(Flat(Difference(show.slamHead, show.slamEye)), show.axis);
-    const float push = VectorMath::EaseOut(Clamp01(show.drawClock / std::max(f.coilSlamPushSeconds, 0.02f)));
+    const float landed = show.drawClock - std::max(f.coilSlamLeadSeconds, 0.0f);
+    const float push = VectorMath::EaseOut(Clamp01(landed / std::max(f.coilSlamPushSeconds, 0.02f)));
     Pose pose;
     pose.eye = Add(show.slamEye, Scale(look, -f.coilSlamPushBack * push));
-    const Vec3 goal = Lerp(face, show.slamHead, Clamp01(f.coilSlamBodyShare));
+    const Vec3 follow = Add(Lerp(face, show.slamHead, Clamp01(f.coilSlamBodyShare)), Scale(kUp, f.coilSlamAimLift));
+    const Vec3 goal = Lerp(Lerp(show.slamHead, face, kSlamFallShare), follow, Smoothstep(landed / kSlamFollowSeconds));
     show.aim = Lerp(show.aim, goal, ExpFollow(dt, f.coilSlamAimSeconds));
     pose.target = show.aim;
     pose.fovDegrees = Lerp(f.coilSlamFov, f.coilSlamFovEnd, Smoothstep(u));
     return pose;
 }
 
+// 4 カット目：プレイヤーの後ろの離れた低い所から、長いレンズで、小さなプレイヤーの背の向こうに、大きく迫って吠える頭を見る。
+Pose RoarPose(const FinalPhase& f, const FinalCoilShowState& show, Vec3 face, float u) {
+    Pose pose;
+    pose.eye = show.roarEye;
+    const Vec3 toFace = Normalize(Difference(face, pose.eye), show.axis);
+    const Vec3 toPlayer = Normalize(Difference(show.player, pose.eye), toFace);
+    const Vec3 look = Normalize(Lerp(toPlayer, toFace, Clamp01(f.coilRoarHeadShare)), toFace);
+    pose.target = Add(pose.eye, Scale(look, 20.0f));
+    // 島の縁で下がれなかった分は、画角を広げて、プレイヤーの写る大きさを同じにする。
+    const float fov = Lerp(f.coilRoarFov, f.coilRoarFovEnd, Smoothstep(u)) * kRadiansPerDegree;
+    pose.fovDegrees =
+        2.0f * std::atan(std::tan(0.5f * fov) * f.coilRoarBack / std::max(show.roarDistance, 1.0f)) / kRadiansPerDegree;
+    return pose;
+}
+
 // カットの初めの見る点（カットの初めのフレームから構図が決まっているように、遅れの元を置き直す）。
-Vec3 FirstAim(const FinalPhase& f, const FinalCoilShowState& show, Vec3 face) {
-    if (show.shot == FinalCoilShot::Wrap)
-        return WrapGoal(f, show, face, 0.0f);
-    if (show.shot == FinalCoilShot::Slam)
-        return show.slamHead;
-    return face;
+Vec3 FirstAim(const FinalCoilShowState& show, Vec3 face) {
+    return show.shot == FinalCoilShot::Slam ? Lerp(show.slamHead, face, kSlamFallShare) : face;
 }
 
 // 真下の地面の高さ（見つからなければ偽）。
@@ -214,6 +262,55 @@ bool GroundBelow(BossFrame& frame, float x, float z, float fromY, float& ground)
 float EyeFloor(BossFrame& frame, Vec3 eye) {
     float ground = 0.0f;
     return GroundBelow(frame, eye.x, eye.z, eye.y, ground) ? ground + kEyeClear : -1.0e30f;
+}
+
+// 2 カット目のカメラの高さの下限：終わりにカメラが着く所（叩きつける所の先の、輪の内の側）から手前の、地面のいちばん
+// 高い所から kWrapClear 上。
+float WrapFloor(BossFrame& frame, const FinalPhase& f, const FinalCoilShowState& show) {
+    const Vec3 out = Normalize(Flat(Difference(show.slamHead, show.center)), show.axis);
+    const Vec3 along = Scale(Vec3{-out.z, 0.0f, out.x}, static_cast<float>(show.direction));
+    float highest = -1.0e30f;
+    for (int i = 0; i < kWrapGroundSamples; ++i) {
+        // 終わりの所の少し先から、手前へ。
+        const Vec3 at = Add(WrapEye(f, show, show.slamHead, along, kUp, 1.0f),
+                            Scale(along, kWrapGroundGap * (1.0f - static_cast<float>(i))));
+        float ground = 0.0f;
+        if (GroundBelow(frame, at.x, at.z, at.y, ground))
+            highest = std::max(highest, ground + kWrapClear);
+    }
+    return highest;
+}
+
+// 4 カット目のカメラの所：大蛇の逆の側へ、プレイヤーから coilRoarBack 離れた所（島の縁の外へは出ない）。
+void PlaceRoarEye(BossFrame& frame, const FinalPhase& f, FinalCoilShowState& show) {
+    const Vec3 toward = Normalize(Flat(Difference(show.roarAt, show.player)), show.axis);
+    // プレイヤーから後ろへ下がって、島の真ん中から kRoarEyeRadius の円に当たるまでの距離。
+    const Vec3 from = Flat(Difference(show.player, show.center));
+    const float b = -VectorMath::Dot(from, toward);
+    const float c = VectorMath::Dot(from, from) - kRoarEyeRadius * kRoarEyeRadius;
+    const float room = -b + std::sqrt(std::max(b * b - c, 0.0f));
+    show.roarDistance = std::clamp(std::max(f.coilRoarBack, 2.0f), 2.0f, std::max(room, 4.0f));
+    const float share = show.roarDistance / std::max(f.coilRoarBack, 2.0f);
+    Vec3 at = Add(Add(show.player, Scale(toward, -show.roarDistance)), Scale(RightOf(toward), f.coilRoarSide * share));
+    float highest = -1.0e30f;
+    for (int i = 0; i < kSlamGroundSamples; ++i) {
+        const Vec3 p =
+            Lerp(at, show.player, 0.85f * static_cast<float>(i) / static_cast<float>(kSlamGroundSamples - 1));
+        float ground = 0.0f;
+        if (GroundBelow(frame, p.x, p.z, show.center.y, ground))
+            highest = std::max(highest, ground);
+    }
+    at.y = (highest > -1.0e29f ? highest : show.center.y) + f.coilRoarEyeHeight;
+    show.roarEye = at;
+}
+
+// 大蛇の頭の方へ、プレイヤーを少しずつ向き直らせる（演出の間、プレイヤーは動けない）。
+void FaceHead(BossFrame& frame, Vec3 head) {
+    const Vec3 facing = PlayerRules::GetFacing(*frame.player);
+    const Vec3 toward = Normalize(Flat(Difference(head, frame.playerCenter)), facing);
+    PlayerRules::FaceDirection(*frame.player,
+                               VectorMath::TurnAtMost(Normalize(Flat(facing), toward), toward,
+                                                      kPlayerTurnDegrees * kRadiansPerDegree * frame.dt, 1e-4f));
 }
 
 // 3 カット目のカメラの所：叩きつける頭の所から輪の内へ coilSlamInside、頭が滑っていく向きへ coilSlamSide。高さは、
@@ -248,7 +345,7 @@ void PlaceSlamEye(BossFrame& frame, const FinalPhase& f, FinalCoilShowState& sho
 
 bool Holding(const FinalPhase& final) {
     const FinalCoilShot shot = final.coilShow.shot;
-    return shot == FinalCoilShot::Rise || shot == FinalCoilShot::Wrap || shot == FinalCoilShot::Slam;
+    return shot != FinalCoilShot::None && shot != FinalCoilShot::Return;
 }
 
 void Step(BossFrame& frame, FinalPhase& final) {
@@ -270,9 +367,10 @@ void Step(BossFrame& frame, FinalPhase& final) {
             show.shown = true;
             show.axis = Normalize(Flat(Difference(serpent.state.headPosition, show.player)), arena.coilAway);
             show.center = {serpent.arenaCenterX, show.player.y, serpent.arenaCenterZ};
-            Enter(final, show, ShotOf(arena.move), &serpent, tick);
+            Enter(final, show, ShotOf(final, serpent), &serpent, tick);
             show.riseFloor = EyeFloor(frame, RiseEye(final, show, show.player, 0.0f));
             show.wrapFloor = -1.0e30f;
+            show.wrapPlanned = false;
             // 巻き付きに入る命中：止め・白黒の閃き・揺れ（止めの一撃より短く）。
             if (final.coilShowStopFrames > 0)
                 BossCinematicFx::HitStop(frame.boss, final.coilShowStopFrames);
@@ -284,14 +382,21 @@ void Step(BossFrame& frame, FinalPhase& final) {
         }
         if (show.shot == FinalCoilShot::None || show.shot == FinalCoilShot::Return)
             return;
-        const FinalCoilShot now = coiling ? ShotOf(arena.move) : FinalCoilShot::Return;
+        if (coiling && frame.player != nullptr)
+            FaceHead(frame, serpent.state.headPosition);
+        if (arena.move == SerpentArenaMove::CoilWrap && !show.wrapPlanned) {
+            show.wrapPlanned = true;
+            show.slamHead = SerpentArena::CoilLanding(serpent);
+            show.wrapFloor = WrapFloor(frame, final, show);
+        }
+        const FinalCoilShot now = coiling ? ShotOf(final, serpent) : FinalCoilShot::Return;
         if (now == show.shot)
             return;
         Enter(final, show, now, &serpent, tick);
-        if (now == FinalCoilShot::Wrap)
-            show.wrapFloor = EyeFloor(frame, WrapEye(final, show, show.player));
         if (now == FinalCoilShot::Slam)
             PlaceSlamEye(frame, final, show);
+        if (now == FinalCoilShot::Roar)
+            PlaceRoarEye(frame, final, show);
     });
     // 大蛇がいなくなった：戻す。
     if (!any && Holding(final))
@@ -316,13 +421,13 @@ void Update(FinalPhase& final, Player& player, float dt, float alpha) {
         return;
     }
     // 見る頭：見えている頭の真ん中（大蛇がいなければ、吠えた所）。
-    Vec3 head = show.roarAt;
+    DrawnHead head{show.roarAt, show.heading, show.brow};
     bool hasHead = false;
     ComponentLookup::ForEachGame<Serpent>([&](HIKARI::ObjectView, Serpent& serpent) {
         if (hasHead)
             return;
         hasHead = true;
-        head = DrawnFace(serpent, alpha);
+        head = DrawnHeadOf(serpent, alpha);
     });
     dt = std::max(dt, 0.0f);
     if (show.shot != show.drawnShot) {
@@ -330,13 +435,15 @@ void Update(FinalPhase& final, Player& player, float dt, float alpha) {
         show.drawClock = 0.0f;
         if (show.shot != FinalCoilShot::Return) {
             show.anchor = show.player;
-            show.aim = FirstAim(final, show, head);
+            show.aim = FirstAim(show, head.face);
+            show.heading = head.forward;
+            show.brow = head.up;
         }
     } else {
         show.drawClock += dt;
     }
     PlayerCinematicRequest request;
-    request.focus = head;
+    request.focus = head.face;
     if (show.shot == FinalCoilShot::Return) {
         if (!show.lastValid)
             return;
@@ -351,9 +458,10 @@ void Update(FinalPhase& final, Player& player, float dt, float alpha) {
     const float u = Clamp01(show.drawClock / std::max(show.shotLength, 0.05f));
     Pose pose;
     switch (show.shot) {
-    case FinalCoilShot::Rise: pose = RisePose(final, show, head, u, dt); break;
+    case FinalCoilShot::Rise: pose = RisePose(final, show, head.face, u, dt); break;
     case FinalCoilShot::Wrap: pose = WrapPose(final, show, head, u, dt); break;
-    default: pose = SlamPose(final, show, head, u, dt); break;
+    case FinalCoilShot::Roar: pose = RoarPose(final, show, head.face, u); break;
+    default: pose = SlamPose(final, show, head.face, u, dt); break;
     }
     const bool first = !show.lastValid || show.drawClock <= 0.0f;
     show.lastValid = true;

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
 
 #include "../Common/GameLog.h"
 
@@ -238,9 +240,25 @@ static_assert(sizeof(SerpentBodyConstants) == 128u, "SerpentBody.hlsl の定数�
 static_assert(sizeof(SerpentBoltPoint) == 32u, "SerpentBolt.hlsl の点の並びと合わせる");
 
 void SerpentBodyRender::SetShaderPaths(std::string smokePathUtf8, std::string boltPathUtf8) {
+    // ファイルを書いた時刻（読めなければ 0）。
+    const auto written = [](const std::string& pathUtf8) -> std::int64_t {
+        std::error_code error;
+        const auto time =
+            std::filesystem::last_write_time(std::filesystem::path(std::u8string_view(
+                                                 reinterpret_cast<const char8_t*>(pathUtf8.data()), pathUtf8.size())),
+                                             error);
+        return error ? 0 : static_cast<std::int64_t>(time.time_since_epoch().count());
+    };
+    const std::int64_t smokeWritten = written(smokePathUtf8);
+    const std::int64_t boltWritten = written(boltPathUtf8);
     const std::scoped_lock lock(mutex_);
+    if (smokePathUtf8 == smokePath_ && boltPathUtf8 == boltPath_ &&
+        (smokeWritten != smokeWritten_ || boltWritten != boltWritten_))
+        reload_ = true;
     smokePath_ = std::move(smokePathUtf8);
     boltPath_ = std::move(boltPathUtf8);
+    smokeWritten_ = smokeWritten;
+    boltWritten_ = boltWritten;
 }
 
 void SerpentBodyRender::Submit(const SerpentBodyFrame& frame) {
@@ -265,8 +283,9 @@ void SerpentBodyRender::PrepareFrame(HIKARI::IRenderSurfaceResources& resources)
         const std::scoped_lock lock(mutex_);
         drawn_ = submitted_;
         drawnWarm_ = warm_;
-        if (drawnSmokePath_ != smokePath_ || drawnBoltPath_ != boltPath_) {
-            // パスが変わったら作り直す（古い番号は捨てる）。
+        if (drawnSmokePath_ != smokePath_ || drawnBoltPath_ != boltPath_ || reload_) {
+            // パスが変わったら（同じパスでもファイルが書き換えられたら）作り直す（古い番号は捨てる）。
+            reload_ = false;
             if (smokeProgram_ != 0u)
                 resources.Release(smokeProgram_);
             if (boltProgram_ != 0u)

@@ -131,6 +131,10 @@ private:
     SerpentBodyFrame submitted_{};
     std::string smokePath_;
     std::string boltPath_;
+    // シェーダーのファイルを書いた時刻。描画の面は場面をまたいで使い回すので、同じパスのまま書き換えられた時も作り直す。
+    std::int64_t smokeWritten_ = 0;
+    std::int64_t boltWritten_ = 0;
+    bool reload_ = false;
     bool warm_ = false;
 
     // ここから下は描画の側だけが触る。

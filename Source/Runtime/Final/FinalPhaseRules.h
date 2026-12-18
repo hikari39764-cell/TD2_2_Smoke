@@ -27,7 +27,7 @@ public:
         const FinalBeat beat = final->state.beat;
         if (beat == FinalBeat::Fight) {
             const FinalCoilShot shot = final->coilShow.shot;
-            return shot == FinalCoilShot::Rise || shot == FinalCoilShot::Wrap || shot == FinalCoilShot::Slam;
+            return shot != FinalCoilShot::None && shot != FinalCoilShot::Return;
         }
         return beat != FinalBeat::None && beat != FinalBeat::Done;
     }
@@ -38,13 +38,19 @@ public:
         const FinalBeat beat = final->state.beat;
         return beat == FinalBeat::Begin || beat == FinalBeat::Show || beat == FinalBeat::Flee;
     }
-    // 演出を飛ばせる間（演技の間）。
+    // 演出を飛ばせる間（演技の間と、入りの最後の、咆哮で吹き飛ばしてひょうたんが目覚めるまで）。
     static bool Skippable(const FinalPhase* final) {
-        return final != nullptr && (final->state.beat == FinalBeat::Begin || final->state.beat == FinalBeat::Show);
+        return final != nullptr &&
+               (final->state.beat == FinalBeat::Begin || final->state.beat == FinalBeat::Show ||
+                (final->state.beat == FinalBeat::Settle && final->state.blast && !final->state.skipped));
+    }
+    // 入りを一度飛ばして、咆哮の手前から流し直しているか（もう一度飛ばすと、戦いの始めへ進む）。
+    static bool SkippedToRoar(const FinalPhase* final) {
+        return final != nullptr && final->state.softSkipped && !final->state.outro;
     }
     // 島の上の戦いの間（プレイヤーは自由に動け、大蛇の頭をロックオンできる）。
     static bool Fighting(const FinalPhase* final) { return final != nullptr && final->state.beat == FinalBeat::Fight; }
-    // 吹き飛ばす時の渡しの段の中で、ひょうたんの目覚めのカットが始まる秒（にらむカット＋吹き飛んだ先のカット）と、
+    // 吹き飛ばす時の渡しの段の中で、ひょうたんの目覚めのカットが始まる秒（にらむカット＋吹き飛ぶカット）と、
     // その長さ（見せない時は 0）。
     static float AwakenStart(const FinalPhase& final) {
         return (final.finalBlastCutSeconds > 0.0f ? final.finalBlastCutSeconds : 0.0f) +

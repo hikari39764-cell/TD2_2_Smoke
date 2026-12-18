@@ -301,7 +301,7 @@ void RenderBlasts(HIKARI::WorldView& world, HIKARI::ObjectView object, BurnField
             puff.position = center;
             puff.extents = {radius, 0.0f, 0.0f};
             puff.direction = {0.0f, field.blastRise * 0.5f, 0.0f};
-            puff.strength = std::min(kMaximumStrength, field.smokeBlastStrength);
+            puff.strength = std::min(kMaximumStrength, haze ? field.hazeStrength : field.smokeBlastStrength);
             puff.channels = FluidChannels::kFog;
             FluidSubmit::Send(world, object.GetHandle(), kBlastSmokeBase + slot, puff, field.fluidAccepted);
         }

@@ -34,6 +34,9 @@ public:
     // ふだんの値）。
     static void BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, float distance,
                          const PlayerBlowShape& shape = {});
+    // 食らったばかりの吹っ飛びの形を変える（ApplyDamage が Knockback を通した直後に呼ぶ。距離は変えない）。吹っ飛びの
+    // 状態でなければ何もしない。
+    static void ShapeKnockback(Player& player, const PlayerBlowShape& shape);
     // 炎上で続けて受けるダメージ（種類は Burn）。HP だけを減らし、のけぞり・ヒットストップ・向きの変化・入力の取り
     // 消しは起こさない（被弾ではない）。体に付いた火なので、吹っ飛び・ダウンの無敵でも減る。死亡・無効な量で false。
     // HP が 0 になれば ApplyDamage と同じく死亡にする。

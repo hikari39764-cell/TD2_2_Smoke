@@ -224,6 +224,19 @@ constexpr float kTubeHoldSeconds = 0.8f;
 constexpr float kTubeShrinkSpeed = 15.0f;
 // 体に付いて動く域の狙いの所（頭からの割合）を、ふだんの値と、頭がプレイヤーのそばへ来ている間の値の間で寄せる秒。
 constexpr float kAnchorShareSeconds = 0.9f;
+// 巻き付きで天へ伸びる・降りる間の、体に付いて動く域：狙いの所（頭からの割合）とそこへ寄せる秒、頭から上下に離れてよい
+// 長さ（域の高さに対する割合）、狙いへ寄せる秒・先へ進める速さをならす秒（頭が速く縦に動くので、ふだんより早く追う）。
+constexpr float kCoilAnchorShare = 0.17f;
+constexpr float kCoilAnchorSeconds = 0.4f;
+constexpr float kCoilHeadShare = 0.25f;
+constexpr float kCoilFollowSeconds = 0.25f;
+constexpr float kCoilLeadSeconds = 0.2f;
+// 演出の動き（巻き付き・入りの終わりの構え）の間、胴の煙の量を速さに合わせる：この速さ (m/秒。外周を回る速さ) の時を 1 とし、上限はこの倍。煙の源は時間で
+// 煙を入れるので、速く飛ぶほど 1 か所に置く煙が減り、頭のすぐ後ろの首が透けて、頭と体が離れて見える。
+constexpr float kCoilSmokeSpeed = 18.0f;
+constexpr float kCoilSmokeMax = 3.5f;
+// 島の真ん中の動かない域を、使うまで退けておく深さ (m。島のずっと下)。
+constexpr float kCoilParkMeters = 600.0f;
 // 胴と尾の煙の源：前のフレームからこれより大きく跳んだ源は、出し直す（動かすと、エンジンが前の所からの線分を掃いて
 // 煙を入れるので、跳んだ先まで煙の筋が引かれる）。頭の速さ × フレームの秒 × 倍率と、下限 (m)。
 constexpr float kChunkJumpScale = 3.0f;
@@ -435,7 +448,12 @@ Vec3 Limited(Vec3 vector, float limit) {
 // 尾の後ろに残る煙の余地を、頭の前より広く取る（頭には頭の域がある）。体を囲む箱の真ん中は追わない：頭が向きを変える
 // たびに箱の端が入れ替わって狙いが跳ね、エンジンは域の動きを 0.1 秒遅れでしか打ち消さないので、域の中の煙がぜんぶ
 // 一緒に滑る。域は回さない（回すと、中の煙が域と一緒に振り回される）。
-void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, SerpentLook& look, float dt) {
+// vertical は、巻き付きで天へ伸びる・天から降りる間：狙いの高さを頭から離しすぎず、早く追う（域は平たいので、体の真ん中に
+// 置くと、首から先が域の上下へ出て、頭と体が離れて見える）。
+void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, SerpentLook& look, Vec3 head, bool vertical,
+               float dt) {
+    const float follow = vertical ? kCoilFollowSeconds : look.fluidBodyFollowSeconds;
+    const float lead = vertical ? kCoilLeadSeconds : look.fluidBodyLeadSeconds;
     SerpentFluidState& fluid = look.state.fluid;
     // 狙いは、背骨の 1 点ではなく、fluidBodyAnchorWindow の長さにわたる平均（体を伝う波で域が左右へ振られない）。
     const float anchor = length * Clamp01(fluid.anchorShare);
@@ -444,6 +462,10 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
     for (int k = 0; k < kAnchorSamples; ++k)
         target = Add(target, path.Smooth(anchor + window * ((static_cast<float>(k) + 0.5f) / kAnchorSamples - 0.5f)));
     target = Scale(target, 1.0f / static_cast<float>(kAnchorSamples));
+    if (vertical) {
+        const float within = look.fluidBodySize.y * kCoilHeadShare;
+        target.y = std::clamp(target.y, head.y - within, head.y + within);
+    }
     if (fluid.bodyPlaced && Length(Difference(target, fluid.bodyCenter)) > look.fluidBodyRestartMeters) {
         // 煙の入った域は、一気に動かさない（中の煙がまるごと付いて来る）。域を消して、空の域を狙いの所へ出し直す。
         GameLog::InfoBounded<200>("Serpent", "FluidBodyRestart gap=%.1f target=(%.1f,%.1f,%.1f)",
@@ -468,10 +490,8 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
         const Vec3 measured = Limited(Scale(Difference(target, fluid.bodyTarget), 1.0f / dt), maxSpeed);
         // 狙いの進む速さは fluidBodyLeadSeconds でならす（規則の tick と描画のフレームの数が違うので、フレームごとの
         // 速さは 1 tick 分と 2 tick 分を行き来する）。
-        fluid.bodyVelocity =
-            Lerp(fluid.bodyVelocity, measured, ExpFollow(dt, std::max(0.01f, look.fluidBodyLeadSeconds)));
-        const Vec3 wanted = Lerp(Add(fluid.bodyCenter, Scale(fluid.bodyVelocity, dt)), target,
-                                 ExpFollow(dt, look.fluidBodyFollowSeconds));
+        fluid.bodyVelocity = Lerp(fluid.bodyVelocity, measured, ExpFollow(dt, std::max(0.01f, lead)));
+        const Vec3 wanted = Lerp(Add(fluid.bodyCenter, Scale(fluid.bodyVelocity, dt)), target, ExpFollow(dt, follow));
         // 1 フレームに動かす距離を抑える（速く動かした分だけ、中の煙が域と一緒に滑る）。
         fluid.bodyCenter = Add(fluid.bodyCenter, Limited(Difference(wanted, fluid.bodyCenter), maxSpeed * dt));
     }
@@ -480,17 +500,22 @@ void PlaceBody(HIKARI::WorldView& world, const Path& path, float length, Serpent
     Place(world, fluid.bodyVfx, look.fluidBodyEffect, fluid.bodyCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
 }
 
+// 巻き付きの、島の真ん中の動かない域の中で、その点に煙を入れてよい割合。端の吸い込みの殻が無いので、箱の面の手前
+// fluidCoilEdgeFade で絞るだけ。
+float InsideStill(const SerpentLook& look, Vec3 world) {
+    const Vec3 local = Difference(world, look.state.fluid.coilCenter);
+    const float room = std::min(
+        look.fluidCoilSize.x * 0.5f - std::fabs(local.x),
+        std::min(look.fluidCoilSize.y * 0.5f - std::fabs(local.y), look.fluidCoilSize.z * 0.5f - std::fabs(local.z)));
+    return Smoothstep(room / std::max(look.fluidCoilEdgeFade, 0.5f));
+}
+
 // 体に付いて動く域の中で、その点に煙を入れてよい割合。域の端には、煙を吸って消す丸い殻（資産の Edge Absorb）が
 // あるので、その内側の丸い境（域の中心から面までを 1 として fluidBodyEmitShare）の手前 fluidEdgeFade (m) で 0 へ絞る。
 float InsideBody(const SerpentLook& look, Vec3 world) {
-    // 巻き付いた後の動かない域：端の吸い込みの殻が無いので、箱の面の手前 fluidCoilEdgeFade で絞るだけ。
-    if (look.state.fluid.coilActive) {
-        const Vec3 local = Difference(world, look.state.fluid.coilCenter);
-        const float room = std::min(look.fluidCoilSize.x * 0.5f - std::fabs(local.x),
-                                    std::min(look.fluidCoilSize.y * 0.5f - std::fabs(local.y),
-                                             look.fluidCoilSize.z * 0.5f - std::fabs(local.z)));
-        return Smoothstep(room / std::max(look.fluidCoilEdgeFade, 0.5f));
-    }
+    // 巻き付いた後は、島の真ん中の動かない域だけを使う。
+    if (look.state.fluid.coilActive)
+        return InsideStill(look, world);
     const Vec3 local = Difference(world, look.state.fluid.bodyCenter);
     const float share = Length(Vec3{local.x / std::max(look.fluidBodySize.x * 0.5f, 0.01f),
                                     local.y / std::max(look.fluidBodySize.y * 0.5f, 0.01f),
@@ -1114,24 +1139,29 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     // 域は、始めから戦いの置き方で置く（戦いに入った瞬間に、煙の入った域が頭の方へ滑らない）。
     const bool prefill = scripted && serpent->glareSeconds >= 0.0f;
     // 島の上の戦いでは、技の間も同じ置き方のまま（頭の側へ寄せると、後ろの体が域の端から出て、煙が薄くなる）。
-    const float wantShare = serpent->mode == SerpentMode::Arena || prefill ? look.fluidBodyArenaShare
-                            : serpent->headFocus                           ? look.fluidBodyFocusShare
-                                                                           : look.fluidBodyAnchorShare;
-    fluid.anchorShare = fluid.anchorShare < 0.0f ? wantShare : Approach(fluid.anchorShare, wantShare, kAnchorShareSeconds, dt);
+    const float wantShare = serpent->coiling                                 ? kCoilAnchorShare
+                            : serpent->mode == SerpentMode::Arena || prefill ? look.fluidBodyArenaShare
+                            : serpent->headFocus                             ? look.fluidBodyFocusShare
+                                                                             : look.fluidBodyAnchorShare;
+    fluid.anchorShare =
+        fluid.anchorShare < 0.0f
+            ? wantShare
+            : Approach(fluid.anchorShare, wantShare, serpent->coiling ? kCoilAnchorSeconds : kAnchorShareSeconds, dt);
     // 吸い込みの間は、吸い込みの域だけにする（始まる前は、先に出してある吸い込みの域と重ねて、煙を満たしておく）。
     const bool absorbed = absorbOn && serpent->mode == SerpentMode::Absorbed;
-    // 巻き付いた後：島の真ん中に置く動かない域を、体に付いて動く域の代わりに使う。巻き付く動きの間に先に出して、降りて
-    // 来る体の煙で満たしておき（出す瞬間の重さも、叩きつけの前に済ませる）、叩きつけた時に入れ替える。
+    // 巻き付いた後：島の真ん中に置く動かない域を、体に付いて動く域の代わりに使う。巻き付きの始めに先に出すが（出す瞬間の
+    // 重さを、命中の止めの間に済ませる）、降りて来るまでは煙の無い所へ退けて休ませる：2 つの域を同時に解くと、GPU が
+    // 混んでいる時に、エンジンが流体の予算を超えた域を止め、飛んでいる体の煙が消える。叩きつける少し前に島へ置いて、降りて
+    // 来る体の煙で満たし、叩きつけた時に入れ替える。
     const bool coilWanted = look.fluidCoilEffect.IsSet() && serpent->mode == SerpentMode::Arena &&
                             (serpent->coiling || serpent->coiled);
     if (coilWanted) {
-        if (!fluid.coilVfx.IsValid()) {
-            fluid.coilCenter = {serpent->wallCenter.x, serpent->wallCenter.y + look.fluidCoilHeight,
-                                serpent->wallCenter.z};
-            fluid.coilAgeSeconds = 0.0f;
-        }
+        const bool landing = serpent->coiled || serpent->coilLanding;
+        fluid.coilCenter = {serpent->wallCenter.x,
+                            serpent->wallCenter.y + look.fluidCoilHeight - (landing ? 0.0f : kCoilParkMeters),
+                            serpent->wallCenter.z};
         Place(world, fluid.coilVfx, look.fluidCoilEffect, fluid.coilCenter, Quat{0.0f, 0.0f, 0.0f, 1.0f});
-        fluid.coilAgeSeconds += dt;
+        fluid.coilAgeSeconds = landing ? fluid.coilAgeSeconds + dt : 0.0f;
     } else {
         StopOne(world, fluid.coilVfx);
         fluid.coilAgeSeconds = 0.0f;
@@ -1155,7 +1185,7 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
         fluid.bodyPlaced = false;
     } else if (look.fluidBodyEffect.IsSet() && (!headInStage || prefill) && !absorbed &&
                fluid.bodyFastSeconds < fastLimit) {
-        PlaceBody(world, path, emitLength, look, dt);
+        PlaceBody(world, path, emitLength, look, serpent->headPosition, serpent->coiling, dt);
     } else {
         if (fluid.bodyPlaced && fluid.bodyFastSeconds >= fastLimit)
             GameLog::InfoBounded<128>("Serpent", "FluidBodyFast speed=%.1f", static_cast<double>(serpent->bodySpeed));
@@ -1190,7 +1220,10 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
             return presence * sea * trailing;
         if (fluid.coilActive)
             return presence * sea * hurt * InsideBody(look, at);
-        return presence * sea * slow * hurt * (bodyOn ? InsideBody(look, at) : 0.0f);
+        // 巻き付きの間は、先に出してある島の真ん中の域の中の胴にも入れる（天へ伸びる間、地の近くに残る胴は、そちらの煙に
+        // なる）。
+        const float still = fluid.coilVfx.IsValid() ? InsideStill(look, at) : 0.0f;
+        return presence * sea * slow * hurt * (bodyOn ? std::max(InsideBody(look, at), still) : still);
     };
     // 中の実体（頭・体・尾のモデル）がある時：流体の煙は、頭と体が通る所に置いて行く。体は頭の通った道をたどるので、
     // 置いた煙の中を体が通り続け、煙がそのまま竜の体になる。強い押しは入れない（頭の後ろと体から押しのける・噴き出させる
@@ -1435,6 +1468,8 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
     float chunkFront = 0.0f;
     float chunkWalked = 0.0f;
     Vec3 chunkPrevious = serpent->headPosition;
+    const float hurry =
+        serpent->presenting ? std::clamp(serpent->bodySpeed / kCoilSmokeSpeed, 1.0f, kCoilSmokeMax) : 1.0f;
     if (chunked) {
         const float jump = std::max(serpent->speed * dt * kChunkJumpScale, kChunkJumpMeters);
         for (int index = 0; index < placed; ++index) {
@@ -1464,7 +1499,7 @@ void SerpentFluid::Step(HIKARI::WorldView& world, HIKARI::ObjectView owner, cons
                 chunkAny = true;
                 chunkFront = index == 0 ? 0.0f : chunkWalked;
             }
-            const float chunkAmount = std::max(look.fluidChunkAmount, 0.0f) * thin * open *
+            const float chunkAmount = std::max(look.fluidChunkAmount, 0.0f) * thin * open * hurry *
                                       (hole ? Clamp01(look.fluidHurtHoleAmount) : 1.0f);
             VfxParameters::SetFloat(parameters, "input.amount", chunkAmount);
             if (index < kSerpentChunkCapacity)

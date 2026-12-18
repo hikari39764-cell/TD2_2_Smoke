@@ -124,12 +124,18 @@ void PlayerRules::BlowBack(Player& player, HIKARI::GameProjectFloat3 direction, 
     player.actionLockFrames = 0;
     player.recoilFramesLeft = 0;
     player.knockbackDistanceNow = distance;
+    EnterState(player, PlayerState::Knockback);
+    ShapeKnockback(player, shape);
+}
+
+void PlayerRules::ShapeKnockback(Player& player, const PlayerBlowShape& shape) {
+    if (player.state != PlayerState::Knockback)
+        return;
     player.knockbackFramesNow = shape.frames;
     player.knockbackHeightNow = shape.height;
     player.knockbackEaseNow = shape.easePower;
     player.knockbackApexNow = shape.apexAt;
     player.knockbackLandNow = shape.landAt;
-    EnterState(player, PlayerState::Knockback);
 }
 
 bool PlayerRules::ApplyDamageOverTime(Player& player, float amount) {

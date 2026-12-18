@@ -22,6 +22,7 @@ const char* ShowName(SkipShow show) {
     case SkipShow::Intro: return "Intro";
     case SkipShow::Shift: return "Shift";
     case SkipShow::Final: return "Final";
+    case SkipShow::FinalRoar: return "FinalRoar";
     case SkipShow::Ending: return "Ending";
     }
     return "?";
@@ -52,9 +53,14 @@ bool Step(HIKARI::WorldView& world, ShowSkip& skip, const HIKARI::FrameContext& 
     // 同じフレームに 2 度は数えない。
     if (skip.asked && skip.askedFrame == frame.frameIndex)
         return false;
-    // 前のフレームに頼まれていない・演出が替わった：新しく飛ばせる間。
-    if (!skip.asked || frame.frameIndex > skip.askedFrame + 1 || skip.askedShow != show)
+    // 前のフレームに頼まれていない・演出が替わった：新しく飛ばせる間。入りを飛ばして、残り（咆哮と目覚め）へ移った時に
+    // まだ押していれば、離さなくても次の分を数え始める。
+    if (!skip.asked || frame.frameIndex > skip.askedFrame + 1 || skip.askedShow != show) {
+        const bool carried = skip.done && skip.askedShow == SkipShow::Final && show == SkipShow::FinalRoar;
         Restart(skip, show);
+        skip.armed = carried;
+        skip.touched = carried;
+    }
     skip.asked = true;
     skip.askedFrame = frame.frameIndex;
     skip.askedSinceDraw = true;

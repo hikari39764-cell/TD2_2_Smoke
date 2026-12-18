@@ -416,6 +416,10 @@
         {
           "id": 95,
           "properties": {
+            "finalAwakenLightObject": {
+              "$hikariRef": "SceneObject",
+              "id": 1001
+            },
             "finalBlastRoarSound": {
               "$hikari.assetGuid": "7ebbe0772129d5cd56e1e8382e1bbf35"
             },
@@ -1434,6 +1438,9 @@
             "breathGroundEffect": {
               "$hikari.assetGuid": "09d03e5888a6c05af450e8a25b567ffa"
             },
+            "coilDustEffect": {
+              "$hikari.assetGuid": "6779b26cccc57b289f91ac5019a42014"
+            },
             "coreBodyFrontModel": {
               "$hikari.assetGuid": "30c6dbd47374dc0c53c891e3761a3eb6"
             },
@@ -1502,6 +1509,15 @@
             }
           },
           "type": "TD2_2.SerpentLook"
+        },
+        {
+          "id": 3,
+          "properties": {
+            "strikeProfile": {
+              "$hikari.assetGuid": "a9c8eda0f2b9606ee99325ef19b92997"
+            }
+          },
+          "type": "TD2_2.SerpentStrikeFeel"
         }
       ],
       "editorLocked": false,
@@ -2581,6 +2597,54 @@
           0.0,
           0.0,
           0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "components": [
+        {
+          "id": 1,
+          "properties": {
+            "castsShadows": false,
+            "color": [
+              0.28,
+              0.86,
+              1.0
+            ],
+            "enabled": false,
+            "intensity": 800.0,
+            "intensityUnit": "SceneRelative",
+            "priority": 80,
+            "range": 9.0,
+            "sceneRelativeIntensity": 1.0,
+            "sourceRadius": 0.12,
+            "type": "Point"
+          },
+          "type": "LightComponent"
+        }
+      ],
+      "editorLocked": false,
+      "editorVisible": true,
+      "enabled": true,
+      "id": 1001,
+      "name": "Gourd Awaken Light",
+      "parent": null,
+      "sourcePrefabId": "",
+      "transform": {
+        "position": [
+          0.0,
+          3405.0,
+          6.0
         ],
         "rotationEulerDeg": [
           0.0,

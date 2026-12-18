@@ -476,12 +476,20 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
     Feedback::SubmitCameraShake(world, mount.arrival.cameraDip, PlayerRules::GetCamera(player),
                                 std::max(0.0f, frame.unscaledDt));
     HIKARI::GameProjectTransform bodyTransform{};
+    // 演出が開ける場面（waitForScript）では、演出が雲を呼ぶか乗せるまで、雲のエフェクトを出さない。中が空の雲の域も
+    // 眠らず（速さだけの源も流し込みとみなされる）、同じ画面に出せる流体の域（画質 High で 8）を 1 つ埋めて、攻撃の
+    // エフェクトの域を落とさせるため。着いた瞬間の飾りの先の用意（Prewarm）だけは、場面の始めに済ませる。
+    const bool dormant = mount.waitForScript && !mount.scriptOpen && mount.state == CloudMountState::None;
     // 外から休ませている間（parkTicks）は、出したままにしない（消えかけ・散る途中は残す）。
     const bool keep = mount.cloudKeepAlive && mount.parkTicks <= 0;
     const bool wanted =
-        mount.cloudEffect.IsSet() &&
+        mount.cloudEffect.IsSet() && !dormant &&
         (keep || mount.cloudHiddenSeconds < mount.cloudLingerSeconds || mount.arrival.scatterAge >= 0.0f);
     if (!wanted || !body.GetWorldTransform(bodyTransform)) {
+        if (dormant && mount.cloudEffect.IsSet() && body.GetWorldTransform(bodyTransform))
+            Prewarm(world, mount, bodyTransform.position);
+        if (mount.cloudVfx.IsValid())
+            LogEvent("CloudVfxStop", frame, dormant ? "dormant=1" : "dormant=0");
         Stop(world, mount);
         return;
     }
@@ -500,6 +508,12 @@ void CloudMountVisuals::Update(HIKARI::WorldView& world, HIKARI::ObjectView body
     const HIKARI::GameProjectVfxParameterOverrides parameters = Parameters(mount);
     const bool playing = mount.cloudVfx.IsValid();
     mount.cloudAccepted = VfxPlayback::PlayOrUpdate(world, mount.cloudVfx, mount.cloudEffect, transform, parameters);
+    if (!playing && mount.cloudVfx.IsValid()) {
+        char extra[64]{};
+        std::snprintf(extra, sizeof(extra), "state=%d accepted=%d", static_cast<int>(mount.state),
+                      static_cast<int>(mount.cloudAccepted));
+        LogEvent("CloudVfxStart", frame, extra);
+    }
     if (!playing)
         Prewarm(world, mount, transform.position);
     else if (!mount.cloudAccepted)

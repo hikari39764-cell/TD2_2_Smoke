@@ -330,25 +330,31 @@ struct Serpent : HIKARI::Component {
     FIELD(float, groundMistMouth, 1.5f, "…口先から、煙が溜まる所までの長さ (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, groundMistSmoke, 25.0f, "…吸った時に増える霧の量（1 発分）", HIKARI::Range(0.0f, 200.0f))
     FIELD(float, groundMistDamage, 12.0f, "…当たった時の威力", HIKARI::Range(0.0f, 200.0f))
+    FIELD(float, groundMistHitRadius, 1.1f,
+          "…飛んでいる玉が体に当たる半径 (m。見えている炎の芯の大きさ。大きいと、頭の上で弾けたのに当たったことになる)",
+          HIKARI::Range(0.1f, 6.0f))
     FIELD(float, groundMistSplashRadius, 3.5f, "…地面で弾けた時に当たる半径 (m)", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, groundMistPoolRadius, 3.0f, "…着弾した所に残す火の半径 (m。場の燃える地面。吸うと霧になる。0 で残さない)",
-          HIKARI::Range(0.0f, 12.0f))
+    FIELD(float, groundMistPoolRadius, 2.4f,
+          "…着弾した所に残す火の半径 (m。場の燃える地面。吸うと霧になる。0 で残さない)", HIKARI::Range(0.0f, 12.0f))
     FIELD(float, groundMistPoolSeconds, 10.0f, "…残した火が燃え続ける秒", HIKARI::Range(0.5f, 60.0f))
     FIELD(float, groundMistTrauma, 0.3f, "…着弾の揺れの強さ（すぐそばで。0〜1）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, groundMistTraumaMeters, 22.0f, "…これより遠くの着弾は揺らさない (m)", HIKARI::Range(1.0f, 200.0f))
-    FIELD(float, groundFireBlastRadius, 1.6f,
-          "場に足す煙と火（煙火弾の着弾・噛みつきの叩きつけ・突進の通り道）：火球の半径 (m)", HIKARI::Range(0.3f, 12.0f),
-          HIKARI::Tip("燃える地面の部品（BurnField）を通して、場の火の域（ArenaFireField）と場の霧の域（ArenaGroundFog）へ"
-                      "足します。どちらの域も島の真ん中の 88 m 四方だけなので、その外では火も煙も残りません（弾ける"
-                      "エフェクトだけ）。残した火は、踏むと燃え移り、ひょうたんで吸うと霧になります。"))
+    FIELD(float, groundFireBlastRadius, 0.9f,
+          "場に足す煙と火（煙火弾の着弾・噛みつきの叩きつけ・突進の通り道）：火球の半径 (m)",
+          HIKARI::Range(0.3f, 12.0f),
+          HIKARI::Tip(
+              "燃える地面の部品（BurnField）を通して、場の火の域（ArenaFireField）と場の霧の域（ArenaGroundFog）へ"
+              "足します。どちらの域も島の真ん中の 88 m 四方だけなので、その外では火も煙も残りません（弾ける"
+              "エフェクトだけ）。残した火は、踏むと燃え移り、ひょうたんで吸うと霧になります。"))
     FIELD(float, groundFireBlastSeconds, 0.08f, "…火球へ燃料を入れ続ける秒（長いほど大きく燃え上がる）",
           HIKARI::Range(0.0f, 2.0f))
-    FIELD(float, groundFireFillSeconds, 0.5f, "…残した火の上へ、始めに燃料を撒く秒（火がすぐ立つ。0 で撒かない）",
+    FIELD(float, groundFireFillSeconds, 0.25f, "…残した火の上へ、始めに燃料を撒く秒（火がすぐ立つ。0 で撒かない）",
           HIKARI::Range(0.0f, 3.0f))
-    FIELD(int, groundSmokeBurst, 3, "…弾けた瞬間に、まとめて足す煙の塊の数（すぐ濃くなる）", HIKARI::Range(0, 8))
-    FIELD(float, groundSmokeSeconds, 1.6f, "…その所から、場の霧へ煙を足し続ける秒", HIKARI::Range(0.0f, 20.0f))
-    FIELD(float, groundSmokeGapSeconds, 0.12f, "…煙の塊を足す間の秒（短いほど濃い）", HIKARI::Range(0.05f, 2.0f))
-    FIELD(float, groundSmokeRadius, 2.2f, "…煙の塊 1 つの半径 (m)", HIKARI::Range(0.3f, 10.0f))
+    FIELD(float, groundSmokeReach, 5.5f, "…弾けた所から、煙が地を這って輪に広がる長さ (m)", HIKARI::Range(0.5f, 20.0f))
+    FIELD(float, groundSmokeSeconds, 0.9f, "…その輪の上へ、場の霧の煙を足し続ける秒", HIKARI::Range(0.0f, 20.0f))
+    FIELD(float, groundSmokeGapSeconds, 0.034f, "…煙の塊を足す間の秒（短いほど濃い）", HIKARI::Range(0.016f, 2.0f))
+    FIELD(float, groundSmokeRadius, 0.9f, "…煙の塊 1 つの半径 (m。大きいと、つるりとした球に見える)",
+          HIKARI::Range(0.3f, 10.0f))
     FIELD(float, groundBiteApproachSpeed, 42.0f, "噛みつき：構える所へ寄る速さ (m/秒)", HIKARI::Range(1.0f, 50.0f))
     FIELD(float, groundBiteApproachSeconds, 3.5f, "…寄る秒の上限（着かなくてもここで構える）", HIKARI::Range(0.2f, 10.0f))
     FIELD(float, groundBiteReach, 10.0f, "…構える所：口先の、プレイヤーからの水平の距離 (m)", HIKARI::Range(2.0f, 120.0f))
@@ -484,21 +490,23 @@ struct Serpent : HIKARI::Component {
     FIELD(float, coilWeaveMeters, 1.5f, "…輪の上の内外へのうねりの幅 (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, coilBobMeters, 0.6f, "…輪の上の上下のうねりの幅 (m)", HIKARI::Range(0.0f, 20.0f))
     FIELD(float, coilLength, 160.0f, "…巻き付いた後の体の長さ (m)", HIKARI::Range(5.0f, 400.0f))
-    FIELD(float, coilRiseSeconds, 2.4f, "…天へ伸びる秒", HIKARI::Range(0.3f, 10.0f))
-    FIELD(float, coilRiseSpeed, 48.0f, "…天へ伸びる速さ (m/秒)", HIKARI::Range(1.0f, 60.0f),
+    FIELD(float, coilRiseSeconds, 2.2f, "…天へ伸びる秒", HIKARI::Range(0.3f, 10.0f))
+    FIELD(float, coilRiseSpeed, 40.0f, "…天へ伸びる速さ (m/秒)", HIKARI::Range(1.0f, 60.0f),
           HIKARI::Tip("swayMaxSpeed を超える分は出ません。"))
     FIELD(float, coilRiseAcceleration, 45.0f, "…天へ伸びる時の速さの上げ方 (m/秒²)", HIKARI::Range(1.0f, 400.0f))
     FIELD(float, coilWrapSeconds, 3.0f, "…螺旋を描いて降り、輪に収まるまでの秒", HIKARI::Range(0.5f, 12.0f))
-    FIELD(float, coilWrapSpeed, 54.0f, "…降りる頭の速さの目安 (m/秒。螺旋の回る角をこれで決める)", HIKARI::Range(5.0f, 60.0f),
-          HIKARI::Tip("流体の煙は頭が 57〜60 m/秒を超えると玉になります。"))
+    FIELD(float, coilWrapSpeed, 46.0f, "…降りる頭の速さの目安 (m/秒。螺旋の回る角をこれで決める)",
+          HIKARI::Range(5.0f, 60.0f), HIKARI::Tip("流体の煙は頭が 57〜60 m/秒を超えると玉になります。"))
     FIELD(float, coilWrapStartRadius, 20.0f,
           "…降り始めの、中心からの距離の下限 (m。天へ伸びた頭の真下がこれより中心に近い時だけ、ここまで外へ出て降りる。"
           "大きくすると、降り始めに頭がそこまで一気に横へ飛ぶ)",
           HIKARI::Range(10.0f, 300.0f))
-    FIELD(float, coilSlamSeconds, 2.1f, "…輪に叩きつけてから外周を回り始めるまでの秒（吠えて静まる間）", HIKARI::Range(0.3f, 8.0f))
+    FIELD(float, coilSlamSeconds, 2.8f,
+          "…輪に叩きつけてから外周を回り始めるまでの秒（滑って、首をもたげて吠え、静まる間）",
+          HIKARI::Range(0.3f, 8.0f))
     FIELD(float, coilSlamTrauma, 0.8f, "…叩きつけた時の揺れの強さ（0〜1）", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, coilSlamStopFrames, 8, "…叩きつけた時のヒットストップ (F)", HIKARI::Range(0, 60))
-    FIELD(float, coilRoarAt, 1.0f, "…叩きつけてから吠えるまでの秒", HIKARI::Range(0.0f, 6.0f))
+    FIELD(float, coilRoarAt, 1.45f, "…叩きつけてから吠えるまでの秒", HIKARI::Range(0.0f, 6.0f))
     FIELD(float, coilRoarHeight, 14.0f, "…吠える頭の、地面からの高さ (m)", HIKARI::Range(0.0f, 60.0f))
     FIELD(float, coilRoarInside, 10.0f, "…吠える頭の、輪から内への距離 (m)", HIKARI::Range(0.0f, 40.0f))
     FIELD(bool, coilWallEnabled, false,
@@ -552,8 +560,9 @@ struct Serpent : HIKARI::Component {
     FIELD(float, chaseDamage, 16.0f, "…威力", HIKARI::Range(0.0f, 200.0f))
     FIELD(float, chaseTrauma, 0.5f, "…落ちた時の揺れの強さ（すぐそばで。0〜1）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, chaseTraumaMeters, 18.0f, "…これより遠くに落ちた時は揺らさない (m)", HIKARI::Range(1.0f, 200.0f))
-    FIELD(float, chasePoolRadius, 1.4f, "…落ちた所に残す火の半径 (m。場の燃える地面。0 で残さない)", HIKARI::Range(0.0f, 8.0f))
-    FIELD(float, chasePoolSeconds, 4.0f, "…残した火が燃え続ける秒", HIKARI::Range(0.5f, 60.0f))
+    FIELD(float, chasePoolRadius, 0.7f, "…落ちた所に残す火の半径 (m。場の燃える地面。0 で残さない)",
+          HIKARI::Range(0.0f, 8.0f))
+    FIELD(float, chasePoolSeconds, 2.5f, "…残した火が燃え続ける秒", HIKARI::Range(0.5f, 60.0f))
     FIELD(float, reverseDistance, 24.0f,
           "逆吸い：頭が止まる所の、プレイヤーからの距離 (m。何もしなければ、吸い終わる頃に口まで引かれて噛まれる距離)",
           HIKARI::Range(5.0f, 120.0f))
@@ -590,7 +599,10 @@ struct Serpent : HIKARI::Component {
     FIELD(float, feelStrongHitTrauma, 0.9f,
           "…強い弾（目覚めた砲撃）が頭に命中した時の揺れの強さ（0〜1。隙の外でも頭がのけぞる）", HIKARI::Range(0.0f, 1.0f))
     FIELD(int, feelStrongHitStopFrames, 14, "…その時のヒットストップ (F。0 で止めない)", HIKARI::Range(0, 60))
-    FIELD(float, feelStrongRecoilScale, 1.6f, "…その時の、頭ののけぞりと体を走る波の倍率（ふだんの頭への命中が 1）",
+    FIELD(int, feelStrongSlowFrames, 18,
+          "…止めが明けてから、ゆっくり動く長さ (F。頭への命中で。胴は、その 6 割。0 で出さない)", HIKARI::Range(0, 120))
+    FIELD(float, feelStrongSlowScale, 0.35f, "…そのゆっくりの、時間の速さの倍率", HIKARI::Range(0.05f, 1.0f))
+    FIELD(float, feelStrongRecoilScale, 2.1f, "…その時の、頭ののけぞりと体を走る波の倍率（ふだんの頭への命中が 1）",
           HIKARI::Range(0.1f, 4.0f))
     FIELD(float, feelStrongBodyTrauma, 0.72f,
           "…強い弾が胴に命中した時の揺れの強さ（胴でも、頭がのけぞり、体を波が走る）", HIKARI::Range(0.0f, 1.0f))
@@ -604,7 +616,10 @@ struct Serpent : HIKARI::Component {
     FIELD(float, feelFireHitScale, 1.35f,
           "…火を吸った弾が当たった時に、上の手応え（揺れ・止め・のけぞり）へ掛ける倍率", HIKARI::Range(1.0f, 3.0f))
     FIELD(float, feelBittenTrauma, 0.85f, "…噛みつきが当たった時の揺れの強さ", HIKARI::Range(0.0f, 1.0f))
-    FIELD(int, feelBittenStopFrames, 12, "…噛みつきが当たった時のヒットストップ (F)", HIKARI::Range(0, 60))
+    FIELD(int, feelBittenStopFrames, 14, "…噛みつきが当たった時のヒットストップ (F)", HIKARI::Range(0, 60))
+    FIELD(int, feelDashStopFrames, 11, "…突進にはねられた時のヒットストップ (F)", HIKARI::Range(0, 60))
+    FIELD(int, feelBoltStopFrames, 8, "…雷に打たれた時のヒットストップ (F)", HIKARI::Range(0, 60))
+    FIELD(int, feelBombStopFrames, 6, "…煙火弾を受けた時のヒットストップ (F)", HIKARI::Range(0, 60))
     FIELD(float, feelBiteImpactTrauma, 0.95f, "…噛みつきが地面に刺さった時の揺れの強さ（すぐそばで）", HIKARI::Range(0.0f, 1.0f))
     FIELD(float, feelBiteImpactMeters, 45.0f, "…これより遠くで刺さった時は揺らさない (m)", HIKARI::Range(1.0f, 200.0f))
     FIELD(float, feelDownTrauma, 0.7f, "…崩れて頭が地面に落ちた時の揺れの強さ（すぐそばで）", HIKARI::Range(0.0f, 1.0f))

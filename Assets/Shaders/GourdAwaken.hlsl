@@ -11,13 +11,21 @@ SamplerState gLinearClamp : register(s0);
 //  寄り：画が口へ寄る（溜めの間・目覚めのカットで吸い込む間）。縁は少し暗く、色を少し落とす。
 //  陽炎：口のまわりと上の画が、熱で揺らぐ（目覚めている間ずっと。溜めで強まる）。
 //  輪：口から外へ広がる屈折の輪（撃った瞬間・目覚めた瞬間）。負の強さなら、外から口へすぼまる輪（吸い込む拍）。
+//  沈み：口から離れた画が暗く沈み、色が冷える（演出で光が集まる間。光の届く所だけが残る）。
 //  閃き：口のまわりの画が、一瞬だけ明るく、青緑に寄る（掛け算。暗い物は暗いまま。光の円盤は描かない）。
 //  流れ：口から外へ流れる、短い放射状のぼかし（砲の圧）。
 //  命中の輪：もう 1 つの中心（当たった所）から広がる屈折の輪。
+//  命中の一枚：当たった瞬間の 1〜3 フレームだけ、画を明暗 2 つに割る（止めと重なって、静止画のように打撃を刻む）。
+//  命中の流れ・寄り・色ずれ：当たった所から外へ画が弾け、すぐ戻る。
 //  命中の押し：当たった瞬間、当たった所から離れた画を暗く沈める（爆発が浮いて、重く見える）。
 //  内の光：ひょうたんの画素だけ（面の分類 SurfaceFeatureMask。GourdAwakenFx がひょうたんの模型へ kGourdGroup を付ける）が、
 //   内から青緑に灯る（提灯のように、殻を透けて、ゆっくり昇るまだらな光）。まわりへの滲みは、後のブルームに任せる。
-// gUser の置き場所（GourdAwaken.hposteffect の params と同じ。4 の x と 7〜10 は GourdAwakenFx が毎フレーム送る）：
+// gUser の置き場所（GourdAwaken.hposteffect の params と同じ。0、3 の x、4 の x・w、7〜10 は GourdAwakenFx が毎フレーム送る）：
+//  0: x 命中の一枚（0〜1）、y 命中の流れ（0〜1）、z 命中の色ずれ（1080p の画素）、w 命中の寄り（画が当たった所へ寄る割合）
+//  1: x 一枚の明暗の境（露出済みの線形）、y 明暗の硬さ、z 白の明るさ、w 黒の明るさ
+//  2: x 命中の流れの長さ（当たった所までの距離に対する割合、流れ 1 で）、y 流れの掛からない半径（画面の高さを 1）、
+//     z 命中の輪の幅、w 命中の輪の歪みの量（どちらも画面の高さを 1）
+//  3: x 沈み（0〜1）、y 沈まない半径（口から、画面の高さを 1）、z 沈みで暗くする割合、w 沈みで色を落とす割合
 //  4: x 命中の押し（0〜1）、y 押しの掛からない・閃きの届く半径（当たった所から、画面の高さを 1）、z 押しで暗くする割合、
 //     w 命中の閃き（0〜。当たった所のまわりの画を、閃きの色で明るくする。胴への命中は弱く、頭への命中は強く）
 //  5: x・y・z 内の光の色（表示の色）、w 縁の明るさ（輪郭の近くを明るくする割合）
@@ -39,7 +47,7 @@ static const float kReferenceHeight = 1080.0f;
 // 画面の縁からこの幅（UV）の内で、ずらしを 0 へ絞る（縁の外の画を取りに行くと、縁の画素が筋に伸びる）。
 static const float kBorderFade = 0.08f;
 // 流れの取り出しの数。
-static const int kBlurTaps = 8;
+static const int kBlurTaps = 12;
 // 縁の減光の始まり（画面の中心 0〜隅 1）と、減光に対する色落としの割合。
 static const float kRimStart = 0.5f;
 static const float kRimDesaturate = 0.6f;
@@ -48,7 +56,7 @@ static const uint kGourdGroup = 1u << 4u;
 // 内の光を調べる範囲（ひょうたんの半径を 1。中心からこれより外の画素は、分類を読まない）。
 static const float kAuraReach = 2.6f;
 // 縁からの深さを測る点の数と、測る距離（ひょうたんの半径を 1）。
-static const int kAuraTaps = 8;
+static const int kAuraTaps = 12;
 static const float kAuraEdgeReach = 0.3f;
 // 殻の陰影を残す割合（0 で、どこも同じ明るさで灯る）。
 static const float kAuraShade = 0.45f;
@@ -61,6 +69,8 @@ static const float kAuraDyeMax = 0.62f;
 static const float kAuraCore = 0.05f;
 // 足す光の上限（内の光がいくら強くても、縁が白く飛ばない）。
 static const float kAuraAddMax = 0.55f;
+// 沈んだ画に残る色を、閃きの色へ寄せる割合。
+static const float kHushTint = 0.4f;
 
 // 明るさ（Rec.709 の重み）。
 float Luma(float3 color)
@@ -106,8 +116,13 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
     const float aura = max(gUser[7].x, 0.0f);
     const float punch = saturate(gUser[4].x);
     const float hitFlash = max(gUser[4].w, 0.0f);
+    const float hitFrame = saturate(gUser[0].x);
+    const float hitFlow = saturate(gUser[0].y);
+    const float hitChroma = max(gUser[0].z, 0.0f);
+    const float hitZoom = clamp(gUser[0].w, 0.0f, 0.5f);
+    const float hush = saturate(gUser[3].x);
     if (pull <= 0.0f && haze <= 0.0f && abs(ring) <= 0.0f && flash <= 0.0f && flow <= 0.0f && hit <= 0.0f &&
-        aura <= 0.0f && punch <= 0.0f && hitFlash <= 0.0f)
+        aura <= 0.0f && punch <= 0.0f && hitFlash <= 0.0f && hitFrame <= 0.0f && hitFlow <= 0.0f && hitZoom <= 0.0f && hush <= 0.0f)
         return scene;
 
     // 口からの向きと距離は、画面の高さを 1 とした正方形の座標で測る（輪と寄りを、横長の画面でも円にする）。
@@ -133,12 +148,14 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
     const float2 offsetHit = (input.uv - gUser[10].xy) * aspect;
     const float distHit = length(offsetHit);
     const float2 outwardHit = distHit > 1.0e-4f ? offsetHit / distHit : 0.0f.xx;
-    const float waveHit = hit * Band(distHit, max(gUser[10].z, 0.0f), width * 1.4f);
+    const float waveHit = hit * Band(distHit, max(gUser[10].z, 0.0f), max(gUser[2].z, 1.0e-3f));
 
     // ずらし：寄りとすぼまる輪は、外の画を取って来る（画が口へ寄る）。広がる輪は、内の画を取って来る（画が外へ押される）。
     const float warpAmount = max(gUser[12].x, 0.0f);
     float2 warp = outward / aspect * ((max(gUser[11].x, 0.0f) * pull * lens - warpAmount * ring * wave) * inside);
-    warp -= outwardHit / aspect * (warpAmount * 1.5f * waveHit * inside);
+    warp -= outwardHit / aspect * (max(gUser[2].w, 0.0f) * waveHit * inside);
+    // 命中の寄り：画ぜんたいが、当たった所へ一瞬寄る（近いほど小さく、縁は引き伸ばさない）。
+    warp -= (input.uv - gUser[10].xy) * (hitZoom * inside);
 
     // 陽炎：口の少し上を中心に、上へ伸びた楕円の内で、昇って行くノイズの分だけ画をずらす。
     [branch]
@@ -162,15 +179,22 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
 
     // 色ずれ：赤をさらに外、青を内から取る（寄りと輪の所だけ）。
     const float shiftPixels = max(gUser[12].z, 0.0f) * (saturate(pull) * lens + abs(ring) * wave + waveHit) * inside;
-    const float2 split = outward / aspect * (shiftPixels / kReferenceHeight);
+    const float2 split = outward / aspect * (shiftPixels / kReferenceHeight) +
+                         outwardHit / aspect * (hitChroma * saturate(distHit * 1.6f) * inside / kReferenceHeight);
     float3 color;
     const float sharp = max(gUser[15].w, 0.0f);
     const float streak = flow * smoothstep(sharp, sharp + 0.35f, dist);
+    // 命中の流れ：当たった所から外へ。口の流れと重なる時は、強い方だけを掛ける。
+    const float hitSharp = max(gUser[2].y, 0.0f);
+    const float hitStreak = hitFlow * smoothstep(hitSharp, hitSharp + 0.4f, distHit);
     [branch]
-    if (streak > 0.0f)
+    if (streak > 0.0f || hitStreak > 0.0f)
     {
-        // 流れ：画素から口へ向けて並べて平均する（外へ流れて見える）。並びの長さは、口までの距離 × 割合 × 強さ。
-        const float2 stepUv = (mouth - warpedUv) * (max(gUser[15].z, 0.0f) * streak / float(kBlurTaps));
+        // 流れ：画素から中心（口か、当たった所）へ向けて並べて平均する（外へ流れて見える）。並びの長さは、中心までの距離 ×
+        // 割合 × 強さ。
+        const float2 toMouth = (mouth - warpedUv) * (max(gUser[15].z, 0.0f) * streak);
+        const float2 toHit = (gUser[10].xy - warpedUv) * (max(gUser[2].x, 0.0f) * hitStreak);
+        const float2 stepUv = (hitStreak > streak ? toHit : toMouth) / float(kBlurTaps);
         const float jitter = HikariInterleavedGradientNoise(input.position.xy, 0u);
         float3 sum = 0.0f.xxx;
         [unroll]
@@ -201,6 +225,17 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
         color *= 1.0f + hitFlash * near * max(gUser[14].xyz, 0.0f);
     }
 
+    // 沈み：口のまわりを残して、離れた画ほど暗く、色を落とす（掛け算。灯に照らされた所は、近いので残る）。
+    [branch]
+    if (hush > 0.0f)
+    {
+        const float keep = max(gUser[3].y, 1.0e-3f);
+        const float away = hush * (1.0f - exp(-dist * dist / (keep * keep)));
+        // 残る色は、閃きの色（ふだんは青緑）へ少し寄せる。
+        color = lerp(color, Luma(color) * lerp(1.0f.xxx, saturate(gUser[14].xyz), kHushTint), saturate(gUser[3].w) * away);
+        color *= 1.0f - saturate(gUser[3].z) * away;
+    }
+
     // 内の光：ひょうたんの画素だけが、内から灯る。ずらした後の画に合わせて、分類もずらした所で読む。
     [branch]
     if (aura > 0.0f)
@@ -221,11 +256,14 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
             {
                 // 縁からの深さ：まわりの点のうち、ひょうたんの内にある割合（輪郭の上で半分、内で 1）。
                 float deep = 0.0f;
+                const float spin = HikariInterleavedGradientNoise(input.position.xy, 0u);
                 [unroll]
                 for (int k = 0; k < kAuraTaps; ++k)
                 {
-                    const float angle = 6.2831853f * (float(k) + 0.5f) / float(kAuraTaps);
-                    deep += GourdMask(warpedUv + float2(cos(angle), sin(angle)) * (kAuraEdgeReach * gourdRadius) / aspect);
+                    // 点は、画素ごとに回した渦巻きに並べる（決まった輪に並べると、近くで見た時に、多角形の筋が浮き出る）。
+                    const float angle = 2.3999632f * float(k) + 6.2831853f * spin;
+                    const float reach = kAuraEdgeReach * sqrt((float(k) + 0.5f) / float(kAuraTaps)) * 1.35f;
+                    deep += GourdMask(warpedUv + float2(cos(angle), sin(angle)) * (reach * gourdRadius) / aspect);
                 }
                 deep /= float(kAuraTaps);
                 // まだら：ゆっくり昇る、なめらかな濃淡（線や点にしない）。
@@ -265,5 +303,15 @@ float4 main(HikariPostEffectInput input) : SV_TARGET
     const float edge = saturate(length((input.uv - 0.5f) * aspect) / (0.5f * length(aspect)));
     const float rim = saturate(pull) * saturate(gUser[15].y) * smoothstep(kRimStart, 1.0f, edge);
     color = lerp(color, Luma(color).xxx, kRimDesaturate * rim) * (1.0f - rim);
+
+    // 命中の一枚：明るさで 2 つに割る（白は閃きの色へ寄せる。吸った火の弾なら炎の色になる）。
+    [branch]
+    if (hitFrame > 0.0f)
+    {
+        const float pivot = max(gUser[1].x, 1.0e-4f);
+        const float level = saturate(0.5f + (log2(max(Luma(color), 1.0e-5f)) - log2(pivot)) * max(gUser[1].y, 0.0f));
+        const float3 light = gUser[1].z * lerp(1.0f.xxx, saturate(gUser[14].xyz), 0.6f);
+        color = lerp(color, lerp(gUser[1].w.xxx, light, level), hitFrame);
+    }
     return float4(color, scene.a);
 }
