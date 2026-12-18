@@ -154,6 +154,13 @@
     {
       "action": "Gameplay.Menu",
       "component": 0,
+      "control": "Escape",
+      "scale": 1.0,
+      "source": "Keyboard"
+    },
+    {
+      "action": "Gameplay.Menu",
+      "component": 0,
       "control": "Start",
       "scale": 1.0,
       "source": "GamepadButton"

@@ -124,6 +124,13 @@
     {
       "action": "UI.Cancel",
       "component": 0,
+      "control": "Escape",
+      "scale": 1.0,
+      "source": "Keyboard"
+    },
+    {
+      "action": "UI.Cancel",
+      "component": 0,
       "control": "B",
       "scale": 1.0,
       "source": "GamepadButton"
